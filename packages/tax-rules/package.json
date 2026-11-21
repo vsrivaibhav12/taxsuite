@@ -1,0 +1,38 @@
+{
+  "name": "@taxsuite/tax-rules",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/rule-metadata.schema.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "validate:rules": "tsx scripts/validate-rules.ts",
+    "lock:rules": "tsx scripts/validate-rules.ts --update-lock",
+    "generate:types": "json2ts -i src/rule-metadata.schema.json -o src/rule-metadata.generated.ts && prettier --write src/rule-metadata.generated.ts"
+  },
+  "dependencies": {
+    "@taxsuite/domain": "workspace:*",
+    "@taxsuite/tax-engine": "workspace:*",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^15.0.4",
+    "tsx": "^4.20.6",
+    "vitest": "^5.1.0",
+    "yaml": "^2.8.1"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "release_record_version": "2026-11-21.1",
+  "framework": "ACT_1961",
+  "income_period": "2025-04-01/2026-03-31",
+  "assessment_year": "AY 2026-27",
+  "itr_form": "ITR-1",
+  "activation_status": "PENDING_CA_APPROVAL",
+  "activation_allowed": false,
+  "catalogue_reference": {
+    "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+    "http_status_verified": 200,
+    "verified_at": "2026-11-21",
+    "expected_catalogue_dates": {
+      "itr1_schema": "2026-06-30",
+      "itr1_schema_change_document": "1.1",
+      "itr1_validation_rules": "2026-05-15",
+      "common_offline_utility": "1.2.5 released 2026-10-16"
+    }
+  },
+  "artefacts": [
+    {
+      "role": "prescribed_form",
+      "id": "FORM-ITR1-AY2026-27",
+      "title": "FORM ITR-1 (SAHAJ) substituted by Notification No. 45/2026",
+      "version": "Notification No. 45/2026, G.S.R. 226(E)",
+      "publication_date": "2026-03-30",
+      "effective_date": "2026-03-31",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-04/Notification%20No.45_2026.pdf",
+      "local_path": "knowledge-base/06_Circulars_Notifications/Notification_No_45_2026_1962_Rules.pdf",
+      "retrieved_at": "2026-11-15",
+      "sha256": "b7ca15d6ca15c16ac8ad8c62cce86bc4b50b9208bcc07370298bff8515911964",
+      "status": "VERIFIED_LOCAL_HASH",
+      "notes": "Form text present; pagination not line-by-line reviewed. This is the legal form, not the JSON schema."
+    },
+    {
+      "role": "json_schema",
+      "id": "ITR1-SCHEMA-AY2026-27",
+      "title": "ITR-1 JSON Schema V1.1",
+      "filename": "ITR-1_2026_Main_V1.1.json",
+      "catalogue_release_date": "2026-06-30",
+      "official_url_path_month": "2026-06",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/ITR-1_2026_Main_V1.1.json",
+      "local_path": "knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_2026_Main_V1.1.json",
+      "retrieved_at": "2026-11-15",
+      "reverified_at": "2026-11-21",
+      "reverification_result": "HTTP 200, 148921 bytes, SHA-256 identical to the archived local copy",
+      "sha256": "6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763",
+      "bytes": 148921,
+      "json_schema_dialect": "draft-04",
+      "root_property": "ITR.ITR1",
+      "embedded_versions": {
+        "SchemaVer_pattern": "Ver1.0",
+        "FormVer_pattern": "Ver1.0"
+      },
+      "status": "BYTES_PINNED",
+      "blocking_observation": "The file is catalogued as V1.1 (30 June 2026) but its embedded SchemaVer/FormVer patterns read Ver1.0. Do not activate the release until the department or portal owner confirms that this file is the intended V1.1 artefact.",
+      "legal_period_scope": "AY 2026-27 (income FY 2025-26) under the Income-tax Act, 1961"
+    },
+    {
+      "role": "validation_rules",
+      "id": "ITR1-VALIDATION-AY2026-27",
+      "title": "ITR-1 Validation Rules AY 2026-27 V1.0",
+      "filename": "ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf",
+      "catalogue_release_date": "2026-05-15",
+      "version": "1.0",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-05/CBDT_e-Filing_ITR%201_Validation%20Rules_AY%202026-27.pdf",
+      "local_path": "knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf",
+      "retrieved_at": "2026-11-15",
+      "reverified_at": "2026-11-21",
+      "reverification_result": "HTTP 200, 555796 bytes, SHA-256 identical to the archived local copy",
+      "sha256": "fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a",
+      "bytes": 555796,
+      "status": "BYTES_PINNED",
+      "notes": "Independently versioned from the schema. First page read; individual rules not yet reconciled.",
+      "legal_period_scope": "AY 2026-27 (income FY 2025-26)"
+    },
+    {
+      "role": "schema_change_document",
+      "id": "ITR1-SCHEMA-CHANGE-AY2026-27",
+      "title": "ITR-1 Schema Change Document V1.1",
+      "catalogue_release_date": "2026-06-30",
+      "version": "1.1",
+      "url": null,
+      "local_path": null,
+      "retrieved_at": null,
+      "sha256": null,
+      "status": "NOT_COLLECTED",
+      "blocking_ticket": "LSR-ITR1-07",
+      "notes": "Direct file URL not confirmed. Retrieve through an authorised portal session and record URL, retrieval date and hash."
+    },
+    {
+      "role": "common_offline_utility",
+      "id": "ITR1-UTILITY-AY2026-27",
+      "title": "Common Offline Utility for ITR-1/2/3/4 v1.2.5",
+      "release_date": "2026-10-16",
+      "version": "1.2.5",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+      "local_path": null,
+      "retrieved_at": "2026-11-15 (portal snapshot only)",
+      "sha256": null,
+      "status": "SNAPSHOT_ONLY",
+      "notes": "Not a legal source and not archived. A utility version is not the schema version."
+    }
+  ],
+  "release_pairing": {
+    "form": "Notification 45/2026 (2026-03-30)",
+    "schema": "V1.1 (2026-06-30), Draft-04",
+    "validation": "V1.0 (2026-05-15)",
+    "utility": "v1.2.5 (2026-10-16, snapshot only)",
+    "paired_for_filing": false,
+    "reason": "Four independently versioned artefacts; schema change document missing; schema embedded version text conflicts with its catalogue label; CA approval outstanding."
+  },
+  "not_this_release": {
+    "itr2_schema": "ITR-2_2026_Main_V1.2.json",
+    "itr2_release_date": "2026-08-13",
+    "note": "The 13 August 2026 schema release belongs to ITR-2, not ITR-1."
+  },
+  "approval": {
+    "ca_reviewer": null,
+    "approved_at": null,
+    "decision_reference": null,
+    "required_before_activation": true
+  }
+}

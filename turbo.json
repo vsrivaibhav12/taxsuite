@@ -1,0 +1,51 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalEnv": [
+    "NODE_ENV",
+    "CI",
+    "SKIP_DB_INTEGRATION_TESTS",
+    "DATABASE_URL",
+    "DATABASE_MIGRATION_URL",
+    "DATABASE_APP_URL",
+    "DATABASE_WORKER_URL",
+    "REDIS_URL",
+    "API_HOST",
+    "API_PORT",
+    "WORKER_QUEUES",
+    "MIGRATIONS_DIR",
+    "SCANNER_DRIVER",
+    "CLAMAV_HOST",
+    "CLAMAV_PORT",
+    "CLAMAV_TIMEOUT_MS",
+    "CLAMAV_ENGINE_VERSION",
+    "RATE_LIMIT_DISABLED",
+    "STORAGE_DRIVER",
+    "STORAGE_ROOT",
+    "S3_ENDPOINT",
+    "S3_BUCKET",
+    "S3_REGION",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "S3_SESSION_TOKEN",
+    "S3_FORCE_PATH_STYLE",
+    "QUEUE_DRIVER",
+    "PUBLIC_BASE_URL"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["^build"]
+    }
+  }
+}

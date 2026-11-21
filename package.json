@@ -1,0 +1,45 @@
+{
+  "name": "svmd-taxsuite",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=@taxsuite/web --filter=@taxsuite/api",
+    "dev:worker": "pnpm --filter @taxsuite/worker dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "validate:rules": "pnpm --filter @taxsuite/tax-rules validate:rules",
+    "validate:fixtures": "pnpm --filter @taxsuite/qa-fixtures validate:fixtures",
+    "import:case": "pnpm --filter @taxsuite/qa-fixtures import:case",
+    "validate:openapi": "redocly lint api/openapi.yaml",
+    "generate:api": "pnpm --filter @taxsuite/api-client generate",
+    "db:migrate": "pnpm --filter @taxsuite/database migrate",
+    "db:dev:up": "node scripts/dev-db.mjs up",
+    "db:dev:down": "node scripts/dev-db.mjs down",
+    "db:dev:reset": "node scripts/dev-db.mjs reset",
+    "db:dev:status": "node scripts/dev-db.mjs status",
+    "db:dev:url": "node scripts/dev-db.mjs url",
+    "db:dev:bootstrap": "node scripts/db-bootstrap.mjs",
+    "db:test": "pnpm --filter @taxsuite/database test",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@redocly/cli": "^2.78.0",
+    "embedded-postgres": "16.15.0-beta.19",
+    "eslint": "^10.15.0",
+    "openapi-typescript": "^7.13.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.11",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.72.2"
+  }
+}

@@ -1,0 +1,335 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://taxsuite.internal/schemas/rule-metadata.schema.json",
+  "title": "SVMD TaxSuite rule metadata",
+  "description": "Canonical metadata for one effective-dated tax rule. This schema records provenance, release identity and form mapping. It does not contain or validate tax law itself, and a schema-valid rule is not approved tax law.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id",
+    "rule_name",
+    "subject",
+    "framework",
+    "period_kind",
+    "period_code",
+    "effective_from",
+    "effective_to",
+    "rule_release_id",
+    "person_categories",
+    "conditions",
+    "legal_sources",
+    "calculation_contract",
+    "form_sources",
+    "tests",
+    "status",
+    "review"
+  ],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z0-9][A-Z0-9_-]*)+$",
+      "description": "Stable ID. Must begin with ACT1961.<period_code> or ACT2025.<period_code>."
+    },
+    "rule_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Machine-stable subject code, e.g. house_property_interest."
+    },
+    "framework": {
+      "enum": ["ACT_1961", "ACT_2025"]
+    },
+    "period_kind": {
+      "enum": ["ASSESSMENT_YEAR", "TAX_YEAR"]
+    },
+    "period_code": {
+      "type": "string",
+      "pattern": "^(?:AY|TY)[0-9]{4}-[0-9]{2}$"
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date"
+    },
+    "effective_to": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "rule_release_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "description": "Release identity. A released rule is immutable; corrections require a new release."
+    },
+    "person_categories": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "description": "Person categories to which the rule applies, using codebook values. Empty means the rule is not person-category restricted."
+    },
+    "conditions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Human-readable preconditions tied to verified inputs. Empty means no additional preconditions."
+    },
+    "legal_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/legalSource" }
+    },
+    "calculation_contract": {
+      "$ref": "#/definitions/calculationContract"
+    },
+    "form_sources": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/formSource" },
+      "description": "Pinned official form/schema mappings. Empty only when the rule has no form serialization."
+    },
+    "tests": {
+      "$ref": "#/definitions/tests"
+    },
+    "status": {
+      "enum": ["DRAFT", "SOURCE_VERIFIED", "CA_REVIEWED", "APPROVED", "RELEASED", "SUPERSEDED"]
+    },
+    "review": {
+      "$ref": "#/definitions/review"
+    },
+    "superseded_by": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z0-9][A-Z0-9_-]*)+$",
+      "description": "Required when status is SUPERSEDED."
+    }
+  },
+  "definitions": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "legalSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "instrument",
+        "provision",
+        "publication_date",
+        "effective_from",
+        "effective_to",
+        "source_sha256"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Source ID from knowledge-base/10_Source_Register/source_manifest.json."
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provision": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact section, rule, clause, paragraph or notification paragraph."
+        },
+        "publication_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "effective_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "effective_to": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "source_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the archived local source file. Required once status is SOURCE_VERIFIED or later."
+        }
+      }
+    },
+    "calculationContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["function_name", "inputs", "outputs", "rounding_mode", "rounding_stage"],
+      "properties": {
+        "function_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pure deterministic function that implements the rule."
+        },
+        "inputs": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "outputs": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "rounding_mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rounding_stage": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "formSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "schema_release", "schema_sha256", "validation_release"],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^ITR-[1-7]$"
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schema_release": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!latest$).+$"
+        },
+        "schema_sha256": { "$ref": "#/definitions/sha256" },
+        "validation_release": {
+          "type": "string",
+          "minLength": 1
+        },
+        "json_pointer": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/]|~0|~1)*)*$"
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit_test_ids", "golden_fixture_ids"],
+      "properties": {
+        "unit_test_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "golden_fixture_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer", "reviewed_at", "comments"],
+      "properties": {
+        "reviewer": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "comments": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "A source-verified or later rule must hash every legal source.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "enum": ["SOURCE_VERIFIED", "CA_REVIEWED", "APPROVED", "RELEASED"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legal_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "CA-reviewed or later rules must record a reviewer and timestamp.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "enum": ["CA_REVIEWED", "APPROVED", "RELEASED"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "reviewer": { "type": "string", "minLength": 1 },
+              "reviewed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "A released rule must have unit tests and CA-approved golden fixtures.",
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "const": "RELEASED" } }
+      },
+      "then": {
+        "properties": {
+          "tests": {
+            "type": "object",
+            "properties": {
+              "unit_test_ids": { "type": "array", "minItems": 1 },
+              "golden_fixture_ids": { "type": "array", "minItems": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "A superseded rule must name its replacement.",
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "const": "SUPERSEDED" } }
+      },
+      "then": {
+        "required": ["superseded_by"],
+        "properties": {
+          "superseded_by": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  ]
+}

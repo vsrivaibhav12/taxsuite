@@ -1,0 +1,254 @@
+import { Global, Logger, Module, type OnModuleDestroy } from '@nestjs/common';
+import {
+  ClientService,
+  DocumentService,
+  ExtractionService,
+  InlineJobQueue,
+  ServiceError,
+  SessionService,
+  TaxCaseService,
+  TaxInputService,
+  type JobQueue,
+  type ObjectStorage,
+  type SessionRepository,
+  type IdentityRepository,
+  type WorkflowRepository,
+  type TaxInputRepository,
+  type ExtractionExecutor,
+} from '@taxsuite/application';
+import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
+import {
+  PgClientRepository,
+  PgIdentityRepository,
+  PgSessionRepository,
+  PgTaxCaseRepository,
+  PgTaxInputRepository,
+  PgWorkflowRepository,
+  createPool,
+} from '@taxsuite/database';
+import { FilesystemStorageAdapter, S3StorageAdapter } from '@taxsuite/storage';
+import {
+  UnconfiguredFieldProtector,
+  createFieldProtector,
+  type ContentScanner,
+  type SensitiveFieldProtector,
+} from '@taxsuite/security';
+import type { Pool } from 'pg';
+import { sessionPolicyFromEnv } from '../auth/auth-settings.js';
+import { apiRuntime } from '../runtime.js';
+import { BullMqJobQueue } from './bullmq-job-queue.js';
+import { contentScannerFromEnv } from './content-scanner.js';
+
+export const PG_POOL = 'PG_POOL';
+export const SENSITIVE_FIELD_PROTECTOR = 'SENSITIVE_FIELD_PROTECTOR';
+export const WORKFLOW_REPOSITORY = 'WORKFLOW_REPOSITORY';
+export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
+export const OBJECT_STORAGE = 'OBJECT_STORAGE';
+export const JOB_QUEUE = 'JOB_QUEUE';
+export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
+export const CONTENT_SCANNER = 'CONTENT_SCANNER';
+
+/** Pool created by the API itself (closed on shutdown); test-injected pools are not owned. */
+let ownedPool: Pool | undefined;
+let ownedQueue: { close(): Promise<void> } | undefined;
+
+function unavailablePool(): Pool {
+  const fail = async (): Promise<never> => {
+    throw new ServiceError(
+      'SERVICE_UNAVAILABLE',
+      'The database is not configured; set DATABASE_APP_URL before serving workflow requests',
+    );
+  };
+  return { connect: fail, query: fail, end: async () => undefined } as unknown as Pool;
+}
+
+function resolvePool(): Pool {
+  const override = apiRuntime().pool;
+  if (override) return override;
+  const connectionString = process.env.DATABASE_APP_URL;
+  if (!connectionString) return unavailablePool();
+  if (!ownedPool) {
+    ownedPool = createPool({ connectionString, applicationName: 'taxsuite-api' });
+  }
+  return ownedPool;
+}
+
+function protectorFromRuntime(): SensitiveFieldProtector {
+  const override = apiRuntime().fieldProtector;
+  if (override) return override;
+  const encryptionKey = process.env.FIELD_ENCRYPTION_KEY;
+  const fingerprintKey = process.env.FIELD_FINGERPRINT_KEY;
+  if (!encryptionKey || !fingerprintKey) return new UnconfiguredFieldProtector();
+  return createFieldProtector({ encryptionKey, fingerprintKey });
+}
+
+function resolveStorage(): ObjectStorage {
+  const driver = process.env.STORAGE_DRIVER ?? 'filesystem';
+  if (driver === 's3') {
+    const endpoint = process.env.S3_ENDPOINT;
+    const bucket = process.env.S3_BUCKET;
+    const accessKeyId = process.env.S3_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
+    if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
+      throw new ServiceError(
+        'SERVICE_UNAVAILABLE',
+        'S3 storage requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY',
+      );
+    }
+    return new S3StorageAdapter({
+      endpoint,
+      bucket,
+      accessKeyId,
+      secretAccessKey,
+      region: process.env.S3_REGION ?? 'us-east-1',
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== 'false',
+      ...(process.env.S3_SESSION_TOKEN ? { sessionToken: process.env.S3_SESSION_TOKEN } : {}),
+    });
+  }
+  if (driver !== 'filesystem') {
+    throw new ServiceError('SERVICE_UNAVAILABLE', `Unsupported STORAGE_DRIVER "${driver}"`);
+  }
+  return new FilesystemStorageAdapter(process.env.STORAGE_ROOT ?? './var/document-store');
+}
+
+@Global()
+@Module({
+  providers: [
+    { provide: PG_POOL, useFactory: resolvePool },
+    { provide: SENSITIVE_FIELD_PROTECTOR, useFactory: protectorFromRuntime },
+    { provide: OBJECT_STORAGE, useFactory: resolveStorage },
+    {
+      provide: EXTRACTION_EXECUTOR,
+      useFactory: () => apiRuntime().extractionExecutor ?? createProductionExtractionExecutor(),
+    },
+    {
+      provide: CONTENT_SCANNER,
+      useFactory: (): ContentScanner => apiRuntime().contentScanner ?? contentScannerFromEnv(),
+    },
+    {
+      provide: 'CLIENT_REPOSITORY',
+      useFactory: (pg: Pool) => new PgClientRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: 'TAX_CASE_REPOSITORY',
+      useFactory: (pg: Pool) => new PgTaxCaseRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: 'SESSION_REPOSITORY',
+      useFactory: (pg: Pool) => new PgSessionRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: 'IDENTITY_REPOSITORY',
+      useFactory: (pg: Pool) => new PgIdentityRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: WORKFLOW_REPOSITORY,
+      useFactory: (pg: Pool): WorkflowRepository => new PgWorkflowRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: TAX_INPUT_REPOSITORY,
+      useFactory: (pg: Pool): TaxInputRepository => new PgTaxInputRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: SessionService,
+      useFactory: (sessions: SessionRepository, identities: IdentityRepository) =>
+        new SessionService(sessions, identities, sessionPolicyFromEnv()),
+      inject: ['SESSION_REPOSITORY', 'IDENTITY_REPOSITORY'],
+    },
+    {
+      provide: ClientService,
+      useFactory: (repository, protector) => new ClientService(repository, protector),
+      inject: ['CLIENT_REPOSITORY', SENSITIVE_FIELD_PROTECTOR],
+    },
+    {
+      provide: TaxCaseService,
+      useFactory: (repository) => new TaxCaseService(repository),
+      inject: ['TAX_CASE_REPOSITORY'],
+    },
+    {
+      provide: ExtractionService,
+      useFactory: (
+        repository: WorkflowRepository,
+        storage: ObjectStorage,
+        executor: ExtractionExecutor,
+      ) => new ExtractionService(repository, storage, executor),
+      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, EXTRACTION_EXECUTOR],
+    },
+    {
+      provide: JOB_QUEUE,
+      useFactory: (repository: WorkflowRepository, extraction: ExtractionService): JobQueue => {
+        if ((process.env.QUEUE_DRIVER ?? 'inline') === 'bullmq') {
+          const url = process.env.REDIS_URL;
+          if (!url) {
+            throw new ServiceError(
+              'SERVICE_UNAVAILABLE',
+              'QUEUE_DRIVER=bullmq requires REDIS_URL',
+            );
+          }
+          ownedQueue = new BullMqJobQueue({ url });
+          return ownedQueue as unknown as JobQueue;
+        }
+        const logger = new Logger('InlineJobQueue');
+        return new InlineJobQueue(
+          async (job) => {
+            if (job.name === 'document.extract') {
+              await extraction.processJob(job.firmId, job.jobId);
+              return;
+            }
+            throw new Error(`No inline processor is registered for job "${job.name}"`);
+          },
+          (error) => logger.error(error instanceof Error ? error.message : String(error)),
+        );
+      },
+      inject: [WORKFLOW_REPOSITORY, ExtractionService],
+    },
+    {
+      provide: DocumentService,
+      useFactory: (
+        workflow: WorkflowRepository,
+        storage: ObjectStorage,
+        queue: JobQueue,
+        scanner: ContentScanner,
+      ) =>
+        new DocumentService(workflow, storage, queue, scanner, {
+          publicBaseUrl: process.env.PUBLIC_BASE_URL ?? '',
+        }),
+      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, JOB_QUEUE, CONTENT_SCANNER],
+    },
+    {
+      provide: TaxInputService,
+      useFactory: (inputs: TaxInputRepository, workflow: WorkflowRepository) =>
+        new TaxInputService(inputs, workflow),
+      inject: [TAX_INPUT_REPOSITORY, WORKFLOW_REPOSITORY],
+    },
+  ],
+  exports: [
+    ClientService,
+    TaxCaseService,
+    SessionService,
+    DocumentService,
+    ExtractionService,
+    TaxInputService,
+    WORKFLOW_REPOSITORY,
+    TAX_INPUT_REPOSITORY,
+    OBJECT_STORAGE,
+    JOB_QUEUE,
+    PG_POOL,
+  ],
+})
+export class PersistenceModule implements OnModuleDestroy {
+  async onModuleDestroy(): Promise<void> {
+    const queue = ownedQueue;
+    ownedQueue = undefined;
+    if (queue) await queue.close().catch(() => undefined);
+    const pool = ownedPool;
+    ownedPool = undefined;
+    if (pool) await pool.end().catch(() => undefined);
+  }
+}

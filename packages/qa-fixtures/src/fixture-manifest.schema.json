@@ -1,0 +1,289 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://taxsuite.internal/schemas/fixture-manifest.schema.json",
+  "title": "SVMD TaxSuite golden fixture manifest",
+  "description": "Catalogue entry for one anonymised golden case (QA-001A/B/C). The manifest references fixture artefacts by relative path and hash. It must never contain client identifiers, raw PAN, or legal conclusions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fixture_id",
+    "status",
+    "framework",
+    "period_kind",
+    "period_code",
+    "itr_form",
+    "assessee_classification",
+    "permission",
+    "anonymisation",
+    "sources",
+    "input",
+    "releases",
+    "expected",
+    "review"
+  ],
+  "properties": {
+    "fixture_id": {
+      "type": "string",
+      "pattern": "^GOLD-(?:AY|TY)[0-9]{4}-ITR-[1-7]-[0-9]{3}$",
+      "description": "Stable fixture ID, e.g. GOLD-AY2026-ITR-1-001."
+    },
+    "status": {
+      "enum": ["DRAFT", "ANONYMISED", "CA_VERIFIED", "APPROVED"]
+    },
+    "framework": {
+      "enum": ["ACT_1961", "ACT_2025"]
+    },
+    "period_kind": {
+      "enum": ["ASSESSMENT_YEAR", "TAX_YEAR"]
+    },
+    "period_code": {
+      "type": "string",
+      "pattern": "^(?:AY|TY)[0-9]{4}-[0-9]{2}$"
+    },
+    "itr_form": {
+      "enum": ["ITR-1", "ITR-2", "ITR-3", "ITR-4"]
+    },
+    "assessee_classification": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "Anonymised assessee class, e.g. INDIVIDUAL_RESIDENT."
+    },
+    "permission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["internal_use_confirmed", "source_list_ref", "confirmed_by", "confirmed_at"],
+      "properties": {
+        "internal_use_confirmed": { "type": "boolean" },
+        "source_list_ref": {
+          "type": ["string", "null"],
+          "description": "Access-restricted case-source list reference, never the raw list."
+        },
+        "confirmed_by": { "type": ["string", "null"], "minLength": 1 },
+        "confirmed_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "anonymisation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direct_identifiers_removed",
+        "raw_pan_present",
+        "source_refs_synthetic",
+        "mapping_ref"
+      ],
+      "properties": {
+        "direct_identifiers_removed": { "type": "boolean" },
+        "raw_pan_present": {
+          "const": false,
+          "description": "Raw PAN must never enter the fixture repository."
+        },
+        "source_refs_synthetic": { "type": "boolean" },
+        "mapping_ref": {
+          "type": ["string", "null"],
+          "description": "Access-restricted original-to-fixture mapping reference."
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "kind", "sha256"],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]*$"
+          },
+          "kind": {
+            "enum": [
+              "FORM_16",
+              "FORM_26AS",
+              "AIS",
+              "BANK_STATEMENT",
+              "CAPITAL_GAINS_STATEMENT",
+              "ITR_ACK",
+              "COMPUTATION",
+              "OTHER"
+            ]
+          },
+          "sha256": { "$ref": "#/definitions/sha256" }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "type": ["string", "null"],
+          "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]*$"
+        },
+        "sha256": { "oneOf": [{ "$ref": "#/definitions/sha256" }, { "type": "null" }] }
+      }
+    },
+    "releases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_release_ids", "schema_release", "schema_sha256", "validation_release"],
+      "properties": {
+        "rule_release_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "schema_release": { "type": ["string", "null"], "minLength": 1 },
+        "schema_sha256": { "oneOf": [{ "$ref": "#/definitions/sha256" }, { "type": "null" }] },
+        "validation_release": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "computation_path",
+        "computation_sha256",
+        "explanation",
+        "itr_json_path",
+        "itr_json_sha256",
+        "validation_outcome"
+      ],
+      "properties": {
+        "computation_path": {
+          "type": ["string", "null"],
+          "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]*$"
+        },
+        "computation_sha256": {
+          "oneOf": [{ "$ref": "#/definitions/sha256" }, { "type": "null" }]
+        },
+        "explanation": { "type": ["string", "null"], "minLength": 1 },
+        "itr_json_path": {
+          "type": ["string", "null"],
+          "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]*$"
+        },
+        "itr_json_sha256": {
+          "oneOf": [{ "$ref": "#/definitions/sha256" }, { "type": "null" }]
+        },
+        "validation_outcome": { "enum": ["PASS", "FAIL", null] }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer", "reviewed_at", "sign_off_ref"],
+      "properties": {
+        "reviewer": { "type": ["string", "null"], "minLength": 1 },
+        "reviewed_at": { "type": ["string", "null"], "format": "date-time" },
+        "sign_off_ref": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Access-restricted CA sign-off reference."
+        }
+      }
+    }
+  },
+  "definitions": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "description": "Anonymised or later requires confirmed permission, anonymisation, hashed inputs and hashed sources.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": { "enum": ["ANONYMISED", "CA_VERIFIED", "APPROVED"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "permission": {
+            "type": "object",
+            "properties": {
+              "internal_use_confirmed": { "const": true },
+              "source_list_ref": { "type": "string", "minLength": 1 },
+              "confirmed_by": { "type": "string", "minLength": 1 },
+              "confirmed_at": { "type": "string", "format": "date-time" }
+            }
+          },
+          "anonymisation": {
+            "type": "object",
+            "properties": {
+              "direct_identifiers_removed": { "const": true },
+              "source_refs_synthetic": { "const": true },
+              "mapping_ref": { "type": "string", "minLength": 1 }
+            }
+          },
+          "sources": { "type": "array", "minItems": 1 },
+          "input": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "sha256": { "$ref": "#/definitions/sha256" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "CA-verified or later requires the expected computation, explanation and reviewer sign-off.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": { "enum": ["CA_VERIFIED", "APPROVED"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "type": "object",
+            "properties": {
+              "computation_path": { "type": "string", "minLength": 1 },
+              "computation_sha256": { "$ref": "#/definitions/sha256" },
+              "explanation": { "type": "string", "minLength": 1 }
+            }
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "reviewer": { "type": "string", "minLength": 1 },
+              "reviewed_at": { "type": "string", "format": "date-time" },
+              "sign_off_ref": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Approved requires pinned releases, expected ITR JSON and a validation outcome.",
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "const": "APPROVED" } }
+      },
+      "then": {
+        "properties": {
+          "releases": {
+            "type": "object",
+            "properties": {
+              "rule_release_ids": { "type": "array", "minItems": 1 },
+              "schema_release": { "type": "string", "minLength": 1 },
+              "schema_sha256": { "$ref": "#/definitions/sha256" },
+              "validation_release": { "type": "string", "minLength": 1 }
+            }
+          },
+          "expected": {
+            "type": "object",
+            "properties": {
+              "itr_json_path": { "type": "string", "minLength": 1 },
+              "itr_json_sha256": { "$ref": "#/definitions/sha256" },
+              "validation_outcome": { "enum": ["PASS", "FAIL"] }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

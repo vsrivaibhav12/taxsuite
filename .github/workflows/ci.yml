@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: taxsuite
+          POSTGRES_PASSWORD: taxsuite_ci_password
+          POSTGRES_DB: taxsuite
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taxsuite -d taxsuite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      DATABASE_MIGRATION_URL: postgresql://taxsuite:taxsuite_ci_password@127.0.0.1:5432/taxsuite
+      DATABASE_APP_URL: postgresql://taxsuite_app:taxsuite_app_dev_password@127.0.0.1:5432/taxsuite
+      DATABASE_WORKER_URL: postgresql://taxsuite_worker:taxsuite_worker_dev_password@127.0.0.1:5432/taxsuite
+      SKIP_DB_INTEGRATION_TESTS: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm validate:rules
+      - run: pnpm validate:fixtures
+      - run: pnpm validate:openapi
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - run: node scripts/db-bootstrap.mjs
+      - run: pnpm test
+      - run: pnpm build

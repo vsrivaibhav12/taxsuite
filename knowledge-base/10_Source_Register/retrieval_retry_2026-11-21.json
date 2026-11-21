@@ -1,0 +1,107 @@
+{
+  "run_at_utc": "2026-11-21T12:20:00Z",
+  "purpose": "Wave 0/1 directive section C: retry official legal-source retrieval for the enacted Finance Act 2025 and the Income-tax Rules 1962 chain using authorised alternatives.",
+  "policy": "No authentication, CAPTCHA, paywall or access control was bypassed. A 403 from the primary CBDT host was treated as final for this run. Only public official hosts were used.",
+  "attempts": [
+    {
+      "id": "FA-2025-PRIMARY-DOC",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/finance-act-2026-pdf-1",
+      "method": "HTTPS GET with a desktop browser User-Agent",
+      "status": "FAILED",
+      "http_status": 403,
+      "reason": "Representative CBDT document URL used to confirm the host-level block (no standalone Finance Act 2025 URL exists in the register). Akamai 'Access Denied'; unchanged from the 2026-11-15 run."
+    },
+    {
+      "id": "CBDT-NEW-ACT-HUB-RETRY",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "method": "HTTPS GET with a desktop browser User-Agent",
+      "status": "FAILED",
+      "http_status": 403,
+      "reason": "Akamai 'Access Denied' (Reference #18.8443c717.1795263300.d746c635). No bypass attempted."
+    },
+    {
+      "id": "PORTAL-DOWNLOADS-RETRY",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+      "method": "HTTPS GET",
+      "status": "REACHABLE",
+      "http_status": 200,
+      "reason": "e-Filing portal is reachable, but it publishes ITR utilities/schemas, not Acts or Rules. Not a substitute for primary law."
+    },
+    {
+      "id": "EGAZETTE-ROOT",
+      "url": "https://egazette.gov.in/",
+      "method": "HTTPS GET",
+      "status": "REACHABLE",
+      "http_status": 302,
+      "reason": "Official Gazette portal; document search is an interactive session, so a known document URL was used instead."
+    },
+    {
+      "id": "FA-2025-EGAZETTE",
+      "url": "https://egazette.gov.in/WriteReadData/2025/262125.pdf",
+      "method": "HTTPS GET",
+      "status": "DOWNLOADED",
+      "http_status": 200,
+      "bytes": 1280178,
+      "sha256": "6eb45d58a1859b5a25ab3d4ce9a56726121662d76b2ce3ee3b87b66274d42dd6",
+      "gazette_id": "CG-DL-E-29032025-262125",
+      "pages": 90,
+      "identity_verification": "Page 1 rendered in the browser: 'The Gazette of India, Extraordinary, Part II - Section 1, No. 7, New Delhi, Saturday, March 29, 2025' and 'THE FINANCE ACT, 2025 No. 7 of 2025 [29th March, 2025]'.",
+      "saved_to": "knowledge-base/03_Finance_Acts/Finance_Act_2025.pdf"
+    },
+    {
+      "id": "FA-2025-THC-MIRROR",
+      "url": "https://thc.nic.in/Central%20Governmental%20Acts/Finance%20Act,%202025.pdf",
+      "method": "HTTPS GET",
+      "status": "REJECTED",
+      "http_status": 200,
+      "bytes": 1643207,
+      "sha256": "1b7c61b42a330291385d074c929b29f3a2bec36f3b8d395e81bcf03a8d202204",
+      "reason": "Government High Court site, not the publisher of the Act. Embedded XMP metadata records a 2024-08-08 creation date, which predates the February 2025 Bill and cannot be independently reconciled offline. Not used as a legal source."
+    },
+    {
+      "id": "INDIACODE-ROOT",
+      "url": "https://www.indiacode.nic.in/",
+      "method": "HTTPS GET",
+      "status": "REACHABLE",
+      "http_status": 200,
+      "reason": "India Code is reachable, but its search endpoint timed out after 40 seconds from this network; no document URL was obtained in this run."
+    },
+    {
+      "id": "INDIACODE-SEARCH",
+      "url": "https://www.indiacode.nic.in/simple-search?query=Finance+Act+2025",
+      "method": "HTTPS GET (curl), then interactive browser",
+      "status": "FAILED",
+      "http_status": null,
+      "reason": "Connection timed out with zero bytes received via curl (40 s) and the interactive browser navigation also timed out (60 s). Retry from an interactive browser session during CA review."
+    },
+    {
+      "id": "LEGISLATIVE-GOV-IN-ROOT",
+      "url": "https://www.legislative.gov.in/",
+      "method": "HTTPS GET",
+      "status": "REACHABLE",
+      "http_status": 200,
+      "reason": "Official Legislative Department site reachable; no direct document URL for the Finance Act 2025 was identified in this run."
+    },
+    {
+      "id": "CBIC-ROOT",
+      "url": "https://www.cbic.gov.in/",
+      "method": "HTTPS GET",
+      "status": "REACHABLE",
+      "http_status": 200,
+      "reason": "CBIC reproduces Finance Acts for indirect-tax purposes only; not a substitute for the full enacted Act."
+    },
+    {
+      "id": "RULES-1962-CHAIN",
+      "url": null,
+      "method": "Discovery",
+      "status": "BLOCKED",
+      "reason": "The principal Rules 1962 and their amendment chain are published through the blocked incometaxindia.gov.in host. No alternate official machine-readable source was located in this run. LSR-ITR1-04 and LSR-ITR1-05 remain open."
+    }
+  ],
+  "tickets_updated": {
+    "LSR-ITR1-02": "Enacted Finance Act 2025 obtained from the official e-Gazette with identity verification; provision-level mapping and CA sign-off still required.",
+    "LSR-ITR1-01": "OPEN - consolidated Income-tax Act 1961 text still not retrieved.",
+    "LSR-ITR1-04": "OPEN - Rules 1962 principal text and amendment chain still not retrieved.",
+    "LSR-ITR1-05": "OPEN - Rule 31/31A/31AB and Form 16/26AS requirements still not retrieved."
+  }
+}

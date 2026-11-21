@@ -1,0 +1,440 @@
+{
+  "run_at_utc": "2026-11-15T06:57:54.788171+00:00",
+  "items": [
+    {
+      "id": "LAW-1961-ACT-CONSOLIDATED-FA2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_1961_as_amended_by_fa_act_2026-1-pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:57:54.790175+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_1961_as_amended_by_fa_act_2026-1-pdf"
+    },
+    {
+      "id": "LAW-2025-ACT-CONSOLIDATED-FA2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_2025_as_amended_by_fa_act_2026-pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:57:58.394653+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_2025_as_amended_by_fa_act_2026-pdf"
+    },
+    {
+      "id": "RULES-2026-NOTIFIED",
+      "url": "https://www.incometaxindia.gov.in/documents/81799/11848482/En-Notified-IT-Rules-2026-20-03-2026.pdf/a332bf2a-da14-8b94-dde2-5a2ea1428318?t=1773990110473",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:58:01.774403+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/81799/11848482/En-Notified-IT-Rules-2026-20-03-2026.pdf/a332bf2a-da14-8b94-dde2-5a2ea1428318?t=1773990110473"
+    },
+    {
+      "id": "RULES-1962-BASE-AND-AMENDMENTS",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:05.081147+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "FA-2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/finance-act-2026-pdf-1",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:58:05.081157+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/finance-act-2026-pdf-1"
+    },
+    {
+      "id": "FA-2025-ENACTED",
+      "url": "https://www.incometaxindia.gov.in/",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.452457+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "CBDT-NEW-ACT-HUB",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.452467+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "PORTAL-ITR-DOWNLOADS-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.452468+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "PORTAL-FORMS-DOWNLOADS",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.452470+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "ITR1-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/ITR-1_2026_Main_V1.1.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.452471+00:00",
+      "http_status": 200,
+      "bytes": 148921,
+      "content_type": "application/json",
+      "sha256": "6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_1\\ITR-1_2026_Main_V1.1.json"
+    },
+    {
+      "id": "ITR2-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR-2_2026_Main_V1.2.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.687562+00:00",
+      "http_status": 200,
+      "bytes": 390622,
+      "content_type": "application/json",
+      "sha256": "4e34389cb1cb1a0d9261fc6db8594d9bdfaf761f13d4af6b84c1862510e2aeeb",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_2\\ITR-2_2026_Main_V1.2.json"
+    },
+    {
+      "id": "ITR3-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-3_2026_Main_V1.1.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.818026+00:00",
+      "http_status": 200,
+      "bytes": 1060874,
+      "content_type": "application/json",
+      "sha256": "66f4bd705e0e0788fdacb37eb297ace56749d791b84f2f170f4da84236c25e8b",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_3\\ITR-3_2026_Main_V1.1.json"
+    },
+    {
+      "id": "ITR4-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-4_2026_Main_V1.1.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:08.956409+00:00",
+      "http_status": 200,
+      "bytes": 252342,
+      "content_type": "application/json",
+      "sha256": "5e9af50083ad92faa684a02ae51693189b43df16b92c1da5a184026fc5cdc2ac",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_4\\ITR-4_2026_Main_V1.1.json"
+    },
+    {
+      "id": "ITR5-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR-5_2026_Main_V1.1.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:09.101392+00:00",
+      "http_status": 200,
+      "bytes": 1027777,
+      "content_type": "application/json",
+      "sha256": "3bb5f158f63556c3b91706de2901dba7e4c71039e12ec7a181c4dfc96fead6a9",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_5\\ITR-5_2026_Main_V1.1.json"
+    },
+    {
+      "id": "ITR6-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR-6_2026_Main_V1.0.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:09.348911+00:00",
+      "http_status": 200,
+      "bytes": 1260124,
+      "content_type": "application/json",
+      "sha256": "15fb24266820944b0ca69b16f35459eea75bdb21f653e5e07e3400d16ed83e6a",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_6\\ITR-6_2026_Main_V1.0.json"
+    },
+    {
+      "id": "ITR7-SCHEMA-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-7_2026_Main_V0.1.json",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:09.510064+00:00",
+      "http_status": 200,
+      "bytes": 424421,
+      "content_type": "application/json",
+      "sha256": "481460087c828ab0e25e3cbcd1ecc8f6b265814177abcc2921609a4128dc2881",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_7\\ITR-7_2026_Main_V0.1.json"
+    },
+    {
+      "id": "ITR1-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-05/CBDT_e-Filing_ITR%201_Validation%20Rules_AY%202026-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:09.630510+00:00",
+      "http_status": 200,
+      "bytes": 555796,
+      "content_type": "application/pdf",
+      "sha256": "fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_1\\ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR2-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-05/CBDT__e-Filing_ITR%202_Validation%20Rules_AY%202026-27_V1.0.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:09.920875+00:00",
+      "http_status": 200,
+      "bytes": 740989,
+      "content_type": "application/pdf",
+      "sha256": "2321c5ba2469d3c9eaeee40d906b99abe56176782d547e6d0ec09ffdb529550b",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_2\\ITR-2_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR3-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/CBDT_e-filing_ITR-3_Validation%20Rules_V1.0_AY%2026-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:10.164886+00:00",
+      "http_status": 200,
+      "bytes": 1112874,
+      "content_type": "application/pdf",
+      "sha256": "60334e821eef769b1af2826b7e8ca2f1aeb76b302886473ed5fec6a0b7cc9d5d",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_3\\ITR-3_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR4-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-05/CBDT_e-Filing_ITR%204_Validation%20Rules_AY%202026-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:10.455043+00:00",
+      "http_status": 200,
+      "bytes": 652474,
+      "content_type": "application/pdf",
+      "sha256": "769a8f71aa22c4f9a9e052006e8423a78c4cb130d33088fcdfdeaca9aae126f4",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_4\\ITR-4_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR5-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/CBDT_e-Filing_ITR-5_Validation%20Rules_V1.0_AY%2026-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:10.596859+00:00",
+      "http_status": 200,
+      "bytes": 1362482,
+      "content_type": "application/pdf",
+      "sha256": "172353a9614c03fe787fbec95f5fb83b9cdc26ed6b60d0cdefde119f03a7f9d9",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_5\\ITR-5_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR6-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/CBDT__e-Filing_ITR-6_Validation%20Rules_Version%201.0_AY%202026-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:10.857000+00:00",
+      "http_status": 200,
+      "bytes": 1264173,
+      "content_type": "application/pdf",
+      "sha256": "e48fd81e61b238437d1856e8d342fb49f3b17f3708b2aabf70620cdd268a406d",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_6\\ITR-6_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR7-VALIDATION-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/CBDT_e-Filing_ITR-7_Validation%2BRules_V%201.0_AY26-27.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.131587+00:00",
+      "http_status": 200,
+      "bytes": 578951,
+      "content_type": "application/pdf",
+      "sha256": "f6824a56714b050739274f3b5e2813e1dc5d9d463b7fe155d0bb7f0eb5bd27b6",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_7\\ITR-7_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "id": "ITR2-SCHEMA-CHANGE-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR%202_Schema%20change%20document_AY2026-27_V1.2.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.297183+00:00",
+      "http_status": 200,
+      "bytes": 232601,
+      "content_type": "application/pdf",
+      "sha256": "9214dae97bff962690b6270fab3dd6726c759608ec158195681db319560b68da",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_2\\ITR-2_Schema_Change_Document_V1.2.pdf"
+    },
+    {
+      "id": "ITR3-SCHEMA-CHANGE-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR%203_Schema%20change%20document_AY2026-27_V1.1_0.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.404133+00:00",
+      "http_status": 200,
+      "bytes": 291781,
+      "content_type": "application/pdf",
+      "sha256": "31b6d47ca5d6307a6a83cddb2247f429a9fcfb5b5059dfa2a3a2fc0aead5568b",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_3\\ITR-3_Schema_Change_Document_V1.1.pdf"
+    },
+    {
+      "id": "ITR4-SCHEMA-CHANGE-AY2026-27",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR%204_Schema%20change%20document_AY2026-27_V1.1_0.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.514318+00:00",
+      "http_status": 200,
+      "bytes": 225294,
+      "content_type": "application/pdf",
+      "sha256": "7c0d26879efa589e4a387bcd980a516c58ab52d91990d437b6cddc1a9e7695a5",
+      "local_path": "04_Forms_and_Schemas\\AY_2026_27\\ITR_4\\ITR-4_Schema_Change_Document_V1.1.pdf"
+    },
+    {
+      "id": "RULES-COMPARE-1962-2026",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.615651+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "FORMS-COMPARE-1962-2026",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.615660+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "TRANSITION-FAQ-INTERPLAY",
+      "url": "https://www.incometaxindia.gov.in/documents/20117/43120/FAQs-on-Interplay-and-Transition.pdf/dda21cfd-28be-d931-ad5c-6459ecbd2ea7?t=1773992684592&version=1.0",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:58:11.615662+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/20117/43120/FAQs-on-Interplay-and-Transition.pdf/dda21cfd-28be-d931-ad5c-6459ecbd2ea7?t=1773992684592&version=1.0"
+    },
+    {
+      "id": "TRANSITION-SECTION536-HUB",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117832+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "ITD-ERI-API-SPECS",
+      "url": "https://www.incometax.gov.in/iec/foportal/api-specifications",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117841+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "ITD-CALCULATOR-USER-MANUAL",
+      "url": "https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/income-tax-calculator-um",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117843+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "ITD-CALCULATOR",
+      "url": "https://www.incometax.gov.in/iec/foportal/income-tax-calculator?mobile-app=1",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117845+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "CBDT-CIRCULARS-SEARCH",
+      "url": "https://wmstatic-prd.incometaxindia.gov.in/circulars",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117846+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "CBDT-NOTIFICATIONS-HUB",
+      "url": "https://www.incometaxindia.gov.in/",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117848+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "NOTIF-ITR-AY2026-27-NO45",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-04/Notification%20No.45_2026.pdf",
+      "status": "DOWNLOADED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.117853+00:00",
+      "http_status": 200,
+      "bytes": 920052,
+      "content_type": "application/pdf",
+      "sha256": "b7ca15d6ca15c16ac8ad8c62cce86bc4b50b9208bcc07370298bff8515911964",
+      "local_path": "06_Circulars_Notifications\\Notification_No_45_2026_1962_Rules.pdf"
+    },
+    {
+      "id": "TDS-PROTEAN-RPU-FVU",
+      "url": "https://tinpan.proteantech.in/services/etds-etcs/",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259866+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "TRACES",
+      "url": "https://www.tdscpc.gov.in/",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259875+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "OLD-2026-TAX-RATES",
+      "url": "https://www.incometaxindia.gov.in/w/tds-rates-1",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259877+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "OLD-ACT-THRESHOLD-LIMITS",
+      "url": "https://wmstatic-prd.incometaxindia.gov.in/web/guest/w/threshold-limits-under-income-tax-act",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259878+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "NEW-ACT-FAQ-RETURNS",
+      "url": "https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/%20income%20tax%20returns-faq",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259880+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "NEW-ACT-FORMS-FAQ",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259881+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "TAX-REFERENCE-TABLES-2025-ACT",
+      "url": "https://www.incometaxindia.gov.in/income-tax-act-202511",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259883+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "AIS-FAQ-PORTAL",
+      "url": "https://www.incometax.gov.in/iec/foportal/ais-faq",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259884+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "AIS-INTRO-PORTAL",
+      "url": "https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/ais-annual-information-statement",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259886+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "NEW-RULE-220-FORM145",
+      "url": "https://wm.incometaxindia.gov.in/w/rule-220-1",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259887+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "NEW-RULE-220-PDF",
+      "url": "https://www.incometaxindia.gov.in/documents/20117/42998/Rule-220_2026-05-02_06-53-54_6ed711_en.pdf/f5125908-3636-c9ac-b9d7-3f3585175784?t=1779520581068&version=4.0",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-15T06:58:15.259888+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/20117/42998/Rule-220_2026-05-02_06-53-54_6ed711_en.pdf/f5125908-3636-c9ac-b9d7-3f3585175784?t=1779520581068&version=4.0"
+    },
+    {
+      "id": "NEW-FORM-145-146-UTILITY",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms?field_income_tax_act_forms_target_id=2",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:19.178384+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "OLD-FORMS-UTILITY-CATALOG",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:19.178395+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "FORM-FAQ-TRANSITION",
+      "url": "https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/income-tax-forms",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:19.178397+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    },
+    {
+      "id": "AIS-FAQ-DOWNLOAD",
+      "url": "https://www.incometax.gov.in/iec/foportal/ais-faq?mobile-app=1",
+      "status": "SKIPPED",
+      "retrieved_at_utc": "2026-11-15T06:58:19.178398+00:00",
+      "reason": "Catalogue / HTML / manual review source; open from browser and archive relevant official documents."
+    }
+  ]
+}

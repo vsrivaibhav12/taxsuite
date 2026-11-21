@@ -1,0 +1,18 @@
+import { ServiceError } from '@taxsuite/application';
+import type { z } from 'zod';
+
+export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new ServiceError(
+      'VALIDATION_FAILED',
+      'Request validation failed',
+      result.error.issues.map((issue) => ({
+        path: `/${issue.path.map(String).join('/')}`,
+        code: issue.code,
+        message: issue.message,
+      })),
+    );
+  }
+  return result.data;
+}

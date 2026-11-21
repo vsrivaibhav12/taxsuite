@@ -1,0 +1,18 @@
+flowchart TB
+  U[CA preparer / reviewer] --> WEB[Next.js guided workspace]
+  WEB --> API[TypeScript API - modular monolith]
+  API --> PG[(PostgreSQL system of record)]
+  API --> OBJ[(Encrypted object storage)]
+  API --> REDIS[(Redis queue broker)]
+  REDIS --> WORKER[Isolated BullMQ workers]
+  WORKER --> PG
+  WORKER --> OBJ
+  WORKER --> OCR[PDF / OCR / extraction adapters]
+  API --> ENGINE[Deterministic tax engine]
+  ENGINE --> RULES[Approved effective-dated rule releases]
+  ENGINE --> ADAPTER[Versioned ITR return adapters]
+  ADAPTER --> SCHEMA[Official schema + validation bundle]
+  API --> TALLY[SVMD Tally Connector adapter]
+  API --> IMPORTS[AIS / TIS / 26AS / Form 16 / broker imports]
+  API --> ERI[ERI gateway - disabled until authorised]
+  ERI -. approved credentials only .-> ITD[Income Tax Department]

@@ -1,0 +1,17 @@
+# This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
+# See https://redocly.com/docs/cli/ for more information.
+#
+# Justified exceptions (reviewed 2026-11-21):
+# - /health is the only unauthenticated endpoint and returns 200 ok/degraded; a 4xx response
+#   has no defined meaning, so operation-4xx-response does not apply.
+# - /auth/login is a browser redirect endpoint. Its success outcome is 302 and its only failure
+#   is 503 when the OIDC provider is not configured, so neither a 2xx nor a 4xx response exists.
+# - /auth/callback is also a redirect endpoint: successful login responds 302 with session
+#   cookies. Its failures (401/403/422/503) are declared explicitly.
+api/openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1health/get/responses'
+    - '#/paths/~1auth~1login/get/responses'
+  operation-2xx-response:
+    - '#/paths/~1auth~1login/get/responses'
+    - '#/paths/~1auth~1callback/get/responses'

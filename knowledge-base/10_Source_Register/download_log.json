@@ -1,0 +1,38 @@
+{
+  "run_at_utc": "2026-11-21T12:20:52.895669+00:00",
+  "items": [
+    {
+      "id": "LAW-1961-ACT-CONSOLIDATED-FA2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_1961_as_amended_by_fa_act_2026-1-pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-21T12:20:52.895752+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_1961_as_amended_by_fa_act_2026-1-pdf"
+    },
+    {
+      "id": "LAW-2025-ACT-CONSOLIDATED-FA2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_2025_as_amended_by_fa_act_2026-pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-21T12:20:54.154111+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_2025_as_amended_by_fa_act_2026-pdf"
+    },
+    {
+      "id": "FA-2026",
+      "url": "https://www.incometaxindia.gov.in/documents/d/guest/finance-act-2026-pdf-1",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-21T12:20:55.327296+00:00",
+      "http_status": 403,
+      "reason": "403 Client Error: Forbidden for url: https://www.incometaxindia.gov.in/documents/d/guest/finance-act-2026-pdf-1"
+    },
+    {
+      "id": "FA-2025-ENACTED",
+      "url": "https://egazette.gov.in/WriteReadData/2025/262125.pdf",
+      "status": "ALREADY_PRESENT",
+      "retrieved_at_utc": "2026-11-21T12:20:56.466218+00:00",
+      "sha256": "6eb45d58a1859b5a25ab3d4ce9a56726121662d76b2ce3ee3b87b66274d42dd6",
+      "bytes": 1280178,
+      "local_path": "03_Finance_Acts\\Finance_Act_2025.pdf"
+    }
+  ]
+}

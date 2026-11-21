@@ -1,0 +1,2515 @@
+openapi: 3.1.0
+info:
+  title: SVMD TaxSuite API
+  version: 1.0.0
+  description: >-
+    Internal MVP API. Tax computations are performed by the deterministic server-side engine.
+    Filing is JSON export plus manual portal workflow in release 1. ERI endpoints are not exposed
+    until SVMD has current written specifications, credentials and authorisation.
+  license:
+    name: Proprietary - SVMD internal use only
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://127.0.0.1:3001/api/v1
+    description: Local development
+security:
+  - bearerAuth: []
+  - sessionCookie: []
+tags:
+  - name: Authentication
+    description: OIDC login, session lifecycle and current-session introspection.
+  - name: Clients
+    description: Client master data for the authenticated firm. PAN, email and mobile are returned masked.
+  - name: Tax Cases
+    description: Case registration, assignment and lifecycle within an open tax period.
+  - name: Documents
+    description: >-
+      Server-controlled upload intents, raw byte upload, registration, integrity-checked
+      retrieval, extraction runs, proposed facts and reviewer decisions on proposals.
+  - name: Jobs
+    description: Background job status for extraction, reconciliation and computation work.
+  - name: Facts and Inputs
+    description: >-
+      Extracted or manually entered facts. Extracted facts remain proposals until a
+      reviewer confirms them; confirmed inputs carry provenance, actor and revision history.
+  - name: Tax Inputs
+    description: >-
+      Structured income, deduction, credit and election records for a case (implemented).
+      Capital-transaction and loss endpoints are published contracts not yet implemented.
+  - name: Reconciliation
+    description: >-
+      Cross-source reconciliation runs and their items (implemented). Per-item reviewer
+      resolution is a published contract not yet implemented.
+  - name: Computation
+    description: Published contract only; deterministic computation is not implemented in this release.
+  - name: Returns
+    description: Published contract only; ITR packaging, validation and approval are not implemented in this release.
+  - name: Filing
+    description: Published contract only; manual filing records are not implemented. Portal automation and ERI are not exposed.
+paths:
+  /health:
+    get:
+      tags: [Jobs]
+      security: []
+      operationId: getHealth
+      summary: Liveness and readiness
+      responses:
+        '200':
+          description: Service status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  version: { type: string }
+                  dependencies:
+                    type: object
+                    additionalProperties: { type: string }
+  /clients:
+    get:
+      tags: [Clients]
+      operationId: listClients
+      summary: Search clients within the authenticated firm
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 120 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Client page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientPage' }
+    post:
+      tags: [Clients]
+      operationId: createClient
+      summary: Create a client master
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clients/{clientId}:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Clients]
+      operationId: getClient
+      summary: Get client profile
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Clients]
+      operationId: updateClient
+      summary: Update client profile
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ClientPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases:
+    get:
+      tags: [Tax Cases]
+      operationId: listTaxCases
+      summary: List tax cases
+      parameters:
+        - in: query
+          name: clientId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: periodCode
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/CaseStatus' }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Case page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCasePage' }
+    post:
+      tags: [Tax Cases]
+      operationId: createTaxCase
+      summary: Open a tax case for a client and tax period
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxCaseCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCase' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /tax-cases/{caseId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Cases]
+      operationId: getTaxCase
+      summary: Get tax case workspace summary
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCase' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Cases]
+      operationId: updateTaxCase
+      summary: Update editable case fields
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/TaxCasePatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCase' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases/{caseId}/documents/upload-intents:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Documents]
+      operationId: createDocumentUploadIntent
+      summary: Create a server-controlled document upload intent
+      description: The server generates the storage key and a short-lived upload URL; clients never choose object-storage keys.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, mimeType, sizeBytes, documentType]
+              properties:
+                filename: { type: string, maxLength: 255 }
+                mimeType: { type: string }
+                sizeBytes: { type: integer, minimum: 1 }
+                documentType: { type: string }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Short-lived upload instruction
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documentId, uploadToken, uploadUrl, expiresAt, method]
+                properties:
+                  documentId: { type: string, format: uuid }
+                  uploadToken: { type: string }
+                  uploadUrl: { type: string, format: uri }
+                  expiresAt: { type: string, format: date-time }
+                  method: { type: string, enum: [PUT] }
+                  requiredHeaders: { type: object, additionalProperties: { type: string } }
+  /tax-cases/{caseId}/documents:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Documents]
+      operationId: listCaseDocuments
+      summary: List documents registered against a case
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Documents in this firm's case
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SourceDocument' } }
+    post:
+      tags: [Documents]
+      operationId: registerDocument
+      summary: Register an uploaded document and enqueue extraction
+      description: Finalise a previously issued upload intent. The upload token resolves to a server-generated object key; client-selected object keys are never accepted.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentRegister' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '202':
+          description: Document accepted; processing job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, job]
+                properties:
+                  document: { $ref: '#/components/schemas/SourceDocument' }
+                  job: { $ref: '#/components/schemas/Job' }
+  /document-uploads/{token}:
+    parameters:
+      - in: path
+        name: token
+        required: true
+        description: Opaque single-use upload token issued by an upload intent.
+        schema: { type: string, minLength: 16 }
+    put:
+      tags: [Documents]
+      operationId: uploadDocumentBytes
+      summary: Store raw bytes against a single-use upload intent
+      description: >-
+        Accepts the raw file body (application/octet-stream), verifies size and sniffed
+        content type against the intent, and records the SHA-256 of the stored bytes.
+        The token may be used once; registration finalises the document.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Bytes stored and hashed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sizeBytes, sha256]
+                properties:
+                  sizeBytes: { type: integer, minimum: 1 }
+                  sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+  /documents/{documentId}:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: getDocument
+      summary: Retrieve document metadata
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Document metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceDocument' }
+  /documents/{documentId}/content:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: downloadDocumentContent
+      summary: Download stored document bytes
+      description: >-
+        Returns the exact stored bytes after re-computing their SHA-256. The response
+        carries the hash in the ETag header (quoted) and X-Content-SHA256.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Document bytes
+          headers:
+            ETag:
+              description: Quoted SHA-256 of the returned bytes.
+              schema: { type: string }
+            X-Content-SHA256:
+              description: Unquoted SHA-256 of the returned bytes.
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /documents/{documentId}/scan:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: rescanDocumentContent
+      summary: Re-run the content scanner on retained document bytes
+      description: >-
+        Used when scanning was unavailable at upload time. The stored object is hashed
+        and scanned again; the document only leaves quarantine when a clean verdict is
+        recorded. Infected bytes are deleted and subsequent downloads are refused.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Scan recorded
+          headers:
+            X-Scan-Status:
+              description: CLEAN, INFECTED or FAILED.
+              schema: { type: string, enum: [CLEAN, INFECTED, FAILED] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, scan]
+                properties:
+                  document: { $ref: '#/components/schemas/SourceDocument' }
+                  scan: { $ref: '#/components/schemas/ScanResult' }
+  /documents/{documentId}/extraction:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: getDocumentExtraction
+      summary: List extraction runs and proposed facts
+      description: >-
+        Returns extractor output as proposals. A proposal never becomes a confirmed tax
+        fact until a reviewer records an ACCEPT or CORRECT decision.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Extraction bundle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtractionBundle' }
+  /documents/{documentId}/extracted-facts/{factId}/history:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+      - in: path
+        name: factId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Documents]
+      operationId: listExtractedFactHistory
+      summary: List append-only review decisions for one extracted proposal
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Review history, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExtractedFactHistory' }
+  /documents/{documentId}/extracted-facts/{factId}/review:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+      - in: path
+        name: factId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Documents]
+      operationId: reviewExtractedFact
+      summary: Accept, correct or reject one extracted proposal
+      description: >-
+        ACCEPT and CORRECT create or update a confirmed tax fact; CORRECT requires
+        correctedValue. REJECT records the decision and returns fact null. Requires the
+        fact:confirm permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExtractedFactReviewInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Review recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fact, extracted]
+                properties:
+                  fact:
+                    oneOf:
+                      - $ref: '#/components/schemas/TaxFact'
+                      - type: 'null'
+                  extracted: { $ref: '#/components/schemas/ExtractedFact' }
+  /documents/{documentId}/process:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: processDocument
+      summary: Queue or replay document extraction
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '202':
+          description: Job accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+  /tax-cases/{caseId}/facts:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Facts and Inputs]
+      operationId: listTaxFacts
+      summary: List confirmed and proposed facts
+      parameters:
+        - in: query
+          name: factCode
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [PROPOSED, CONFIRMED, DISPUTED, SUPERSEDED] }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Facts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/TaxFact' }
+    post:
+      tags: [Facts and Inputs]
+      operationId: createTaxFact
+      summary: Create or propose a tax fact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxFactInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Fact created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxFact' }
+  /tax-cases/{caseId}/facts/{factId}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: factId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Facts and Inputs]
+      operationId: confirmTaxFact
+      summary: Confirm an extracted or proposed fact
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Confirmed fact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxFact' }
+  /tax-cases/{caseId}/input-snapshots:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Facts and Inputs]
+      operationId: listInputSnapshots
+      summary: List immutable input snapshots for a case
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Snapshot summaries, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/InputSnapshotSummary' }
+    post:
+      tags: [Facts and Inputs]
+      operationId: createInputSnapshot
+      summary: Freeze confirmed inputs into an immutable snapshot
+      description: >-
+        The snapshot contains confirmed facts and structured inputs only, carries a
+        SHA-256 of the canonical payload, and is immutable once written. If completeness
+        blockers exist the request is rejected with 422 unless it carries an override
+        with the token from input-snapshot-requirements.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InputSnapshotCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Snapshot created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InputSnapshotSummary' }
+  /tax-cases/{caseId}/input-snapshot-requirements:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Facts and Inputs]
+      operationId: getInputSnapshotRequirements
+      summary: Evaluate snapshot completeness before freezing inputs
+      description: >-
+        Returns BLOCKER and WARNING requirements and an override token derived from the
+        current blocker codes. A snapshot request without an override is rejected while
+        blockers exist; an override must present the token returned here.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Completeness assessment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotCompleteness' }
+  /tax-cases/{caseId}/input-snapshots/{snapshotId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: snapshotId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Facts and Inputs]
+      operationId: getInputSnapshot
+      summary: Retrieve a snapshot including its frozen payload
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Snapshot with payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InputSnapshot' }
+  /tax-cases/{caseId}/income-items:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listIncomeItems
+      summary: List income item records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Income item page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeItemPage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createIncomeItem
+      summary: Create a income item record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IncomeItemInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Income item created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeItem' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/income-items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getIncomeItem
+      summary: Retrieve a income item record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Income item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateIncomeItem
+      summary: Update a income item record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/IncomeItemPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated income item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteIncomeItem
+      summary: Remove a draft income item record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/capital-transactions:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listCapitalTransactions
+      summary: List capital transaction records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Capital transaction page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapitalTransactionPage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createCapitalTransaction
+      summary: Create a capital transaction record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CapitalTransactionInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Capital transaction created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapitalTransaction' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/capital-transactions/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getCapitalTransaction
+      summary: Retrieve a capital transaction record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Capital transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapitalTransaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateCapitalTransaction
+      summary: Update a capital transaction record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/CapitalTransactionPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated capital transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapitalTransaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteCapitalTransaction
+      summary: Remove a draft capital transaction record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/deductions:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listDeductionClaims
+      summary: List deduction claim records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Deduction claim page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeductionClaimPage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createDeductionClaim
+      summary: Create a deduction claim record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeductionClaimInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Deduction claim created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeductionClaim' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/deductions/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getDeductionClaim
+      summary: Retrieve a deduction claim record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Deduction claim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeductionClaim' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateDeductionClaim
+      summary: Update a deduction claim record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/DeductionClaimPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated deduction claim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeductionClaim' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteDeductionClaim
+      summary: Remove a draft deduction claim record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/tax-credits:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listTaxCredits
+      summary: List tax credit records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax credit page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCreditPage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createTaxCredit
+      summary: Create a tax credit record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxCreditInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Tax credit created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCredit' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/tax-credits/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getTaxCredit
+      summary: Retrieve a tax credit record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax credit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCredit' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateTaxCredit
+      summary: Update a tax credit record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/TaxCreditPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated tax credit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCredit' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteTaxCredit
+      summary: Remove a draft tax credit record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/losses:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listLossBalances
+      summary: List loss balance records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Loss balance page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LossBalancePage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createLossBalance
+      summary: Create a loss balance record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LossBalanceInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Loss balance created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LossBalance' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/losses/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getLossBalance
+      summary: Retrieve a loss balance record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Loss balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LossBalance' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateLossBalance
+      summary: Update a loss balance record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/LossBalancePatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated loss balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LossBalance' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteLossBalance
+      summary: Remove a draft loss balance record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/elections:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listTaxElections
+      summary: List tax election records for the tax case
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax election page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxElectionPage' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createTaxElection
+      summary: Create a tax election record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxElectionInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Tax election created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxElection' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/elections/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Tax Inputs]
+      operationId: getTaxElection
+      summary: Retrieve a tax election record
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax election
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxElection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateTaxElection
+      summary: Update a tax election record before the case is locked
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/TaxElectionPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated tax election
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxElection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Tax Inputs]
+      operationId: deleteTaxElection
+      summary: Remove a draft tax election record
+      description: Allowed only before a return package is approved/locked. The server writes an audit event containing the prior value; historical snapshots are never edited.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Record removed
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tax-cases/{caseId}/reconciliations/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Reconciliation]
+      operationId: getReconciliationRun
+      summary: Retrieve a completed reconciliation run with its items
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Reconciliation run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tax-cases/{caseId}/reconciliations/{runId}/items:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Reconciliation]
+      operationId: listReconciliationItems
+      summary: List reconciliation results
+      parameters:
+        - in: query
+          name: matchStatus
+          schema: { type: string, enum: [MATCHED, MISMATCHED, MISSING_A, MISSING_B, POSSIBLE_DUPLICATE, NEEDS_REVIEW] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Reconciliation item page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationItemPage' }
+  /tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ItemId'
+    patch:
+      tags: [Reconciliation]
+      operationId: resolveReconciliationItem
+      summary: Record a reviewer resolution for one reconciliation item
+      description: >-
+        Records how a reviewer resolved a reconciliation item. The If-Match header must
+        carry the item's current version; a stale version is rejected with 412. The
+        resolution reason is mandatory and the change is written to the tax-input
+        revision and audit history.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReconciliationItemResolutionInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Resolved reconciliation item
+          headers:
+            ETag:
+              description: Quoted new version of the item.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/reconciliations:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Reconciliation]
+      operationId: startReconciliation
+      summary: Reconcile two named source sets and record the outcome
+      description: >-
+        Runs synchronously against confirmed facts and structured inputs and records a
+        COMPLETED reconciliation run with its items. Amounts are compared as exact
+        decimal values, never IEEE-754 floats.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReconciliationRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Reconciliation completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationDetail' }
+  /tax-cases/{caseId}/calculations:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Computation]
+      operationId: runCalculation
+      summary: Run deterministic tax computation using an approved rules release
+      description: Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ruleReleaseCode]
+              properties:
+                ruleReleaseCode: { type: string }
+                forceNewRun: { type: boolean, default: false }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Calculation run completed or persisted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalculationRun' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/calculations/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: runId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Computation]
+      operationId: getCalculationRun
+      summary: Retrieve calculation output and explanation trace
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Calculation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalculationRun' }
+  /tax-cases/{caseId}/return-packages:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Returns]
+      operationId: createReturnPackage
+      summary: Generate ITR payload using an approved schema and adapter release
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calculationRunId, schemaReleaseId, adapterReleaseId]
+              properties:
+                calculationRunId: { type: string, format: uuid }
+                schemaReleaseId: { type: string, format: uuid }
+                adapterReleaseId: { type: string, format: uuid }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Return package created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPackage' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /return-packages/{packageId}:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Returns]
+      operationId: getReturnPackage
+      summary: Retrieve return package metadata and validation state
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Return package
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPackage' }
+  /return-packages/{packageId}/validate:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: validateReturnPackage
+      summary: Run official schema validation and server-side business validation
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Validation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationReport' }
+  /return-packages/{packageId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: approveReturnPackage
+      summary: Reviewer approval binds approval to the exact payload hash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Approval decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPackage' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /return-packages/{packageId}/download:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Returns]
+      operationId: downloadReturnPackage
+      summary: Download approved JSON payload
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: ITR JSON payload
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /return-packages/{packageId}/filing-records:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Filing]
+      operationId: createFilingRecord
+      summary: Record manual portal filing or verification details
+      description: Release 1 supports recording the outcome of a human-operated portal filing. It does not automate portal access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FilingRecordInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Filing record created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilingRecord' }
+  /jobs/{jobId}/replay:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      tags: [Jobs]
+      operationId: replayJob
+      summary: Replay a failed, dead-lettered or lease-expired extraction job
+      description: >-
+        Creates a new job that references the original through parentJobId; the original
+        job row is never mutated (a lease-expired job is marked CANCELLED with
+        LEASE_EXPIRED). Only document extraction jobs can be replayed.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '202':
+          description: Replay accepted
+          headers:
+            Location:
+              description: URL of the new job.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+  /jobs/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags: [Jobs]
+      operationId: getJob
+      summary: Get queued background job status and progress
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Job status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+  /auth/login:
+    get:
+      tags: [Authentication]
+      security: []
+      operationId: beginLogin
+      summary: Begin OIDC authorisation code flow with PKCE
+      description: >-
+        Redirects the browser to the configured identity provider. The server generates state,
+        nonce and PKCE parameters and stores them behind a short-lived HttpOnly cookie; the
+        caller cannot supply its own return destination outside a same-origin path.
+      parameters:
+        - in: query
+          name: returnTo
+          required: false
+          schema: { type: string, description: 'Same-origin absolute path, for example /clients.' }
+      responses:
+        '302':
+          description: Redirect to the identity provider
+          headers:
+            Set-Cookie:
+              description: Short-lived HttpOnly login state cookie.
+              schema: { type: string }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /auth/callback:
+    get:
+      tags: [Authentication]
+      security: []
+      operationId: completeLogin
+      summary: Complete the OIDC flow and establish a server session
+      description: >-
+        Validates state against the login cookie, exchanges the code with PKCE, verifies the ID
+        token issuer, audience, nonce and MFA claims, then issues opaque session and CSRF cookies.
+        The raw session token is never stored server-side; only its SHA-256 hash is persisted.
+      parameters:
+        - in: query
+          name: code
+          required: true
+          schema: { type: string }
+        - in: query
+          name: state
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to the validated return path with session cookies set
+          headers:
+            Set-Cookie:
+              description: HttpOnly session cookie (taxsuite_session) and readable CSRF cookie (taxsuite_csrf).
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Revoke the current server session
+      description: Requires the double-submit CSRF header bound to the session; clears both cookies.
+      parameters:
+        - in: header
+          name: x-csrf-token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Session revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentSession
+      summary: Describe the authenticated session
+      description: Firm, user and roles come only from the server-side session record, never from browser-supplied fields.
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, userId, firmId, roles, mfaSatisfied, expiresAt]
+                properties:
+                  sessionId: { type: string, format: uuid }
+                  userId: { type: string, format: uuid }
+                  firmId: { type: string, format: uuid }
+                  roles:
+                    type: array
+                    items: { type: string, enum: [ADMIN, PARTNER, TAX_PREPARER, REVIEWER, AUDITOR, READ_ONLY] }
+                  mfaSatisfied: { type: boolean }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >-
+        Opaque server session token issued in the HttpOnly cookie at /auth/callback. Only the
+        SHA-256 hash of the token is stored server-side.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: taxsuite_session
+      description: >-
+        Opaque server session cookie (HttpOnly; Secure outside local development; SameSite=Lax).
+        Unsafe methods also require the x-csrf-token header bound to this session.
+  parameters:
+    ClientId:
+      in: path
+      name: clientId
+      required: true
+      schema: { type: string, format: uuid }
+    CaseId:
+      in: path
+      name: caseId
+      required: true
+      schema: { type: string, format: uuid }
+    DocumentId:
+      in: path
+      name: documentId
+      required: true
+      schema: { type: string, format: uuid }
+    PackageId:
+      in: path
+      name: packageId
+      required: true
+      schema: { type: string, format: uuid }
+    JobId:
+      in: path
+      name: jobId
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      in: path
+      name: itemId
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      in: path
+      name: runId
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      in: header
+      name: If-Match
+      required: true
+      description: Optimistic concurrency token returned as ETag.
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: No active server session, or the login attempt is invalid or expired
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Authenticated principal lacks the required permission, MFA, or firm membership
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Resource not found in the authenticated firm scope
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Duplicate or invalid state transition
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    PreconditionFailed:
+      description: Resource changed since it was read
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ValidationFailure:
+      description: Input or return validation failed
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ServiceUnavailable:
+      description: A required dependency is unavailable or not configured
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    CaseStatus:
+      type: string
+      enum: [DRAFT, COLLECTING, PROCESSING, CLARIFICATION, READY_FOR_REVIEW, UNDER_REVIEW, APPROVED, RETURN_PREPARED, FILED, CLOSED, ON_HOLD, CANCELLED]
+    ClientCreate:
+      type: object
+      required: [clientKind, displayName]
+      properties:
+        clientKind: { type: string, enum: [INDIVIDUAL, HUF, FIRM, LLP, COMPANY, AOP_BOI, TRUST, LOCAL_AUTHORITY, OTHER] }
+        displayName: { type: string, minLength: 1, maxLength: 200 }
+        legalName: { type: string, maxLength: 250 }
+        pan: { type: string, description: 'Transport over TLS; application encrypts and fingerprints before persistence.' }
+        email: { type: string, format: email }
+        mobile: { type: string, maxLength: 30 }
+        address: { type: object, additionalProperties: true }
+    ClientPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName: { type: string, maxLength: 200 }
+        legalName: { type: string, maxLength: 250 }
+        email: { type: string, format: email }
+        mobile: { type: string, maxLength: 30 }
+        address: { type: object, additionalProperties: true }
+        notes: { type: string, maxLength: 5000 }
+    Client:
+      type: object
+      required: [id, clientKind, displayName, isActive, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientKind: { type: string }
+        displayName: { type: string }
+        legalName: { type: [string, 'null'] }
+        panMasked: { type: [string, 'null'] }
+        emailMasked: { type: [string, 'null'] }
+        mobileMasked: { type: [string, 'null'] }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    ClientPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Client' } }
+        nextCursor: { type: [string, 'null'] }
+    TaxCaseCreate:
+      type: object
+      required: [clientId, periodCode, purpose]
+      properties:
+        clientId: { type: string, format: uuid }
+        periodCode: { type: string }
+        purpose: { type: string, enum: [ORIGINAL, BELATED, REVISED, UPDATED, RECTIFICATION, REASSESSMENT, OTHER] }
+        assignedPreparerId: { type: string, format: uuid }
+        assignedReviewerId: { type: string, format: uuid }
+    TaxCasePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { $ref: '#/components/schemas/CaseStatus' }
+        itrFormCode: { type: string }
+        selectedRegimeCode: { type: string }
+        assignedPreparerId: { type: string, format: uuid }
+        assignedReviewerId: { type: string, format: uuid }
+        dueDate: { type: string, format: date }
+    TaxCase:
+      type: object
+      required: [id, clientId, periodCode, purpose, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        periodCode: { type: string }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        purpose: { type: string }
+        status: { $ref: '#/components/schemas/CaseStatus' }
+        itrFormCode: { type: [string, 'null'] }
+        selectedRegimeCode: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    TaxCasePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TaxCase' } }
+        nextCursor: { type: [string, 'null'] }
+    DocumentRegister:
+      type: object
+      required: [documentType, filename, mimeType, sizeBytes, uploadToken, sha256]
+      properties:
+        documentType: { type: string }
+        filename: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, minimum: 1 }
+        uploadToken: { type: string }
+        sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
+    SourceDocument:
+      type: object
+      required: [id, caseId, documentType, filename, mimeType, sizeBytes, status, uploadedAt, scanStatus]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        documentType: { type: string }
+        filename: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, minimum: 1 }
+        sha256: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        status: { type: string, enum: [UPLOAD_PENDING, UPLOADED, QUARANTINED, SCAN_FAILED, QUEUED, PROCESSING, EXTRACTED, REVIEW_REQUIRED, ACCEPTED, REJECTED, FAILED, ARCHIVED] }
+        uploadedAt: { type: string, format: date-time }
+        pageCount: { type: [integer, 'null'] }
+        scanStatus: { type: string, enum: [PENDING, CLEAN, INFECTED, FAILED, SKIPPED] }
+        scanEngine: { type: [string, 'null'] }
+        scanCompletedAt: { type: [string, 'null'], format: date-time }
+    ScanResult:
+      type: object
+      required: [status, engine, engineVersion, findings, scannedAt]
+      properties:
+        status: { type: string, enum: [CLEAN, INFECTED, FAILED] }
+        engine: { type: string }
+        engineVersion: { type: string }
+        findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        scannedAt: { type: string, format: date-time }
+    ExtractionRun:
+      type: object
+      required: [id, extractorName, extractorVersion, status, facts]
+      properties:
+        id: { type: string, format: uuid }
+        extractorName: { type: string }
+        extractorVersion: { type: string }
+        status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, PARTIAL] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        errorCode: { type: [string, 'null'] }
+        errorMessage: { type: [string, 'null'] }
+        facts:
+          type: array
+          items: { $ref: '#/components/schemas/ExtractedFact' }
+    ExtractedFact:
+      type: object
+      required: [id, runId, factCode, reviewState]
+      properties:
+        id: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        factCode: { type: string }
+        extractedValue: {}
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        sourcePage: { type: [integer, 'null'], minimum: 1 }
+        sourceLocator: { type: object, additionalProperties: true }
+        reviewState: { type: string, enum: [PENDING, ACCEPTED, CORRECTED, REJECTED] }
+        reviewedValue: {}
+        reviewedBy: { type: [string, 'null'], format: uuid }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        reviewNote: { type: [string, 'null'] }
+        sourceDocumentId: { type: string, format: uuid }
+    ExtractedFactHistory:
+      type: object
+      required: [id, factId, actionCode, newReviewState, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        factId: { type: string, format: uuid }
+        actionCode: { type: string, enum: [REVIEWED, ACCEPTED, CORRECTED, REJECTED] }
+        previousReviewState: { type: [string, 'null'] }
+        newReviewState: { type: string }
+        previousValue: {}
+        newValue: {}
+        note: { type: [string, 'null'] }
+        actorUserId: { type: [string, 'null'], format: uuid }
+        occurredAt: { type: string, format: date-time }
+    ExtractionBundle:
+      type: object
+      required: [document, runs]
+      properties:
+        document: { $ref: '#/components/schemas/SourceDocument' }
+        runs:
+          type: array
+          items: { $ref: '#/components/schemas/ExtractionRun' }
+    ExtractedFactReviewInput:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT] }
+        correctedValue: {}
+        note: { type: string, maxLength: 2000 }
+    InputSnapshotSummary:
+      type: object
+      required: [id, caseId, snapshotVersion, sha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        snapshotVersion: { type: integer, minimum: 1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        createdBy: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+    InputSnapshot:
+      allOf:
+        - $ref: '#/components/schemas/InputSnapshotSummary'
+        - type: object
+          required: [payload]
+          properties:
+            payload:
+              type: object
+              additionalProperties: true
+              description: >-
+                Canonical confirmed-inputs payload frozen at snapshot time. The current
+                schemaVersion is taxsuite.confirmed-inputs.v2 and includes a completeness
+                object with status, requirements, blockers, warnings and override detail.
+    InputSnapshotCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        override:
+          type: object
+          additionalProperties: false
+          required: [reason, token]
+          properties:
+            reason: { type: string, minLength: 10, maxLength: 1000 }
+            token:
+              type: string
+              pattern: '^[0-9a-f]{64}$'
+              description: Blocker token returned by input-snapshot-requirements.
+    SnapshotRequirement:
+      type: object
+      required: [code, severity, message]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [BLOCKER, WARNING] }
+        message: { type: string }
+        evidence: { type: object, additionalProperties: true }
+    SnapshotCompleteness:
+      type: object
+      required: [status, requirements, blockers, warnings, override]
+      properties:
+        status: { type: string, enum: [COMPLETE, INCOMPLETE] }
+        requirements: { type: array, items: { $ref: '#/components/schemas/SnapshotRequirement' } }
+        blockers: { type: array, items: { $ref: '#/components/schemas/SnapshotRequirement' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/SnapshotRequirement' } }
+        override:
+          type: object
+          required: [used, reason, token]
+          properties:
+            used: { type: boolean }
+            reason: { type: [string, 'null'] }
+            token: { type: [string, 'null'] }
+        overrideToken:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Present on the requirements endpoint; required to override blockers.
+    TaxFactInput:
+      type: object
+      required: [factCode, value, valueType]
+      properties:
+        factCode: { type: string }
+        value: {}
+        valueType: { type: string }
+        sourceDocumentId: { type: string, format: uuid }
+        sourceReference: { type: string }
+    TaxFact:
+      type: object
+      required: [id, caseId, factCode, value, valueType, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        factCode: { type: string }
+        value: {}
+        valueType: { type: string }
+        status: { type: string, enum: [PROPOSED, CONFIRMED, DISPUTED, SUPERSEDED] }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        extractedFactId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'] }
+        confirmedBy: { type: [string, 'null'], format: uuid }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    DecimalString:
+      type: string
+      pattern: '^-?(0|[1-9][0-9]{0,19})(\.[0-9]{1,8})?$'
+      description: Decimal amount serialized as a string; never use JSON floating-point values for money.
+    ForeignCurrencyConversion:
+      type: object
+      additionalProperties: false
+      required: [originalCurrencyCode, originalGrossAmount, exchangeRateToInr, exchangeRateDate, exchangeRateSource, conversionRuleReference]
+      properties:
+        originalCurrencyCode: { type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$' }
+        originalGrossAmount: { $ref: '#/components/schemas/DecimalString' }
+        exchangeRateToInr: { $ref: '#/components/schemas/DecimalString' }
+        exchangeRateDate: { type: string, format: date }
+        exchangeRateSource: { type: string, minLength: 1, maxLength: 300 }
+        conversionRuleReference: { type: string, minLength: 1, maxLength: 300 }
+    IncomeItemInput:
+      type: object
+      additionalProperties: false
+      required: [headCode, grossAmount, exemptAmount]
+      properties:
+        headCode: { type: string, enum: [SALARY, HOUSE_PROPERTY, BUSINESS_PROFESSION, CAPITAL_GAINS, OTHER_SOURCES, EXEMPT, AGRICULTURAL, SPECIAL_RATE, OTHER] }
+        subheadCode: { type: string }
+        sourceName: { type: string }
+        grossAmount: { $ref: '#/components/schemas/DecimalString', description: Normalized INR amount. }
+        exemptAmount: { $ref: '#/components/schemas/DecimalString', description: Normalized INR amount. }
+        taxableAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        foreignCurrency: { anyOf: [{ $ref: '#/components/schemas/ForeignCurrencyConversion' }, { type: 'null' }] }
+        description: { type: string, maxLength: 2000 }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        details: { type: object, additionalProperties: true }
+    IncomeItemPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        subheadCode: { type: string }
+        sourceName: { type: string }
+        grossAmount: { $ref: '#/components/schemas/DecimalString' }
+        exemptAmount: { $ref: '#/components/schemas/DecimalString' }
+        taxableAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        foreignCurrency: { anyOf: [{ $ref: '#/components/schemas/ForeignCurrencyConversion' }, { type: 'null' }] }
+        description: { type: string, maxLength: 2000 }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        details: { type: object, additionalProperties: true }
+    IncomeItem:
+      allOf:
+        - $ref: '#/components/schemas/IncomeItemInput'
+        - type: object
+          required: [id, caseId, version, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            caseId: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    IncomeItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/IncomeItem' } }
+        nextCursor: { type: [string, 'null'] }
+    CapitalTransactionInput:
+      type: object
+      additionalProperties: false
+      required: [assetClass, transactionType, transferExpenses, improvementCost, sttAmount]
+      properties:
+        assetClass: { type: string }
+        assetIdentifier: { type: string }
+        transactionType: { type: string, enum: [ACQUISITION, TRANSFER, CORPORATE_ACTION, OTHER] }
+        acquisitionDate: { type: string, format: date }
+        transferDate: { type: string, format: date }
+        quantity: { $ref: '#/components/schemas/DecimalString' }
+        grossConsideration: { $ref: '#/components/schemas/DecimalString' }
+        transferExpenses: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionCost: { $ref: '#/components/schemas/DecimalString' }
+        improvementCost: { $ref: '#/components/schemas/DecimalString' }
+        sttAmount: { $ref: '#/components/schemas/DecimalString' }
+        sourceDocumentId: { type: string, format: uuid }
+        details: { type: object, additionalProperties: true }
+    CapitalTransactionPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        assetClass: { type: string }
+        assetIdentifier: { type: string }
+        transactionType: { type: string, enum: [ACQUISITION, TRANSFER, CORPORATE_ACTION, OTHER] }
+        acquisitionDate: { type: string, format: date }
+        transferDate: { type: string, format: date }
+        quantity: { $ref: '#/components/schemas/DecimalString' }
+        grossConsideration: { $ref: '#/components/schemas/DecimalString' }
+        transferExpenses: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionCost: { $ref: '#/components/schemas/DecimalString' }
+        improvementCost: { $ref: '#/components/schemas/DecimalString' }
+        sttAmount: { $ref: '#/components/schemas/DecimalString' }
+        sourceDocumentId: { type: string, format: uuid }
+        details: { type: object, additionalProperties: true }
+    CapitalTransaction:
+      allOf:
+        - $ref: '#/components/schemas/CapitalTransactionInput'
+        - type: object
+          required: [id, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            updatedAt: { type: string, format: date-time }
+    CapitalTransactionPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CapitalTransaction' } }
+        nextCursor: { type: [string, 'null'] }
+    DeductionClaimInput:
+      type: object
+      additionalProperties: false
+      required: [provisionCode, claimedAmount, evidenceStatus]
+      properties:
+        provisionCode: { type: string }
+        claimedAmount: { $ref: '#/components/schemas/DecimalString' }
+        eligibleAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        approvedAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        evidenceStatus: { type: string, enum: [NOT_REVIEWED, SUPPORTED, PARTIAL, UNSUPPORTED, NOT_REQUIRED] }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        reviewerNote: { type: string, maxLength: 2000 }
+        details: { type: object, additionalProperties: true }
+    DeductionClaimPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        claimedAmount: { $ref: '#/components/schemas/DecimalString' }
+        eligibleAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        approvedAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        evidenceStatus: { type: string, enum: [NOT_REVIEWED, SUPPORTED, PARTIAL, UNSUPPORTED, NOT_REQUIRED] }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        reviewerNote: { type: string, maxLength: 2000 }
+        details: { type: object, additionalProperties: true }
+    DeductionClaim:
+      allOf:
+        - $ref: '#/components/schemas/DeductionClaimInput'
+        - type: object
+          required: [id, caseId, version, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            caseId: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    DeductionClaimPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DeductionClaim' } }
+        nextCursor: { type: [string, 'null'] }
+    TaxCreditInput:
+      type: object
+      additionalProperties: false
+      required: [creditType, amountClaimed]
+      properties:
+        creditType: { type: string, enum: [TDS, TCS, ADVANCE_TAX, SELF_ASSESSMENT_TAX, FOREIGN_TAX_CREDIT, OTHER] }
+        deductorOrBank: { type: string }
+        identifierFingerprint: { type: string }
+        amountClaimed: { $ref: '#/components/schemas/DecimalString' }
+        amountMatched: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        challanOrReference: { type: string }
+        paymentDate: { type: string, format: date }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        details: { type: object, additionalProperties: true }
+    TaxCreditPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        amountClaimed: { $ref: '#/components/schemas/DecimalString' }
+        amountMatched: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        challanOrReference: { type: string }
+        paymentDate: { type: string, format: date }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+        details: { type: object, additionalProperties: true }
+    TaxCredit:
+      allOf:
+        - $ref: '#/components/schemas/TaxCreditInput'
+        - type: object
+          required: [id, caseId, version, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            caseId: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TaxCreditPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TaxCredit' } }
+        nextCursor: { type: [string, 'null'] }
+    LossBalanceInput:
+      type: object
+      additionalProperties: false
+      required: [lossHeadCode, lossTypeCode, originPeriodCode, openingAmount, utilisedAmount, closingAmount]
+      properties:
+        lossHeadCode: { type: string }
+        lossTypeCode: { type: string }
+        originPeriodCode: { type: string }
+        openingAmount: { $ref: '#/components/schemas/DecimalString' }
+        utilisedAmount: { $ref: '#/components/schemas/DecimalString' }
+        closingAmount: { $ref: '#/components/schemas/DecimalString' }
+        carryForwardExpiryDate: { type: string, format: date }
+        verifiedStatus: { type: string, enum: [UNVERIFIED, VERIFIED, DISPUTED] }
+        details: { type: object, additionalProperties: true }
+    LossBalancePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        openingAmount: { $ref: '#/components/schemas/DecimalString' }
+        utilisedAmount: { $ref: '#/components/schemas/DecimalString' }
+        closingAmount: { $ref: '#/components/schemas/DecimalString' }
+        carryForwardExpiryDate: { type: string, format: date }
+        verifiedStatus: { type: string, enum: [UNVERIFIED, VERIFIED, DISPUTED] }
+        details: { type: object, additionalProperties: true }
+    LossBalance:
+      allOf:
+        - $ref: '#/components/schemas/LossBalanceInput'
+        - type: object
+          required: [id, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            updatedAt: { type: string, format: date-time }
+    LossBalancePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LossBalance' } }
+        nextCursor: { type: [string, 'null'] }
+    TaxElectionInput:
+      type: object
+      additionalProperties: false
+      required: [electionCode, selectedValue]
+      properties:
+        electionCode: { type: string }
+        selectedValue: {}
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        evidenceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+    TaxElectionPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        selectedValue: {}
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        evidenceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
+    TaxElection:
+      allOf:
+        - $ref: '#/components/schemas/TaxElectionInput'
+        - type: object
+          required: [id, caseId, clientId, taxPeriodId, version, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            caseId: { type: string, format: uuid }
+            clientId: { type: string, format: uuid }
+            taxPeriodId: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            confirmedBy: { type: [string, 'null'], format: uuid }
+            confirmedAt: { type: [string, 'null'], format: date-time }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TaxElectionPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TaxElection' } }
+        nextCursor: { type: [string, 'null'] }
+    ReconciliationRun:
+      type: object
+      required: [id, caseId, reconciliationType, sourceA, sourceB, status, summary, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        reconciliationType: { type: string }
+        sourceA: { type: string }
+        sourceB: { type: string }
+        status: { type: string, enum: [COMPLETED, FAILED] }
+        summary: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+    ReconciliationDetail:
+      allOf:
+        - $ref: '#/components/schemas/ReconciliationRun'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ReconciliationItem' }
+    ReconciliationItem:
+      type: object
+      required: [id, matchStatus, version]
+      properties:
+        id: { type: string, format: uuid }
+        matchStatus: { type: string, enum: [MATCHED, MISMATCHED, MISSING_A, MISSING_B, POSSIBLE_DUPLICATE, NEEDS_REVIEW] }
+        sourceAReference: { type: [string, 'null'] }
+        sourceBReference: { type: [string, 'null'] }
+        amountA: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        amountB: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        differenceAmount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        explanation: { type: [string, 'null'] }
+        resolutionCode:
+          type: [string, 'null']
+          enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED, null]
+        resolutionNote: { type: [string, 'null'] }
+        reviewedBy: { type: [string, 'null'], format: uuid }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer, minimum: 1 }
+    ReconciliationItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReconciliationItem' } }
+        nextCursor: { type: [string, 'null'] }
+    ReconciliationItemResolutionInput:
+      type: object
+      additionalProperties: false
+      required: [resolutionCode, note]
+      properties:
+        resolutionCode: { type: string, enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED] }
+        note: { type: string, minLength: 5, maxLength: 2000 }
+    RuleReleaseRef:
+      type: object
+      required: [id, releaseCode, framework, engineCompatibility, sourceManifestHash]
+      properties:
+        id: { type: string, format: uuid }
+        releaseCode: { type: string }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        engineCompatibility: { type: string }
+        sourceManifestHash: { type: string }
+    CalculationTraceLine:
+      type: object
+      required: [lineCode, label, sourceFactIds, explanation, sequence]
+      properties:
+        lineCode: { type: string }
+        label: { type: string }
+        amount: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        method: { type: [string, 'null'] }
+        legalProvision: { type: [string, 'null'] }
+        ruleParameterCode: { type: [string, 'null'] }
+        sourceFactIds: { type: array, items: { type: string, format: uuid } }
+        explanation: { type: string }
+        sequence: { type: integer }
+    ComputationWarning:
+      type: object
+      required: [code, message, severity]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        severity: { type: string, enum: [INFO, WARNING, BLOCKER] }
+        factCodes: { type: array, items: { type: string } }
+    TaxComputationOutput:
+      type: object
+      required: [caseId, ruleRelease, engineVersion, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, grossTaxLiability, taxCreditsAllowed, netPayableOrRefund, trace, warnings, computedAt]
+      properties:
+        caseId: { type: string, format: uuid }
+        ruleRelease: { $ref: '#/components/schemas/RuleReleaseRef' }
+        engineVersion: { type: string }
+        selectedRegimeCode: { type: string }
+        incomeByHead:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+        grossTotalIncome: { $ref: '#/components/schemas/DecimalString' }
+        deductionsAllowed: { $ref: '#/components/schemas/DecimalString' }
+        totalIncome: { $ref: '#/components/schemas/DecimalString' }
+        normalRateTax: { $ref: '#/components/schemas/DecimalString' }
+        specialRateTax: { $ref: '#/components/schemas/DecimalString' }
+        rebate: { $ref: '#/components/schemas/DecimalString' }
+        surcharge: { $ref: '#/components/schemas/DecimalString' }
+        cess: { $ref: '#/components/schemas/DecimalString' }
+        interest:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+        grossTaxLiability: { $ref: '#/components/schemas/DecimalString' }
+        taxCreditsAllowed: { $ref: '#/components/schemas/DecimalString' }
+        netPayableOrRefund: { $ref: '#/components/schemas/DecimalString' }
+        trace: { type: array, items: { $ref: '#/components/schemas/CalculationTraceLine' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/ComputationWarning' } }
+        computedAt: { type: string, format: date-time }
+    ReconciliationRequest:
+      type: object
+      additionalProperties: false
+      required: [reconciliationType, sourceA, sourceB]
+      properties:
+        reconciliationType: { type: string, enum: [FORM16_TDS_VS_TAX_CREDITS, FORM16_SALARY_VS_INCOME_ITEMS] }
+        sourceA: { type: string, minLength: 1, maxLength: 100 }
+        sourceB: { type: string, minLength: 1, maxLength: 100 }
+    CalculationRun:
+      type: object
+      required: [id, caseId, ruleReleaseCode, engineVersion, status, output]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        ruleReleaseCode: { type: string }
+        engineVersion: { type: string }
+        status: { type: string, enum: [SUCCEEDED, FAILED] }
+        output: { $ref: '#/components/schemas/TaxComputationOutput' }
+        warnings: { type: array, items: { $ref: '#/components/schemas/ComputationWarning' } }
+        inputSha256: { type: string }
+        outputSha256: { type: string }
+    ReturnPackage:
+      type: object
+      required: [id, caseId, formCode, packageVersion, payloadSha256, validationStatus, approvalStatus, isLocked]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        formCode: { type: string }
+        packageVersion: { type: integer }
+        payloadSha256: { type: string }
+        validationStatus: { type: string, enum: [NOT_RUN, PASSED, PASSED_WITH_WARNINGS, FAILED] }
+        approvalStatus: { type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED] }
+        isLocked: { type: boolean }
+        downloadUrl: { type: [string, 'null'], format: uri }
+    ValidationReport:
+      type: object
+      required: [status, errors, warnings]
+      properties:
+        status: { type: string, enum: [PASSED, PASSED_WITH_WARNINGS, FAILED] }
+        errors: { type: array, items: { $ref: '#/components/schemas/ValidationIssue' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/ValidationIssue' } }
+    ValidationIssue:
+      type: object
+      required: [code, message, severity]
+      properties:
+        code: { type: string }
+        path: { type: string }
+        message: { type: string }
+        severity: { type: string, enum: [ERROR, WARNING] }
+        source: { type: string }
+    FilingRecordInput:
+      type: object
+      required: [filingMode, filingStatus]
+      properties:
+        filingMode: { type: string, enum: [MANUAL_PORTAL] }
+        filingStatus: { type: string, enum: [SUBMITTED, VERIFICATION_PENDING, VERIFIED, PROCESSED, DEFECTIVE, REJECTED, UNKNOWN] }
+        acknowledgementNumber: { type: string }
+        submittedAt: { type: string, format: date-time }
+        verifiedAt: { type: string, format: date-time }
+        acknowledgementObjectKey: { type: string }
+        note: { type: string, maxLength: 2000 }
+    FilingRecord:
+      allOf:
+        - $ref: '#/components/schemas/FilingRecordInput'
+        - type: object
+          required: [id, returnPackageId, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            returnPackageId: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+    Job:
+      type: object
+      required: [id, jobType, status, progressPercent, attemptsMade, maxAttempts, timeoutMs, replayCount]
+      properties:
+        id: { type: string, format: uuid }
+        jobType: { type: string }
+        status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED, DEAD_LETTER] }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        attemptsMade: { type: integer, minimum: 0 }
+        maxAttempts: { type: integer, minimum: 1 }
+        correlationId: { type: [string, 'null'], format: uuid }
+        result: { anyOf: [{ type: object, additionalProperties: true }, { type: 'null' }] }
+        errorCode: { type: [string, 'null'] }
+        errorMessage: { type: [string, 'null'] }
+        queuedAt: { type: [string, 'null'], format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        heartbeatAt: { type: [string, 'null'], format: date-time }
+        leaseExpiresAt: { type: [string, 'null'], format: date-time }
+        timeoutMs: { type: integer, minimum: 1000, maximum: 3600000 }
+        replayCount: { type: integer, minimum: 0 }
+        parentJobId: { type: [string, 'null'], format: uuid }
+    ApiError:
+      type: object
+      required: [type, title, status, code, traceId]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string, description: Mirrors the x-correlation-id response header. }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [path, code, message]
+            properties:
+              path: { type: string }
+              code: { type: string }
+              message: { type: string }

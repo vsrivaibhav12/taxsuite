@@ -1,0 +1,107 @@
+# Backlog reconciliation — 15 November 2026, revised 21 November 2026
+
+All 71 tickets in `docs/backlog.csv` were re-checked against the repository. The CSV `Status` column now uses four values: **Done**, **In Progress**, **Blocked**, **Not Started**.
+
+**Done** means every acceptance criterion passes, automated tests exist, runtime behaviour was verified, documentation is updated and any required approval exists. A module existing is not evidence. This cycle adds no tax provision, no expected fixture result and no unapproved legal conclusion. The Wave 1.5 document-intelligence slice now scans, quarantines, parses a text PDF, returns `PARTIAL`, records reviewer decisions with append-only history, replays dead-lettered jobs and enforces completeness blockers before freezing a canonical snapshot. Runtime evidence is in `docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md`.
+
+| Status | Count | Meaning |
+| --- | ---: | --- |
+| Done | 6 | Acceptance criteria, tests, runtime and approvals all satisfied |
+| In Progress | 21 | Substantive work exists; named criteria remain |
+| Blocked | 3 | External decision, source or CA action required |
+| Not Started | 41 | No substantive implementation |
+
+## Ticket register
+
+| Ticket | Wave | Title | Status | Evidence and remaining work |
+| --- | ---: | --- | --- | --- |
+| PLAT-001 | 0 | Create TypeScript monorepo | In Progress | Workspace builds, typechecks, tests, lints and formats locally; strict TS and package boundaries documented. CI workflow exists but has not executed (no repository/runner yet). |
+| PLAT-002 | 0 | Create local infrastructure | In Progress | Compose file present; Docker unavailable. Embedded PostgreSQL 16.15 harness is the verified local runtime. Redis and MinIO remain unverified. |
+| PLAT-003 | 0 | Create migration pipeline | In Progress | Migrations 001–005 applied to PostgreSQL 16.15 (38 application tables, 31 with forced RLS); `schema_migrations` records all five. Migration 005 adds scan status, job heartbeat/timeout/lease/replay fields, active-content dedupe index, extraction-fact history and reconciliation resolution columns. CI migration run and rollback/recovery documentation still outstanding. |
+| PLAT-004 | 0 | Implement API error and correlation conventions | In Progress | Problem+JSON filter, stable error codes and correlation middleware implemented; contract tests cover health, correlation echo/replacement and 404 problem+json. OpenAPI lint is clean; the contract now publishes 75 operations, including scan, replay, snapshot requirements and extracted-fact history, all asserted for authentication. Job-to-request correlation not yet wired. |
+| SEC-001 | 0 | Implement authentication and MFA | In Progress | Provider decided (Keycloak OIDC, ADR-021). OIDC code flow with PKCE, state/nonce, JWKS verification, MFA-claim enforcement, server sessions and CSRF are implemented and tested against a fake provider; no live realm connected and it fails closed without configuration. Remaining: realm/client/redirect configuration, live-provider end-to-end run. |
+| SEC-002 | 0 | Implement firm membership and RBAC | In Progress | Global session and permission guards, tenant context and RLS proven through HTTP against `taxsuite_app`: cross-firm `404`, permission denial, mandatory MFA, membership re-read and pooled-connection reuse. RBAC matrix owner approval and live-provider MFA remain. |
+| CASE-001 | 0 | Build client master APIs | In Progress | Client load/list/patch services, PostgreSQL repository, ETag concurrency, field protection and RLS-scoped queries implemented; routed in the API and covered by 10 workflow integration tests plus unit tests. UI and bulk import remain. |
+| CASE-002 | 0 | Create tax period registry | In Progress | tax_periods table enforces framework/period-kind constraints and is covered by DB tests. No registry service, seed data or API. |
+| CASE-003 | 0 | Build tax case lifecycle | In Progress | Case open/get/list/update services with assignment rules, no self-review, transition map, approved/filed immutability and ETag concurrency implemented and exercised against real PostgreSQL through the API. Task assignment and notifications remain. |
+| CASE-004 | 1 | Build task assignment and due dates | Not Started | Not started. case_tasks table exists only. |
+| DOC-001 | 1 | Implement object storage adapter | Done | `ObjectStorage` port with sandboxed filesystem adapter verified at runtime (SHA-256 checked on put/get) and an S3 adapter covered by unit tests only. Server-controlled keys, MIME/size allow-list, single-use expiring upload token, firm/case scope and authenticated streaming download with hash re-verification are runtime-tested. Signed download URLs were deliberately not introduced; the directive allows authenticated streaming to satisfy the criterion. |
+| JOB-001 | 1 | Implement BullMQ job framework | In Progress | Durable `background_jobs` rows, idempotency keys, retry/dead-letter state machine, heartbeat, lease and timeout enforcement, active-content dedupe and controlled replay (parent job, replay count, idempotent replay key) are implemented and runtime-tested with the inline queue. BullMQ adapter, exponential backoff and a separate worker remain unexercised because Redis is unavailable. |
+| DOC-002 | 1 | Build document upload and registration | Done | Upload intents with hashed single-use tokens, raw upload, content-type sniffing, registration that re-verifies size/MIME/SHA-256, checksum dedupe, `DOCUMENT_REGISTERED` audit and queued extraction are exercised through HTTP. Uploads are scanned before use: CLEAN → UPLOADED, INFECTED → QUARANTINED with bytes deleted, scanner failure → SCAN_FAILED with a closed gate; download/register/process/replay refuse non-clean documents. Rescan is exposed. |
+| DOC-003 | 2 | Build extraction adapter framework | Done | Versioned extractor registry with parser/version, synthetic Form 16 executor, real text-PDF Form 16 extractor, page + locator + confidence per field, `FAILED` and `PARTIAL` run persistence, per-job timeout propagation and fixture tests (13 package tests). A `PARTIAL` result is produced at runtime through HTTP for a PDF missing the employer TAN and invents no value for it. |
+| DOC-004 | 2 | Build extracted-fact review UI | In Progress | `/review/[documentId]` renders the original PDF page beside proposed fields with confidence, page and locator; accept/correct/reject posts a decision and reason; append-only history is fetched per field. Backend review, re-review and history are runtime-tested. The UI typechecks and builds but has not been exercised in a browser because no authenticated Keycloak session exists in this environment. |
+| IMP-001 | 2 | Import taxpayer prefill JSON | Not Started | Not started. |
+| IMP-002 | 2 | Build Form 16/16A parser | In Progress | One defined text-based Form 16 layout is parsed with pdfjs: Part A employer/employee/assessment year/TAN and Part B gross salary, exempt allowances, perquisites, taxable salary, total tax deducted and deductor. Every candidate carries page, label-line locator and confidence; missing sections yield `PARTIAL` with warnings and no inferred values; synthetic PDF regression tests pass and the PARTIAL path runs through HTTP. Scanned/OCR layouts and CA layout sign-off remain. |
+| IMP-003A | 3 | Build first structured broker and mutual-fund adapters | Not Started | Not started. |
+| IMP-003B | 3 | Expand broker formats and corporate-action normalization | Not Started | Not started. |
+| IMP-004A | 3 | Integrate Tally Connector handshake and period-bound snapshots | Not Started | Not started. |
+| IMP-004B | 3 | Import normalized Tally trial balance and financial statements | Not Started | Not started. |
+| REC-001 | 3 | Build generic reconciliation framework | In Progress | Generic run and item persistence with tolerance matching, matched/mismatched outcomes, source references and per-item reviewer resolution with a mandatory reason, optimistic version check (412 on stale) and revision/audit history. Configurable tolerances remain. |
+| REC-002 | 3 | Reconcile TDS credits | In Progress | `FORM16_TDS_VS_TAX_CREDITS` matched a confirmed TDS fact to a persisted tax credit at runtime; `FORM16_SALARY_VS_INCOME_ITEMS` also matched. PAN/TAN-aware matching and linkage of the reviewed outcome to a tax fact are absent. |
+| RULE-001 | 4 | Build tax rule release registry | In Progress | Canonical rule-metadata schema, authoring template, release-lock validation and tests exist. DB registry, typed effective-dated parameters and approval workflow pending. |
+| RULE-002 | 4 | Create legal source and change workflow | In Progress | ITR-1 source matrix with URLs, dates, hashes and LEGAL_SOURCE_REQUIRED tickets. Change-request and sign-off workflow pending. |
+| TAX-001 | 4 | Implement decimal money primitives | In Progress | decimal.js money parsing, arithmetic, rounding and increment helpers implemented with 7 tests; no JS Number for rupee values. API money boundary not yet exercised. |
+| TAX-002 | 4 | Implement calculation input snapshot assembler | Done | Snapshot v2 (`taxsuite.confirmed-inputs.v2`) includes only `CONFIRMED` facts and persisted structured inputs in canonical order, a SHA-256 payload hash and an immutable row. Six completeness blockers (confirmed facts, income items, salary income, taxable-salary fact, regime election, TDS credit) and two warnings are evaluated before creation; blocked snapshots return 422 with the blocker list and an override token, and a stale token is rejected. Verified at runtime, including a reasoned incomplete-snapshot override. |
+| TAX-003A | 4 | Implement salary income computation | Not Started | Not started. Blocked by approved legal sources and CA salary specification. |
+| TAX-003B | 4 | Implement house-property and other-sources baseline | Not Started | Not started. Blocked by approved legal sources and CA house-property specification. |
+| TAX-004A | 5 | Implement equity and mutual-fund capital gains engine | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
+| TAX-004B | 5 | Implement property and unlisted-asset capital gains engine | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
+| TAX-004C | 5 | Implement capital-gains adjustments and computation trace | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
+| TAX-005A | 5 | Implement deduction eligibility and limit engine | Not Started | Not started. Blocked by approved Chapter VI-A sources and limits. |
+| TAX-005B | 5 | Implement exemption and deduction schedule mapping | Not Started | Not started. |
+| TAX-006A | 5 | Implement current-year loss set-off rules | Not Started | Not started. |
+| TAX-006B | 5 | Implement brought-forward loss ledger and expiry | Not Started | Not started. |
+| TAX-007A | 5 | Implement regime eligibility and slab-rate comparison | Not Started | Not started. Enacted Finance Act 2025 now archived (`03_Finance_Acts/Finance_Act_2025.pdf`, SHA-256 recorded); provision-level commencement mapping and CA sign-off still required. |
+| TAX-007B | 5 | Implement rebates, surcharge, cess and marginal relief | Not Started | Not started. Blocked on mapped Finance Act 2025 thresholds and CA-approved expected results. |
+| TAX-008A | 5 | Implement tax-credit matching and claim application | Not Started | Not started. |
+| TAX-008B | 5 | Implement interest and final payable/refund bridge | Not Started | Not started. Blocked by interest and due-date sources. |
+| ITR-001 | 5 | Create schema release catalogue | In Progress | AY 2026-27 catalogue, FORM ITR-1, schema V1.1 and validation V1.0 archived with SHA-256; schema parses as draft-04. No DB release registry or approval state. |
+| ITR-002A | 5 | Build AY 2026-27 ITR-1 adapter | Not Started | Not started. Adapter registry is empty; legal gates and schema/validation pairing must close first. |
+| ITR-002B | 5 | Build AY 2026-27 ITR-2 adapter | Not Started | Not started. Explicitly deferred until ITR-1 passes acceptance. |
+| ITR-003 | 5 | Implement official schema and business validation | In Progress | Draft-04 AJV harness implemented with independent business-rule separation, pin-by-hash enforcement, candidate-release gating and no-production-rules guarantee (14 tests). Pinned release registry and cross-schedule business rules pending CA-approved releases. |
+| ITR-004 | 5 | Generate and export JSON package | Not Started | Not started. |
+| WF-001A | 1 | Build guided tax-case wizard shell | Not Started | Not started. Next.js shell only. |
+| WF-001B | 1 | Implement server-saved draft and resume workflow | Not Started | Not started. |
+| WF-002 | 2 | Build dynamic document checklist | Not Started | Not started. |
+| WF-003 | 3 | Build targeted clarification queue | Not Started | Not started. |
+| REV-001 | 6 | Build maker-checker return approval | In Progress | Approval domain logic enforces no self-approval, pending state and payload-hash binding with 6 tests. API, persistence and reviewer view pending. |
+| FILE-001 | 6 | Build manual filing tracker | Not Started | Not started. |
+| QA-001A | 0 | Select and catalogue historical golden cases | Blocked | Blocked: 0 of 25 cases. Selection and internal-use permission are CA/owner actions; the five-slot first batch is specified in `docs/CA_GOLDEN_CASE_SUBMISSION_PACK.md`. |
+| QA-001B | 0 | Anonymise golden cases and prepare fixtures | Not Started | Not started. Manifest validator, template, secure import CLI (PAN scan, allowlist, hashes) and the CA submission pack are ready; no case has been submitted. |
+| QA-001C | 0 | CA-verify expected results for initial golden cases | Blocked | Blocked: requires anonymised fixtures and CA sign-off. No expected result has been invented; engine-derived expectations are prohibited. |
+| QA-002 | 4 | Automate tax engine regression suite | Not Started | Not started. |
+| QA-003 | 6 | Automate end-to-end return workflow tests | Not Started | Not started. |
+| OPS-001 | 0 | Implement backup and restore procedure | Not Started | Not started. |
+| OPS-002 | 6 | Implement monitoring and worker health | Not Started | Not started. Health endpoint and worker shell exist; queue metrics and alerts absent. |
+| OPS-003 | 6 | Build rule/schema release activation console | Not Started | Not started. |
+| ERI-001 | 7 | Obtain current ERI API and sandbox requirements | Blocked | Blocked: external specifications and authorisation not obtained. ERI remains disabled. |
+| ERI-002A | 7 | Define ERI gateway contract and adapter boundary | Not Started | Not started. Integrations package records ERI as DISABLED. |
+| ERI-002B | 7 | Implement ERI sandbox authentication and prefill adapter | Not Started | Not started. |
+| ERI-002C | 7 | Implement ERI validation, submission and acknowledgement adapter | Not Started | Not started. |
+| DB-001 | 0 | Patch baseline schema for FX, timestamps and document deduplication | Done | Done. Migration 001 carries FX provenance, `updated_at` triggers and the active-document partial dedupe index; migration 002 adds tenant RLS. Integration tests cover each criterion on PostgreSQL 16.15. |
+| API-001 | 1 | Expose typed tax-input resource APIs | In Progress | Income items, deduction claims, tax credits and elections expose list/create/read/update/delete with decimal strings, ETag `If-Match` (412 on stale), append-only revisions and firm/case scope; runtime-tested. Capital transactions and losses remain contract-only, and the post-approval delete lock is not implemented. |
+| REC-003 | 3 | Expose reconciliation result and reviewer-resolution APIs | Done | `GET` run detail, paginated item list and `PATCH` item resolution are implemented and contract-tested. Resolution records code, mandatory note, reviewer and time, uses If-Match (412 on stale), writes a tax-input revision and audit event, and returns 404 across firms. |
+| TAX-PGBP-001 | 8 | Implement presumptive taxation engine (44AD/44ADA/44AE) | Not Started | Not started. |
+| TAX-PGBP-002 | 8 | Implement normal-books P&L and depreciation engine | Not Started | Not started. |
+| TAX-PGBP-003 | 8 | Implement disallowances and Tally tax-adjustment mapping | Not Started | Not started. |
+| ITR-005 | 8 | Build AY 2026-27 ITR-4 adapter | Not Started | Not started. |
+| ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | Not Started | Not started. |
+
+## Tickets advanced this cycle (Wave 1.5 — real document intelligence)
+
+- `DOC-001`: reconciled the download criterion to authenticated streaming with tenant enforcement and SHA-256 verification; signed URLs are not introduced without a use case.
+- `DOC-002`: content scanner port with fail-closed default, CLEAN/INFECTED/FAILED verdicts, quarantine of infected bytes, rescan endpoint, audit events and duplicate active-content protection.
+- `DOC-003`: `PARTIAL` run persistence is now produced and tested; extraction jobs enforce per-job timeout with heartbeat/lease and expose controlled replay with parent linkage and idempotent keys.
+- `IMP-002`: first real Form 16 PDF layout parsed with deterministic text extraction; synthetic PDF regression tests and HTTP-level PARTIAL evidence.
+- `DOC-004`: reviewer workspace built (PDF page + proposals + confidence/locator + accept/correct/reject + history), backend review history exposed; browser run blocked by the absence of a live IdP session.
+- `REC-001`, `REC-003`: per-item resolution with reason, If-Match concurrency, revision/audit history and cross-firm isolation.
+- `TAX-002`: completeness blockers, stable override token and snapshot schema v2 verified at runtime.
+- `DB-001`, `PLAT-003`, `PLAT-004`: migration 005 applied to PostgreSQL 16.15 with scan, job-control, history and resolution schema; OpenAPI/API client regenerated.
+- `DB-001`: remains Done with runtime evidence.
+
+## Tickets that remain externally blocked
+
+- `QA-001A`, `QA-001C`: CA/owner must select, permit and verify the golden cases.
+- `ERI-001`: official ERI specifications and written authorisation are outstanding; ERI is disabled.
+- Legal-source tickets `LSR-ITR1-01`, `LSR-ITR1-04`, `LSR-ITR1-05`, `LSR-ITR1-06`, `LSR-ITR1-07`, `LSR-ITR1-08` remain open (Act 1961, Rules 1962 chain, circular register, schema-change document, release pairing). `LSR-ITR1-02` is source-obtained and awaits CA mapping; all tax-computation tickets remain gated on the open ones.
+- Live Keycloak realm, MFA policy configuration and session values must be supplied as environment-specific secrets before production authentication can run.

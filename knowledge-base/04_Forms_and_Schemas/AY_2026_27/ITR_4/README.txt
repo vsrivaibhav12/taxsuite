@@ -1,0 +1,1 @@
+Official source files are indexed in 10_Source_Register/source_manifest.json. Run tools/fetch_official_sources.py on an internet-connected workstation where permitted. This folder may contain no binary until retrieval is successful.

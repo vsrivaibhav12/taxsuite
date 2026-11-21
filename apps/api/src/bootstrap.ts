@@ -1,0 +1,64 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import express from 'express';
+import helmet from 'helmet';
+import { assertRestrictedDatabaseRole } from '@taxsuite/database';
+import { AppModule } from './app.module.js';
+import { correlationMiddleware } from './common/correlation.middleware.js';
+import { ProblemDetailsFilter } from './common/problem-details.filter.js';
+import { createRateLimit } from './common/rate-limit.js';
+import { configureApiRuntime, type ApiRuntimeOverrides } from './runtime.js';
+
+function rateLimitMultiplier(): number {
+  return process.env.NODE_ENV === 'test' ? 100 : 1;
+}
+
+/**
+ * Builds the HTTP application without listening, so contract tests exercise the
+ * same middleware, prefix and error handling as the running server.
+ */
+export async function createApp(
+  overrides: ApiRuntimeOverrides = {},
+): Promise<NestExpressApplication> {
+  configureApiRuntime(overrides);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      referrerPolicy: { policy: 'no-referrer' },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+
+  const multiplier = rateLimitMultiplier();
+  app.use(
+    '/api/v1/auth',
+    createRateLimit({ name: 'auth', windowMs: 60_000, max: 30 * multiplier }),
+  );
+  app.use(
+    '/api/v1/document-uploads',
+    createRateLimit({ name: 'upload', windowMs: 60_000, max: 20 * multiplier }),
+  );
+  app.use(
+    '/api/v1/documents',
+    createRateLimit({ name: 'documents', windowMs: 60_000, max: 120 * multiplier }),
+  );
+  app.use(
+    '/api/v1/jobs',
+    createRateLimit({ name: 'jobs', windowMs: 60_000, max: 60 * multiplier }),
+  );
+
+  app.setGlobalPrefix('api/v1');
+  app.use(correlationMiddleware);
+  // The upload target streams opaque bytes; JSON parsing would corrupt them.
+  app.use('/api/v1/document-uploads', express.raw({ type: () => true, limit: '25mb' }));
+  app.useGlobalFilters(new ProblemDetailsFilter());
+
+  if (overrides.pool) {
+    await assertRestrictedDatabaseRole(overrides.pool, 'TaxSuite API');
+  }
+
+  return app;
+}

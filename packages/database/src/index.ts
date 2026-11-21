@@ -1,0 +1,29 @@
+import { Pool } from 'pg';
+
+export { PgClientRepository } from './client-repository';
+export { PgIdentityRepository } from './identity-repository';
+export { PgSessionRepository } from './session-repository';
+export { PgTaxCaseRepository } from './tax-case-repository';
+export { PgTaxInputRepository } from './pg-tax-input-repository';
+export { PgWorkflowRepository } from './pg-workflow-repository';
+export { setTenant, withTenant } from './tenant';
+export {
+  assertRestrictedDatabaseRole,
+  inspectRuntimeRole,
+  type RuntimeRoleReport,
+} from './role-guard';
+export { requireAppDatabaseUrl } from './test-support';
+
+export interface PoolOptions {
+  connectionString: string;
+  max?: number;
+  applicationName?: string;
+}
+
+export function createPool(options: PoolOptions): Pool {
+  return new Pool({
+    connectionString: options.connectionString,
+    max: options.max ?? 10,
+    application_name: options.applicationName ?? 'taxsuite',
+  });
+}

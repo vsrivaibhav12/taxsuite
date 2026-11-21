@@ -1,0 +1,45 @@
+# Authoring template for packages/tax-rules/src/rule-metadata.schema.json.
+# Canonical machine-readable contract: packages/tax-rules/src/rule-metadata.schema.json
+# Validate with: pnpm validate:rules
+# Placeholders are intentionally invalid. This is metadata only, never a legal rule or law.
+rule_id: "[ACT1961.AY2026-27.SUBJECT.RULE_CODE]"
+rule_name: "[descriptive]"
+subject: "[subject_code]"
+framework: ACT_1961 # or ACT_2025 with TAX_YEAR / TY period
+period_kind: ASSESSMENT_YEAR # or TAX_YEAR
+period_code: "AY2026-27"
+effective_from: "YYYY-MM-DD"
+effective_to: null
+rule_release_id: "[release ID]"
+person_categories: []
+conditions: []
+legal_sources:
+  - source_id: "[manifest source ID]"
+    instrument: "[Act / Rule / Finance Act / Notification / Circular]"
+    provision: "[exact section / rule / clause / paragraph]"
+    publication_date: "YYYY-MM-DD"
+    effective_from: "YYYY-MM-DD"
+    effective_to: null
+    source_sha256: null # 64-hex required from SOURCE_VERIFIED onward
+calculation_contract:
+  function_name: "[pure deterministic function]"
+  inputs: []
+  outputs: []
+  rounding_mode: "[verified legal rounding rule]"
+  rounding_stage: "[verified stage]"
+form_sources:
+  - form: "ITR-2"
+    schedule: "[exact schedule]"
+    schema_release: "[pinned schema version]"
+    schema_sha256: "[64-hex schema hash]"
+    validation_release: "[pinned validation release]"
+    json_pointer: "[RFC 6901 property path]"
+tests:
+  unit_test_ids: []
+  golden_fixture_ids: []
+status: DRAFT # DRAFT / SOURCE_VERIFIED / CA_REVIEWED / APPROVED / RELEASED / SUPERSEDED
+review:
+  reviewer: null
+  reviewed_at: null
+  comments: null
+superseded_by: null # required when status is SUPERSEDED

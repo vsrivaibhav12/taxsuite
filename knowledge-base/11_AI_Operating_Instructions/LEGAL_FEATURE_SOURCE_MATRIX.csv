@@ -1,0 +1,13 @@
+feature,module,framework,required_primary_sources,required_subordinate_sources,forms_or_schema,review_gate,status
+Salary income,ITR-1/2,ACT_1961,Act provisions for salary and exemptions,1962 Rules and relevant amendments,ITR1/ITR2 schema and validations,CA salary computation reviewer,RESEARCH_REQUIRED
+House property,ITR-1/2,ACT_1961,Act provisions for house property,1962 Rules and relevant amendments,ITR1/ITR2 schema and validations,CA reviewer,RESEARCH_REQUIRED
+Capital gains listed securities,ITR-2,ACT_1961,Act provisions and Finance Act rate amendments,1962 Rules and notifications,ITR2 CG schedule schema and validations,CA capital-gains reviewer,RESEARCH_REQUIRED
+Capital gains real estate,ITR-2,ACT_1961,Act provisions and Finance Act amendments,Rules and notifications incl cost/indexation rules,ITR2 CG schedule schema and validations,CA capital-gains reviewer,RESEARCH_REQUIRED
+Other sources / interest / dividend,ITR-1/2,ACT_1961,Act provisions and special-rate provisions,1962 Rules and notifications,ITR1/ITR2 schema and validations,CA reviewer,RESEARCH_REQUIRED
+Loss set-off / carry-forward,ITR-2/3,ACT_1961,Act provisions governing current and brought-forward losses,1962 Rules and relevant case law,ITR schedule / validation,CA reviewer,RESEARCH_REQUIRED
+PGBP regular books,ITR-3,ACT_1961,Act PGBP and depreciation provisions,Rules / notifications / accounting links,ITR3 schedules and validation,CA audit/tax reviewer,NOT_IN_FIRST_INCREMENT
+Presumptive income,ITR-4/3,ACT_1961,Act presumptive provisions and exclusions,Rules and notifications,ITR4/ITR3 schema/validation,CA reviewer,NOT_IN_FIRST_INCREMENT
+TDS/TCS credits,ITR-1..7,ACT_1961/BOTH,Act TDS/TCS credit provisions and period-specific rates,Rules, notification and TRACES / utility format,ITR schedules and validation,CA reviewer,RESEARCH_REQUIRED
+Foreign income / assets,ITR-2/3,ACT_1961/BOTH,Act foreign income/assets provisions,Rules incl FX conversion, treaty text / notification / MLI,Schedule FA/FSI/TR and forms,International-tax reviewer,FEATURE_GATED
+Tax audit,Form 3CA/3CB/3CD or Form 26,ACT_1961/ACT_2025,Applicable Act audit provision,Applicable Rules and form notification,Exact form utility/schema/validation,Audit partner approval,FEATURE_GATED
+Foreign remittance,15CA/15CB or 145/146,ACT_1961/ACT_2025,Applicable charge/withholding and remittance provisions,Relevant Rule and amendments,Form 15CA/CB or 145/146,International-tax reviewer,FEATURE_GATED

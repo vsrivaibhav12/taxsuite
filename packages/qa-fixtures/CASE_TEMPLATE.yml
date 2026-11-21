@@ -1,0 +1,39 @@
+# Copy to cases/<fixture_id>/manifest.yml and complete. This template is not a case.
+# Authoring protocol: knowledge-base/11_AI_Operating_Instructions/GOLDEN_CASES_AND_QA.md
+fixture_id: GOLD-AY2026-ITR-1-000
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: false
+  raw_pan_present: false
+  source_refs_synthetic: false
+  mapping_ref: null
+sources: []
+input:
+  path: null
+  sha256: null
+releases:
+  rule_release_ids: []
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null
