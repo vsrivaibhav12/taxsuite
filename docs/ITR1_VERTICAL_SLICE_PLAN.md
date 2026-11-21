@@ -37,6 +37,10 @@ The `Backlog` column lists the tickets whose acceptance criteria this stage must
 
 ## 3. Current readiness
 
+> Dated snapshot (15 November 2026), retained as planning evidence. Current readiness is in
+> `docs/PROJECT_STATUS.md`; the gaps named below have since been closed, except the legal,
+> CA-approval and golden-case items.
+
 | Capability | State on 15 Nov 2026 | What is missing |
 | --- | --- | --- |
 | PostgreSQL schema and migrations | Applied to real PostgreSQL 16.15 (34 tables, plus RLS migration) | API repositories, reset drill, CI database |
