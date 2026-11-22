@@ -67,6 +67,10 @@ Next.js/React with Zustand, React Hook Form, Zod, TanStack Query where useful; N
 - Embedded PostgreSQL is available and is the verified database runtime: `pnpm db:dev:up`, `pnpm db:migrate`, `pnpm db:dev:bootstrap`, or `pnpm verify` (which does all three on `127.0.0.1:55432`). Docker, Redis, MinIO, a live ClamAV daemon and Keycloak are unavailable. Do not claim a Compose stack, BullMQ/Redis connection, S3 store, clamd connection or live OIDC realm was exercised unless it actually was.
 - `knowledge-base/derived/` mirrors the Build Playbook and Research Library for review; the XLSX/DOCX originals remain authoritative.
 
+## Tool scope
+
+`.qoder/rules/tool-scope.md` binds installed tools to R11, R14 and R15: local browser UI testing and the embedded PostgreSQL harness are allowed; portal/ERI automation, cloud publishing and any non-local database mutation require explicit owner approval; document writers stay in derived or owner-named paths; client data never leaves the machine.
+
 ## Read order before any implementation task
 
 1. `knowledge-base/README.md`
