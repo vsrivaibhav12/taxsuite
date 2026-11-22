@@ -232,8 +232,9 @@ so they cannot race, and the form shows pending, saving, saved-at-version, inval
 unsaved change. Creation remains an explicit `POST`. Fourteen schema/patch unit tests and two
 browser tests (structured entry with provenance, autosaved edit surviving a reload) cover this
 increment; evidence is `docs/evidence/p4/25-salary-schedule-form.png` and
-`25-salary-autosave.png`. Web typecheck and 92 unit tests passed, and the browser suite passed 39
-tests (one headed-only test skipped); the full `pnpm verify` runs at the salary milestone.
+`25-salary-autosave.png`. Web typecheck and 92 unit tests passed, and `pnpm verify` passed at the
+salary milestone, including 39 browser tests (one headed-only test skipped) and every restricted-role
+gate; the usability report records the editable workspace in section 3e.
 
 ### Database identity separation (P0-01)
 

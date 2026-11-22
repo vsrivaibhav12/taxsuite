@@ -1,11 +1,13 @@
 # P4 browser verification and usability report
 
-**Date:** 2026-11-22
+**Date:** 2026-11-22 (updated 2026-11-23)
 **Scope:** Increment 1 — Playwright integration and browser testing of the P4 sign-in, document-review,
 computation-review, approval and permission scenarios — plus the follow-up polish cycle for the three
 findings recorded in section 3, the WF-001A increment 2 work dashboard and read-only case workspace,
-the increment 3 taxpayer-profile API, the increment 4 new-case wizard and the increment 5 readiness
-workspace. Synthetic data only; no client documents, PANs, credentials or portal automation were
+the increment 3 taxpayer-profile API, the increment 4 new-case wizard, the increment 5 readiness
+workspace and the Phase 2 editable preparation workspace (increments 1–6: basic information, salary
+schedule with autosave, deductions and credits, engineering preview, elections and server-validated
+elections). Synthetic data only; no client documents, PANs, credentials or portal automation were
 involved.
 **Runtime:** local loopback stack — embedded PostgreSQL `127.0.0.1:55432`, development OIDC provider
 `127.0.0.1:4000`, built API `127.0.0.1:3001`, built web app `127.0.0.1:3000`.
@@ -16,10 +18,10 @@ synthetic identities, browser suite, teardown).
 
 | Item | Result |
 | --- | --- |
-| Playwright tests | 34 tests: 33 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all three document-review tests |
-| Web unit tests | 51 passed (`interest-summary`, `session-state`, `workbench`, `readiness`, `wizard`, `wizard-schemas`) |
+| Playwright tests | 40 tests: 39 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all document-review and PDF-preview tests |
+| Web unit tests | 92 passed (`interest-summary`, `session-state`, `workbench`, `readiness`, `wizard`, `wizard-schemas`, `income-schemas`, `salary-schemas`, `claim-schemas`, `election-schemas`, `preview`) |
 | Browser | installed Chrome locally (headless and headed); Chromium in CI |
-| Evidence | 24 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
+| Evidence | 31 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
 | Test data isolation | each `pnpm test:e2e` run creates and drops its own `taxsuite_e2e_*` database; the shared development database is never written to |
 | Raw artefacts | traces and failure screenshots only under ignored `test-results/` |
 | Secrets | storage states and stack logs stay under ignored `.dev/`; nothing committed |
@@ -222,6 +224,50 @@ existing APIs, so a rejected decision is surfaced from the run's approval histor
 `activeApproval` field reflects approvals only.
 
 Screenshots: `22-readiness-blocked.png`, `23-case-setup-persisted.png`, `24-case-setup-stale.png`.
+
+## 3e. Phase 2 — editable preparation workspace (increments 1–6)
+
+`/cases/{caseId}` became an editable preparation surface with a section navigation and a persistent
+tax-summary rail. The rail renders only the latest live run and never asserts a payable or refund
+while interest is unverified. Every amount stays a decimal string, every write carries the record's
+current ETag, and a stale record (412) or locked case (409) is reported instead of being retried
+silently. Recording a value never confirms a fact; facts still change only on the facts screen.
+
+Scenarios exercised in `e2e/07-workspace.spec.ts` over synthetic data:
+
+- Basic information saves through the client-level taxpayer-profile form and the workspace keeps
+  showing that no fact was confirmed (`26`).
+- The salary head uses a structured per-employer schedule rather than the generic income editor.
+  The form opens with exempt salary fixed at `0.00` and explanatory text, rejects `1,200.00` with a
+  field-level decimal message, and records employer, gross salary, an optional professional-tax
+  amount, a source document and a source reference; the row shows the provenance and survives a
+  reload (`25`).
+- The unsupported-component panel names what the schedule does not record — pay components,
+  perquisites, relief under section 89, foreign-currency conversion and the standard
+  deduction/professional-tax cap — instead of inventing inputs or statutory treatment.
+- Salary edits autosave: changing the gross amount shows pending and then "All changes saved at
+  version 2", the unlocked row updates immediately, and the value survives a reload after Close
+  (`25-salary-autosave`).
+- A deduction claim records provision code, claimed amount and evidence status, and a tax credit
+  records type, claimed amount, deductor or bank and reference; no eligible, approved or matched
+  amount is entered and no cap is computed, and saving either creates no confirmed fact (`27`).
+- The engineering preview requires a reason before overriding snapshot blockers, labels the run
+  `NOT A TAX RESULT` and keeps the unverified-interest note; the workspace never presents the
+  preview as a payable or refund (`28`, `29`).
+- Elections are recorded from the values the resolved release declares. Adding a duplicate
+  `REGIME_PREFERENCE` shows "An election for REGIME_PREFERENCE already exists" in the form; editing
+  the existing election through `If-Match` saves, the row updates and survives a reload (`30`).
+
+Limitations: an autosaved salary edit is a recorded declaration, not a confirmed fact, so a preview
+built from workspace data still needs the existing override reason or confirmed facts; the salary
+schedule records one entry per employer and deliberately omits component-level detail the engine
+does not model; unsupported heads (capital gains, PGBP, house property) remain out of scope; the
+election form offers the release's declared values only, and statutory eligibility to exercise an
+election is not decided in the workspace.
+
+Screenshots: `25-salary-schedule-form.png`, `25-salary-autosave.png`, `26-basic-information.png`,
+`27-deduction-and-credit-editors.png`, `28-preview-panel.png`, `29-preview-run-saved.png`,
+`30-elections-editor.png`.
 
 ## 4. Security test observations
 
