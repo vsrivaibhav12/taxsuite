@@ -1,5 +1,6 @@
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from './api';
+import type { InputsPayload } from './preview-summary';
 import { problemText } from './workbench';
 
 type CalculationRun = components['schemas']['CalculationRun'];
@@ -8,6 +9,16 @@ type RuleReleaseSummary = components['schemas']['RuleReleaseSummary'];
 type SnapshotCompleteness = components['schemas']['SnapshotCompleteness'];
 
 const API = '/api/v1';
+
+export async function loadSnapshotInputs(
+  caseId: string,
+  snapshotId: string,
+): Promise<InputsPayload> {
+  const response = await apiFetch(`${API}/tax-cases/${caseId}/input-snapshots/${snapshotId}`);
+  if (!response.ok) throw new Error(await failure(response));
+  const body = (await response.json()) as { payload?: InputsPayload };
+  return body.payload ?? {};
+}
 
 async function failure(response: Response): Promise<string> {
   if (response.status === 403) {

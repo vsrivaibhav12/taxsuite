@@ -914,6 +914,15 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               key={`${taxCase.id}:${taxCase.version}`}
               caseId={caseId}
               framework={taxCase.framework ?? ''}
+              inputs={{
+                confirmedFacts: (data.facts.items ?? []).filter(
+                  (fact) => fact.status === 'CONFIRMED',
+                ),
+                incomeItems: data.income.items ?? [],
+                deductionClaims: data.deductions.items ?? [],
+                taxCredits: data.credits.items ?? [],
+                taxElections: data.elections.items ?? [],
+              }}
               onRan={() => setReloadKey((key) => key + 1)}
             />
             {data.runs.items && data.runs.items.length === 0 ? (

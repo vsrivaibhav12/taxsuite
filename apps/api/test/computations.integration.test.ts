@@ -766,4 +766,79 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     );
     expect(Number(revisions.rows[0]?.n)).toBe(2);
   });
+
+  it('preserves the earlier run and creates a new one after an input edit', async () => {
+    const target = await openCase('Run Preservation Client');
+    await seedConfirmedFacts(target);
+    const salary = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/income-items`)
+      .send({
+        headCode: 'SALARY',
+        sourceName: 'Synthetic Employer',
+        grossAmount: '1500000.00',
+        exemptAmount: '0.00',
+        details: { employerName: 'Synthetic Employer' },
+      });
+    expect(salary.status).toBe(201);
+    await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/tax-credits`)
+      .send({ creditType: 'TDS', deductorOrBank: 'Synthetic Employer', amountClaimed: '100000.00' })
+      .expect(201);
+    await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'NEW_REGIME' })
+      .expect(201);
+
+    const snapshotOne = await as('preparer-a').post(`/api/v1/tax-cases/${target}/input-snapshots`);
+    expect(snapshotOne.status).toBe(201);
+    const runOne = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: snapshotOne.body.id, mode: 'PREVIEW' });
+    expect(runOne.status).toBe(201);
+    expect(runOne.body.supersededByRunId).toBeNull();
+    const firstOutputSha256 = runOne.body.outputSha256 as string;
+    const firstTotalIncome = runOne.body.output.totalIncome as string;
+
+    // Edit the salary through the versioned API, exactly as the schedule autosave does.
+    const edited = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/income-items/${salary.body.id}`)
+      .set('content-type', 'application/merge-patch+json')
+      .set('if-match', salary.headers.etag as string)
+      .send({ grossAmount: '1600000.00' });
+    expect(edited.status).toBe(200);
+
+    // The unchanged snapshot still yields the same stored run.
+    const replay = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: snapshotOne.body.id, mode: 'PREVIEW' });
+    expect(replay.body.id).toBe(runOne.body.id);
+
+    const snapshotTwo = await as('preparer-a').post(`/api/v1/tax-cases/${target}/input-snapshots`);
+    expect(snapshotTwo.status).toBe(201);
+    expect(snapshotTwo.body.sha256).not.toBe(snapshotOne.body.sha256);
+    const runTwo = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: snapshotTwo.body.id, mode: 'PREVIEW' });
+    expect(runTwo.status).toBe(201);
+    expect(runTwo.body.id).not.toBe(runOne.body.id);
+    expect(runTwo.body.runSequence).toBe(runOne.body.runSequence + 1);
+    expect(runTwo.body.snapshotSha256).toBe(snapshotTwo.body.sha256);
+    expect(runTwo.body.output.totalIncome).not.toBe(firstTotalIncome);
+    expect(runTwo.body.disclaimer).toMatch(/NOT A TAX RESULT/);
+
+    const preserved = await as('preparer-a').get(
+      `/api/v1/tax-cases/${target}/calculations/${runOne.body.id}`,
+    );
+    expect(preserved.status).toBe(200);
+    expect(preserved.body.outputSha256).toBe(firstOutputSha256);
+    expect(preserved.body.output.totalIncome).toBe(firstTotalIncome);
+    expect(preserved.body.snapshotSha256).toBe(snapshotOne.body.sha256);
+    expect(preserved.body.supersededByRunId).toBe(runTwo.body.id);
+
+    const listed = await as('preparer-a').get(`/api/v1/tax-cases/${target}/calculations?limit=10`);
+    expect(listed.body.items.map((item: { id: string }) => item.id)).toEqual([
+      runTwo.body.id,
+      runOne.body.id,
+    ]);
+  });
 });

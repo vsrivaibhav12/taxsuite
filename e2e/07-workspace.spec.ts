@@ -556,6 +556,71 @@ test.describe('work dashboard', () => {
       await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
     });
 
+    test('previews after a schedule edit, shows the inputs used and preserves the earlier run', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const runs = page.getByRole('region', { name: 'Calculation runs' });
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+
+      const createPreview = async () => {
+        const start = runs.getByRole('button', { name: /^(Prepare preview|Check again)$/ }).first();
+        await start.click();
+        await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
+        const override = runs.getByLabel('Reason for previewing incomplete data');
+        if (await override.isVisible()) {
+          await override.fill('Synthetic preview while supporting documents are outstanding');
+        }
+        await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
+        await expect(runs.getByText('Inputs used by this run')).toBeVisible();
+      };
+
+      await createPreview();
+      const firstUsed = runs.getByRole('table', { name: 'Inputs used by this run' });
+      await expect(firstUsed.getByRole('row').filter({ hasText: 'Other sources' })).toContainText(
+        '47750.00',
+      );
+      const firstRunText = await runs
+        .getByText(/Preview run #\d+ (saved|was recorded as failed)\./)
+        .innerText();
+
+      // Edit a schedule; the change autosaves through the versioned API.
+      const row = income.getByRole('row').filter({ hasText: 'Synthetic Savings Bank' });
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const form = income.getByRole('form', { name: 'Edit other source' });
+      await form.getByLabel('Amount received').fill('13000.00');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await form.getByRole('button', { name: 'Close' }).click();
+
+      await runs.getByRole('button', { name: 'Check again' }).click();
+      await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
+      const next = runs.getByRole('table', { name: 'Inputs the next preview will use' });
+      await expect(next.getByRole('row').filter({ hasText: 'Other sources' })).toContainText(
+        '48250.00',
+      );
+      // Any outstanding item links back to the schedule that resolves it.
+      const resolve = runs.getByRole('link', { name: /^Resolve in / }).first();
+      if (await resolve.isVisible()) {
+        await expect(resolve).toHaveAttribute('href', /^#[a-z]+-heading$/);
+      }
+      await capture(page, '34-preview-inputs-summary.png');
+      await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
+      await expect(runs.getByText('Inputs used by this run')).toBeVisible();
+      const secondUsed = runs.getByRole('table', { name: 'Inputs used by this run' });
+      await expect(secondUsed.getByRole('row').filter({ hasText: 'Other sources' })).toContainText(
+        '48250.00',
+      );
+      await expect(runs.getByText('Earlier runs are preserved.')).toBeVisible();
+      await expect(runs.getByText('It is not a tax result.')).toBeVisible();
+      expect(firstRunText).toMatch(/Preview run #\d+/);
+
+      // The earlier run is still listed, now marked superseded; it was not edited or deleted.
+      await expect(runs.getByText(/superseded/).first()).toBeVisible();
+      await capture(page, '34-preview-run-preserved.png');
+    });
+
     test('records a regime election as declared without confirming a fact', async ({ page }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const elections = page.getByRole('region', { name: 'Regime and elections' });

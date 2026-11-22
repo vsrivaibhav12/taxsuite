@@ -275,6 +275,8 @@ Increment 8 (Deduction schedule): the table separates Claimed, Evidence, Approve
 
 Increment 9 (Taxes paid schedule): TDS, TCS, advance tax and self-assessment tax with kind-specific labels, a real-calendar date check, a read-only Matched column and autosave. Evidence: `docs/evidence/p4/33-credit-schedule.png` and `33-credit-schedule-autosave.png`.
 
+Increment 10 (preview integration): the panel lists the inputs by section before and after a run, groups outstanding items as missing, unconfirmed or rule gaps, links preparer-fixable items to their schedule, and states that earlier runs are preserved. Evidence: `docs/evidence/p4/34-preview-inputs-summary.png` and `34-preview-run-preserved.png`.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a

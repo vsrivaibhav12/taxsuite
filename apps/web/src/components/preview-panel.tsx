@@ -5,11 +5,20 @@ import type { components } from '@taxsuite/api-client';
 import {
   freezeSnapshot,
   loadReleases,
+  loadSnapshotInputs,
   loadRequirements,
   overrideReasonError,
   runPreview,
 } from '../lib/preview';
 import { utcTimestamp } from '../lib/workbench';
+import {
+  GAP_LABELS,
+  groupIssues,
+  linkForIssue,
+  type GapKind,
+  type PreviewIssue,
+} from '../lib/preview-links';
+import { summariseInputs, type InputsPayload } from '../lib/preview-summary';
 
 type CalculationRun = components['schemas']['CalculationRun'];
 type RuleReleaseSummary = components['schemas']['RuleReleaseSummary'];
@@ -23,6 +32,7 @@ type Phase =
       run: CalculationRun;
       snapshotSha256: string;
       overrideReason: string | null;
+      used: InputsPayload | null;
     }
   | { step: 'error'; message: string };
 
@@ -30,13 +40,93 @@ function textOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function InputsTable({ title, payload }: { title: string; payload: InputsPayload }) {
+  const sections = summariseInputs(payload);
+  return (
+    <div className="preview-inputs">
+      <p className="small">{title}</p>
+      <div className="table-scroll">
+        <table className="trace-table" aria-label={title}>
+          <thead>
+            <tr>
+              <th scope="col">Section</th>
+              <th scope="col">Entries</th>
+              <th scope="col">Recorded total</th>
+              <th scope="col">Detail</th>
+              <th scope="col">Without support</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sections.map((section) => (
+              <tr key={section.id}>
+                <th scope="row">
+                  <a href={`#${section.link.anchor}`}>{section.title}</a>
+                </th>
+                <td className="numeric">{section.count}</td>
+                <td className="numeric">{section.recordedTotal ?? '—'}</td>
+                <td className="small">
+                  {section.lines.length === 0
+                    ? '—'
+                    : section.lines.map((line) => `${line.label}: ${line.value}`).join(' · ')}
+                </td>
+                <td className="numeric">{section.count === 0 ? '—' : section.unconfirmed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sections.some((section) => section.count === 0) ? (
+        <p className="small muted">
+          Sections with no entries are reported as empty, never as nil: the preview assumes nothing
+          for them.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function IssueGroups({ issues }: { issues: readonly PreviewIssue[] }) {
+  const grouped = groupIssues(issues);
+  const order: GapKind[] = ['MISSING', 'UNCONFIRMED', 'OTHER', 'RULE'];
+  return (
+    <div className="preview-gaps">
+      {order.map((kind) =>
+        grouped[kind].length === 0 ? null : (
+          <div key={kind}>
+            <p className="small">{GAP_LABELS[kind]}</p>
+            <ul className="preview-requirements" data-gap={kind}>
+              {grouped[kind].map((issue, index) => {
+                const link = linkForIssue(issue.code, issue.path);
+                return (
+                  <li key={`${issue.code}-${index}`}>
+                    {issue.message}
+                    {link ? (
+                      <>
+                        {' '}
+                        <a href={`#${link.anchor}`}>Resolve in {link.label}</a>
+                      </>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function PreviewPanel({
   caseId,
   framework,
+  inputs,
   onRan,
 }: {
   caseId: string;
   framework: string;
+  /** The records the next preview would freeze, as currently held by the workspace. */
+  inputs: InputsPayload;
   onRan: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ step: 'idle' });
@@ -84,11 +174,13 @@ export function PreviewPanel({
     try {
       const snapshot = await freezeSnapshot(caseId, override);
       const run = await runPreview(caseId, snapshot.id, release.code);
+      const used = await loadSnapshotInputs(caseId, snapshot.id).catch(() => null);
       setPhase({
         step: 'done',
         run,
         snapshotSha256: snapshot.sha256,
         overrideReason: override?.reason ?? null,
+        used,
       });
       onRan();
     } catch (error) {
@@ -158,24 +250,17 @@ export function PreviewPanel({
               ? 'The inputs are complete for a snapshot.'
               : 'The inputs are incomplete for a snapshot.'}
           </p>
+          <InputsTable title="Inputs the next preview will use" payload={inputs} />
           {requirements.blockers.length > 0 ? (
             <>
               <p className="small">Outstanding blockers</p>
-              <ul className="preview-requirements" data-severity="BLOCKER">
-                {requirements.blockers.map((blocker) => (
-                  <li key={blocker.code}>{blocker.message}</li>
-                ))}
-              </ul>
+              <IssueGroups issues={requirements.blockers} />
             </>
           ) : null}
           {requirements.warnings.length > 0 ? (
             <>
               <p className="small">Warnings</p>
-              <ul className="preview-requirements" data-severity="WARNING">
-                {requirements.warnings.map((warning) => (
-                  <li key={warning.code}>{warning.message}</li>
-                ))}
-              </ul>
+              <IssueGroups issues={requirements.warnings} />
             </>
           ) : null}
 
@@ -260,6 +345,17 @@ export function PreviewPanel({
                 'The release blocked this computation; see the run for the individual issues.'}
             </p>
           ) : null}
+          {phase.used ? <InputsTable title="Inputs used by this run" payload={phase.used} /> : null}
+          {phase.run.blockers.length + phase.run.warnings.length > 0 ? (
+            <>
+              <p className="small">Issues raised by this run</p>
+              <IssueGroups issues={[...phase.run.blockers, ...phase.run.warnings]} />
+            </>
+          ) : null}
+          <p className="small muted">
+            Earlier runs are preserved. This run supersedes them in the list below; none is edited
+            or deleted, and any decision bound to an earlier run is invalidated.
+          </p>
           <p>
             <a href={`/cases/${caseId}/calculations/${phase.run.id}`}>Open preview run</a>
           </p>
