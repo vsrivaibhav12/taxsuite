@@ -167,6 +167,24 @@ needs the release/election metadata endpoint in design decision D1, and the case
 is displayed rather than written (D2). `pnpm build` (15 tasks) and `pnpm test:e2e` (36 passed, 1
 headed-only test skipped) were run for this increment.
 
+Phase 3 increment 3 (23 November 2026) connects the workspace to an engineering preview without
+adding a new computation path. `GET /rule-releases?framework=` exposes read-only release identity
+plus election definitions only (design decision D1): code, kind, framework, effective range,
+statutory flag and the `REGIME_PREFERENCE` values the release resolves; rule parameters, parameter
+sources and hashes are never returned, and the endpoint returns no release when the engineering
+release is disabled or covers another framework. The Calculation runs section gains a preview panel
+that resolves the release for the case framework, shows snapshot requirements with blockers and
+warnings, requires a written reason (10–1000 characters) before overriding an incomplete snapshot,
+then creates an input snapshot and a `PREVIEW` run through the existing endpoints. The success state
+states the run is not a tax result and links to the existing run view, which already renders the
+`NOT A TAX RESULT` badge, the release identity and the "not asserted: interest unverified" note; no
+regime is chosen by comparing calculated tax. Three integration tests cover release listing, the
+empty other-framework result and the authentication requirement; four web unit tests cover the
+override-reason rule; one browser test drives prepare → reason → create → open run and evidence is
+`docs/evidence/p4/28`–`29`. `pnpm build` (15 tasks), `pnpm test:e2e` (37 passed, 1 headed-only test
+skipped) and `pnpm verify` passed. Elections editing now has a discoverable value list but stays
+read-only until the D2 write path is decided.
+
 ### Database identity separation (P0-01)
 
 - `DATABASE_MIGRATION_URL` is the only schema-admin credential. The API and worker read

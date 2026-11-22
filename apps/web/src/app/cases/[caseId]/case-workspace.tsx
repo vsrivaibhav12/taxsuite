@@ -39,6 +39,7 @@ import {
 } from '../../../components/workspace-shell';
 import { IncomeItemsEditor } from '../../../components/income-items-editor';
 import { DeductionClaimsEditor, TaxCreditsEditor } from '../../../components/claim-editors';
+import { PreviewPanel } from '../../../components/preview-panel';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
 type TaxCase = components['schemas']['TaxCase'];
@@ -924,6 +925,12 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               </p>
             ) : null}
             <SectionProblem label="Calculation runs" error={data.runs.error} />
+            <PreviewPanel
+              key={`${taxCase.id}:${taxCase.version}`}
+              caseId={caseId}
+              framework={taxCase.framework ?? ''}
+              onRan={() => setReloadKey((key) => key + 1)}
+            />
             {data.runs.items && data.runs.items.length === 0 ? (
               <Empty>No computation runs recorded for this case.</Empty>
             ) : null}

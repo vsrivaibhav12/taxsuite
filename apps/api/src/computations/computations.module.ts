@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ComputationsController } from './computations.controller.js';
+import { ComputationsController, RuleReleasesController } from './computations.controller.js';
 
 @Module({
-  controllers: [ComputationsController],
+  controllers: [ComputationsController, RuleReleasesController],
 })
 export class ComputationsModule {}

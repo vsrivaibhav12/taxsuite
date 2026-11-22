@@ -931,6 +931,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rule-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List rule releases the server can resolve for a framework
+         * @description Returns release identity and election definitions only, never rule parameters. No statutory release exists yet: outside production this lists the engineering test release when it covers the requested framework, and in production it returns an empty list rather than approximating a statutory release.
+         */
+        get: operations["listRuleReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/return-packages": {
         parameters: {
             query?: never;
@@ -1976,6 +1996,28 @@ export interface components {
             reconciliationType: "FORM16_TDS_VS_TAX_CREDITS" | "FORM16_SALARY_VS_INCOME_ITEMS";
             sourceA: string;
             sourceB: string;
+        };
+        RuleReleaseSummary: {
+            code: string;
+            /** @enum {string} */
+            kind: "ENGINEERING_TEST" | "STATUTORY";
+            /** @enum {string} */
+            framework: "ACT_1961" | "ACT_2025";
+            /** @enum {string} */
+            status: "RELEASED";
+            label: string;
+            statutory: boolean;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            effectiveTo: string | null;
+            elections: {
+                electionCode: string;
+                values: {
+                    selectedValue: string;
+                    regimeCode: string;
+                }[];
+            }[];
         };
         CalculationRunRequest: {
             ruleReleaseCode: string;
@@ -4302,6 +4344,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listRuleReleases: {
+        parameters: {
+            query: {
+                framework: "ACT_1961" | "ACT_2025";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases available for the requested framework */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RuleReleaseSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailure"];
         };
     };

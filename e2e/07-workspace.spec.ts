@@ -292,6 +292,32 @@ test.describe('work dashboard', () => {
       await expect(facts).not.toContainText('Synthetic Deductor');
     });
 
+    test('creates an engineering preview and labels it not a tax result', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const runs = page.getByRole('region', { name: 'Calculation runs' });
+
+      await runs.getByRole('button', { name: 'Prepare preview' }).click();
+      const release = runs.locator('dl', { hasText: 'Engineering test release' });
+      await expect(release.getByText('ENGINE-TEST-NON-STATUTORY')).toBeVisible();
+      await expect(release.getByText('engineering, not statutory')).toBeVisible();
+
+      const override = runs.getByLabel('Reason for previewing incomplete data');
+      if (await override.isVisible()) {
+        await override.fill('Synthetic preview while supporting documents are outstanding');
+      }
+      await capture(page, '28-preview-panel.png');
+
+      await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
+      await expect(
+        runs.getByText(/Preview run #\d+ (saved|was recorded as failed)\./),
+      ).toBeVisible();
+      await expect(runs.getByText('It is not a tax result.')).toBeVisible();
+
+      await capture(page, '29-preview-run-saved.png');
+      await runs.getByRole('link', { name: 'Open preview run' }).click();
+      await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
+    });
+
     test('shows an unavailable case instead of data from another firm', async ({ page }) => {
       await page.goto('/cases/00000000-0000-4000-8000-0000000000fe');
       await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();

@@ -464,4 +464,41 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       .send({ decision: 'APPROVED', note: 'Superseded runs cannot be approved' });
     expect(approval.status).toBe(409);
   });
+
+  it('lists only the resolvable release and its election definitions for a framework', async () => {
+    const response = await as('readonly-a').get('/api/v1/rule-releases?framework=ACT_1961');
+    expect(response.status).toBe(200);
+    expect(response.body.items).toHaveLength(1);
+    const [release] = response.body.items;
+    expect(release).toMatchObject({
+      code: RELEASE_CODE,
+      kind: 'ENGINEERING_TEST',
+      framework: 'ACT_1961',
+      statutory: false,
+      effectiveFrom: '2025-04-01',
+      effectiveTo: '2026-03-31',
+    });
+    expect(release.elections).toEqual([
+      {
+        electionCode: 'REGIME_PREFERENCE',
+        values: [
+          { selectedValue: 'OLD_REGIME', regimeCode: 'OLD' },
+          { selectedValue: 'NEW_REGIME', regimeCode: 'NEW' },
+        ],
+      },
+    ]);
+    expect(release).not.toHaveProperty('parameters');
+    expect(release).not.toHaveProperty('parameterSources');
+  });
+
+  it('returns no release for a framework the engineering release does not cover', async () => {
+    const response = await as('preparer-a').get('/api/v1/rule-releases?framework=ACT_2025');
+    expect(response.status).toBe(200);
+    expect(response.body.items).toEqual([]);
+  });
+
+  it('requires an authenticated session to discover releases', async () => {
+    const response = await request(server).get('/api/v1/rule-releases?framework=ACT_1961');
+    expect(response.status).toBe(401);
+  });
 });

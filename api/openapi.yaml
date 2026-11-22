@@ -1599,6 +1599,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CalculationApproval' }
         '422': { $ref: '#/components/responses/ValidationFailure' }
+  /rule-releases:
+    get:
+      tags: [Computation]
+      operationId: listRuleReleases
+      summary: List rule releases the server can resolve for a framework
+      description: >-
+        Returns release identity and election definitions only, never rule parameters.
+        No statutory release exists yet: outside production this lists the engineering
+        test release when it covers the requested framework, and in production it
+        returns an empty list rather than approximating a statutory release.
+      parameters:
+        - in: query
+          name: framework
+          required: true
+          schema: { type: string, enum: [ACT_1961, ACT_2025] }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Releases available for the requested framework
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RuleReleaseSummary' }
   /tax-cases/{caseId}/return-packages:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2824,6 +2854,33 @@ components:
         reconciliationType: { type: string, enum: [FORM16_TDS_VS_TAX_CREDITS, FORM16_SALARY_VS_INCOME_ITEMS] }
         sourceA: { type: string, minLength: 1, maxLength: 100 }
         sourceB: { type: string, minLength: 1, maxLength: 100 }
+    RuleReleaseSummary:
+      type: object
+      required: [code, kind, framework, status, label, statutory, effectiveFrom, effectiveTo, elections]
+      properties:
+        code: { type: string }
+        kind: { type: string, enum: [ENGINEERING_TEST, STATUTORY] }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        status: { type: string, enum: [RELEASED] }
+        label: { type: string }
+        statutory: { type: boolean }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: [string, 'null'], format: date }
+        elections:
+          type: array
+          items:
+            type: object
+            required: [electionCode, values]
+            properties:
+              electionCode: { type: string }
+              values:
+                type: array
+                items:
+                  type: object
+                  required: [selectedValue, regimeCode]
+                  properties:
+                    selectedValue: { type: string }
+                    regimeCode: { type: string }
     CalculationRunRequest:
       type: object
       additionalProperties: false

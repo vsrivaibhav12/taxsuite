@@ -718,6 +718,23 @@ a.button-link {
   grid-column: 1 / -1;
 }
 
+.preview-panel .state {
+  display: inline-block;
+}
+
+.preview-requirements {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 1.1rem;
+}
+
+.preview-requirements[data-severity='BLOCKER'] li::marker {
+  color: #b42318;
+}
+
+.preview-requirements[data-severity='WARNING'] li::marker {
+  color: #b54708;
+}
+
 .wizard-inline-actions {
   display: flex;
   align-items: center;

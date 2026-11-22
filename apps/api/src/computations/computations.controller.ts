@@ -30,6 +30,22 @@ const DecisionCreate = z
   })
   .strict();
 
+const ReleasesQuery = z.object({
+  framework: z.enum(['ACT_1961', 'ACT_2025']),
+});
+
+@Controller('rule-releases')
+export class RuleReleasesController {
+  constructor(private readonly computations: ComputationService) {}
+
+  @Get()
+  @RequirePermission('case:read')
+  list(@Query() query: unknown) {
+    const { framework } = parse(ReleasesQuery, query);
+    return { items: this.computations.listReleases(framework) };
+  }
+}
+
 @Controller('tax-cases')
 export class ComputationsController {
   constructor(private readonly computations: ComputationService) {}

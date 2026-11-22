@@ -186,6 +186,22 @@ export interface CalculationApprovalView {
   label: string;
 }
 
+/** Identity and election definitions only; never rule parameters or thresholds. */
+export interface RuleReleaseSummary {
+  code: string;
+  kind: ComputationReleaseKind;
+  framework: LawFramework;
+  status: 'RELEASED';
+  label: string;
+  statutory: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  elections: {
+    electionCode: string;
+    values: { selectedValue: string; regimeCode: string }[];
+  }[];
+}
+
 const REQUEST_KEY = /^[0-9a-f]{64}$/;
 
 interface ResolvedRelease {
@@ -210,6 +226,27 @@ interface SnapshotPayload {
   deductionClaims?: unknown;
   taxCredits?: unknown;
   taxElections?: unknown;
+}
+
+/** Reads the election definitions the engineering bundle actually carries. */
+function engineeringElections(bundle: RuleBundle): RuleReleaseSummary['elections'] {
+  const definitions = bundle.parameters['REGIME.ELECTIONS'];
+  if (!Array.isArray(definitions)) return [];
+  const elections: RuleReleaseSummary['elections'] = [];
+  for (const entry of definitions) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const record = entry as { electionCode?: unknown; values?: unknown };
+    if (typeof record.electionCode !== 'string' || !Array.isArray(record.values)) continue;
+    const values: RuleReleaseSummary['elections'][number]['values'] = [];
+    for (const value of record.values) {
+      if (typeof value !== 'object' || value === null) continue;
+      const item = value as { selectedValue?: unknown; regimeCode?: unknown };
+      if (typeof item.selectedValue !== 'string' || typeof item.regimeCode !== 'string') continue;
+      values.push({ selectedValue: item.selectedValue, regimeCode: item.regimeCode });
+    }
+    elections.push({ electionCode: record.electionCode, values });
+  }
+  return elections;
 }
 
 export class ComputationService {
@@ -247,6 +284,33 @@ export class ComputationService {
       kind: 'ENGINEERING_TEST',
       ruleReleaseId: null,
     };
+  }
+
+  /**
+   * Lists only releases this service can resolve for the framework. No statutory
+   * release exists, so the engineering release is the only possible entry and it
+   * is absent when disabled in this environment or when it covers a different
+   * framework. The summary carries identity and election definitions, never
+   * rates, slabs or limits.
+   */
+  listReleases(framework: LawFramework): RuleReleaseSummary[] {
+    if (!this.options.allowEngineeringTestRelease) return [];
+    const bundle = createEngineeringTestBundle();
+    if (bundle.release.framework !== framework) return [];
+    const source = bundle.sourceReferences[0];
+    return [
+      {
+        code: bundle.release.releaseCode,
+        kind: 'ENGINEERING_TEST',
+        framework,
+        status: 'RELEASED',
+        label: 'Engineering test release (synthetic; never a tax result)',
+        statutory: false,
+        effectiveFrom: source?.effectiveFrom ?? '',
+        effectiveTo: source?.effectiveTo ?? null,
+        elections: engineeringElections(bundle),
+      },
+    ];
   }
 
   async run(
