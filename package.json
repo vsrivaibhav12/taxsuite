@@ -22,6 +22,7 @@
     "check:backlog": "node scripts/check-backlog-counts.mjs",
     "check:api-client": "node scripts/check-api-client.mjs",
     "test:dev-auth": "node --test scripts/lib/dev-idp.test.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
     "dev:auth": "node scripts/dev-auth.mjs up",
     "dev:auth:status": "node scripts/dev-auth.mjs status",
     "dev:auth:down": "node scripts/dev-auth.mjs down",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@redocly/cli": "^2.78.0",
     "embedded-postgres": "16.15.0-beta.19",
     "eslint": "^10.15.0",

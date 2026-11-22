@@ -11,7 +11,11 @@ import { createRateLimit } from './common/rate-limit.js';
 import { configureApiRuntime, type ApiRuntimeOverrides } from './runtime.js';
 
 function rateLimitMultiplier(): number {
-  return process.env.NODE_ENV === 'test' ? 100 : 1;
+  if (process.env.NODE_ENV === 'test') return 100;
+  // Local browser runs probe the session on every navigation; the default
+  // budget is meant for humans, so the harness scales it without disabling it.
+  const override = Number(process.env.RATE_LIMIT_MULTIPLIER ?? '');
+  return Number.isInteger(override) && override > 0 ? override : 1;
 }
 
 /**

@@ -126,6 +126,11 @@ async function main() {
   const testOutput = runCaptured('pnpm test --force', runtimeEnv);
   if (!reportTestEvidence(analyzeTestEvidence(testOutput))) process.exit(1);
 
+  // Browser verification starts its own loopback API/web/IdP stack against the
+  // same restricted database roles. Local verify runs under CI=true, so name
+  // the installed Chrome channel explicitly unless the caller chose another.
+  run('pnpm test:e2e', { ...runtimeEnv, E2E_BROWSER: process.env.E2E_BROWSER ?? 'chrome' });
+
   console.log('\nVerification passed: restricted-role migrations, gates and integration tests.');
 }
 

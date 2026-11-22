@@ -54,3 +54,7 @@ jobs:
           pnpm test --force 2>&1 | tee test-output.log
       - run: node scripts/check-test-evidence.mjs test-output.log
       - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser verification
+        run: pnpm test:e2e
