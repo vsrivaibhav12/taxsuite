@@ -60,6 +60,55 @@ const SYNTHETIC_PARAMETERS: Record<string, unknown> = {
   'DEDUCTION.80CCD2.CAP': '1000000.00',
   'CREDITS.APPLIED_TYPES': ['TDS', 'TCS', 'ADVANCE_TAX', 'SELF_ASSESSMENT_TAX'],
   'CREDITS.REFUND_EXCESS': true,
+  /**
+   * Zero-rate instructions exercise the interest pipeline without asserting a
+   * statutory rate. Positive-interest arithmetic is tested with explicit
+   * overrides in interest.spec.ts.
+   */
+  'INTEREST.PROVISIONS': [
+    {
+      code: 'S234A',
+      label: 'Synthetic late-filing interest',
+      trigger: 'LATE_FILING',
+      ratePerMonth: '0',
+      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      legalProvision: 'TEST-ONLY S234A (not statutory)',
+      sourceId: 'SYNTHETIC',
+      effectiveFrom: '2025-04-01',
+      effectiveTo: '2026-03-31',
+    },
+    {
+      code: 'S234B',
+      label: 'Synthetic shortfall interest',
+      trigger: 'TAX_SHORTFALL',
+      ratePerMonth: '0',
+      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      legalProvision: 'TEST-ONLY S234B (not statutory)',
+      sourceId: 'SYNTHETIC',
+      effectiveFrom: '2025-04-01',
+      effectiveTo: '2026-03-31',
+    },
+    {
+      code: 'S234C',
+      label: 'Synthetic instalment interest',
+      trigger: 'INSTALMENT_SHORTFALL',
+      ratePerMonth: '0',
+      baseMethodology: 'GROSS_TAX',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      instalments: [
+        { dueDate: '2025-06-15', cumulativePercent: '15' },
+        { dueDate: '2025-09-15', cumulativePercent: '45' },
+        { dueDate: '2025-12-15', cumulativePercent: '75' },
+        { dueDate: '2026-03-15', cumulativePercent: '100' },
+      ],
+      legalProvision: 'TEST-ONLY S234C (not statutory)',
+      sourceId: 'SYNTHETIC',
+      effectiveFrom: '2025-04-01',
+      effectiveTo: '2026-03-31',
+    },
+  ],
 };
 
 export function syntheticBundle(overrides: Record<string, unknown> = {}): RuleBundle {
@@ -122,7 +171,26 @@ export function syntheticInput(overrides: Partial<TaxCaseInput> = {}): TaxCaseIn
       status: 'READY_FOR_REVIEW',
       version: 1,
     },
-    facts: [],
+    facts: [
+      {
+        id: '00000000-0000-4000-8000-0000000000a2',
+        caseId: '00000000-0000-4000-8000-0000000000c1',
+        factCode: 'ITR_DUE_DATE',
+        value: '2026-07-31',
+        status: 'CONFIRMED',
+        provenance: {},
+        version: 1,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000a3',
+        caseId: '00000000-0000-4000-8000-0000000000c1',
+        factCode: 'ITR_FILING_DATE',
+        value: '2026-07-31',
+        status: 'CONFIRMED',
+        provenance: {},
+        version: 1,
+      },
+    ],
     incomeItems: [
       {
         id: '00000000-0000-4000-8000-0000000000s1',

@@ -1,94 +1,619 @@
+import type {
+  ISODate,
+  InterestComponentResult,
+  InterestComponentStatus,
+  InterestStatus,
+  TaxCaseInput,
+  TaxCredit,
+} from '@taxsuite/domain';
 import { formatDecimal, parseMoney, type Decimal } from '../money';
+import { isEffectiveOn, parseIsoDate } from '../routing';
 import type { CalculationTraceBuilder } from '../trace';
 import type { IssueCollector } from './blockers';
 import type { RuleParameterReader } from './parameters';
-import { safeMoney } from './salary';
-
-export interface InterestResult {
-  total: Decimal;
-  byCode: Record<string, Decimal>;
-}
 
 const ZERO = parseMoney('0');
-const INTEGER = /^\d+$/;
+const HUNDRED = parseMoney('100');
+const INTEREST_PARAMETER = 'INTEREST.PROVISIONS';
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export type { InterestComponentResult, InterestStatus } from '@taxsuite/domain';
+
+export interface InterestResult {
+  status: InterestStatus;
+  /** Present only when status is COMPUTED; never a silent zero substitute. */
+  total?: Decimal;
+  components: InterestComponentResult[];
+}
+
+type Trigger = 'LATE_FILING' | 'TAX_SHORTFALL' | 'INSTALMENT_SHORTFALL';
+type BaseMethodology = 'TAX_LESS_PREPAID_BY_DUE_DATE' | 'GROSS_TAX';
+type MonthCounting = 'PART_MONTH_AS_FULL' | 'WHOLE_MONTHS';
+type Reporter = (code: string, message: string, path?: string) => void;
+
+interface InstalmentInstruction {
+  dueDate: ISODate;
+  cumulativePercent: Decimal;
+}
+
+interface InterestInstruction {
+  code: string;
+  label: string;
+  trigger: Trigger;
+  ratePerMonth: Decimal;
+  baseMethodology: BaseMethodology;
+  monthCounting: MonthCounting;
+  minimumBase: Decimal;
+  minimumInterest: Decimal;
+  instalments: InstalmentInstruction[];
+  legalProvision: string;
+  sourceId: string;
+  effectiveFrom: ISODate;
+  effectiveTo?: ISODate;
+}
+
+const TRIGGERS: ReadonlySet<Trigger> = new Set([
+  'LATE_FILING',
+  'TAX_SHORTFALL',
+  'INSTALMENT_SHORTFALL',
+]);
+const BASES: ReadonlySet<BaseMethodology> = new Set(['TAX_LESS_PREPAID_BY_DUE_DATE', 'GROSS_TAX']);
+const MONTH_COUNTING: ReadonlySet<MonthCounting> = new Set(['PART_MONTH_AS_FULL', 'WHOLE_MONTHS']);
+const ADVANCE_TYPES = new Set(['ADVANCE_TAX', 'SELF_ASSESSMENT_TAX']);
+const SOURCE_CREDIT_TYPES = new Set(['TDS', 'TCS']);
 
 /**
- * Interest is only computed from an explicit assessment in the release: a base,
- * a monthly rate and a whole number of months derived by the approved rule.
- * Without that data the engine reports zero rather than inventing a basis.
+ * Interest is derived from the case snapshot and a declarative instruction
+ * release. The release never stores a taxpayer base or month count: it states
+ * the trigger, rate, base methodology and month convention, and the engine
+ * reads due dates, filing dates and payment dates from the immutable inputs.
+ *
+ * A missing instruction is a blocking state, never a silent zero. The caller
+ * decides whether the state blocks (FINAL) or is recorded on a labelled
+ * preview. This module encodes no statutory rate: every instruction names its
+ * own legal provision and source, and statutory values require CA approval.
  */
 export function computeInterest(args: {
+  input: TaxCaseInput;
+  taxBeforeInterest: Decimal;
   reader: RuleParameterReader;
   trace: CalculationTraceBuilder;
   issues: IssueCollector;
+  preview: boolean;
 }): InterestResult {
-  const { reader, trace, issues } = args;
-  const parameterCode = 'INTEREST.ASSESSMENTS';
-  const byCode: Record<string, Decimal> = {};
+  const { input, taxBeforeInterest, reader, trace, issues, preview } = args;
+  const asOf = input.case.taxPeriod.periodEnd;
+  const report: Reporter = (code, message, path) => {
+    if (preview) {
+      issues.warning(`PREVIEW_${code}`, `${message}; preview only and NOT A TAX RESULT`, path);
+    } else {
+      issues.blocker(code, message, path);
+    }
+  };
 
-  if (!reader.has(parameterCode)) {
+  if (!reader.has(INTEREST_PARAMETER)) {
+    report(
+      'INTEREST_RULE_MISSING',
+      `release ${input.case.taxPeriod.periodCode} has no ${INTEREST_PARAMETER}; interest is not computed`,
+      `/parameters/${INTEREST_PARAMETER}`,
+    );
     trace.add({
-      lineCode: 'INTEREST.TOTAL',
+      lineCode: 'INTEREST.NOT_COMPUTED',
       label: 'Interest on tax',
-      amount: formatDecimal(ZERO),
-      method: 'no interest assessment in the release',
+      method: 'no interest instruction in the release',
       explanation:
-        'The release defines no interest assessment, so no interest has been computed. An approved interest rule is required before any liability is added.',
+        'Interest was not computed because the release defines no interest instruction. Zero is not asserted.',
     });
-    return { total: ZERO, byCode };
+    return { status: 'MISSING_RULE', components: [] };
   }
 
-  const assessments = reader.objects(parameterCode);
-  let total = ZERO;
-  for (const [index, assessment] of assessments.entries()) {
-    const path = `/parameters/${parameterCode}[${index}]`;
-    const code = assessment['code'];
-    const base = assessment['base'];
-    const rate = assessment['rate_per_month'];
-    const months = assessment['months'];
-    if (
-      typeof code !== 'string' ||
-      code.trim() === '' ||
-      typeof base !== 'string' ||
-      typeof rate !== 'string' ||
-      typeof months !== 'string' ||
-      !INTEGER.test(months)
-    ) {
-      issues.blocker(
-        'INVALID_INTEREST_ASSESSMENT',
-        `${parameterCode}[${index}] needs code, decimal base, decimal rate_per_month and integer months`,
-        path,
-      );
-      continue;
+  const citation = reader.citation(INTEREST_PARAMETER);
+  let envelopeOk = false;
+  if (citation) {
+    try {
+      envelopeOk = isEffectiveOn(asOf, citation.effectiveFrom, citation.effectiveTo);
+    } catch {
+      envelopeOk = false;
     }
-    const amount = safeMoney(base, `${parameterCode}[${index}].base`, issues)
-      .times(safeMoney(rate, `${parameterCode}[${index}].rate_per_month`, issues))
-      .times(parseMoney(months));
-    if (amount.isNegative()) {
-      issues.blocker('INVALID_INTEREST_ASSESSMENT', `${parameterCode}[${index}] is negative`, path);
-      continue;
-    }
-    byCode[code] = (byCode[code] ?? ZERO).plus(amount);
-    total = total.plus(amount);
-    const citation = reader.citation(parameterCode);
+  }
+  const raw = reader.objects(INTEREST_PARAMETER);
+  if (!envelopeOk) {
+    report(
+      'INTEREST_RULE_MISSING',
+      `${INTEREST_PARAMETER} has no effective, cited instruction for ${asOf}; interest is not computed`,
+      `/parameters/${INTEREST_PARAMETER}`,
+    );
     trace.add({
-      lineCode: `INTEREST.${code}`,
-      label: `Interest ${code}`,
-      amount: formatDecimal(amount),
-      method: `base ${formatDecimal(safeMoney(base, 'base', issues))} x ${formatDecimal(safeMoney(rate, 'rate', issues))} per month x ${months} month(s)`,
-      legalProvision: citation?.legalProvision,
-      ruleParameterCode: parameterCode,
-      explanation: `Interest assessment ${code} supplied by the approved release.`,
+      lineCode: 'INTEREST.NOT_COMPUTED',
+      label: 'Interest on tax',
+      method: 'no effective interest instruction',
+      explanation:
+        'Interest was not computed because no effective interest instruction is available. Zero is not asserted.',
+    });
+    return { status: 'MISSING_RULE', components: [] };
+  }
+  if (raw.length === 0) {
+    report(
+      'INTEREST_NOT_COMPUTED',
+      `${INTEREST_PARAMETER} is empty; interest is not computed`,
+      `/parameters/${INTEREST_PARAMETER}`,
+    );
+    trace.add({
+      lineCode: 'INTEREST.NOT_COMPUTED',
+      label: 'Interest on tax',
+      method: 'empty interest instruction list',
+      explanation: 'Interest was not computed because the release lists no provision.',
+    });
+    return { status: 'NOT_COMPUTED', components: [] };
+  }
+
+  let ruleBroken = false;
+  const instructions: InterestInstruction[] = [];
+  for (const [index, item] of raw.entries()) {
+    const parsed = parseInstruction(item, index, asOf, report);
+    if (parsed) instructions.push(parsed);
+    else ruleBroken = true;
+  }
+
+  const due = readDateFact(input, 'ITR_DUE_DATE');
+  const filing = readDateFact(input, 'ITR_FILING_DATE');
+  let factsMissing = false;
+  if (!due) {
+    factsMissing = true;
+    report(
+      'INTEREST_FACT_MISSING',
+      'ITR_DUE_DATE is required to derive the interest period and base',
+      '/facts/ITR_DUE_DATE',
+    );
+  }
+  if (!filing) {
+    factsMissing = true;
+    report(
+      'INTEREST_FACT_MISSING',
+      'ITR_FILING_DATE is required to derive the interest period',
+      '/facts/ITR_FILING_DATE',
+    );
+  }
+
+  const components: InterestComponentResult[] = [];
+  let total = ZERO;
+  for (const instruction of instructions) {
+    const computed = computeComponent({
+      instruction,
+      input,
+      taxBeforeInterest,
+      due,
+      filing,
+      report,
+    });
+    if (computed.status === 'COMPUTED' || computed.status === 'COMPUTED_ZERO') {
+      total = total.plus(parseMoney(computed.amount ?? '0'));
+    }
+    if (computed.status === 'MISSING_FACTS') factsMissing = true;
+    components.push(computed);
+    trace.add({
+      lineCode: `INTEREST.${instruction.code}`,
+      label: instruction.label,
+      amount: computed.amount,
+      method:
+        computed.status === 'COMPUTED' || computed.status === 'COMPUTED_ZERO'
+          ? `base ${computed.baseAmount ?? '0.00'} x ${formatDecimal(instruction.ratePerMonth)} per month x ${computed.months ?? 0} month(s)`
+          : `not computed: ${computed.status}`,
+      legalProvision: instruction.legalProvision,
+      ruleParameterCode: INTEREST_PARAMETER,
+      explanation: computed.explanation,
     });
   }
+
+  const status: InterestStatus = ruleBroken
+    ? 'MISSING_RULE'
+    : factsMissing || components.some((component) => component.status === 'MISSING_FACTS')
+      ? 'MISSING_FACTS'
+      : 'COMPUTED';
 
   trace.add({
     lineCode: 'INTEREST.TOTAL',
     label: 'Interest on tax',
-    amount: formatDecimal(total),
-    method: 'sum of released interest assessments',
-    ruleParameterCode: parameterCode,
-    explanation: 'Interest added to the tax liability under the released assessment.',
+    amount: status === 'COMPUTED' ? formatDecimal(total) : undefined,
+    method:
+      status === 'COMPUTED'
+        ? 'sum of released interest instructions computed from the case snapshot'
+        : `not computed (${status})`,
+    ruleParameterCode: INTEREST_PARAMETER,
+    explanation:
+      status === 'COMPUTED'
+        ? `Interest computed as ${formatDecimal(total)} from the snapshot dates and payments.`
+        : `Interest is ${status}; no total is asserted.`,
   });
-  return { total, byCode };
+
+  return { status, ...(status === 'COMPUTED' ? { total } : {}), components };
+}
+
+function parseInstruction(
+  raw: Record<string, unknown>,
+  index: number,
+  asOf: ISODate,
+  report: Reporter,
+): InterestInstruction | null {
+  const path = `/parameters/${INTEREST_PARAMETER}[${index}]`;
+  const fail = (message: string): null => {
+    report('INVALID_INTEREST_INSTRUCTION', message, path);
+    return null;
+  };
+
+  const code = text(raw['code']);
+  const trigger = raw['trigger'];
+  const baseMethodology = raw['baseMethodology'];
+  const monthCounting = raw['monthCounting'];
+  const legalProvision = text(raw['legalProvision']);
+  const sourceId = text(raw['sourceId']);
+  const effectiveFrom = text(raw['effectiveFrom']);
+  const effectiveTo =
+    raw['effectiveTo'] === undefined ? undefined : (text(raw['effectiveTo']) ?? undefined);
+
+  if (!code) return fail('code must be a non-empty string');
+  if (typeof trigger !== 'string' || !TRIGGERS.has(trigger as Trigger)) {
+    return fail(`trigger must be one of ${[...TRIGGERS].join(', ')}`);
+  }
+  if (typeof baseMethodology !== 'string' || !BASES.has(baseMethodology as BaseMethodology)) {
+    return fail(`baseMethodology must be one of ${[...BASES].join(', ')}`);
+  }
+  if (typeof monthCounting !== 'string' || !MONTH_COUNTING.has(monthCounting as MonthCounting)) {
+    return fail(`monthCounting must be one of ${[...MONTH_COUNTING].join(', ')}`);
+  }
+  if (!legalProvision) return fail('legalProvision is required for every instruction');
+  if (!sourceId) return fail('sourceId is required for every instruction');
+  if (!effectiveFrom) return fail('effectiveFrom is required for every instruction');
+  if (!validDate(effectiveFrom)) return fail('effectiveFrom must be YYYY-MM-DD');
+  if (effectiveTo !== undefined && !validDate(effectiveTo)) {
+    return fail('effectiveTo must be YYYY-MM-DD');
+  }
+
+  const rate = decimalField(raw['ratePerMonth'], 'ratePerMonth', fail);
+  if (!rate) return null;
+  if (rate.isNegative()) return fail('ratePerMonth must not be negative');
+
+  const minimumBase =
+    raw['minimumBase'] === undefined ? ZERO : decimalField(raw['minimumBase'], 'minimumBase', fail);
+  if (!minimumBase) return null;
+  if (minimumBase.isNegative()) return fail('minimumBase must not be negative');
+
+  const minimumInterest =
+    raw['minimumInterest'] === undefined
+      ? ZERO
+      : decimalField(raw['minimumInterest'], 'minimumInterest', fail);
+  if (!minimumInterest) return null;
+  if (minimumInterest.isNegative()) return fail('minimumInterest must not be negative');
+
+  try {
+    if (!isEffectiveOn(asOf, effectiveFrom, effectiveTo ?? undefined)) {
+      report(
+        'INTEREST_INSTRUCTION_NOT_EFFECTIVE',
+        `${code} is not effective on ${asOf} (${effectiveFrom} to ${effectiveTo ?? 'open'})`,
+        path,
+      );
+      return null;
+    }
+  } catch (error) {
+    return fail((error as Error).message);
+  }
+
+  const instalments: InstalmentInstruction[] = [];
+  if (trigger === 'INSTALMENT_SHORTFALL') {
+    const rawInstalments = raw['instalments'];
+    if (!Array.isArray(rawInstalments) || rawInstalments.length === 0) {
+      return fail('instalment instructions require a non-empty instalments array');
+    }
+    for (const [position, rawInstalment] of rawInstalments.entries()) {
+      if (
+        rawInstalment === null ||
+        typeof rawInstalment !== 'object' ||
+        Array.isArray(rawInstalment)
+      ) {
+        return fail(`instalments[${position}] must be an object`);
+      }
+      const item = rawInstalment as Record<string, unknown>;
+      const dueDate = validDate(item['dueDate']);
+      const percent = decimalField(
+        item['cumulativePercent'],
+        `instalments[${position}].cumulativePercent`,
+        fail,
+      );
+      if (!dueDate) return fail(`instalments[${position}].dueDate must be YYYY-MM-DD`);
+      if (!percent) return null;
+      if (percent.isNegative() || percent.greaterThan(HUNDRED)) {
+        return fail(`instalments[${position}].cumulativePercent must be between 0 and 100`);
+      }
+      instalments.push({ dueDate, cumulativePercent: percent });
+    }
+  }
+
+  return {
+    code,
+    label: text(raw['label']) ?? code,
+    trigger: trigger as Trigger,
+    ratePerMonth: rate,
+    baseMethodology: baseMethodology as BaseMethodology,
+    monthCounting: monthCounting as MonthCounting,
+    minimumBase,
+    minimumInterest,
+    instalments,
+    legalProvision,
+    sourceId,
+    effectiveFrom,
+    ...(effectiveTo === undefined ? {} : { effectiveTo }),
+  };
+}
+
+function computeComponent(args: {
+  instruction: InterestInstruction;
+  input: TaxCaseInput;
+  taxBeforeInterest: Decimal;
+  due: ISODate | undefined;
+  filing: ISODate | undefined;
+  report: Reporter;
+}): InterestComponentResult {
+  const { instruction, input, taxBeforeInterest, due, filing, report } = args;
+  const missing = (explanation: string): InterestComponentResult => ({
+    code: instruction.code,
+    label: instruction.label,
+    status: 'MISSING_FACTS',
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    explanation,
+  });
+
+  if (!due || !filing) {
+    return missing('Required snapshot dates are missing, so interest was not computed.');
+  }
+  if (instruction.trigger === 'LATE_FILING' && dateValue(filing) <= dateValue(due)) {
+    return {
+      code: instruction.code,
+      label: instruction.label,
+      status: 'COMPUTED_ZERO',
+      amount: '0.00',
+      baseAmount: '0.00',
+      months: 0,
+      ratePerMonth: formatDecimal(instruction.ratePerMonth),
+      legalProvision: instruction.legalProvision,
+      sourceId: instruction.sourceId,
+      explanation: `Filing date ${filing} is not after the due date ${due}; interest is zero.`,
+    };
+  }
+  if (instruction.trigger === 'INSTALMENT_SHORTFALL') {
+    return computeInstalments(instruction, input, taxBeforeInterest, filing, report);
+  }
+
+  const base = deriveBase(instruction.baseMethodology, input, taxBeforeInterest, due, report);
+  if (base.missingCreditIds.length > 0) {
+    report(
+      'INTEREST_FACT_MISSING',
+      `Advance/self-assessment credit ${base.missingCreditIds.join(', ')} has no payment date; interest was not computed`,
+      '/credits',
+    );
+    return missing(
+      `Advance/self-assessment credit ${base.missingCreditIds.join(', ')} has no payment date; interest was not computed.`,
+    );
+  }
+  const months = monthsBetween(due, filing, instruction.monthCounting);
+  return amountFor(instruction, base.amount, months, `Interest from ${due} to ${filing}.`);
+}
+
+function computeInstalments(
+  instruction: InterestInstruction,
+  input: TaxCaseInput,
+  taxBeforeInterest: Decimal,
+  filing: ISODate,
+  report: Reporter,
+): InterestComponentResult {
+  const advance = advancePayments(input, report);
+  if (advance.missingCreditIds.length > 0) {
+    report(
+      'INTEREST_FACT_MISSING',
+      `Advance-tax credit ${advance.missingCreditIds.join(', ')} has no payment date; interest was not computed`,
+      '/credits',
+    );
+    return {
+      code: instruction.code,
+      label: instruction.label,
+      status: 'MISSING_FACTS',
+      legalProvision: instruction.legalProvision,
+      sourceId: instruction.sourceId,
+      explanation: `Advance-tax credit ${advance.missingCreditIds.join(', ')} has no payment date; interest was not computed.`,
+    };
+  }
+
+  let shortfallTotal = ZERO;
+  let amountTotal = ZERO;
+  let longestPeriod = 0;
+  const parts: string[] = [];
+  for (const instalment of instruction.instalments) {
+    if (dateValue(instalment.dueDate) > dateValue(filing)) continue;
+    const required = taxBeforeInterest.times(instalment.cumulativePercent).dividedBy(HUNDRED);
+    const paid = advance.paidBy(instalment.dueDate);
+    const shortfall = required.minus(paid).lessThan(ZERO) ? ZERO : required.minus(paid);
+    const months = monthsBetween(instalment.dueDate, filing, instruction.monthCounting);
+    const amount = shortfall.times(instruction.ratePerMonth).times(months);
+    shortfallTotal = shortfallTotal.plus(shortfall);
+    amountTotal = amountTotal.plus(amount);
+    longestPeriod = Math.max(longestPeriod, months);
+    parts.push(
+      `${instalment.dueDate}: required ${formatDecimal(required)}, paid ${formatDecimal(paid)}, shortfall ${formatDecimal(shortfall)}, ${months} month(s), interest ${formatDecimal(amount)}`,
+    );
+  }
+
+  if (shortfallTotal.lessThan(instruction.minimumBase)) {
+    shortfallTotal = ZERO;
+    amountTotal = ZERO;
+  }
+  if (amountTotal.lessThan(instruction.minimumInterest)) amountTotal = ZERO;
+
+  return {
+    code: instruction.code,
+    label: instruction.label,
+    status: amountTotal.isZero() ? 'COMPUTED_ZERO' : 'COMPUTED',
+    amount: formatDecimal(amountTotal),
+    baseAmount: formatDecimal(shortfallTotal),
+    months: longestPeriod,
+    ratePerMonth: formatDecimal(instruction.ratePerMonth),
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    explanation:
+      parts.length === 0
+        ? `No instalment fell due on or before filing date ${filing}; interest is zero.`
+        : `Instalment shortfalls: ${parts.join('; ')}.`,
+  };
+}
+
+function amountFor(
+  instruction: InterestInstruction,
+  rawBase: Decimal,
+  months: number,
+  explanation: string,
+): InterestComponentResult {
+  let base = rawBase.lessThan(ZERO) ? ZERO : rawBase;
+  if (base.lessThan(instruction.minimumBase)) base = ZERO;
+  let amount = base.times(instruction.ratePerMonth).times(months);
+  if (amount.lessThan(instruction.minimumInterest)) amount = ZERO;
+  const status: InterestComponentStatus = amount.isZero() ? 'COMPUTED_ZERO' : 'COMPUTED';
+  return {
+    code: instruction.code,
+    label: instruction.label,
+    status,
+    amount: formatDecimal(amount),
+    baseAmount: formatDecimal(base),
+    months,
+    ratePerMonth: formatDecimal(instruction.ratePerMonth),
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    explanation: amount.isZero()
+      ? `${explanation} The base is ${formatDecimal(base)} after released thresholds; interest is zero.`
+      : `${explanation} ${formatDecimal(base)} x ${formatDecimal(instruction.ratePerMonth)} per month x ${months} month(s).`,
+  };
+}
+
+function deriveBase(
+  methodology: BaseMethodology,
+  input: TaxCaseInput,
+  tax: Decimal,
+  cutoff: ISODate,
+  report: Reporter,
+): { amount: Decimal; missingCreditIds: string[] } {
+  if (methodology === 'GROSS_TAX') return { amount: tax, missingCreditIds: [] };
+  let prepaid = ZERO;
+  const missingCreditIds: string[] = [];
+  for (const credit of input.credits) {
+    const amount = creditAmount(credit, report);
+    if (SOURCE_CREDIT_TYPES.has(credit.creditType)) {
+      prepaid = prepaid.plus(amount);
+    } else if (ADVANCE_TYPES.has(credit.creditType)) {
+      const date = validDate(credit.paymentDate);
+      if (!date) {
+        missingCreditIds.push(credit.id);
+        continue;
+      }
+      if (dateValue(date) <= dateValue(cutoff)) prepaid = prepaid.plus(amount);
+    }
+  }
+  const base = tax.minus(prepaid);
+  return { amount: base.lessThan(ZERO) ? ZERO : base, missingCreditIds };
+}
+
+function advancePayments(
+  input: TaxCaseInput,
+  report: Reporter,
+): { paidBy: (date: ISODate) => Decimal; missingCreditIds: string[] } {
+  const payments: Array<{ date: ISODate; amount: Decimal }> = [];
+  const missingCreditIds: string[] = [];
+  for (const credit of input.credits) {
+    if (!ADVANCE_TYPES.has(credit.creditType)) continue;
+    const amount = creditAmount(credit, report);
+    const date = validDate(credit.paymentDate);
+    if (!date) {
+      missingCreditIds.push(credit.id);
+      continue;
+    }
+    payments.push({ date, amount });
+  }
+  return {
+    missingCreditIds,
+    paidBy: (date) =>
+      payments.reduce(
+        (total, payment) =>
+          dateValue(payment.date) <= dateValue(date) ? total.plus(payment.amount) : total,
+        ZERO,
+      ),
+  };
+}
+
+function creditAmount(credit: TaxCredit, report: Reporter): Decimal {
+  try {
+    return parseMoney(credit.amountClaimed, `credits[${credit.id}].amountClaimed`);
+  } catch (error) {
+    report('INVALID_INPUT_AMOUNT', (error as Error).message, `credits[${credit.id}].amountClaimed`);
+    return ZERO;
+  }
+}
+
+/**
+ * Part-month-as-full counts a started month as a full month; whole-months counts
+ * only completed month anniversaries. Both are deterministic ISO-date arithmetic.
+ */
+export function monthsBetween(
+  startISO: ISODate,
+  endISO: ISODate,
+  convention: MonthCounting,
+): number {
+  const start = parseIsoDate(startISO, 'interest start');
+  const end = parseIsoDate(endISO, 'interest end');
+  if (end.getTime() <= start.getTime()) return 0;
+  let months =
+    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (end.getUTCMonth() - start.getUTCMonth());
+  if (end.getUTCDate() < start.getUTCDate()) months -= 1;
+  if (months < 0) months = 0;
+  if (convention === 'PART_MONTH_AS_FULL' && end.getUTCDate() !== start.getUTCDate()) {
+    months += 1;
+  }
+  return months;
+}
+
+function readDateFact(input: TaxCaseInput, factCode: string): ISODate | undefined {
+  const facts = input.facts.filter((fact) => fact.factCode === factCode);
+  const fact = facts.find((candidate) => candidate.status === 'CONFIRMED') ?? facts[0];
+  if (!fact) return undefined;
+  return validDate(fact.value);
+}
+
+function validDate(value: unknown): ISODate | undefined {
+  if (typeof value !== 'string' || !ISO_DATE.test(value)) return undefined;
+  try {
+    parseIsoDate(value);
+    return value;
+  } catch {
+    return undefined;
+  }
+}
+
+function dateValue(value: string): number {
+  return parseIsoDate(value).getTime();
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function decimalField(
+  value: unknown,
+  field: string,
+  fail: (message: string) => null,
+): Decimal | null {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return fail(`${field} must be a decimal value`);
+  }
+  try {
+    return parseMoney(String(value), field);
+  } catch (error) {
+    return fail((error as Error).message);
+  }
 }

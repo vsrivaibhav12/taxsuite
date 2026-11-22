@@ -64,7 +64,7 @@ effective date and citation in the release envelope.
 | `DEDUCTION.<CODE>.BASE` | string (`BANK_INTEREST`) | deductions; caps the base instead of the claim |
 | `CREDITS.APPLIED_TYPES` | string list | credits; unlisted credit types are not applied |
 | `CREDITS.REFUND_EXCESS` | boolean | credits; false turns an excess into a warning |
-| `INTEREST.ASSESSMENTS` | object list `{code, base, rate_per_month, months}` | interest; optional, absent means zero |
+| `INTEREST.PROVISIONS` | object list (see below) | interest; absent is a blocked state, not zero |
 
 Rules of the reader (`RuleParameterReader`):
 
@@ -72,8 +72,34 @@ Rules of the reader (`RuleParameterReader`):
   outside its effective window → `PARAMETER_NOT_EFFECTIVE`; malformed value →
   `INVALID_RULE_PARAMETER`. All are blockers.
 - `has(code)` distinguishes "parameter absent" from "parameter present but
-  zero", so optional features (interest, surcharge bands) can be omitted without
-  masking a missing required value.
+  zero", so optional features (surcharge bands) can be omitted without masking
+  a missing required value.
+
+### Interest instruction contract
+
+`INTEREST.PROVISIONS` is a list of instructions. Each instruction carries the
+legal rule, never a taxpayer amount or month count:
+
+| Field | Meaning |
+| --- | --- |
+| `code` / `label` | component identifier and reviewer label |
+| `trigger` | `LATE_FILING`, `TAX_SHORTFALL` or `INSTALMENT_SHORTFALL` |
+| `ratePerMonth` | decimal rate applied per counted month |
+| `baseMethodology` | `TAX_LESS_PREPAID_BY_DUE_DATE` or `GROSS_TAX` |
+| `monthCounting` | `PART_MONTH_AS_FULL` or `WHOLE_MONTHS` |
+| `minimumBase` / `minimumInterest` | released thresholds; below either, the component is zero |
+| `instalments` | required only for `INSTALMENT_SHORTFALL`: `{dueDate, cumulativePercent}` |
+| `legalProvision` / `sourceId` | named provision and archived source |
+| `effectiveFrom` / `effectiveTo` | instruction window, tested against the case period end |
+
+The snapshot supplies `ITR_DUE_DATE`, `ITR_FILING_DATE`, the tax before interest
+and dated credits (`TDS`/`TCS` are always prepaid; `ADVANCE_TAX` and
+`SELF_ASSESSMENT_TAX` count only when paid on or before the relevant date). The
+engine never reads a clock. A missing/ineffective/empty instruction yields
+`MISSING_RULE` or `NOT_COMPUTED`; a missing date or undated advance payment
+yields `MISSING_FACTS`; only a complete computation asserts a total. Section
+234A/234B/234C and the Income-tax Act, 2025 equivalents remain separate
+instructions; no generic formula merges them (R3).
 
 ## 4. Traceability (R8)
 
@@ -85,8 +111,8 @@ source parameter codes and source fact ids where applicable:
 `GTI.<regime>`, `DEDUCTIONS.<CODE>`, `DEDUCTIONS.TOTAL`, `TOTAL_INCOME.<regime>`,
 `TAX.SLAB.<regime>.<n>`, `TAX.SLAB_TOTAL.<regime>`, `REBATE.<regime>`,
 `SURCHARGE.<regime>`, `CESS`, `INTEREST.<code>`, `INTEREST.TOTAL`,
-`CREDITS.<TYPE>`, `CREDITS.APPLIED`, `REGIME.COMPARISON`, `TAX.GROSS_LIABILITY`,
-`PAYABLE.OR_REFUND`.
+`INTEREST.NOT_COMPUTED`, `CREDITS.<TYPE>`, `CREDITS.APPLIED`,
+`REGIME.COMPARISON`, `TAX.GROSS_LIABILITY`, `PAYABLE.OR_REFUND`.
 
 A trace line is produced even for an explicit zero (for example a regime with no
 rebate parameter), so a reviewer can see that the step ran.
@@ -99,7 +125,9 @@ Blockers: `RELEASE_NOT_APPROVED`, `INVALID_COMPUTED_AT`, `MISSING_REGIME_CODES`,
 `INVALID_INPUT_AMOUNT`, `SALARY_EXEMPTION_UNSUPPORTED`, `MISSING_RULE_PARAMETER`,
 `UNSOURCED_RULE_PARAMETER`, `PARAMETER_NOT_EFFECTIVE`,
 `INVALID_RULE_PARAMETER`, `MISSING_SLABS`, `INVALID_SLAB`, `MISSING_BANDS`,
-`INVALID_DEDUCTION_APPROVAL`, `INVALID_INTEREST_ASSESSMENT`,
+`INVALID_DEDUCTION_APPROVAL`, `INTEREST_RULE_MISSING`,
+`INTEREST_NOT_COMPUTED`, `INTEREST_FACT_MISSING`,
+`INVALID_INTEREST_INSTRUCTION`, `INTEREST_INSTRUCTION_NOT_EFFECTIVE`,
 `REGIME_TIE_UNRESOLVED`, plus the R12 confirmation blockers below.
 
 Warnings/info: `EXEMPT_INCOME_IGNORED`, `ELECTIONS_NOT_APPLIED`,
@@ -148,6 +176,9 @@ digest, so a persisted trace shows which basis produced the numbers.
 `packages/tax-engine/src/**/*.spec.ts` covers each module's boundaries and
 exceptions (negative amounts, cap interaction, slab contiguity, marginal relief,
 credit excess, missing/uncited/stale parameters, framework mixing, tie-break).
+`interest.spec.ts` covers missing rules, missing dates, undated advance-tax
+payments, late filing, dated shortfalls, instalment shortfalls with a deferred
+payment, an ineffective instruction and determinism across repeated runs.
 `compute.confirmation.spec.ts` covers confirmed, unconfirmed, proposed,
 disputed, rejected/superseded, incomplete and missing-snapshot cases, plus the
 preview disclaimer and non-promotion rule.
@@ -168,7 +199,11 @@ case and cannot satisfy R9.
 - Salary uses one gross figure with a standard deduction and professional tax;
   employer-wise exemption detail is not yet modelled (`SALARY_EXEMPTION_UNSUPPORTED`).
 - Special-rate income is always zero until a special-rate rule release exists.
-- Interest is assessment-style only; no 234A/B/C date arithmetic.
+- Interest arithmetic is implemented, but no statutory interest release exists:
+  no rate, trigger, threshold or Act 2025 section/Rule mapping has been
+  CA-verified, so every instruction in use is synthetic. Section 234A/B/C
+  (Act 1961) and the Act 2025 provisions must remain separate releases with
+  their own archived sources and effective dates (R1, R2, R3).
 - No ITR serialization lives here: the domain output is independent of any form
   schema (R5). The ITR-1 adapter is a separate package created only after the
   schema/validation evidence and CA approval required by the Wave 2 directive.

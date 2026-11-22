@@ -31,7 +31,11 @@
     "rebate": "0.00",
     "surcharge": "0.00",
     "cess": "3035.60",
-    "interest": {},
+    "interest": {
+      "status": "COMPUTED",
+      "total": "0.00",
+      "componentCodes": ["S234A", "S234B", "S234C"]
+    },
     "grossTaxLiability": "78925.60",
     "taxCreditsAllowed": "100000.00",
     "netPayableOrRefund": "-21074.40"

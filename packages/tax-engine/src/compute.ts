@@ -177,8 +177,16 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     );
   }
 
-  const interest = computeInterest({ reader, trace, issues });
-  const grossTaxLiability = (chosen?.liability ?? ZERO).plus(interest.total);
+  const interest = computeInterest({
+    input,
+    taxBeforeInterest: chosen?.liability ?? ZERO,
+    reader,
+    trace,
+    issues,
+    preview: mode === 'PREVIEW',
+  });
+  const interestTotal = interest.total ?? ZERO;
+  const grossTaxLiability = (chosen?.liability ?? ZERO).plus(interestTotal);
   const credits = applyTaxCredits({
     input,
     liabilityBeforeCredits: grossTaxLiability,
@@ -205,7 +213,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     label: 'Gross tax liability',
     amount: formatDecimal(grossTaxLiability),
     method: 'tax after rebate + surcharge + cess + interest',
-    explanation: `Liability before tax credits; interest ${formatDecimal(interest.total)}.`,
+    explanation: `Liability before tax credits; interest ${interest.total === undefined ? 'not computed' : formatDecimal(interest.total)}.`,
   });
   trace.add({
     lineCode: 'PAYABLE.OR_REFUND',
@@ -232,10 +240,11 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
   }
 
-  const interestOut: Record<string, DecimalString> = {};
-  for (const [code, amount] of Object.entries(interest.byCode)) {
-    interestOut[code] = formatDecimal(amount);
-  }
+  const interestSummary = {
+    status: interest.status,
+    ...(interest.total === undefined ? {} : { total: formatDecimal(interest.total) }),
+    components: interest.components,
+  };
 
   return {
     caseId: input.case.id,
@@ -255,7 +264,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     rebate: formatDecimal(chosen.rebate),
     surcharge: formatDecimal(chosen.surcharge),
     cess: formatDecimal(chosen.cess),
-    interest: interestOut,
+    interest: interestSummary,
     grossTaxLiability: formatDecimal(grossTaxLiability),
     taxCreditsAllowed: formatDecimal(credits.allowed),
     netPayableOrRefund: formatDecimal(net),

@@ -251,6 +251,33 @@ export interface CalculationTraceLine {
   sequence: number;
 }
 
+/** Interest is never a silent zero: every provision reports how it ended. */
+export type InterestStatus = 'COMPUTED' | 'MISSING_RULE' | 'MISSING_FACTS' | 'NOT_COMPUTED';
+
+export type InterestComponentStatus = InterestStatus | 'COMPUTED_ZERO';
+
+export interface InterestComponentResult {
+  code: string;
+  label: string;
+  status: InterestComponentStatus;
+  /** Present only for COMPUTED or COMPUTED_ZERO components. */
+  amount?: DecimalString;
+  baseAmount?: DecimalString;
+  months?: number;
+  ratePerMonth?: DecimalString;
+  legalProvision?: string;
+  sourceId?: string;
+  explanation: string;
+}
+
+export interface InterestSummary {
+  /** Overall status; COMPUTED includes successfully computed zero interest. */
+  status: InterestStatus;
+  /** Present only when the overall status is COMPUTED. */
+  total?: DecimalString;
+  components: InterestComponentResult[];
+}
+
 export interface TaxComputationOutput {
   caseId: UUID;
   ruleRelease: RuleReleaseRef;
@@ -270,7 +297,7 @@ export interface TaxComputationOutput {
   rebate: DecimalString;
   surcharge: DecimalString;
   cess: DecimalString;
-  interest: Record<string, DecimalString>;
+  interest: InterestSummary;
   grossTaxLiability: DecimalString;
   taxCreditsAllowed: DecimalString;
   netPayableOrRefund: DecimalString;

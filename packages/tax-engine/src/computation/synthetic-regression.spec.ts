@@ -28,7 +28,11 @@ describe('ENGINE-SYNTHETIC-001 regression fixture', () => {
     expect(output.rebate).toBe(expected.rebate);
     expect(output.surcharge).toBe(expected.surcharge);
     expect(output.cess).toBe(expected.cess);
-    expect(output.interest).toEqual(expected.interest);
+    expect(output.interest.status).toBe(expected.interest.status);
+    expect(output.interest.total).toBe(expected.interest.total);
+    expect(output.interest.components.map((component) => component.code)).toEqual(
+      expected.interest.componentCodes,
+    );
     expect(output.grossTaxLiability).toBe(expected.grossTaxLiability);
     expect(output.taxCreditsAllowed).toBe(expected.taxCreditsAllowed);
     expect(output.netPayableOrRefund).toBe(expected.netPayableOrRefund);

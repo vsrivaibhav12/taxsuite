@@ -31,7 +31,13 @@ describe('computeTaxCase', () => {
     expect(output.rebate).toBe('0.00');
     expect(output.surcharge).toBe('0.00');
     expect(output.cess).toBe('3035.60');
-    expect(output.interest).toEqual({});
+    expect(output.interest.status).toBe('COMPUTED');
+    expect(output.interest.total).toBe('0.00');
+    expect(output.interest.components.map((component) => component.code)).toEqual([
+      'S234A',
+      'S234B',
+      'S234C',
+    ]);
     expect(output.grossTaxLiability).toBe('78925.60');
     expect(output.taxCreditsAllowed).toBe('100000.00');
     expect(output.netPayableOrRefund).toBe('-21074.40');
