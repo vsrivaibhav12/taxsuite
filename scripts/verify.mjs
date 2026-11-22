@@ -203,6 +203,7 @@ async function main() {
   run('pnpm validate:rules', runtimeEnv);
   run('pnpm validate:fixtures', runtimeEnv);
   run('pnpm validate:openapi', runtimeEnv);
+  run('pnpm check:backlog', runtimeEnv);
   run('pnpm typecheck', runtimeEnv);
   run('pnpm build', runtimeEnv);
 

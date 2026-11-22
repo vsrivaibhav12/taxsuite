@@ -210,7 +210,11 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 
 ### Backlog
 
-`docs/backlog.csv` has 71 tickets: **Done 6, In Progress 26, Not Started 36, Blocked 3**.
+`docs/backlog.csv` has 75 tickets (data rows counted from the `Status` column):
+**Done 6, In Progress 26, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
+`QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`; the four LEGAL tickets are the R2
+`LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
+Rule 119A interest-base rounding and 2026 Rules interest-base rounding).
 The ticket-by-ticket evidence register is `docs/BACKLOG_RECONCILIATION.md`. "Done" requires
 acceptance criteria, tests, runtime verification, documentation and any required approval — a module
 existing is not evidence. Wave 2 moved five engine tickets to In Progress; none qualifies as Done.

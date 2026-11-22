@@ -1,20 +1,27 @@
 # Backlog reconciliation — 15 November 2026, revised 21 November 2026
 
-All 71 tickets in `docs/backlog.csv` were re-checked against the repository. The CSV `Status` column now uses four values: **Done**, **In Progress**, **Blocked**, **Not Started**.
+All 75 tickets in `docs/backlog.csv` were re-checked against the repository (75 data rows, counted
+from the `Status` column). The CSV `Status` column now uses four values: **Done**, **In Progress**, **Blocked**, **Not Started**.
 
 **Done** means every acceptance criterion passes, automated tests exist, runtime behaviour was verified, documentation is updated and any required approval exists. A module existing is not evidence. The Wave 2 cycle changed no tax provision, no expected fixture result and no unapproved legal conclusion: it added the rule-release envelope and a deterministic engine proven only against synthetic parameters. Runtime evidence is in `docs/WAVE2_RULE_RELEASES.md` and `docs/WAVE2_TAX_ENGINE.md`.
 
 The 21 November remediation added migration `006_privilege_separation`, mandatory database tests, a single production extractor factory, isolated Decimal configuration and security hardening. It does not change any status count: the new work closes infrastructure criteria inside tickets that still have named acceptance gaps. See `docs/REMEDIATION_2026-11-21.md`.
 
 The 22 November Wave 2 remediation added versioned rounding policies, confirmed-snapshot-only FINAL computation, statutory-instruction interest, the calculation-run API and persistence (migrations 007–008), the reviewer screen and engineering-only maker-checker decisions. No tax provision or expected fixture result changed and no statutory release exists. Status counts
-remain Done 6, In Progress 26, Blocked 3, Not Started 36.
+are Done 6, In Progress 26, Not Started 36, Blocked 7.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
 | Done | 6 | Acceptance criteria, tests, runtime and approvals all satisfied |
 | In Progress | 26 | Substantive work exists; named criteria remain |
-| Blocked | 3 | External decision, source or CA action required |
+| Blocked | 7 | External decision, source or CA action required |
 | Not Started | 36 | No substantive implementation |
+
+The seven blocked tickets are `QA-001A`, `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`. The four
+LEGAL tickets are the R2 `LEGAL_SOURCE_REQUIRED` queue: `LEGAL-001` (1961 Act ss. 288A/288B
+rounding), `LEGAL-002` (2025 Act s. 516 rounding), `LEGAL-003` (1962 Rule 119A interest-base
+rounding) and `LEGAL-004` (2026 Rules interest-base rounding). They block statutory rounding and
+interest releases, not engineering-only computation.
 
 ## Ticket register
 
