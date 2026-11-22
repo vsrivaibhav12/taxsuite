@@ -178,17 +178,36 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
               </div>
               <div className="metric">
                 <span>Gross tax liability</span>
-                <strong>{money(output.grossTaxLiability)}</strong>
+                <strong>
+                  {output.grossTaxLiability !== undefined
+                    ? money(output.grossTaxLiability)
+                    : 'Not asserted: interest unverified'}
+                </strong>
               </div>
               <div className="metric">
                 <span>Credits allowed</span>
-                <strong>{money(output.taxCreditsAllowed)}</strong>
+                <strong>
+                  {output.taxCreditsAllowed !== undefined
+                    ? money(output.taxCreditsAllowed)
+                    : 'Not asserted: interest unverified'}
+                </strong>
               </div>
               <div className="metric">
                 <span>Net payable / (refund)</span>
-                <strong>{money(output.netPayableOrRefund)}</strong>
+                <strong>
+                  {output.netPayableOrRefund !== undefined
+                    ? money(output.netPayableOrRefund)
+                    : 'Not asserted: interest unverified'}
+                </strong>
               </div>
             </div>
+            {output.interest.status !== 'COMPUTED' && (
+              <p className="notice notice-danger" role="status">
+                Interest is {output.interest.status.toLowerCase().replace(/_/g, ' ')}. No interest
+                amount is treated as zero; the gross liability, credits and payable/refund are not
+                asserted until interest can be computed from an approved rule.
+              </p>
+            )}
             <dl className="detail">
               <dt>Regime</dt>
               <dd>{output.selectedRegimeCode}</dd>

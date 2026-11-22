@@ -131,8 +131,10 @@ describe('preview mode', () => {
     expect(output.computationMode).toBe('PREVIEW');
     expect(output.disclaimer).toBe('NOT A TAX RESULT');
     expect(isFinalResult(output)).toBe(false);
-    expect(output.grossTaxLiability).toBe('78925.60');
+    expect(output.interest.status).toBe('MISSING_FACTS');
+    expect('grossTaxLiability' in output).toBe(false);
     const warningCodes = output.warnings.map((warning) => warning.code);
+    expect(warningCodes).toContain('INTEREST_UNVERIFIED');
     expect(warningCodes).toEqual(
       expect.arrayContaining([
         'PREVIEW_MODE',

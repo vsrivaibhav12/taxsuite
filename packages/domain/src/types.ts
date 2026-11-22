@@ -298,9 +298,13 @@ export interface TaxComputationOutput {
   surcharge: DecimalString;
   cess: DecimalString;
   interest: InterestSummary;
-  grossTaxLiability: DecimalString;
-  taxCreditsAllowed: DecimalString;
-  netPayableOrRefund: DecimalString;
+  /**
+   * Liability figures are published only when interest is fully computed.
+   * When interest is missing or unverified these are absent, never zero.
+   */
+  grossTaxLiability?: DecimalString;
+  taxCreditsAllowed?: DecimalString;
+  netPayableOrRefund?: DecimalString;
   trace: CalculationTraceLine[];
   warnings: Array<{
     code: string;

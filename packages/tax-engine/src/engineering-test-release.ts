@@ -12,7 +12,18 @@ export const ENGINEERING_TEST_RELEASE_CODE = 'ENGINE-TEST-NON-STATUTORY';
 
 const ENGINEERING_PARAMETERS: Record<string, unknown> = {
   'REGIME.COMPARISON_CODES': ['OLD', 'NEW'],
-  'REGIME.TIE_BREAK': 'OLD',
+  // Synthetic default and election mapping only. A statutory release must
+  // replace these with CA-approved provisions and eligibility conditions.
+  'REGIME.DEFAULT_CODE': 'NEW',
+  'REGIME.ELECTIONS': [
+    {
+      electionCode: 'REGIME_PREFERENCE',
+      values: [
+        { selectedValue: 'OLD_REGIME', regimeCode: 'OLD', eligibilityFacts: [] },
+        { selectedValue: 'NEW_REGIME', regimeCode: 'NEW', eligibilityFacts: [] },
+      ],
+    },
+  ],
   'SALARY.STANDARD_DEDUCTION.OLD': '50000.00',
   'SALARY.STANDARD_DEDUCTION.NEW': '75000.00',
   'SALARY.PROFESSIONAL_TAX_CAP': '2500.00',

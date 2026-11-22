@@ -88,15 +88,6 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   if (new Set(regimes).size !== regimes.length) {
     issues.blocker('DUPLICATE_REGIME_CODE', 'REGIME.COMPARISON_CODES contains duplicates');
   }
-  const selected = input.case.selectedRegimeCode;
-  if (selected && regimes.length > 0 && !regimes.includes(selected)) {
-    issues.blocker(
-      'UNKNOWN_REGIME',
-      `case selects regime ${selected}, which the release does not define`,
-      '/case/selectedRegimeCode',
-    );
-  }
-
   const results: RegimeResult[] = [];
   for (const regime of regimes) {
     const salary = computeSalaryIncome({ input, regime, reader, trace, issues });
@@ -190,12 +181,36 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     });
   }
 
-  const chosen = selectRegime(results, selected, reader, issues);
-  if (chosen && selected && selected !== chosen.regime) {
+  const resolution = resolveRegime({
+    results,
+    input,
+    reader,
+    issues,
+    trace,
+    preview: mode === 'PREVIEW',
+  });
+  const chosen = resolution.applied;
+  const unappliedElections = input.elections.filter(
+    (election) => !resolution.consumedElectionIds.has(election.id),
+  );
+  if (unappliedElections.length > 0) {
     issues.warning(
-      'REGIME_SELECTION_DIFFERS',
-      `case selects ${selected}, but ${chosen.regime} produces the lower liability`,
+      'ELECTIONS_NOT_APPLIED',
+      `${unappliedElections.length} election(s) are recorded but this release does not apply them: ${unappliedElections
+        .map((election) => election.electionCode)
+        .join(', ')}`,
     );
+  }
+  if (chosen) {
+    const lowest = results.reduce((low, result) =>
+      result.liability.lessThan(low.liability) ? result : low,
+    );
+    if (!chosen.liability.equals(lowest.liability)) {
+      issues.warning(
+        'REGIME_APPLIED_NOT_LOWEST',
+        `${chosen.regime} is applied (${formatDecimal(chosen.liability)}) but ${lowest.regime} would produce ${formatDecimal(lowest.liability)}; a lower calculated liability does not establish the legally applicable regime`,
+      );
+    }
   }
 
   const interest = computeInterest({
@@ -214,51 +229,78 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
         context,
       }),
   });
-  const interestTotal = interest.total ?? ZERO;
-  const grossTaxLiability = (chosen?.liability ?? ZERO).plus(interestTotal);
+  const interestComputed = interest.status === 'COMPUTED' && interest.total !== undefined;
+  if (!interestComputed) {
+    issues.warning(
+      'INTEREST_UNVERIFIED',
+      `interest is ${interest.status} and has not been computed; gross liability, credits applied and payable/refund are not asserted, and the missing interest is never treated as zero`,
+    );
+  }
+  const taxBeforeInterest = chosen?.liability ?? ZERO;
+  // Credits still run so the trace shows their caps; the amounts are only
+  // published when interest makes the liability complete.
+  const assessedLiability = interestComputed
+    ? taxBeforeInterest.plus(interest.total as Decimal)
+    : taxBeforeInterest;
   const credits = applyTaxCredits({
     input,
-    liabilityBeforeCredits: grossTaxLiability,
+    liabilityBeforeCredits: assessedLiability,
     reader,
     trace,
     issues,
   });
-  const net = roundAtStage({
-    policies: roundingPolicies,
-    stage: 'REFUND_OR_PAYABLE',
-    amount: grossTaxLiability.minus(credits.allowed),
-    trace,
-  });
+  const net = interestComputed
+    ? roundAtStage({
+        policies: roundingPolicies,
+        stage: 'REFUND_OR_PAYABLE',
+        amount: assessedLiability.minus(credits.allowed),
+        trace,
+      })
+    : undefined;
 
   trace.add({
     lineCode: 'REGIME.COMPARISON',
     label: 'Regime comparison',
     amount: chosen ? formatDecimal(chosen.liability) : undefined,
-    method: 'lower total liability wins; released tie-break applies on equality',
+    method:
+      'both regimes are computed for comparison; the applied regime comes from the recorded election or the released default, never from the lower liability',
     explanation:
       results.length === 0
         ? 'No regime could be evaluated.'
-        : results
+        : `${chosen ? `${chosen.regime} applied by ${resolution.appliedBy.toLowerCase()}` : 'No regime applied'}; both regimes: ${results
             .map((result) => `${result.regime}: ${formatDecimal(result.liability)}`)
-            .join('; '),
+            .join(
+              '; ',
+            )}. A lower liability in the other regime does not change the applied regime.`,
   });
   trace.add({
     lineCode: 'TAX.GROSS_LIABILITY',
     label: 'Gross tax liability',
-    amount: formatDecimal(grossTaxLiability),
-    method: 'tax after rebate + surcharge + cess + interest',
-    explanation: `Liability before tax credits; interest ${interest.total === undefined ? 'not computed' : formatDecimal(interest.total)}.`,
+    amount: interestComputed ? formatDecimal(assessedLiability) : undefined,
+    method: interestComputed
+      ? 'tax after rebate + surcharge + cess + interest'
+      : 'not asserted: interest is not computed',
+    explanation: interestComputed
+      ? `Liability before tax credits; interest ${formatDecimal(interest.total as Decimal)}.`
+      : `Tax before interest is ${formatDecimal(taxBeforeInterest)}; interest is ${interest.status}, so the gross liability is not asserted and no interest amount is treated as zero.`,
   });
   trace.add({
     lineCode: 'PAYABLE.OR_REFUND',
-    label: net.isNegative() ? 'Refund due' : 'Tax payable',
-    amount: formatDecimal(net.abs()),
-    method: 'gross tax liability - tax credits applied',
-    explanation: net.isNegative()
-      ? `Credits exceed the liability by ${formatDecimal(net.abs())}; the return claims a refund.`
-      : `Amount payable after applying ${formatDecimal(credits.allowed)} of credits.`,
+    label:
+      net === undefined ? 'Tax payable or refund' : net.isNegative() ? 'Refund due' : 'Tax payable',
+    amount: net === undefined ? undefined : formatDecimal(net.abs()),
+    method:
+      net === undefined
+        ? 'not asserted: interest is not computed'
+        : 'gross tax liability - tax credits applied',
+    explanation:
+      net === undefined
+        ? `The payable or refund is not asserted while interest is ${interest.status}.`
+        : net.isNegative()
+          ? `Credits exceed the liability by ${formatDecimal(net.abs())}; the return claims a refund.`
+          : `Amount payable after applying ${formatDecimal(credits.allowed)} of credits.`,
   });
-  if (net.isNegative()) {
+  if (net?.isNegative()) {
     issues.info('REFUND_DUE', `Computation results in a refund of ${formatDecimal(net.abs())}`);
   }
 
@@ -299,9 +341,13 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     surcharge: formatDecimal(chosen.surcharge),
     cess: formatDecimal(chosen.cess),
     interest: interestSummary,
-    grossTaxLiability: formatDecimal(grossTaxLiability),
-    taxCreditsAllowed: formatDecimal(credits.allowed),
-    netPayableOrRefund: formatDecimal(net),
+    ...(interestComputed && net !== undefined
+      ? {
+          grossTaxLiability: formatDecimal(assessedLiability),
+          taxCreditsAllowed: formatDecimal(credits.allowed),
+          netPayableOrRefund: formatDecimal(net),
+        }
+      : {}),
     trace: [...trace.build()],
     warnings: issues
       .list()
@@ -466,38 +512,314 @@ function reportSnapshotGaps(
   if (input.losses.length > 0) {
     issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off requires an approved loss rule');
   }
-  if (input.elections.length > 0) {
-    issues.warning(
-      'ELECTIONS_NOT_APPLIED',
-      `${input.elections.length} election(s) are present but the engine does not apply elections yet`,
-    );
-  }
 }
 
-function selectRegime(
-  results: readonly RegimeResult[],
-  selected: string | undefined,
+interface RegimeElectionValueDefinition {
+  selectedValue: string;
+  regimeCode: string;
+  eligibilityFacts: Array<{ factCode: string; requiredValue?: unknown }>;
+}
+
+interface RegimeElectionDefinition {
+  electionCode: string;
+  values: RegimeElectionValueDefinition[];
+}
+
+interface RegimeResolution {
+  applied?: RegimeResult;
+  appliedBy: 'ELECTION' | 'DEFAULT' | 'UNRESOLVED';
+  consumedElectionIds: ReadonlySet<string>;
+}
+
+/**
+ * The applied regime is a legal conclusion, not an arithmetic minimum. It comes
+ * from the recorded election when the release declares that election and the
+ * case facts satisfy the release's eligibility requirements; otherwise the
+ * release default applies. Both regimes are still computed for comparison, and
+ * an unresolved or contradictory election blocks a FINAL computation. Neither
+ * the election code, the mapping nor the eligibility conditions live in code.
+ */
+function resolveRegime(args: {
+  results: readonly RegimeResult[];
+  input: TaxCaseInput;
+  reader: RuleParameterReader;
+  issues: IssueCollector;
+  trace: CalculationTraceBuilder;
+  preview: boolean;
+}): RegimeResolution {
+  const { results, input, reader, issues, trace, preview } = args;
+  const consumedElectionIds = new Set<string>();
+  if (results.length === 0) {
+    return { appliedBy: 'UNRESOLVED', consumedElectionIds };
+  }
+  const byCode = new Map(results.map((result) => [result.regime, result] as const));
+  const defaultCode = reader.string('REGIME.DEFAULT_CODE');
+  const definitions = readRegimeElections(reader, issues);
+  const definitionsByCode = new Map(
+    definitions.map((definition) => [definition.electionCode, definition] as const),
+  );
+
+  const unresolved = (code: string, message: string, path?: string): void => {
+    if (preview) {
+      issues.warning(`PREVIEW_${code}`, `${message}; preview only and NOT A TAX RESULT`, path);
+    } else {
+      issues.blocker(code, message, path);
+    }
+  };
+
+  const applyDefault = (reason: string): RegimeResolution => {
+    const fallback = byCode.get(defaultCode);
+    if (!fallback) {
+      issues.blocker(
+        'UNKNOWN_DEFAULT_REGIME',
+        `${reason}; release default ${defaultCode || '(missing)'} is not one of ${[...byCode.keys()].join(', ')}`,
+        '/parameters/REGIME.DEFAULT_CODE',
+      );
+    }
+    trace.add({
+      lineCode: 'REGIME.ELECTION',
+      label: 'Regime election resolution',
+      method: 'recorded election -> eligibility -> released default',
+      explanation: fallback
+        ? `${reason}; release default ${defaultCode} applied.`
+        : `${reason}; no released default could be applied.`,
+    });
+    return {
+      ...(fallback ? { applied: fallback } : {}),
+      appliedBy: 'DEFAULT',
+      consumedElectionIds,
+    };
+  };
+
+  const sources: Array<{
+    regimeCode?: string;
+    description: string;
+    value?: RegimeElectionValueDefinition;
+    sourceIds: string[];
+  }> = [];
+  const caseSelection = input.case.selectedRegimeCode?.trim() ?? '';
+  if (caseSelection) {
+    sources.push({
+      ...(byCode.has(caseSelection) ? { regimeCode: caseSelection } : {}),
+      description: `case field selectedRegimeCode=${caseSelection}`,
+      sourceIds: [],
+    });
+  }
+  for (const election of input.elections) {
+    const definition = definitionsByCode.get(election.electionCode);
+    if (!definition) continue;
+    consumedElectionIds.add(election.id);
+    const selectedValue =
+      typeof election.selectedValue === 'string' ? election.selectedValue.trim() : '';
+    const value = definition.values.find((item) => item.selectedValue === selectedValue);
+    sources.push({
+      ...(value && byCode.has(value.regimeCode) ? { regimeCode: value.regimeCode } : {}),
+      description: `${definition.electionCode}=${selectedValue || '(no value)'} recorded as election ${election.id}`,
+      ...(value ? { value } : {}),
+      sourceIds: [election.id],
+    });
+  }
+
+  if (sources.length === 0) {
+    return applyDefault('No regime election is recorded');
+  }
+
+  const unknown = sources.filter((source) => source.regimeCode === undefined);
+  if (unknown.length > 0) {
+    unresolved(
+      'REGIME_ELECTION_UNKNOWN',
+      `cannot map the recorded regime election to a regime the release defines: ${unknown
+        .map((source) => source.description)
+        .join('; ')}`,
+    );
+    return applyDefault('The recorded regime election could not be applied');
+  }
+
+  const codes = new Set(sources.map((source) => source.regimeCode as string));
+  if (codes.size > 1) {
+    unresolved(
+      'REGIME_ELECTION_CONFLICT',
+      `recorded regime sources disagree: ${sources
+        .map((source) => `${source.description} -> ${source.regimeCode}`)
+        .join('; ')}`,
+    );
+    return applyDefault('The recorded regime election is contradictory');
+  }
+
+  const regimeCode = [...codes][0] as string;
+  const applied = byCode.get(regimeCode) as RegimeResult;
+  const structuredValue = sources.find((source) => source.value !== undefined)?.value;
+  const eligibility = evaluateEligibility(structuredValue, input);
+  const describe = (action: string): void => {
+    trace.add({
+      lineCode: 'REGIME.ELECTION',
+      label: 'Regime election resolution',
+      method: 'recorded election -> eligibility -> released default',
+      sourceFactIds: sources.flatMap((source) => source.sourceIds),
+      explanation: `${sources
+        .map((source) => source.description)
+        .join('; ')} -> ${regimeCode}; eligibility ${eligibility.outcome}${
+        eligibility.reason ? ` (${eligibility.reason})` : ''
+      }; release default ${defaultCode}; ${action}.`,
+    });
+  };
+
+  if (eligibility.outcome === 'INELIGIBLE') {
+    unresolved(
+      'REGIME_ELECTION_INELIGIBLE',
+      `the election for ${regimeCode} is not available on the recorded facts: ${eligibility.reason}`,
+    );
+    return applyDefault(`Election ${regimeCode} is not eligible`);
+  }
+  if (eligibility.outcome === 'UNRESOLVED') {
+    unresolved(
+      'REGIME_ELIGIBILITY_UNRESOLVED',
+      `eligibility of the election for ${regimeCode} is unresolved: ${eligibility.reason}`,
+    );
+    describe(`applied ${regimeCode} by election on provisional eligibility`);
+    return { applied, appliedBy: 'ELECTION', consumedElectionIds };
+  }
+  describe(`applied ${regimeCode} by election`);
+  return { applied, appliedBy: 'ELECTION', consumedElectionIds };
+}
+
+function readRegimeElections(
   reader: RuleParameterReader,
   issues: IssueCollector,
-): RegimeResult | undefined {
-  if (results.length === 0) return undefined;
-  const [first, ...rest] = results as [RegimeResult, ...RegimeResult[]];
-  let chosen = first;
-  for (const result of rest) {
-    if (result.liability.lessThan(chosen.liability)) chosen = result;
-    else if (result.liability.equals(chosen.liability)) {
-      const tieBreak = reader.string('REGIME.TIE_BREAK');
-      const tied = [chosen, result].find((candidate) => candidate.regime === tieBreak);
-      if (tied) chosen = tied;
-      else {
+): RegimeElectionDefinition[] {
+  const definitions: RegimeElectionDefinition[] = [];
+  reader.objects('REGIME.ELECTIONS').forEach((entry, index) => {
+    const path = `/parameters/REGIME.ELECTIONS/${index}`;
+    const electionCode = entry['electionCode'];
+    const values = entry['values'];
+    if (typeof electionCode !== 'string' || electionCode.trim() === '' || !Array.isArray(values)) {
+      issues.blocker(
+        'INVALID_RULE_PARAMETER',
+        `REGIME.ELECTIONS[${index}] must declare a non-empty electionCode and a values array`,
+        path,
+      );
+      return;
+    }
+    const parsed: RegimeElectionValueDefinition[] = [];
+    values.forEach((raw, valueIndex) => {
+      const valuePath = `${path}/values/${valueIndex}`;
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
         issues.blocker(
-          'REGIME_TIE_UNRESOLVED',
-          `regimes ${chosen.regime} and ${result.regime} produce equal liability and REGIME.TIE_BREAK does not resolve it`,
+          'INVALID_RULE_PARAMETER',
+          `REGIME.ELECTIONS[${index}].values[${valueIndex}] must be an object`,
+          valuePath,
         );
+        return;
       }
+      const record = raw as Record<string, unknown>;
+      const selectedValue = record['selectedValue'];
+      const regimeCode = record['regimeCode'];
+      if (
+        typeof selectedValue !== 'string' ||
+        selectedValue.trim() === '' ||
+        typeof regimeCode !== 'string' ||
+        regimeCode.trim() === ''
+      ) {
+        issues.blocker(
+          'INVALID_RULE_PARAMETER',
+          `REGIME.ELECTIONS[${index}].values[${valueIndex}] needs selectedValue and regimeCode`,
+          valuePath,
+        );
+        return;
+      }
+      const eligibilityFacts: Array<{ factCode: string; requiredValue?: unknown }> = [];
+      const rawFacts = record['eligibilityFacts'];
+      if (rawFacts !== undefined) {
+        if (!Array.isArray(rawFacts)) {
+          issues.blocker(
+            'INVALID_RULE_PARAMETER',
+            `REGIME.ELECTIONS[${index}].values[${valueIndex}].eligibilityFacts must be an array`,
+            valuePath,
+          );
+        } else {
+          rawFacts.forEach((rawFact, factIndex) => {
+            if (
+              rawFact === null ||
+              typeof rawFact !== 'object' ||
+              Array.isArray(rawFact) ||
+              typeof (rawFact as Record<string, unknown>)['factCode'] !== 'string'
+            ) {
+              issues.blocker(
+                'INVALID_RULE_PARAMETER',
+                `REGIME.ELECTIONS[${index}].values[${valueIndex}].eligibilityFacts[${factIndex}] needs a factCode`,
+                valuePath,
+              );
+              return;
+            }
+            const fact = rawFact as Record<string, unknown>;
+            eligibilityFacts.push({
+              factCode: fact['factCode'] as string,
+              ...('requiredValue' in fact ? { requiredValue: fact['requiredValue'] } : {}),
+            });
+          });
+        }
+      }
+      parsed.push({ selectedValue, regimeCode, eligibilityFacts });
+    });
+    definitions.push({ electionCode, values: parsed });
+  });
+  return definitions;
+}
+
+type EligibilityOutcome = 'ELIGIBLE' | 'INELIGIBLE' | 'UNRESOLVED';
+
+function evaluateEligibility(
+  value: RegimeElectionValueDefinition | undefined,
+  input: TaxCaseInput,
+): { outcome: EligibilityOutcome; reason?: string } {
+  const requirements = value?.eligibilityFacts ?? [];
+  if (requirements.length === 0) return { outcome: 'ELIGIBLE' };
+  const unmet: string[] = [];
+  const failed: string[] = [];
+  for (const requirement of requirements) {
+    const fact = findCurrentFact(input, requirement.factCode);
+    if (!fact) {
+      unmet.push(`${requirement.factCode} is not recorded`);
+      continue;
+    }
+    if (fact.status !== 'CONFIRMED') {
+      unmet.push(`${requirement.factCode} is ${fact.status}`);
+      continue;
+    }
+    if (
+      requirement.requiredValue !== undefined &&
+      !sameFactValue(fact.value, requirement.requiredValue)
+    ) {
+      failed.push(
+        `${requirement.factCode} is ${JSON.stringify(fact.value)}; the release requires ${JSON.stringify(requirement.requiredValue)}`,
+      );
     }
   }
-  return chosen;
+  if (failed.length > 0) return { outcome: 'INELIGIBLE', reason: failed.join('; ') };
+  if (unmet.length > 0) return { outcome: 'UNRESOLVED', reason: unmet.join('; ') };
+  return {
+    outcome: 'ELIGIBLE',
+    reason: `${requirements.map((requirement) => requirement.factCode).join(', ')} confirmed`,
+  };
+}
+
+function findCurrentFact(
+  input: TaxCaseInput,
+  factCode: string,
+): TaxCaseInput['facts'][number] | undefined {
+  const matches = input.facts.filter(
+    (fact) => fact.factCode === factCode && fact.status !== 'SUPERSEDED',
+  );
+  return matches.find((fact) => fact.status === 'CONFIRMED') ?? matches[0];
+}
+
+function sameFactValue(actual: unknown, expected: unknown): boolean {
+  if (actual === expected) return true;
+  if (typeof expected === 'string') return String(actual) === expected;
+  if (typeof expected === 'boolean' || typeof expected === 'number') {
+    return typeof actual === typeof expected && actual === expected;
+  }
+  return JSON.stringify(actual) === JSON.stringify(expected);
 }
 
 /** Re-exported so callers can compare a selected snapshot without recomputing. */

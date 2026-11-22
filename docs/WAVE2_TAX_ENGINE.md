@@ -37,12 +37,26 @@ statutory release exists yet; see `docs/WAVE2_RULE_RELEASES.md` and section 9.
 | Interest | `computation/interest.ts` | `computeInterest` |
 | Statutory rounding | `computation/rounding.ts` | `readRoundingPolicies`, `roundAtStage` |
 | TDS/TCS/advance/self-assessment credits | `computation/credits.ts` | `applyTaxCredits` |
-| Regime comparison and result | `compute.ts` | `selectRegime` |
+| Regime election and result | `compute.ts` | `resolveRegime` |
 
-Each regime is computed independently, then the lower liability wins. An
-unresolved tie is a blocker unless `REGIME.TIE_BREAK` names a regime. A case
-selection that differs from the cheaper regime raises `REGIME_SELECTION_DIFFERS`
-rather than being silently overridden.
+Each regime is computed independently for comparison. **The applied regime is a
+legal conclusion, not the lower liability.** `resolveRegime` reads the regime
+election recorded on the case and in the `REGIME_PREFERENCE` election, maps it
+through the release's `REGIME.ELECTIONS` definition, evaluates the release's
+`eligibilityFacts` against the case facts, and otherwise applies
+`REGIME.DEFAULT_CODE`. A contradictory election, an unknown election value or an
+unresolved/ineligible election blocks FINAL; PREVIEW records the same finding as
+a `PREVIEW_*` warning and computes with the recorded intent or the default.
+When the applied regime is not the cheapest, the engine warns with
+`REGIME_APPLIED_NOT_LOWEST` instead of overriding the election. The
+`REGIME.ELECTION` trace line records the sources, mapping, eligibility outcome
+and default. The election code, value mapping and eligibility conditions are
+release data; none is hardcoded in the engine.
+
+> Engineering note: `ENGINE-TEST-NON-STATUTORY` carries synthetic regime
+> parameters (`REGIME.DEFAULT_CODE = NEW`, no eligibility conditions). A
+> statutory release must supply CA-approved default, mapping and eligibility
+> parameters before this path can produce a statutory result.
 
 ## 3. Parameter contract
 
@@ -52,7 +66,8 @@ effective date and citation in the release envelope.
 | Code | Kind | Used by |
 | --- | --- | --- |
 | `REGIME.COMPARISON_CODES` | string list | orchestrator; must be non-empty and unique |
-| `REGIME.TIE_BREAK` | string | tie resolution |
+| `REGIME.DEFAULT_CODE` | string | regime applied when no election is recorded |
+| `REGIME.ELECTIONS` | object list `{electionCode, values[{selectedValue, regimeCode, eligibilityFacts}]}` | election → regime mapping and eligibility requirements |
 | `SALARY.STANDARD_DEDUCTION.<regime>` | decimal | salary |
 | `SALARY.PROFESSIONAL_TAX_CAP` | decimal | salary |
 | `TAX.SLABS.<regime>` | object list `{from,to,rate}` | slabs; must be contiguous from 0 with one open-ended band |
@@ -103,6 +118,19 @@ yields `MISSING_FACTS`; only a complete computation asserts a total. Section
 234A/234B/234C and the Income-tax Act, 2025 equivalents remain separate
 instructions; no generic formula merges them (R3).
 
+**A missing interest amount is never zero in the liability.** When the overall
+interest status is not `COMPUTED`, the output omits `grossTaxLiability`,
+`taxCreditsAllowed` and `netPayableOrRefund`, records `INTEREST_UNVERIFIED`, and
+the `TAX.GROSS_LIABILITY`/`PAYABLE.OR_REFUND` trace lines carry no amount. FINAL
+already blocks on the underlying interest gap; PREVIEW publishes the partial
+computation labelled `NOT A TAX RESULT`.
+
+The interest architecture and the CA specification draft are in
+`docs/reviews/INTEREST_ARCHITECTURE_REVIEW_2026-11-22.md` and
+`docs/reviews/INTEREST_SPECIFICATION_FOR_CA_2026-11-22.md`. The generic
+instruction model is not a verified statutory calculation: provision-specific
+modules require the CA-approved specification and golden cases first.
+
 ### Rounding policy contract
 
 `ROUNDING.POLICIES` is optional. Each policy is versioned and names the stage,
@@ -141,7 +169,7 @@ source parameter codes and source fact ids where applicable:
 `TAX.SLAB.<regime>.<n>`, `TAX.SLAB_TOTAL.<regime>`, `REBATE.<regime>`,
 `SURCHARGE.<regime>`, `CESS`, `INTEREST.<code>`, `INTEREST.TOTAL`,
 `INTEREST.NOT_COMPUTED`, `ROUNDING.<stage>`, `CREDITS.<TYPE>`, `CREDITS.APPLIED`,
-`REGIME.COMPARISON`, `TAX.GROSS_LIABILITY`, `PAYABLE.OR_REFUND`.
+`REGIME.ELECTION`, `REGIME.COMPARISON`, `TAX.GROSS_LIABILITY`, `PAYABLE.OR_REFUND`.
 
 A trace line is produced even for an explicit zero (for example a regime with no
 rebate parameter), so a reviewer can see that the step ran.
@@ -160,13 +188,16 @@ Blockers: `RELEASE_NOT_APPROVED`, `INVALID_COMPUTED_AT`, `MISSING_REGIME_CODES`,
 `INVALID_ROUNDING_POLICY`, `ROUNDING_FRAMEWORK_MISMATCH`,
 `ROUNDING_PERIOD_MISMATCH`, `ROUNDING_POLICY_NOT_EFFECTIVE`,
 `ROUNDING_POLICY_NOT_APPROVED`, `DUPLICATE_ROUNDING_POLICY`,
-`REGIME_TIE_UNRESOLVED`, plus the R12 confirmation blockers below.
+`REGIME_ELECTION_UNKNOWN`, `REGIME_ELECTION_CONFLICT`,
+`REGIME_ELECTION_INELIGIBLE`, `REGIME_ELIGIBILITY_UNRESOLVED`,
+`UNKNOWN_DEFAULT_REGIME`, plus the R12 confirmation blockers below.
 
 Warnings/info: `EXEMPT_INCOME_IGNORED`, `ELECTIONS_NOT_APPLIED`,
 `MULTIPLE_EMPLOYERS`, `PROFESSIONAL_TAX_CAPPED`, `DEDUCTION_NOT_ALLOWED`,
 `DEDUCTION_UNSUPPORTED`, `DEDUCTIONS_EXCEED_GTI`, `CREDIT_TYPE_NOT_APPLIED`,
 `CREDIT_RECONCILIATION_DIFFERENCE`, `CREDIT_EXCESS_NOT_REFUNDED`,
-`REGIME_SELECTION_DIFFERS`, `REFUND_DUE`, plus the `PREVIEW_*` codes below.
+`REGIME_APPLIED_NOT_LOWEST`, `INTEREST_UNVERIFIED`, `REFUND_DUE`, plus the
+`PREVIEW_*` codes below.
 
 The distinction is deliberate: only a FINAL computation can be reviewed as a
 filing result; a blocker cannot produce a number at all.

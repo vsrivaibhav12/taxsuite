@@ -1960,9 +1960,12 @@ export interface components {
             surcharge: components["schemas"]["DecimalString"];
             cess: components["schemas"]["DecimalString"];
             interest: components["schemas"]["InterestSummary"];
-            grossTaxLiability: components["schemas"]["DecimalString"];
-            taxCreditsAllowed: components["schemas"]["DecimalString"];
-            netPayableOrRefund: components["schemas"]["DecimalString"];
+            /** @description Present only when interest is fully computed; never a zero substitute. */
+            grossTaxLiability?: components["schemas"]["DecimalString"];
+            /** @description Present only when interest is fully computed. */
+            taxCreditsAllowed?: components["schemas"]["DecimalString"];
+            /** @description Present only when interest is fully computed. */
+            netPayableOrRefund?: components["schemas"]["DecimalString"];
             trace: components["schemas"]["CalculationTraceLine"][];
             warnings: components["schemas"]["ComputationWarning"][];
             /** Format: date-time */

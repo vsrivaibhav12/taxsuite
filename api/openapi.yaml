@@ -2776,7 +2776,7 @@ components:
         factCodes: { type: array, items: { type: string } }
     TaxComputationOutput:
       type: object
-      required: [caseId, ruleRelease, engineVersion, computationMode, snapshotId, snapshotSha256, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, grossTaxLiability, taxCreditsAllowed, netPayableOrRefund, trace, warnings, computedAt]
+      required: [caseId, ruleRelease, engineVersion, computationMode, snapshotId, snapshotSha256, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, trace, warnings, computedAt]
       properties:
         caseId: { type: string, format: uuid }
         ruleRelease: { $ref: '#/components/schemas/RuleReleaseRef' }
@@ -2801,9 +2801,18 @@ components:
         surcharge: { $ref: '#/components/schemas/DecimalString' }
         cess: { $ref: '#/components/schemas/DecimalString' }
         interest: { $ref: '#/components/schemas/InterestSummary' }
-        grossTaxLiability: { $ref: '#/components/schemas/DecimalString' }
-        taxCreditsAllowed: { $ref: '#/components/schemas/DecimalString' }
-        netPayableOrRefund: { $ref: '#/components/schemas/DecimalString' }
+        grossTaxLiability:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Present only when interest is fully computed; never a zero substitute.
+        taxCreditsAllowed:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Present only when interest is fully computed.
+        netPayableOrRefund:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Present only when interest is fully computed.
         trace: { type: array, items: { $ref: '#/components/schemas/CalculationTraceLine' } }
         warnings: { type: array, items: { $ref: '#/components/schemas/ComputationWarning' } }
         computedAt: { type: string, format: date-time }
