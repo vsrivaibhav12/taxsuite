@@ -88,7 +88,16 @@ describe('shared extraction factory', () => {
     const apiMode = createProductionExtractionExecutor();
     const workerMode = createProductionExtractionExecutor();
     expect(apiMode.descriptors()).toEqual(workerMode.descriptors());
-    expect(apiMode.descriptors().map((item) => item.extractorCode)).toEqual(['form16.pdf']);
+    expect(apiMode.descriptors().map((item) => item.extractorCode)).toEqual([
+      'form16.pdf',
+      'prefill.json',
+      'ais.json',
+      'form26as.csv',
+    ]);
+    // No synthetic Form 16 test double is ever part of the production registry.
+    expect(apiMode.descriptors().map((item) => item.extractorCode)).not.toContain(
+      'form16.synthetic',
+    );
 
     const pdf = await buildForm16Pdf();
     const first = await apiMode.execute(request(pdf, 'FORM_16', 'application/pdf'));
