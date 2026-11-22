@@ -202,29 +202,37 @@ test.describe('work dashboard', () => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const income = page.getByRole('region', { name: 'Salary and other sources' });
       await expect(page.getByText('Recording a value is not a confirmation')).toBeVisible();
+      await expect(
+        income.getByText('Salary components not recorded in this schedule'),
+      ).toBeVisible();
 
       await income.getByRole('button', { name: 'Add salary' }).click();
-      const form = income.getByRole('form', { name: 'Add income item' });
-      await form.getByLabel('Source name').fill('Synthetic E2E Employer');
-      await form.getByLabel('Gross amount').fill('1,200.00');
-      await form.getByLabel('Exempt amount').fill('0.00');
-      await form.getByRole('button', { name: 'Add item' }).click();
+      const form = income.getByRole('form', { name: 'Add salary' });
+      await expect(form.getByLabel('Exempt salary')).toHaveValue('0.00');
+      await form.getByLabel('Employer').fill('Synthetic E2E Employer');
+      await form.getByLabel('Gross salary').fill('1,200.00');
+      await form.getByRole('button', { name: 'Add salary' }).click();
       await expect(
-        form.getByText('Enter the gross amount as a number with up to two decimals', {
+        form.getByText('Enter the gross salary as a number with up to two decimals', {
           exact: false,
         }),
       ).toBeVisible();
 
-      await form.getByLabel('Gross amount').fill('1200000.00');
-      await form.getByLabel('Employer').fill('Synthetic E2E Employer Pvt Ltd');
+      await form.getByLabel('Gross salary').fill('1200000.00');
+      await form.getByLabel('Professional tax (recorded amount)').fill('2400.00');
       await form.getByLabel('Source reference').fill('Synthetic Form 16');
-      await capture(page, '25-income-editor-form.png');
-      await form.getByRole('button', { name: 'Add item' }).click();
-      await expect(income.getByText('Income item added.')).toBeVisible();
+      const documentSelect = form.getByLabel('Source document');
+      const documentValue = await documentSelect.locator('option').nth(1).getAttribute('value');
+      await documentSelect.selectOption(documentValue ?? '');
+      await capture(page, '25-salary-schedule-form.png');
+      await form.getByRole('button', { name: 'Add salary' }).click();
+      await expect(income.getByText('Salary item added.')).toBeVisible();
 
       const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
       await expect(row).toContainText('1200000.00');
+      await expect(row).toContainText('2400.00');
       await expect(row).toContainText('Synthetic Form 16');
+      await expect(row).toContainText('form16-e2e.pdf');
       await page.reload();
       await expect(
         income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' }),

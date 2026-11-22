@@ -39,6 +39,7 @@ import {
   type WorkspaceSectionLink,
 } from '../../../components/workspace-shell';
 import { IncomeItemsEditor } from '../../../components/income-items-editor';
+import { SalarySchedule } from '../../../components/salary-schedule';
 import { DeductionClaimsEditor, TaxCreditsEditor } from '../../../components/claim-editors';
 import { PreviewPanel } from '../../../components/preview-panel';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
@@ -675,12 +676,10 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             <SectionProblem label="Income items" error={data.income.error} />
             {data.income.items ? (
               <>
-                <IncomeItemsEditor
+                <SalarySchedule
                   caseId={caseId}
-                  headCode="SALARY"
-                  title="Salary"
-                  hint="Salary income with its employer and any recorded professional tax."
                   items={data.income.items}
+                  documents={data.documents.items ?? []}
                   locked={locked}
                   onChanged={() => setReloadKey((key) => key + 1)}
                 />
