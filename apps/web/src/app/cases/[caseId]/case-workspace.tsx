@@ -42,6 +42,7 @@ import { OtherSourcesSchedule } from '../../../components/other-sources-schedule
 import { SalarySchedule } from '../../../components/salary-schedule';
 import { DeductionSchedule } from '../../../components/deduction-schedule';
 import { CreditSchedule } from '../../../components/credit-schedule';
+import { ImportsReconciliation } from '../../../components/imports-reconciliation';
 import { PreviewPanel } from '../../../components/preview-panel';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
@@ -107,6 +108,7 @@ const WORKSPACE_SECTIONS: WorkspaceSectionLink[] = [
   { id: 'credits-heading', label: 'Taxes paid and TDS' },
   { id: 'elections-heading', label: 'Regime and elections' },
   { id: 'documents-heading', label: 'Documents and facts' },
+  { id: 'imports-heading', label: 'Imports and reconciliation' },
   { id: 'reconciliations-heading', label: 'Reconciliation' },
   { id: 'runs-heading', label: 'Preview' },
 ];
@@ -856,6 +858,21 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                 </table>
               </div>
             ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="imports-heading">
+            <h2 id="imports-heading">Imports and reconciliation</h2>
+            <p className="muted">
+              Import AIS, Form 26AS or prefill data as proposals, compare it with what was entered
+              and with Form 16, and decide each difference. Imported values never overwrite an
+              entered value and stay proposals until a reviewer confirms them.
+            </p>
+            <ImportsReconciliation
+              caseId={caseId}
+              documents={data.documents.items ?? []}
+              locked={locked}
+              onChanged={() => setReloadKey((key) => key + 1)}
+            />
           </section>
 
           <section className="panel" aria-labelledby="reconciliations-heading">

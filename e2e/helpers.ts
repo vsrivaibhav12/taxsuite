@@ -20,6 +20,7 @@ export interface E2EState {
     activeRunId: string;
   };
   selfApproval: { caseId: string; runId: string };
+  imports: { caseId: string; fixedDepositItemId: string };
   readiness: {
     caseId: string;
     runId: string;

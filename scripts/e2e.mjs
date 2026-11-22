@@ -502,6 +502,67 @@ async function createCase(session, label) {
   return taxCase.id;
 }
 
+/**
+ * A case holding only hand-entered schedules, so the import scenarios can show
+ * agreement, differences and unmatched records without other fixtures in the way.
+ * The client is named like the synthetic prefill so that comparison matches.
+ */
+async function prepareImportsCase(preparer) {
+  const caseId = await createCase(preparer, 'Synthetic Taxpayer');
+  const add = async (path, body, label) =>
+    expectStatus(
+      await api(preparer, 'POST', `/api/v1/tax-cases/${caseId}/${path}`, { body }),
+      201,
+      label,
+    );
+  await add(
+    'income-items',
+    {
+      headCode: 'SALARY',
+      sourceName: 'Synthetic Employer Pvt Ltd',
+      grossAmount: '1500000.00',
+      exemptAmount: '0.00',
+      details: { employerName: 'Synthetic Employer Pvt Ltd' },
+    },
+    'imports salary',
+  );
+  await add(
+    'income-items',
+    {
+      headCode: 'OTHER_SOURCES',
+      subheadCode: 'BANK_INTEREST',
+      sourceName: 'Synthetic Savings Bank',
+      grossAmount: '12500.00',
+      exemptAmount: '0.00',
+      details: { sourceCategory: 'SAVINGS_ACCOUNT_INTEREST' },
+    },
+    'imports savings',
+  );
+  const fd = await add(
+    'income-items',
+    {
+      headCode: 'OTHER_SOURCES',
+      subheadCode: 'FIXED_DEPOSIT_INTEREST',
+      sourceName: 'Synthetic FD Bank',
+      grossAmount: '31000.00',
+      exemptAmount: '0.00',
+      details: { sourceCategory: 'FIXED_DEPOSIT_INTEREST' },
+    },
+    'imports fixed deposit',
+  );
+  await add(
+    'tax-credits',
+    { creditType: 'TDS', deductorOrBank: 'Synthetic Employer Pvt Ltd', amountClaimed: '100000.00' },
+    'imports tds',
+  );
+  await add(
+    'tax-credits',
+    { creditType: 'TDS', deductorOrBank: 'Unknown Payer', amountClaimed: '777.00' },
+    'imports stray tds',
+  );
+  return { caseId, fixedDepositItemId: fd.id };
+}
+
 async function uploadForm16(session, caseId, pdf) {
   const intent = expectStatus(
     await api(session, 'POST', `/api/v1/tax-cases/${caseId}/documents/upload-intents`, {
@@ -772,6 +833,7 @@ async function prepareWorkflows(sessions, pdf) {
     pdf,
     'E2E Readiness Review Client',
   );
+  const imports = await prepareImportsCase(preparer);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -789,6 +851,7 @@ async function prepareWorkflows(sessions, pdf) {
     computation,
     selfApproval,
     readiness,
+    imports,
   };
 }
 
