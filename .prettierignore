@@ -13,3 +13,5 @@ database/
 architecture/
 docs/
 infra/
+
+.qoder/better-harness-runs/
