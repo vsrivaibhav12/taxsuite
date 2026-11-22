@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
+import { apiFetch } from '../../../lib/api';
 
 type ExtractedFact = components['schemas']['ExtractedFact'];
 type ExtractionBundle = components['schemas']['ExtractionBundle'];
@@ -37,9 +38,7 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch(`${API}/documents/${documentId}/extraction`, {
-      credentials: 'include',
-    });
+    const response = await apiFetch(`${API}/documents/${documentId}/extraction`);
     if (!response.ok) {
       setError(await readProblem(response));
       return;
@@ -57,9 +56,8 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
 
   const loadHistory = useCallback(
     async (factId: string) => {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API}/documents/${documentId}/extracted-facts/${factId}/history`,
-        { credentials: 'include' },
       );
       if (!response.ok) {
         setHistory([]);
@@ -90,11 +88,10 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API}/documents/${documentId}/extracted-facts/${selected.id}/review`,
         {
           method: 'POST',
-          credentials: 'include',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             decision,

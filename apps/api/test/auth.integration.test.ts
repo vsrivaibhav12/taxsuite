@@ -196,8 +196,25 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
     expect(replay.status).toBe(401);
   });
 
-  it('does not provision an unknown subject', async () => {
-    const outsider = {
+  it('redirects a provider-denied login to the configured sign-in page', async () => {
+    process.env.LOGIN_PAGE_URL = 'http://127.0.0.1:3000/sign-in';
+    const configured = await createApp({ pool, oidcClient: fakeOidc, oidcRealm: REALM });
+    await configured.init();
+    try {
+      const response = await request(configured.getHttpServer()).get(
+        '/api/v1/auth/callback?error=access_denied',
+      );
+      expect(response.status).toBe(302);
+      const location = new URL(response.headers.location as string);
+      expect(`${location.origin}${location.pathname}`).toBe('http://127.0.0.1:3000/sign-in');
+      expect(location.searchParams.get('error')).toBe('access_denied');
+    } finally {
+      delete process.env.LOGIN_PAGE_URL;
+      await configured.close();
+    }
+  });
+
+  it('does not provision an unknown subject', async () => {    const outsider = {
       ...fakeOidc,
       verifyIdToken: async () => ({
         issuer: REALM,

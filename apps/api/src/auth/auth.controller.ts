@@ -57,6 +57,13 @@ export class AuthController {
     @Res() response: Response,
   ): Promise<void> {
     if (error) {
+      if (this.settings.loginUrl) {
+        const target = new URL(this.settings.loginUrl);
+        target.searchParams.set('error', error);
+        response.clearCookie(this.settings.loginStateCookieName, cookieOptions(this.settings, true));
+        response.redirect(302, target.toString());
+        return;
+      }
       throw new ServiceError('UNAUTHENTICATED', 'Sign-in was rejected by the identity provider');
     }
     if (!code || !state) {

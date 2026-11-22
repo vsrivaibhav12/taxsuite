@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
+import { apiFetch } from '../../../../../lib/api';
 
 type CalculationRun = components['schemas']['CalculationRun'];
 type CalculationIssue = components['schemas']['CalculationIssue'];
@@ -43,9 +44,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const response = await fetch(`${API}/tax-cases/${caseId}/calculations/${runId}`, {
-      credentials: 'include',
-    });
+    const response = await apiFetch(`${API}/tax-cases/${caseId}/calculations/${runId}`);
     if (!response.ok) {
       setLoadError(await readProblem(response));
       return;
@@ -61,12 +60,14 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`${API}/tax-cases/${caseId}/calculations/${runId}/approvals`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ decision, note: note.trim() }),
-      });
+      const response = await apiFetch(
+        `${API}/tax-cases/${caseId}/calculations/${runId}/approvals`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ decision, note: note.trim() }),
+        },
+      );
       if (!response.ok) {
         setError(await readProblem(response));
         return;

@@ -82,6 +82,23 @@ code {
   font-size: 0.9em;
 }
 
+.session-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem 2rem 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+a.button-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
 .review-shell {
   max-width: 1400px;
   margin: 2rem auto;

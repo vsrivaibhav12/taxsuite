@@ -8,6 +8,23 @@ export interface AuthSettings {
   loginStateCookieName: string;
   secureCookies: boolean;
   allowBearerToken: boolean;
+  /** Where a provider-denied login is sent; unset keeps the API's JSON error. */
+  loginUrl?: string;
+}
+
+function loginUrlEnv(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('LOGIN_PAGE_URL must be an absolute http(s) URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('LOGIN_PAGE_URL must be an absolute http(s) URL');
+  }
+  return parsed.toString();
 }
 
 function booleanEnv(value: string | undefined, fallback: boolean): boolean {
@@ -25,6 +42,7 @@ function intEnv(value: string | undefined, fallback: number, name: string): numb
 }
 
 export function loadAuthSettings(): AuthSettings {
+  const loginUrl = loginUrlEnv(process.env.LOGIN_PAGE_URL);
   return {
     sessionCookieName: process.env.SESSION_COOKIE_NAME ?? 'taxsuite_session',
     csrfCookieName: process.env.CSRF_COOKIE_NAME ?? 'taxsuite_csrf',
@@ -33,6 +51,7 @@ export function loadAuthSettings(): AuthSettings {
     // Office-hosted deployments terminate HTTPS; plain HTTP is only for local dev.
     secureCookies: booleanEnv(process.env.SESSION_COOKIE_SECURE, process.env.NODE_ENV === 'production'),
     allowBearerToken: booleanEnv(process.env.SESSION_ALLOW_BEARER, true),
+    ...(loginUrl ? { loginUrl } : {}),
   };
 }
 

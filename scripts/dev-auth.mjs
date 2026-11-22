@@ -48,6 +48,7 @@ const DEFAULT_ENV = {
   OIDC_CLIENT_ID: 'taxsuite-web',
   OIDC_REDIRECT_URI: `${WEB_URL}/api/v1/auth/callback`,
   OIDC_REALM: IDP_URL,
+  LOGIN_PAGE_URL: `${WEB_URL}/sign-in`,
   SESSION_COOKIE_SECURE: 'false',
   SCANNER_DRIVER: 'signature',
   STORAGE_ROOT: path.join(DEV_DIR, 'document-store'),
@@ -104,6 +105,8 @@ function serviceEnv(env) {
     ...env,
     DEV_SEED_ALLOW: 'true',
     API_BASE_URL: env.API_URL ?? API_URL,
+    // Older generated env files predate the sign-in page.
+    LOGIN_PAGE_URL: env.LOGIN_PAGE_URL ?? `${WEB_URL}/sign-in`,
   };
 }
 
@@ -325,13 +328,13 @@ async function up() {
   console.log('');
   console.log('Development authentication is ready (synthetic data only):');
   console.log(`  web       ${WEB_URL}`);
-  console.log(`  sign in   ${WEB_URL}/api/v1/auth/login?returnTo=/`);
+  console.log(`  sign in   ${WEB_URL}/sign-in`);
   console.log(`  API       ${API_URL}/api/v1`);
   console.log(`  dev IdP   ${env.DEV_IDP_ISSUER}`);
   console.log(`  env file  ${ENV_FILE}`);
   console.log(`  logs      ${LOG_DIR}`);
   console.log(
-    '  accounts  dev-preparer, dev-reviewer, dev-reviewer-no-mfa, dev-admin, dev-auditor',
+    '  accounts  dev-preparer, dev-reviewer, dev-reviewer-no-mfa, dev-partner, dev-admin, dev-auditor',
   );
   console.log('');
   console.log('Stop the app services with: node scripts/dev-auth.mjs down');
