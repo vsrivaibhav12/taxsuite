@@ -20,6 +20,7 @@
     "import:case": "pnpm --filter @taxsuite/qa-fixtures import:case",
     "validate:openapi": "redocly lint api/openapi.yaml",
     "check:backlog": "node scripts/check-backlog-counts.mjs",
+    "check:api-client": "node scripts/check-api-client.mjs",
     "generate:api": "pnpm --filter @taxsuite/api-client generate",
     "db:migrate": "pnpm --filter @taxsuite/database migrate",
     "db:dev:up": "node scripts/dev-db.mjs up",

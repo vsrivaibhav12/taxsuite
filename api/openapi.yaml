@@ -41,7 +41,11 @@ tags:
       Cross-source reconciliation runs and their items (implemented). Per-item reviewer
       resolution is a published contract not yet implemented.
   - name: Computation
-    description: Published contract only; deterministic computation is not implemented in this release.
+    description: >-
+      Deterministic computation runs from a confirmed input snapshot and a named rule release
+      (implemented). Each run persists the snapshot, release, input and output hashes, a traced
+      result and maker-checker decisions. Only the engineering-test release is resolvable: every
+      result is marked NOT_A_TAX_RESULT until a CA-approved statutory release exists.
   - name: Returns
     description: Published contract only; ITR packaging, validation and approval are not implemented in this release.
   - name: Filing
