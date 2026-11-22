@@ -11,7 +11,19 @@ import { syntheticRequest } from './test-support';
 describe('ENGINE-SYNTHETIC-001 regression fixture', () => {
   it('is explicitly engineering-only and not a golden case', () => {
     expect(fixture.classification).toBe('ENGINEERING_ONLY');
+    expect(fixture.promotable).toBe(false);
+    expect(fixture.goldenFixtureEligible).toBe(false);
+    expect(fixture.releaseEligible).toBe(false);
     expect(fixture.fixtureId.startsWith('GOLD-')).toBe(false);
+  });
+
+  it('has no statutory period or framework label', () => {
+    expect(fixture.scenario.statutoryPeriod).toBeNull();
+    expect(fixture.scenario.periodLabel).toBe('SYNTHETIC_NO_STATUTORY_PERIOD');
+    expect(fixture.scenario.frameworkLabel).toBe('SYNTHETIC_NO_STATUTORY_FRAMEWORK');
+    expect('taxPeriod' in fixture.scenario).toBe(false);
+    expect(fixture.scenario.periodLabel).not.toMatch(/ACT_|AY|TY|FY/);
+    expect(fixture.scenario.frameworkLabel).not.toMatch(/ACT_|AY|TY|FY/);
   });
 
   it('reproduces the stored selected-regime result', () => {

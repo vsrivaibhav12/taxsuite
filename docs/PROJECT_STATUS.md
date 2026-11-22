@@ -123,8 +123,10 @@ Wave 2B computation core (implemented and unit-tested; **not** CA-verified tax l
   `computedAt`, private decimal.js constructor, effective dates tested against the case period end.
 - Every material amount has a calculation trace; missing, uncited or stale parameters, unsupported
   income heads, capital gains, losses and negative taxable income are explicit blockers.
-- `ENGINE-SYNTHETIC-001` is a hand-derived engineering regression fixture. It is **not** a golden
-  case and cannot satisfy R9.
+- `ENGINE-SYNTHETIC-001` is a hand-derived engineering regression fixture whose
+  period is labelled `SYNTHETIC_NO_STATUTORY_PERIOD` (no AY/TY or framework
+  claim). It is permanently non-promotable, cannot approve a release and cannot
+  satisfy R9.
 
 
 ## 2. Capability status by area
@@ -166,7 +168,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | Decimal money primitives, rounding, trace, effective-date routing | Implemented with tests; no tax provisions |
 | Input snapshot assembler | Verified |
 | Rule release envelope, validation, version comparison, release locks | Implemented and tested (26 tax-rules tests); no statutory release |
-| Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`); **not CA-verified, not released** |
+| Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`, `SYNTHETIC_NO_STATUTORY_PERIOD`); **not CA-verified, not released** |
 | House property, PGBP/presumptive, capital gains, loss set-off, elections | Not started; explicit blockers |
 | Statutory AY 2026-27 parameter release | Blocked — 1961 Act consolidated text, Finance Act 2026 and Rules bytes are not archived in the knowledge base |
 

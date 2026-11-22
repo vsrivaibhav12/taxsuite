@@ -220,12 +220,18 @@ preview disclaimer and non-promotion rule.
 `packages/tax-rules/src/release-validation.spec.ts` covers the envelope, hash and
 approval gates, and `compareReleases`.
 
-`testdata/synthetic/ENGINE-SYNTHETIC-001.json` is an engineering regression
-fixture: salary 12,00,000 with professional tax 2,400, bank interest 50,000,
-80C/80D/80TTA, TDS 1,00,000, computed under synthetic parameters. Expected values
-are hand-derived from the printed parameters (see the fixture's
-`derivation` field) and assert both regimes. It is explicitly **not** a golden
-case and cannot satisfy R9.
+`packages/tax-engine/src/computation/engine-synthetic-001.fixture.json` is an
+engineering regression fixture: salary 12,00,000 with professional tax 2,400,
+bank interest 50,000, 80C/80D/80TTA, TDS 1,00,000, computed under synthetic
+parameters. Its period is recorded as `SYNTHETIC_NO_STATUTORY_PERIOD` and its
+framework as `SYNTHETIC_NO_STATUTORY_FRAMEWORK`; `statutoryPeriod` is null. The
+engine request uses a nominal routing envelope only because the engine requires
+a framework/period pair, not because any law applies to the figures. Expected
+values are hand-derived from the printed parameters (see the fixture's
+`derivation` field) and assert both regimes. The fixture is permanently
+`promotable: false`, `goldenFixtureEligible: false` and `releaseEligible: false`;
+it is explicitly **not** a golden case, cannot approve a release, and cannot
+satisfy R9.
 
 ## 8. Deliberate limitations
 
