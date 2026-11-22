@@ -44,8 +44,12 @@ export function computeSurcharge(args: {
   let relief = ZERO;
 
   if (reader.boolean('SURCHARGE.MARGINAL_RELIEF', false) && band.from.gt(0)) {
-    const taxAtThreshold = taxForBands(band.from, slabs);
-    const maximumTotal = taxAtThreshold.plus(totalIncome.minus(band.from));
+    // The reference is what is payable at the threshold itself: its tax plus the
+    // surcharge the band below charges there (itself relieved where it applies),
+    // not the bare tax. Using the bare tax made the total fall at the second and
+    // later thresholds.
+    const thresholdTotal = totalAtThreshold(band.from, bands, slabs, true);
+    const maximumTotal = thresholdTotal.plus(totalIncome.minus(band.from));
     const excess = taxAfterRebate.plus(surcharge).minus(maximumTotal);
     if (excess.gt(0)) {
       relief = excess;
@@ -67,6 +71,34 @@ export function computeSurcharge(args: {
       `at rate ${formatDecimal(band.rate)}; relief ${formatDecimal(relief)}.`,
   });
   return surcharge;
+}
+
+/**
+ * Tax plus surcharge payable on an income equal to a threshold, charged under the
+ * band that applies strictly below it. Marginal relief is applied recursively so
+ * each threshold is anchored to the one beneath it.
+ */
+function totalAtThreshold(
+  threshold: Decimal,
+  bands: readonly SlabBand[],
+  slabs: readonly SlabBand[],
+  relief: boolean,
+): Decimal {
+  const tax = taxForBands(threshold, slabs);
+  let below: SlabBand | undefined;
+  for (const band of bands) {
+    if (band.from.lessThan(threshold)) below = band;
+  }
+  if (!below) return tax;
+  let surcharge = tax.times(below.rate);
+  if (relief && below.from.gt(0)) {
+    const anchor = totalAtThreshold(below.from, bands, slabs, relief).plus(
+      threshold.minus(below.from),
+    );
+    const excess = tax.plus(surcharge).minus(anchor);
+    if (excess.gt(0)) surcharge = surcharge.minus(excess);
+  }
+  return tax.plus(surcharge);
 }
 
 function activeBand(bands: readonly SlabBand[], income: Decimal): SlabBand {

@@ -32,7 +32,7 @@ statutory release exists yet; see `docs/WAVE2_RULE_RELEASES.md` and section 9.
 | Chapter VI-A deductions | `computation/deductions.ts` | `computeDeductions` |
 | Slabs and rates | `computation/slabs.ts` | `readSlabs`, `readBands`, `taxForBands`, `computeSlabTax` |
 | Rebate | `computation/rebate.ts` | `computeRebate` |
-| Surcharge and marginal relief | `computation/surcharge.ts` | `computeSurcharge` |
+| Surcharge and marginal relief (relief anchored to the total payable at each threshold under the band below) | `computation/surcharge.ts` | `computeSurcharge` |
 | Cess | `computation/cess.ts` | `computeCess` |
 | Interest | `computation/interest.ts` | `computeInterest` |
 | Statutory rounding | `computation/rounding.ts` | `readRoundingPolicies`, `roundAtStage` |
