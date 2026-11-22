@@ -41,7 +41,7 @@ import {
 import { OtherSourcesSchedule } from '../../../components/other-sources-schedule';
 import { SalarySchedule } from '../../../components/salary-schedule';
 import { DeductionSchedule } from '../../../components/deduction-schedule';
-import { TaxCreditsEditor } from '../../../components/claim-editors';
+import { CreditSchedule } from '../../../components/credit-schedule';
 import { PreviewPanel } from '../../../components/preview-panel';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
@@ -729,9 +729,10 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             </p>
             <SectionProblem label="Tax credits" error={data.credits.error} />
             {data.credits.items ? (
-              <TaxCreditsEditor
+              <CreditSchedule
                 caseId={caseId}
                 items={data.credits.items}
+                documents={data.documents.items ?? []}
                 locked={locked}
                 onChanged={() => setReloadKey((key) => key + 1)}
               />

@@ -393,9 +393,11 @@ test.describe('work dashboard', () => {
       const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
       await credits.getByRole('button', { name: 'Add tax credit' }).click();
       const creditForm = credits.getByRole('form', { name: 'Add tax credit' });
-      await creditForm.getByLabel('Claimed amount').fill('50000.00');
-      await creditForm.getByLabel('Deductor or bank').fill('Synthetic Deductor Pvt Ltd');
-      await creditForm.getByLabel('Challan or certificate reference').fill('Synthetic Form 16A');
+      await creditForm.getByLabel('Amount claimed').fill('50000.00');
+      await creditForm.getByLabel('Deductor').fill('Synthetic Deductor Pvt Ltd');
+      await creditForm
+        .getByLabel('TDS certificate or Form 16/16A reference')
+        .fill('Synthetic Form 16A');
       await capture(page, '27-deduction-and-credit-editors.png');
       await creditForm.getByRole('button', { name: 'Add credit' }).click();
       await expect(credits.getByText('Tax credit added.')).toBeVisible();
@@ -457,6 +459,74 @@ test.describe('work dashboard', () => {
       await page.reload();
       await expect(deductions.getByRole('row').filter({ hasText: 'SEC_80D' })).toContainText(
         'Partly supported',
+      );
+    });
+
+    test('records TDS, TCS, advance tax and self-assessment tax and autosaves an edit', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      await expect(credits.getByText('Taxes paid schedule')).toBeVisible();
+
+      const add = async (
+        kind: string,
+        payerLabel: string,
+        payer: string,
+        amount: string,
+        date: string,
+      ) => {
+        await credits.getByRole('button', { name: 'Add tax credit' }).click();
+        const form = credits.getByRole('form', { name: 'Add tax credit' });
+        await form.getByLabel('Kind of credit').selectOption({ label: kind });
+        await form.getByLabel(payerLabel).fill(payer);
+        await form.getByLabel('Amount claimed').fill(amount);
+        if (date) await form.getByLabel(/^Date of/).fill(date);
+        await form.getByRole('button', { name: 'Add credit' }).click();
+        await expect(credits.getByText('Tax credit added.')).toBeVisible();
+      };
+
+      await credits.getByRole('button', { name: 'Add tax credit' }).click();
+      const bad = credits.getByRole('form', { name: 'Add tax credit' });
+      await bad.getByLabel('Amount claimed').fill('5,000');
+      await bad.getByLabel(/^Date of/).fill('2025-02-30');
+      await bad.getByRole('button', { name: 'Add credit' }).click();
+      await expect(
+        bad.getByText('Enter the amount as a number with up to two decimals', { exact: false }),
+      ).toBeVisible();
+      await expect(bad.getByText('Use a real calendar date')).toBeVisible();
+      await expect(bad.getByLabel('Matched amount')).toBeDisabled();
+      await bad.getByRole('button', { name: 'Cancel' }).click();
+
+      await add('TCS', 'Collector', 'Synthetic Collector Ltd', '1500.00', '');
+      await add('Advance tax', 'Bank where paid', 'Synthetic Bank', '20000.00', '2025-12-15');
+      await add(
+        'Self-assessment tax',
+        'Bank where paid',
+        'Synthetic Bank',
+        '8000.00',
+        '2026-07-20',
+      );
+      await capture(page, '33-credit-schedule.png');
+
+      const advance = credits.getByRole('row').filter({ hasText: 'Advance tax' });
+      await expect(advance).toContainText('20000.00');
+      await expect(advance).toContainText('2025-12-15');
+      await expect(advance).toContainText('Manual entry');
+
+      await advance.getByRole('button', { name: 'Edit' }).click();
+      const form = credits.getByRole('form', { name: 'Edit tax credit' });
+      await expect(form.getByLabel('Kind of credit')).toBeDisabled();
+      await form.getByLabel('Amount claimed').fill('22000.00');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await expect(advance).toContainText('22000.00');
+      await capture(page, '33-credit-schedule-autosave.png');
+      await form.getByRole('button', { name: 'Close' }).click();
+      await page.reload();
+      await expect(credits.getByRole('row').filter({ hasText: 'Advance tax' })).toContainText(
+        '22000.00',
       );
     });
 

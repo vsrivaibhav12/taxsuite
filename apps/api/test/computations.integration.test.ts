@@ -711,4 +711,59 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     );
     expect(notAllowed.every((warning) => warning.message.includes('NEW regime'))).toBe(true);
   });
+
+  it('records all four credit kinds with payer, date and reference and guards edits with If-Match', async () => {
+    const target = await openCase('Credit Schedule Client');
+    const kinds: Array<[string, string, string]> = [
+      ['TDS', '40000.00', '2025-11-30'],
+      ['TCS', '1500.00', '2025-10-01'],
+      ['ADVANCE_TAX', '20000.00', '2025-12-15'],
+      ['SELF_ASSESSMENT_TAX', '8000.00', '2026-07-20'],
+    ];
+    const created: Record<string, { id: string; etag: string }> = {};
+    for (const [creditType, amountClaimed, paymentDate] of kinds) {
+      const response = await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/tax-credits`)
+        .send({
+          creditType,
+          amountClaimed,
+          paymentDate,
+          deductorOrBank: 'Synthetic Payer',
+          challanOrReference: `REF-${creditType}`,
+          sourceReference: 'Manual entry',
+        });
+      expect(response.status).toBe(201);
+      expect(response.body.amountMatched ?? null).toBeNull();
+      created[creditType] = { id: response.body.id, etag: response.headers.etag as string };
+    }
+
+    const bad = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/tax-credits`)
+      .send({ creditType: 'TDS', amountClaimed: '1,000' });
+    expect(bad.status).toBe(422);
+
+    const patched = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/tax-credits/${created.ADVANCE_TAX!.id}`)
+      .set('content-type', 'application/merge-patch+json')
+      .set('if-match', created.ADVANCE_TAX!.etag)
+      .send({ amountClaimed: '22000.00', paymentDate: null });
+    expect(patched.status).toBe(200);
+    expect(patched.body.amountClaimed).toBe('22000.00');
+    expect(patched.body.paymentDate ?? null).toBeNull();
+
+    const stale = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/tax-credits/${created.ADVANCE_TAX!.id}`)
+      .set('content-type', 'application/merge-patch+json')
+      .set('if-match', created.ADVANCE_TAX!.etag)
+      .send({ amountClaimed: '1.00' });
+    expect(stale.status).toBe(412);
+
+    const revisions = await withTenant(pool, FIRM_A, async (client) =>
+      client.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM tax_input_revisions WHERE entity_id = $1`,
+        [created.ADVANCE_TAX!.id],
+      ),
+    );
+    expect(Number(revisions.rows[0]?.n)).toBe(2);
+  });
 });

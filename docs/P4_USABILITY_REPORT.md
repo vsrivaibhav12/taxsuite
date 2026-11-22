@@ -273,6 +273,8 @@ Increment 7 (Other Sources schedule): the schedule offers three separate categor
 
 Increment 8 (Deduction schedule): the table separates Claimed, Evidence, Approved by reviewer and Allowed by approved rule (always "Not determined"); free-text provision codes are not offered, the provision is fixed after creation, and an evidence-status change autosaves. Evidence: `docs/evidence/p4/32-deduction-schedule-form.png` and `32-deduction-schedule-autosave.png`.
 
+Increment 9 (Taxes paid schedule): TDS, TCS, advance tax and self-assessment tax with kind-specific labels, a real-calendar date check, a read-only Matched column and autosave. Evidence: `docs/evidence/p4/33-credit-schedule.png` and `33-credit-schedule-autosave.png`.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a
