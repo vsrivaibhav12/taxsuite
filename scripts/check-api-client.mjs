@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails when packages/api-client/src/schema.d.ts has drifted from
+ * Fails when packages/api-client/src/schema.ts has drifted from
  * api/openapi.yaml. The committed types must be regenerated with
  * `pnpm generate:api`, never edited by hand.
  *
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const committed = path.join(root, 'packages/api-client/src/schema.d.ts');
+const committed = path.join(root, 'packages/api-client/src/schema.ts');
 const generated = path.join(os.tmpdir(), `taxsuite-schema-${process.pid}.d.ts`);
 
 const apiClientRequire = createRequire(path.join(root, 'packages/api-client/package.json'));
@@ -44,7 +44,7 @@ try {
 
 if (!same) {
   console.error(
-    'api-client check: packages/api-client/src/schema.d.ts is stale. Run `pnpm generate:api` and commit the result.',
+    'api-client check: packages/api-client/src/schema.ts is stale. Run `pnpm generate:api` and commit the result.',
   );
   process.exit(1);
 }

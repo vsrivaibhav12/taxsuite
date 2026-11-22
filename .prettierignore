@@ -6,7 +6,7 @@ coverage/
 pnpm-lock.yaml
 .dev/
 apps/web/next-env.d.ts
-packages/api-client/src/schema.d.ts
+packages/api-client/src/schema.ts
 knowledge-base/
 api/
 database/

@@ -1,92 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { components } from '@taxsuite/api-client';
 
-interface TraceLine {
-  lineCode: string;
-  label: string;
-  amount: string | null;
-  method: string | null;
-  legalProvision: string | null;
-  ruleParameterCode: string | null;
-  sourceFactIds: string[];
-  explanation: string;
-  sequence: number;
-}
-
-interface ComputationIssue {
-  code: string;
-  message: string;
-  severity: 'INFO' | 'WARNING' | 'BLOCKER';
-  path?: string;
-}
-
-interface ComputationOutput {
-  computationMode: 'FINAL' | 'PREVIEW';
-  disclaimer?: 'NOT A TAX RESULT';
-  selectedRegimeCode: string;
-  incomeByHead: Record<string, string>;
-  grossTotalIncome: string;
-  deductionsAllowed: string;
-  totalIncome: string;
-  normalRateTax: string;
-  specialRateTax: string;
-  rebate: string;
-  surcharge: string;
-  cess: string;
-  interest: Record<string, string>;
-  grossTaxLiability: string;
-  taxCreditsAllowed: string;
-  netPayableOrRefund: string;
-  trace: TraceLine[];
-  warnings: ComputationIssue[];
-  computedAt: string;
-}
-
-interface Approval {
-  id: string;
-  approvalKind: 'ENGINEERING_ACKNOWLEDGEMENT' | 'STATUTORY_APPROVAL';
-  decision: 'APPROVED' | 'REJECTED';
-  approverId: string;
-  snapshotSha256: string;
-  releaseSha256: string;
-  outputSha256: string;
-  decisionNote: string;
-  decidedAt: string;
-  invalidatedAt: string | null;
-  invalidationReason: string | null;
-}
-
-interface CalculationRun {
-  id: string;
-  caseId: string;
-  runSequence: number;
-  ruleReleaseCode: string;
-  releaseSha256: string;
-  releaseKind: 'ENGINEERING_TEST' | 'STATUTORY';
-  resultStatus: 'STATUTORY' | 'NOT_A_TAX_RESULT';
-  engineVersion: string;
-  computationMode: 'FINAL' | 'PREVIEW';
-  snapshotId: string;
-  snapshotSha256: string;
-  status: 'SUCCEEDED' | 'FAILED';
-  disclaimer?: string;
-  output: ComputationOutput | null;
-  blockers: ComputationIssue[];
-  error: { code: string; message: string } | null;
-  warnings: ComputationIssue[];
-  inputSha256: string;
-  outputSha256: string;
-  computedAt: string;
-  createdAt: string;
-  supersededByRunId: string | null;
-  approvals: Approval[];
-  activeApproval: Approval | null;
-}
+type CalculationRun = components['schemas']['CalculationRun'];
+type CalculationIssue = components['schemas']['CalculationIssue'];
+type ComputationWarning = components['schemas']['ComputationWarning'];
 
 type Decision = 'APPROVED' | 'REJECTED';
 
 const API = '/api/v1';
+
+function isComputationWarning(
+  issue: CalculationIssue | ComputationWarning,
+): issue is ComputationWarning {
+  return 'factCodes' in issue;
+}
+
+function issuePath(issue: CalculationIssue | ComputationWarning): string | undefined {
+  return isComputationWarning(issue) ? issue.factCodes?.join(', ') : issue.path;
+}
 
 async function readProblem(response: Response): Promise<string> {
   try {
@@ -349,12 +282,12 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
           <h2>Warnings and blockers</h2>
           <ul className="issue-list">
             {[...run.blockers, ...run.warnings].map((issue) => (
-              <li key={`${issue.severity}-${issue.code}-${issue.path ?? ''}`}>
+              <li key={`${issue.severity}-${issue.code}-${issuePath(issue) ?? ''}`}>
                 <span className={`state state-${issue.severity.toLowerCase()}`}>
                   {issue.severity}
                 </span>{' '}
                 <strong>{issue.code}</strong> {issue.message}
-                {issue.path ? ` (${issue.path})` : ''}
+                {issuePath(issue) ? ` (${issuePath(issue)})` : ''}
               </li>
             ))}
           </ul>

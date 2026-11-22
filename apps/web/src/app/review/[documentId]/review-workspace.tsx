@@ -1,50 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { components } from '@taxsuite/api-client';
 
-interface ExtractedFact {
-  id: string;
-  factCode: string;
-  extractedValue: unknown;
-  confidence: number | null;
-  sourcePage: number | null;
-  sourceLocator: Record<string, unknown>;
-  reviewState: 'PENDING' | 'ACCEPTED' | 'CORRECTED' | 'REJECTED';
-  reviewedValue: unknown;
-  reviewedAt: string | null;
-  reviewNote: string | null;
-}
-
-interface ExtractionRun {
-  id: string;
-  extractorName: string;
-  extractorVersion: string;
-  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'PARTIAL';
-  facts: ExtractedFact[];
-}
-
-interface ExtractionBundle {
-  document: {
-    id: string;
-    filename: string;
-    status: string;
-    scanStatus: string;
-    pageCount: number | null;
-  };
-  runs: ExtractionRun[];
-}
-
-interface HistoryItem {
-  id: string;
-  actionCode: string;
-  previousReviewState: string | null;
-  newReviewState: string;
-  previousValue: unknown;
-  newValue: unknown;
-  note: string | null;
-  actorUserId: string | null;
-  occurredAt: string;
-}
+type ExtractedFact = components['schemas']['ExtractedFact'];
+type ExtractionBundle = components['schemas']['ExtractionBundle'];
+type HistoryItem = components['schemas']['ExtractedFactHistory'];
 
 type Decision = 'ACCEPT' | 'CORRECT' | 'REJECT';
 
@@ -232,7 +193,7 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
                   </span>
                   <span className="fact-meta">
                     {fact.sourcePage ? `page ${fact.sourcePage}` : 'page unknown'}
-                    {fact.confidence !== null
+                    {typeof fact.confidence === 'number'
                       ? ` · confidence ${(fact.confidence * 100).toFixed(0)}%`
                       : ''}
                   </span>
