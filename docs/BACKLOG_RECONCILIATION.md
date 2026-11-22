@@ -1,26 +1,29 @@
 # Backlog reconciliation — 15 November 2026, revised 21 November 2026
 
-All 76 tickets in `docs/backlog.csv` were re-checked against the repository (76 data rows, counted
+All 77 tickets in `docs/backlog.csv` were re-checked against the repository (77 data rows, counted
 from the `Status` column). The CSV `Status` column now uses four values: **Done**, **In Progress**, **Blocked**, **Not Started**.
 
 **Done** means every acceptance criterion passes, automated tests exist, runtime behaviour was verified, documentation is updated and any required approval exists. A module existing is not evidence. The Wave 2 cycle changed no tax provision, no expected fixture result and no unapproved legal conclusion: it added the rule-release envelope and a deterministic engine proven only against synthetic parameters. Runtime evidence is in `docs/WAVE2_RULE_RELEASES.md` and `docs/WAVE2_TAX_ENGINE.md`.
 
 The 21 November remediation added migration `006_privilege_separation`, mandatory database tests, a single production extractor factory, isolated Decimal configuration and security hardening. It does not change any status count: the new work closes infrastructure criteria inside tickets that still have named acceptance gaps. See `docs/REMEDIATION_2026-11-21.md`.
 
-The 22 November Wave 2 remediation added versioned rounding policies, confirmed-snapshot-only FINAL computation, statutory-instruction interest, the calculation-run API and persistence (migrations 007–008), the reviewer screen and engineering-only maker-checker decisions. No tax provision or expected fixture result changed and no statutory release exists. The same day added SEC-003 (P4 Increment 0: development OIDC provider, synthetic seed, auth orchestration and HTTP sign-in evidence); P4 Increment 1 then added the Playwright suite, curated screenshots and usability report, moving SEC-003 to Done. WF-001A moved to In Progress when increments 1–4 landed. Status counts
-are Done 7, In Progress 27, Not Started 35, Blocked 7.
+The 22 November Wave 2 remediation added versioned rounding policies, confirmed-snapshot-only FINAL computation, statutory-instruction interest, the calculation-run API and persistence (migrations 007–008), the reviewer screen and engineering-only maker-checker decisions. No tax provision or expected fixture result changed and no statutory release exists. The same day added SEC-003 (P4 Increment 0: development OIDC provider, synthetic seed, auth orchestration and HTTP sign-in evidence); P4 Increment 1 then added the Playwright suite, curated screenshots and usability report, moving SEC-003 to Done. WF-001A moved to In Progress when increments 1–4 landed. The 22 November correctness cycle added C1
+(release-driven regime election resolution) and C2 (interest no longer treated as zero when
+uncomputable) plus a blocked `LEGAL-005` specification ticket for statutory interest. Status counts
+are Done 7, In Progress 27, Not Started 35, Blocked 8.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
 | Done | 7 | Acceptance criteria, tests, runtime and approvals all satisfied |
 | In Progress | 27 | Substantive work exists; named criteria remain |
-| Blocked | 7 | External decision, source or CA action required |
+| Blocked | 8 | External decision, source or CA action required |
 | Not Started | 35 | No substantive implementation |
 
-The seven blocked tickets are `QA-001A`, `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`. The four
+The eight blocked tickets are `QA-001A`, `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-005`. The five
 LEGAL tickets are the R2 `LEGAL_SOURCE_REQUIRED` queue: `LEGAL-001` (1961 Act ss. 288A/288B
 rounding), `LEGAL-002` (2025 Act s. 516 rounding), `LEGAL-003` (1962 Rule 119A interest-base
-rounding) and `LEGAL-004` (2026 Rules interest-base rounding). They block statutory rounding and
+rounding), `LEGAL-004` (2026 Rules interest-base rounding) and `LEGAL-005` (provision-level
+234A/234B/234C and 2025-Act interest specification). They block statutory rounding and
 interest releases, not engineering-only computation.
 
 ## Ticket register
@@ -64,16 +67,16 @@ interest releases, not engineering-only computation.
 | TAX-005B | 5 | Implement exemption and deduction schedule mapping | Not Started | Not started. |
 | TAX-006A | 5 | Implement current-year loss set-off rules | Not Started | Not started. |
 | TAX-006B | 5 | Implement brought-forward loss ledger and expiry | Not Started | Not started. |
-| TAX-007A | 5 | Implement regime eligibility and slab-rate comparison | In Progress | Slab validation (contiguity from zero, single open-ended band, rate bounds), slab tax, deterministic regime comparison and released tie-break implemented, with a warning when the case selection differs. Synthetic tests only; statutory AY 2026-27 rates, eligibility and CA sign-off remain blocked. |
+| TAX-007A | 5 | Implement regime eligibility and slab-rate comparison | In Progress | Slab validation (contiguity from zero, single open-ended band, rate bounds), slab tax and deterministic regime comparison implemented. The applied regime now comes from the recorded election or the released `REGIME.DEFAULT_CODE`, with eligibility evaluated from released `eligibilityFacts`; a lower calculated liability never selects a regime. FINAL blocks on unknown, conflicting, ineligible or unresolved elections; PREVIEW warns and applies the default; every decision carries a `REGIME.ELECTION` trace (19 engine tests). Synthetic parameters only; statutory AY 2026-27 rates, eligibility conditions and CA sign-off remain. |
 | TAX-007B | 5 | Implement rebates, surcharge, cess and marginal relief | In Progress | Rebate (threshold, maximum, optional marginal relief), surcharge bands with marginal relief and cess implemented and traced, including explicit zero lines. Synthetic tests only; approved thresholds, rounding policy and expected results remain. |
 | TAX-008A | 5 | Implement tax-credit matching and claim application | Not Started | Not started. |
-| TAX-008B | 5 | Implement interest and final payable/refund bridge | In Progress | Assessment-style interest from released parameters and the credit-to-payable/refund bridge implemented (applied credit types, reconciliation warning, refund or non-refund excess). Synthetic tests only; statutory interest sources, due dates and golden case remain. |
+| TAX-008B | 5 | Implement interest and final payable/refund bridge | In Progress | Assessment-style interest from released parameters and the credit-to-payable/refund bridge implemented (applied credit types, reconciliation warning, refund or non-refund excess). When interest is not `COMPUTED`, gross liability, credits and payable/refund are omitted (never zero), an `INTEREST_UNVERIFIED` warning is raised, the output contract marks the fields optional, and the review screen states that no amount is asserted; the provision-level CA specification and architecture review are written (`docs/reviews/INTEREST_*_2026-11-22.md`). Synthetic tests only; statutory interest sources, due dates and golden case remain (LEGAL-005). |
 | ITR-001 | 5 | Create schema release catalogue | In Progress | AY 2026-27 catalogue, FORM ITR-1, schema V1.1 and validation V1.0 archived with SHA-256; schema parses as draft-04. No DB release registry or approval state. |
 | ITR-002A | 5 | Build AY 2026-27 ITR-1 adapter | Not Started | Not started. Adapter registry is empty; legal gates and schema/validation pairing must close first. |
 | ITR-002B | 5 | Build AY 2026-27 ITR-2 adapter | Not Started | Not started. Explicitly deferred until ITR-1 passes acceptance. |
 | ITR-003 | 5 | Implement official schema and business validation | In Progress | Draft-04 AJV harness implemented with independent business-rule separation, pin-by-hash enforcement, candidate-release gating and no-production-rules guarantee (14 tests). Pinned release registry and cross-schedule business rules pending CA-approved releases. |
 | ITR-004 | 5 | Generate and export JSON package | Not Started | Not started. |
-| WF-001A | 1 | Build guided tax-case wizard shell | In Progress | Increments 1–5: read-only tax-period registry, own-assignment case filtering and reconciliation summaries; work dashboard (own cases with preparer/reviewer filter, client names, open periods) and read-only case workspace (documents, facts, reconciliation summaries, calculation runs) with browser coverage in `e2e/07`; the client-level taxpayer-profile API (`GET`/`PUT /clients/{clientId}/taxpayer-profile`, If-Match guarded, separate from case-level tax facts, with the existing income-item CRUD as the income-source surface); the six-step `/cases/new` wizard with the firm-member directory (`GET /firm-members`, display name and role only) behind it; and increment 5's readiness workspace: three independent readiness dimensions (preparation steps, snapshot/tax-data evidence, computation approval) that never infer readiness from document upload or case status, a missing-information panel classifying each item as genuine blocker, warning or work not started and linking to its panel, persisted typed case-setup categories (`PUT /tax-cases/{caseId}/case-setup`, `schemaVersion` 1, If-Match) separate from amounts, income items and facts, and a review-decision panel that shows a rejection as a genuine blocker as well as an approval. Wizard and profile forms use React Hook Form with Zod resolvers, and cross-step wizard state uses a Zustand store in memory; no taxpayer data is written to `localStorage` or `sessionStorage`. Browser coverage is `e2e/07` and `e2e/08` with evidence `09`–`24`. Remaining: server-side draft/resume (WF-001B), taxpayer-profile verification and further missing-information refinements. |
+| WF-001A | 1 | Build guided tax-case wizard shell | In Progress | Increments 1–5: read-only tax-period registry, own-assignment case filtering and reconciliation summaries; work dashboard (own cases with preparer/reviewer filter, client names, open periods) and read-only case workspace (documents, facts, reconciliation summaries, calculation runs) with browser coverage in `e2e/07`; the client-level taxpayer-profile API (`GET`/`PUT /clients/{clientId}/taxpayer-profile`, If-Match guarded, separate from case-level tax facts, with the existing income-item CRUD as the income-source surface); the six-step `/cases/new` wizard with the firm-member directory (`GET /firm-members`, display name and role only) behind it; and increment 5's readiness workspace: three independent readiness dimensions (preparation steps, snapshot/tax-data evidence, computation approval) that never infer readiness from document upload or case status, a missing-information panel classifying each item as genuine blocker, warning or work not started and linking to its panel, persisted typed case-setup categories (`PUT /tax-cases/{caseId}/case-setup`, `schemaVersion` 1, If-Match) separate from amounts, income items and facts, and a review-decision panel that shows a rejection as a genuine blocker as well as an approval. Wizard and profile forms use React Hook Form with Zod resolvers, and cross-step wizard state uses a Zustand store in memory; no taxpayer data is written to `localStorage` or `sessionStorage`. Browser coverage is `e2e/07` and `e2e/08` with evidence `09`–`24`. A revised eight-section workspace design (basic information, salary, house property, other sources, deductions, credits, regime/elections, computation review) is proposed but unapproved in `docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md`. Remaining: server-side draft/resume (WF-001B), taxpayer-profile verification and further missing-information refinements. |
 | WF-001B | 1 | Implement server-saved draft and resume workflow | Not Started | Not started. |
 | WF-002 | 2 | Build dynamic document checklist | Not Started | Not started. |
 | WF-003 | 3 | Build targeted clarification queue | Not Started | Not started. |
@@ -102,6 +105,16 @@ interest releases, not engineering-only computation.
 
 ## Tickets advanced this cycle (Wave 2 remediation — 22 November 2026)
 
+- `TAX-007A` (C1): regime election resolution replaced the tie-break; the applied regime is a legal
+  conclusion from the election or released default, with eligibility facts, FINAL blockers, PREVIEW
+  warnings and a `REGIME.ELECTION` trace. Still In Progress: statutory parameters and CA sign-off.
+- `TAX-008B` (C2): uncomputed interest is no longer folded into zero; liability fields are omitted and
+  `INTEREST_UNVERIFIED` is recorded. Still In Progress: statutory interest is blocked on `LEGAL-005`.
+- `RULE-002`/legal-source register (C3): Finance Act 2025 is now recorded as archived with its SHA-256
+  and as the AY 2026-27 rate source; Finance Act 2026 is scoped to Tax Year 2026-27; URL-only Act/Rules
+  entries are marked `URL_ONLY_NOT_ARCHIVED` rather than archived.
+- `LEGAL-005`: new blocked ticket for provision-level 234A/234B/234C and 2025-Act interest specification,
+  derived from `docs/reviews/INTEREST_SPECIFICATION_FOR_CA_2026-11-22.md`.
 - `TAX-001`: versioned rounding policies with effective dates, per-target restrictions and a null policy; no statutory policy shipped.
 - `TAX-008B`: interest now requires confirmed `ITR_DUE_DATE`/`ITR_FILING_DATE` facts and released instructions; missing data yields `MISSING_RULE`/`NOT_COMPUTED` instead of an implicit date.
 - `REV-001`: computation-run decision API, persistence, service rules and reviewer screen; see its register row for remaining gaps.

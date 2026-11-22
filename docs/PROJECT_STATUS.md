@@ -4,6 +4,40 @@
 Where this document conflicts with an older report, this document wins for current state.
 Historical checkpoint reports remain in `docs/` as dated evidence and are not rewritten.
 
+## 0. Executive summary (one screen)
+
+**What this is.** Internal CA-firm platform for Indian income-tax preparation and manual filing. Target
+season: Tax Year 2026-27 (income FY 2026-27, Income-tax Act, 2025), ITR-1 first. AY 2026-27 remains
+under the Income-tax Act, 1961 with Finance Act 2025 rates; the two frameworks are never mixed.
+
+**Where it stands.** The platform, document workflow, guided case workspace and computation pipeline are
+built and runtime-verified against synthetic data and an engineering-test release. **No statutory tax
+rule, rate, slab or expected result is approved, released or presented as verified.** The engine proves
+arithmetic and traceability only.
+
+**Current cycle work (C1–C3).**
+
+- C1 — the applied tax regime now comes from the recorded election or the released default, never from
+  the lower liability. Both regimes are still computed for comparison; FINAL blocks on a missing,
+  conflicting, unknown or ineligible resolution; PREVIEW warns and proceeds with the default; every
+  decision carries a `REGIME.ELECTION` trace.
+- C2 — statutory interest is not validated functionality. When interest cannot be computed from an
+  approved rule, gross liability, credits and payable/refund are **absent, never zero**; the contract,
+  API and review screen all say so, and the CA specification (`docs/reviews/INTEREST_SPECIFICATION_FOR_CA_2026-11-22.md`)
+  plus architecture review (`docs/reviews/INTEREST_ARCHITECTURE_REVIEW_2026-11-22.md`) are ready for review.
+- C3 — source mapping corrected: Finance Act 2025 bytes are archived and are the AY 2026-27 rate source;
+  Finance Act 2026 is a Tax Year 2026-27 source only; the 1961 Act, 1962 Rules and 2026 Rules are held as
+  URLs only and cannot support a release.
+
+**What blocks statutory computation.** No archived bytes for the consolidated 1961 Act, the 1962 Rules
+chain, the 2026 Rules or Finance Act 2026; no CA-approved rule release; no CA-signed golden case. These
+are external blockers, not engineering tasks.
+
+**Open owner actions.** (1) Choose a private off-machine Git remote and confirm restore drill — deferred
+by owner this cycle, so the repository remains local-only. (2) Approve the interest specification and
+issue the provision-level mapping for Finance Act 2025. (3) Nominate the CA reviewer for the AY 2026-27
+release.
+
 ## 1. Verified state
 
 | Gate | Result (2026-11-22) |
@@ -17,10 +51,10 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:openapi` | passed (82 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
 | `pnpm test:e2e` | 34 Playwright tests: 33 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 64 test files, 484 passed, 1 skipped |
-| `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 64 test files, 491 passed, 1 skipped |
+| `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` (re-run 2026-11-22 after the C1/C2 changes) |
 
-Per-package tests: tax-engine 121, api 99, security 45, application 64, tax-rules 26, qa-fixtures 21
+Per-package tests: tax-engine 128, api 99, security 45, application 64, tax-rules 26, qa-fixtures 21
 (+1 skipped), document-ingestion 18, database 15, validation 14, web 51, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
@@ -97,7 +131,9 @@ React Hook Form with Zod resolvers, and cross-step wizard state moved to a Zusta
 neither uses `localStorage` or `sessionStorage`. Browser evidence is `docs/evidence/p4/22`–`24`; the
 E2E orchestrator now creates and drops a disposable per-run database instead of writing to the
 shared development database. WF-001A stays In Progress: server-side draft/resume is WF-001B, and
-taxpayer-profile verification and further missing-information refinements remain.
+taxpayer-profile verification and further missing-information refinements remain. A revised
+preparer-workspace design covering all eight tax-data sections is proposed in
+`docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md`; it is not approved or implemented.
 
 ### Database identity separation (P0-01)
 
@@ -209,10 +245,15 @@ Wave 2A release infrastructure (code and gates verified; no statutory release ex
 
 Wave 2B computation core (implemented and unit-tested; **not** CA-verified tax law):
 
-- `computeTaxCase()` implements salary, bank interest/other sources, Chapter VI-A deductions,
-  old/new slabs, rebate, surcharge with marginal relief, cess, interest, TDS/TCS/advance/
-  self-assessment credits, regime comparison and final payable/refund. Interface and limits:
-  `docs/WAVE2_TAX_ENGINE.md`.
+- `computeTaxCase()` implements salary, bank interest/other sources, Chapter VI-A deductions, old/new
+  slabs, rebate, surcharge with marginal relief, cess, interest, TDS/TCS/advance/self-assessment credits,
+  regime comparison and final payable/refund. Interface and limits: `docs/WAVE2_TAX_ENGINE.md`.
+- The applied regime is a legal conclusion, not a by-product of arithmetic: it comes from the case
+  election or the released `REGIME.DEFAULT_CODE`, with eligibility evaluated from released facts. Both
+  regimes are computed; a lower liability never selects a regime, and FINAL blocks when the election is
+  unknown, conflicting, ineligible or unresolved. `REGIME.ELECTION` records the sources and outcome.
+- When interest is not `COMPUTED`, gross liability, credits and payable/refund are omitted (not zero) and
+  an `INTEREST_UNVERIFIED` warning is raised; PREVIEW still returns a `NOT A TAX RESULT` disclaimer.
 - Deterministic and decimal-exact: no clock/database/network inside the engine, caller-supplied
   `computedAt`, private decimal.js constructor, effective dates tested against the case period end.
 - Every material amount has a calculation trace; missing, uncited or stale parameters, unsupported
@@ -245,6 +286,14 @@ Wave 2C application integration (verified at runtime; **not** statutory tax law)
   and the decision history.
 - `apps/api/test/computations.integration.test.ts` (11 tests) proves the above
   through HTTP against embedded PostgreSQL.
+
+### Design proposals (22 November 2026 — not approved, not implemented)
+
+| Document | Covers | Gate |
+| --- | --- | --- |
+| `docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md` | Eight-section preparer workspace, keyboard/autosave/ETag, provenance, persistent summary, readiness, PREVIEW labelling, unverified-interest display | Owner approval; no new statutory logic required |
+| `docs/MULTI_YEAR_TAXPAYER_DATA_ARCHITECTURE_2026-11-22.md` | Year-scoped facts, derived carry-forward ledger, unabsorbed depreciation, MAT/AMT credit, rollovers, provenance, additive migration strategy | CA specification for set-off/expiry; no ledger built |
+| `docs/COMPUTATION_EXPORT_AND_FILING_DESIGN_2026-11-22.md` | Computation print, internal model → ITR-1 JSON adapter, pinned schema + business validation, approval versus export hash, manual filing tracker | Confirmed form/schema/validation/utility pairing and CA approval; adapter registry stays empty |
 
 ## 2. Capability status by area
 
@@ -287,8 +336,10 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | Confirmed-snapshot computation run API, persisted trace, reviewer screen and maker-checker decisions | Runtime-tested through HTTP and exercised in a browser by `e2e/03`–`e2e/06` (banner, trace, superseded block, permission and maker denials, approval); engineering-test release only |
 | Rule release envelope, validation, version comparison, release locks | Implemented and tested (26 tax-rules tests); no statutory release |
 | Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`, `SYNTHETIC_NO_STATUTORY_PERIOD`); **not CA-verified, not released** |
-| House property, PGBP/presumptive, capital gains, loss set-off, elections | Not started; explicit blockers |
-| Statutory AY 2026-27 parameter release | Blocked — 1961 Act consolidated text, Finance Act 2026 and Rules bytes are not archived in the knowledge base |
+| Regime election resolution (default, election mapping, eligibility facts) | Implemented and unit-tested with synthetic release parameters; statutory elections await CA specification |
+| Statutory interest (234A/234B/234C or 2025-Act equivalents) | Not implemented; generic interpreter only, liability omitted while unverified |
+| House property, PGBP/presumptive, capital gains, loss set-off | Not started; explicit blockers |
+| Statutory AY 2026-27 parameter release | Blocked — no archived bytes for the consolidated 1961 Act, the 1962 Rules chain or the 2026 Rules; Finance Act 2025 is archived but not yet mapped provision-by-provision; no CA reviewer sign-off |
 
 ### Return adapters and QA
 
@@ -301,11 +352,12 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 
 ### Backlog
 
-`docs/backlog.csv` has 76 tickets (data rows counted from the `Status` column):
-**Done 7, In Progress 27, Not Started 35, Blocked 7**. The seven blocked tickets are `QA-001A`,
-`QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`; the four LEGAL tickets are the R2
+`docs/backlog.csv` has 77 tickets (data rows counted from the `Status` column):
+**Done 7, In Progress 27, Not Started 35, Blocked 8**. The eight blocked tickets are `QA-001A`,
+`QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-005`; the five LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
-Rule 119A interest-base rounding and 2026 Rules interest-base rounding).
+Rule 119A interest-base rounding, 2026 Rules interest-base rounding, and the new provision-level
+234A/234B/234C interest specification).
 The ticket-by-ticket evidence register is `docs/BACKLOG_RECONCILIATION.md`. "Done" requires
 acceptance criteria, tests, runtime verification, documentation and any required approval — a module
 existing is not evidence. Wave 2 moved five engine tickets to In Progress; none qualifies as Done.
@@ -324,12 +376,18 @@ and maker-checker behaviour through a real browser — are demonstrated.
 - No OCR, no CA layout sign-off for Form 16 variants.
 - No tax rule releases, no CA-approved expected results and no approved golden cases; the engine is
   verified only against synthetic engineering parameters.
-- The consolidated Income-tax Act, 1961 text, Finance Act 2026 and the AY 2026-27 Rules are recorded
-  in the source register as URLs only; their bytes are not archived, so no release can cite them
-  with a verified SHA-256. This is the controlling external blocker for statutory computation.
+- The consolidated Income-tax Act, 1961 text, the 1962 Rules chain, the 2026 Rules and Finance Act 2026
+  are recorded in the source register as URLs only; their bytes are not archived, so no release can cite
+  them with a verified SHA-256. Finance Act 2025 bytes are archived (SHA-256
+  `6eb45d58…202204`) but its First Schedule is not yet mapped to provisions or CA-approved. This is the
+  controlling external blocker for statutory computation.
+- Statutory interest is unvalidated: the engine has a generic provision interpreter, not an approved
+  234A/234B/234C (or 2025-Act equivalent) implementation. Where interest cannot be computed, liability
+  figures are omitted rather than shown as zero (`docs/reviews/INTEREST_*_2026-11-22.md`).
 - Backups/restore drills and monitoring are not implemented.
-- The baseline is committed locally only; no Git remote exists and the GitHub Actions workflow has
-  not run on a hosted runner.
+- The baseline is committed locally only; the owner deferred off-machine remote setup this cycle, so
+  there is still no Git remote and the GitHub Actions workflow has not run on a hosted runner. This is
+  an open owner action (single-machine risk remains).
 
 ## 4. Wave 2 transition plan
 
@@ -344,8 +402,9 @@ and maker-checker behaviour through a real browser — are demonstrated.
    not started (TAX-005A/TAX-005B).
 7. Regime comparison, slabs, rebate, surcharge, cess and marginal relief: implemented and
    synthetic-tested; awaiting rule release (TAX-007A/TAX-007B).
-8. Credits, interest and the payable/refund bridge: implemented and synthetic-tested; awaiting rule
-   release (TAX-008A/TAX-008B).
+8. Credits and the payable/refund bridge: implemented and synthetic-tested, published only when interest
+   is fully computed; awaiting rule release (TAX-008A/TAX-008B). Statutory interest itself is
+   **blocked on CA specification** (`docs/reviews/INTEREST_SPECIFICATION_FOR_CA_2026-11-22.md`).
 9. ITR-1 adapter bound to the pinned AY 2026-27 schema and validation release (ITR-002A), with
    official-schema verification (ITR-003).
 10. CA review and a validated JSON export; adapter activation only after CA approval of the exact
@@ -367,3 +426,8 @@ pipeline under synthetic parameters. Extracted facts remain proposals until a pr
 | `docs/WAVE2_RULE_RELEASES.md` | 2026-11-21 | Wave 2A: release envelope, CA approval, version comparison and rollback |
 | `docs/WAVE2_TAX_ENGINE.md` | 2026-11-21 | Wave 2B: computation modules, parameter/trace/blocker contracts, limitations |
 | `docs/WAVE2_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Wave 2 checkpoint: delivered artefacts, runtime evidence, external blockers |
+| `docs/reviews/INTEREST_ARCHITECTURE_REVIEW_2026-11-22.md` | 2026-11-22 | C2: what the generic interest interpreter is and is not; findings and consumer fix |
+| `docs/reviews/INTEREST_SPECIFICATION_FOR_CA_2026-11-22.md` | 2026-11-22 | C2: provision-level 234A/234B/234C specification and independent examples for CA review |
+| `docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md` | 2026-11-22 | Priority 4 revised workspace design (proposal) |
+| `docs/MULTI_YEAR_TAXPAYER_DATA_ARCHITECTURE_2026-11-22.md` | 2026-11-22 | Priority 5 multi-year data architecture (proposal) |
+| `docs/COMPUTATION_EXPORT_AND_FILING_DESIGN_2026-11-22.md` | 2026-11-22 | Priority 6 print, JSON adapter, validation, hash approval and filing tracker (design) |
