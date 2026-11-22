@@ -19,7 +19,7 @@ workflow request is rejected with `401`.
 | ADR-025 | Office-hosted deployment behind internal HTTPS; initially LAN-only. |
 | ADR-026 | Tenant identity comes only from the authenticated server session. RLS remains transaction-scoped; a firm ID supplied by the browser is never trusted. |
 | ADR-028 | Sessions expire after 480 minutes absolute and 30 minutes idle. Idle activity never extends the absolute lifetime. |
-| ADR-029 | WebAuthn is preferred, TOTP is the fallback, and sensitive approvals require a fresh step-up assertion. |
+| ADR-029 | WebAuthn is preferred, TOTP is the fallback, and sensitive approvals require a fresh step-up assertion. Freshness is not yet enforced on computation approvals; see [Step-up assertions](#step-up-assertions-adr-029). |
 | ADR-030 | REVIEWER may confirm extracted facts with evidence. Final approval is refused to the preparer or anyone who substantively modified the confirmed inputs. |
 
 ## Roles
@@ -147,6 +147,35 @@ Contract-only resources (`capital-transactions`, `losses`, return packages and
 filing records) document permissions but have no controller; calling them
 returns `404`. Calculations are implemented as described above.
 
+### Step-up assertions (ADR-029)
+
+`POST /api/v1/tax-cases/{caseId}/calculations/{runId}/approvals` is mounted and
+protected by `package:approve`, the global role-MFA check (ADR-022) and the
+maker-checker rules in `ComputationService`: no self-approval, no duplicate
+active decision, and the decision binds the run, snapshot, release, input and
+output hashes.
+
+ADR-029 additionally requires a fresh step-up assertion for sensitive
+approvals. That assertion is **not yet enforced on this endpoint**: a
+`ServerSession` carries only `mfaSatisfied`, and the approval request carries
+no `auth_time`/`acr` freshness proof. Computation decisions, including an
+`ENGINEERING_ACKNOWLEDGEMENT` on an engineering-test run, are treated as
+sensitive approvals within ADR-029; the missing check is an open enforcement
+gap, not an exemption from the policy.
+
+Remaining implementation scope:
+
+1. Persist the OIDC `auth_time` (and `acr`/`amr` when present) on
+   `user_sessions` at login and after step-up re-authentication.
+2. Reject an approval with `403` when the last authentication is older than the
+   approved freshness window. The window is an owner decision; no duration is
+   adopted yet.
+3. Cover the stale-session refusal, the fresh-assertion success and
+   invalidation-on-supersede in `apps/api/test/computations.integration.test.ts`.
+
+Until those items land, the endpoint refuses sessions that have not satisfied
+role MFA and every decision remains hash-bound; no weaker control is claimed.
+
 ## Sensitive identifiers
 
 `packages/security/src/field-protector.ts` provides AES-256-GCM encryption with a
@@ -242,5 +271,7 @@ is deployment configuration, not policy:
 1. Keycloak realm, client IDs, redirect URIs and cookie domain for the office
    deployment; the environment keys are implemented but no realm exists yet.
 2. WebAuthn/TOTP authenticator settings and the recovery procedure inside Keycloak.
-3. Enforcement of the ADR-029 step-up assertion at the approval endpoint, which
-   cannot be implemented until the approval API exists.
+3. Enforcement of the ADR-029 step-up assertion at the computation approval
+   endpoint. The API exists; what remains is persisting `auth_time`/`acr` on
+   sessions, choosing the freshness window and adding the refusal test (see
+   "Step-up assertions" above).
