@@ -17,7 +17,6 @@ import {
   otherSourceProvenance,
   sumGrossPaise,
   MANUAL_ENTRY_REFERENCE,
-  type OtherSourceCategoryCode,
   type OtherSourceFormValues,
 } from '../lib/other-sources-schemas';
 import { useItemAutosave } from '../lib/use-item-autosave';
