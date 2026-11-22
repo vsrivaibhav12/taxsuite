@@ -42,8 +42,14 @@ jobs:
       - run: pnpm validate:rules
       - run: pnpm validate:fixtures
       - run: pnpm validate:openapi
+      - run: pnpm check:api-client
+      - run: pnpm check:backlog
       - run: pnpm typecheck
       - run: pnpm db:migrate
       - run: node scripts/db-bootstrap.mjs
-      - run: pnpm test
+      - name: Run tests with captured evidence
+        run: |
+          set -o pipefail
+          pnpm test --force 2>&1 | tee test-output.log
+      - run: node scripts/check-test-evidence.mjs test-output.log
       - run: pnpm build
