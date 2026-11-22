@@ -42,6 +42,10 @@ const ReconciliationItemsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+const ReconciliationListQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 const SnapshotCreate = z
   .object({
     override: z
@@ -213,6 +217,17 @@ export class ReconciliationsController {
     response.status(201);
     response.setHeader('Location', `/api/v1/tax-cases/${caseId}/reconciliations/${record.id}`);
     return record;
+  }
+
+  @Get(':caseId/reconciliations')
+  @RequirePermission('case:read')
+  async list(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Query() query: unknown,
+  ) {
+    const input = parse(ReconciliationListQuery, query);
+    return this.inputs.listReconciliations(actorOf(session), parse(Uuid, caseId), input.limit);
   }
 
   @Get(':caseId/reconciliations/:runId')

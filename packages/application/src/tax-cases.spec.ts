@@ -23,6 +23,7 @@ const ACTOR: ActorContext = { firmId: FIRM_A, userId: PREPARER };
 const PERIOD: TaxPeriodRecord = {
   id: '66666666-6666-4666-8666-666666666666',
   framework: 'ACT_1961',
+  periodKind: 'FINANCIAL_YEAR',
   periodCode: 'FY2025-26',
   periodStart: '2025-04-01',
   periodEnd: '2026-03-31',
@@ -212,6 +213,20 @@ describe('TaxCaseService', () => {
         periodCode: 'FY2025-26',
         purpose: 'ORIGINAL',
         assignedReviewerId: PREPARER,
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('requires an assignee whenever an assignment role filter is used', async () => {
+    const { service: cases } = service();
+    await expect(cases.list(ACTOR, { assigneeRole: 'preparer', limit: 10 })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    await expect(
+      cases.list(ACTOR, {
+        assigneeId: PREPARER,
+        assigneeRole: 'owner' as never,
+        limit: 10,
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });

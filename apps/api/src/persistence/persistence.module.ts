@@ -9,12 +9,14 @@ import {
   SessionService,
   TaxCaseService,
   TaxInputService,
+  TaxPeriodService,
   type ComputationRepository,
   type JobQueue,
   type ObjectStorage,
   type SessionRepository,
   type IdentityRepository,
   type TaxCaseRepository,
+  type TaxPeriodDirectory,
   type WorkflowRepository,
   type TaxInputRepository,
   type ExtractionExecutor,
@@ -27,6 +29,7 @@ import {
   PgSessionRepository,
   PgTaxCaseRepository,
   PgTaxInputRepository,
+  PgTaxPeriodRepository,
   PgWorkflowRepository,
   createPool,
 } from '@taxsuite/database';
@@ -141,6 +144,11 @@ function resolveStorage(): ObjectStorage {
       inject: [PG_POOL],
     },
     {
+      provide: 'TAX_PERIOD_DIRECTORY',
+      useFactory: (pg: Pool): TaxPeriodDirectory => new PgTaxPeriodRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: 'SESSION_REPOSITORY',
       useFactory: (pg: Pool) => new PgSessionRepository(pg),
       inject: [PG_POOL],
@@ -180,6 +188,11 @@ function resolveStorage(): ObjectStorage {
       provide: TaxCaseService,
       useFactory: (repository) => new TaxCaseService(repository),
       inject: ['TAX_CASE_REPOSITORY'],
+    },
+    {
+      provide: TaxPeriodService,
+      useFactory: (directory) => new TaxPeriodService(directory),
+      inject: ['TAX_PERIOD_DIRECTORY'],
     },
     {
       provide: ExtractionService,
@@ -259,6 +272,7 @@ function resolveStorage(): ObjectStorage {
   exports: [
     ClientService,
     TaxCaseService,
+    TaxPeriodService,
     SessionService,
     DocumentService,
     ExtractionService,

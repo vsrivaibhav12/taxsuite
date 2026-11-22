@@ -64,6 +64,8 @@ const TaxCaseListSchema = z.object({
   clientId: Uuid.optional(),
   periodCode: z.string().max(24).optional(),
   status: z.enum(CASE_STATUSES).optional(),
+  assignedTo: z.literal('me').optional(),
+  assignedRole: z.enum(['preparer', 'reviewer', 'either']).default('either'),
   cursor: z.string().max(512).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -78,6 +80,9 @@ function toResponse(view: TaxCaseView): Record<string, unknown> {
     status: view.status,
     itrFormCode: view.itrFormCode,
     selectedRegimeCode: view.selectedRegimeCode,
+    assignedPreparerId: view.assignedPreparerId,
+    assignedReviewerId: view.assignedReviewerId,
+    dueDate: view.dueDate,
     version: view.version,
     createdAt: view.createdAt,
   };
@@ -104,6 +109,9 @@ export class TaxCasesController {
       ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
       ...(input.periodCode !== undefined ? { periodCode: input.periodCode } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(input.assignedTo === 'me'
+        ? { assigneeId: session.userId, assigneeRole: input.assignedRole }
+        : {}),
       ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
       limit: input.limit,
     });

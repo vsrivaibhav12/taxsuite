@@ -9,6 +9,7 @@ import {
   type InputSnapshotSummary,
   type ReconciliationItemRecord,
   type ReconciliationRecord,
+  type ReconciliationSummaryRecord,
   type ResolutionCode,
   type TaxCreditInsert,
   type TaxCreditRecord,
@@ -975,6 +976,43 @@ export class PgTaxInputRepository implements TaxInputRepository {
           version: item.version,
         })),
       };
+    });
+  }
+
+  async listReconciliations(
+    firmId: UUID,
+    caseId: UUID,
+    limit: number,
+  ): Promise<ReconciliationSummaryRecord[]> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        reconciliation_type: string;
+        source_a: string;
+        source_b: string;
+        status: ReconciliationSummaryRecord['status'];
+        summary_json: Record<string, unknown>;
+        created_at: Date;
+        completed_at: Date | null;
+      }>(
+        `SELECT id, reconciliation_type, source_a, source_b, status, summary_json,
+                created_at, completed_at
+           FROM reconciliation_runs
+          WHERE tax_case_id = $1
+          ORDER BY created_at DESC, id DESC
+          LIMIT $2`,
+        [caseId, limit],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        reconciliationType: row.reconciliation_type,
+        sourceA: row.source_a,
+        sourceB: row.source_b,
+        status: row.status,
+        summary: row.summary_json ?? {},
+        createdAt: row.created_at.toISOString(),
+        completedAt: row.completed_at?.toISOString() ?? null,
+      }));
     });
   }
 

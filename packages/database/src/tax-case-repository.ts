@@ -1,4 +1,4 @@
-import type { CasePurpose, CaseStatus, LawFramework, UUID } from '@taxsuite/domain';
+import type { CasePurpose, CaseStatus, LawFramework, PeriodKind, UUID } from '@taxsuite/domain';
 import {
   ServiceError,
   type NewTaxCaseRecord,
@@ -36,6 +36,7 @@ interface TaxCaseRow {
 interface TaxPeriodRow {
   id: string;
   framework: LawFramework;
+  period_kind: PeriodKind;
   period_code: string;
   period_start: string;
   period_end: string;
@@ -163,8 +164,13 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
             AND ($3::text IS NULL OR p.period_code = $3)
             AND ($4::text IS NULL OR c.status = $4::case_status)
             AND ($5::timestamptz IS NULL OR (c.opened_at, c.id) < ($5::timestamptz, $6::uuid))
+            AND ($7::uuid IS NULL OR (
+                  ($8::text = 'either' AND (c.assigned_preparer_id = $7 OR c.assigned_reviewer_id = $7))
+               OR ($8::text = 'preparer' AND c.assigned_preparer_id = $7)
+               OR ($8::text = 'reviewer' AND c.assigned_reviewer_id = $7)
+            ))
           ORDER BY c.opened_at DESC, c.id DESC
-          LIMIT $7`,
+          LIMIT $9`,
         [
           firmId,
           query.clientId ?? null,
@@ -172,6 +178,8 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
           query.status ?? null,
           cursor?.openedAt ?? null,
           cursor?.id ?? null,
+          query.assigneeId ?? null,
+          query.assigneeRole ?? 'either',
           query.limit + 1,
         ],
       );
@@ -222,7 +230,7 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
 
   async findPeriodByCode(periodCode: string): Promise<TaxPeriodRecord | null> {
     const { rows } = await this.pool.query<TaxPeriodRow>(
-      `SELECT id, framework, period_code, period_start::text AS period_start,
+      `SELECT id, framework, period_kind, period_code, period_start::text AS period_start,
               period_end::text AS period_end,
               assessment_year_label, tax_year_label, is_open_for_new_cases
          FROM tax_periods
@@ -234,6 +242,7 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
     return {
       id: row.id,
       framework: row.framework,
+      periodKind: row.period_kind,
       periodCode: row.period_code,
       periodStart: toIsoDate(row.period_start),
       periodEnd: toIsoDate(row.period_end),

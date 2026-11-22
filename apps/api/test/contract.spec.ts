@@ -12,6 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const DOCUMENT_WORKFLOW_ROUTES: Array<[method: 'get' | 'post' | 'put' | 'patch', url: string]> = [
+  ['get', '/api/v1/tax-periods'],
   ['get', `/api/v1/tax-cases/${ID}/documents`],
   ['post', `/api/v1/tax-cases/${ID}/documents/upload-intents`],
   ['post', `/api/v1/tax-cases/${ID}/documents`],
@@ -40,6 +41,7 @@ const DOCUMENT_WORKFLOW_ROUTES: Array<[method: 'get' | 'post' | 'put' | 'patch',
   ['get', `/api/v1/tax-cases/${ID}/elections`],
   ['post', `/api/v1/tax-cases/${ID}/elections`],
   ['post', `/api/v1/tax-cases/${ID}/reconciliations`],
+  ['get', `/api/v1/tax-cases/${ID}/reconciliations`],
   ['get', `/api/v1/tax-cases/${ID}/reconciliations/${ID}`],
   ['get', `/api/v1/tax-cases/${ID}/reconciliations/${ID}/items`],
   ['patch', `/api/v1/tax-cases/${ID}/reconciliations/${ID}/items/${ID}`],

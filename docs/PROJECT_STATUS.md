@@ -14,13 +14,13 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm format:check` | passed |
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
-| `pnpm validate:openapi` | passed (77 operations) |
+| `pnpm validate:openapi` | passed (79 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
 | `pnpm test:e2e` | 18 Playwright tests: 17 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 55 test files, 397 passed, 1 skipped |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 55 test files, 401 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: tax-engine 121, api 75, security 45, application 42, tax-rules 26, qa-fixtures 21
+Per-package tests: tax-engine 121, api 78, security 45, application 43, tax-rules 26, qa-fixtures 21
 (+1 skipped), document-ingestion 18, database 15, validation 14, web 10, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
@@ -36,6 +36,13 @@ fallback), an MFA-pending session shows an explicit MFA-required bar while every
 guarded, and the blank PDF pane was a real defect — the content endpoint sent
 `Content-Disposition: attachment`, which Chrome refuses to embed; PDFs are now served `inline` and the
 headed Chrome check renders both pages.
+
+WF-001A increment 1 adds the backend foundation for the guided case workflow: a read-only
+`GET /tax-periods` registry filtered by law framework and open-for-new-cases; own-assignment filtering
+on `GET /tax-cases` (`assignedTo=me` with `assignedRole=preparer|reviewer|either`) with preparer,
+reviewer and due-date fields now published on the case response; and
+`GET /tax-cases/{caseId}/reconciliations`, which lists stored reconciliation run summaries newest first
+without recomputing them. No statutory computation, wizard UI or schema change is involved.
 
 ### Database identity separation (P0-01)
 

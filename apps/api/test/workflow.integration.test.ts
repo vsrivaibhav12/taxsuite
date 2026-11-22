@@ -377,4 +377,112 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
     expect(filtered.body.items).toHaveLength(1);
     expect(filtered.body.items[0].id).toBe(secondCaseId);
   });
+
+  it('lists the statutory period registry with framework and openness filters', async () => {
+    const all = await as('readonly-a').get('/api/v1/tax-periods');
+    expect(all.status).toBe(200);
+    const period = all.body.items.find(
+      (item: { periodCode: string }) => item.periodCode === PERIOD_CODE,
+    );
+    expect(period).toMatchObject({
+      framework: 'ACT_1961',
+      periodKind: 'FINANCIAL_YEAR',
+      periodStart: '2025-04-01',
+      periodEnd: '2026-03-31',
+      assessmentYearLabel: 'AY 2026-27',
+      taxYearLabel: null,
+      isOpenForNewCases: true,
+    });
+
+    const closed = await as('readonly-a').get('/api/v1/tax-periods?openForNewCases=false');
+    expect(closed.status).toBe(200);
+    expect(
+      closed.body.items.some((item: { periodCode: string }) => item.periodCode === PERIOD_CODE),
+    ).toBe(false);
+    expect(
+      closed.body.items.every((item: { isOpenForNewCases: boolean }) => !item.isOpenForNewCases),
+    ).toBe(true);
+
+    const act2025 = await as('readonly-a').get('/api/v1/tax-periods?framework=ACT_2025');
+    expect(act2025.status).toBe(200);
+    expect(
+      act2025.body.items.some((item: { periodCode: string }) => item.periodCode === PERIOD_CODE),
+    ).toBe(false);
+    expect(
+      act2025.body.items.every(
+        (item: { framework: string }) => item.framework === 'ACT_2025',
+      ),
+    ).toBe(true);
+
+    const unknownFramework = await as('readonly-a').get('/api/v1/tax-periods?framework=ACT_1999');
+    expect(unknownFramework.status).toBe(422);
+  });
+
+  it('filters cases by the authenticated user assignment slot', async () => {
+    const preparer = await as('preparer-a').get('/api/v1/tax-cases?assignedTo=me');
+    expect(preparer.status).toBe(200);
+    expect(preparer.body.items.map((item: { id: string }) => item.id)).toEqual([caseId]);
+    expect(preparer.body.items[0]).toMatchObject({
+      assignedPreparerId: PREPARER,
+      assignedReviewerId: REVIEWER,
+      dueDate: null,
+    });
+
+    const wrongSlot = await as('preparer-a').get(
+      '/api/v1/tax-cases?assignedTo=me&assignedRole=reviewer',
+    );
+    expect(wrongSlot.status).toBe(200);
+    expect(wrongSlot.body.items).toHaveLength(0);
+
+    const reviewer = await as('reviewer-a').get(
+      '/api/v1/tax-cases?assignedTo=me&assignedRole=reviewer',
+    );
+    expect(reviewer.status).toBe(200);
+    expect(reviewer.body.items.map((item: { id: string }) => item.id)).toEqual([caseId]);
+
+    const reviewerAsPreparer = await as('reviewer-a').get(
+      '/api/v1/tax-cases?assignedTo=me&assignedRole=preparer',
+    );
+    expect(reviewerAsPreparer.body.items).toHaveLength(0);
+
+    const outsider = await as('admin-b').get('/api/v1/tax-cases?assignedTo=me');
+    expect(outsider.status).toBe(200);
+    expect(outsider.body.items).toHaveLength(0);
+  });
+
+  it('lists reconciliation run summaries without recomputing or leaking firms', async () => {
+    const created = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${secondCaseId}/reconciliations`)
+      .send({
+        reconciliationType: 'FORM16_TDS_VS_TAX_CREDITS',
+        sourceA: 'FORM_16',
+        sourceB: 'TAX_CREDITS',
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.summary).toMatchObject({ itemCount: 1, matched: 1, mismatches: 0 });
+
+    const listed = await as('readonly-a').get(
+      `/api/v1/tax-cases/${secondCaseId}/reconciliations`,
+    );
+    expect(listed.status).toBe(200);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0]).toMatchObject({
+      id: created.body.id,
+      reconciliationType: 'FORM16_TDS_VS_TAX_CREDITS',
+      sourceA: 'FORM_16',
+      sourceB: 'TAX_CREDITS',
+      status: 'COMPLETED',
+    });
+    expect(listed.body.items[0].summary).toMatchObject({
+      itemCount: 1,
+      matched: 1,
+      mismatches: 0,
+    });
+    expect(listed.body.items[0].items).toBeUndefined();
+
+    const otherFirm = await as('admin-b').get(
+      `/api/v1/tax-cases/${secondCaseId}/reconciliations`,
+    );
+    expect(otherFirm.status).toBe(404);
+  });
 });

@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { PersistenceModule } from './persistence/persistence.module.js';
 import { TaxCasesModule } from './tax-cases/tax-cases.module.js';
 import { TaxInputsModule } from './tax-inputs/tax-inputs.module.js';
+import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { TaxInputsModule } from './tax-inputs/tax-inputs.module.js';
     HealthModule,
     ClientsModule,
     TaxCasesModule,
+    TaxPeriodsModule,
     DocumentsModule,
     TaxInputsModule,
     ComputationsModule,

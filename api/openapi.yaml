@@ -148,6 +148,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Client' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-periods:
+    get:
+      tags: [Tax Periods]
+      operationId: listTaxPeriods
+      summary: List statutory periods available for new cases
+      description: >-
+        Reference data declared in the tax_periods registry. It is not firm-scoped. Each period
+        carries its law framework and kind (financial year under the Income-tax Act, 1961 or tax
+        year under the Income-tax Act, 2025) so a client never mixes frameworks.
+      parameters:
+        - in: query
+          name: framework
+          schema: { type: string, enum: [ACT_1961, ACT_2025] }
+        - in: query
+          name: openForNewCases
+          schema: { type: boolean }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tax period registry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxPeriodPage' }
   /tax-cases:
     get:
       tags: [Tax Cases]
@@ -163,6 +187,17 @@ paths:
         - in: query
           name: status
           schema: { $ref: '#/components/schemas/CaseStatus' }
+        - in: query
+          name: assignedTo
+          description: Restrict to cases assigned to the authenticated user.
+          schema: { type: string, enum: [me] }
+        - in: query
+          name: assignedRole
+          description: >-
+            Which assignment slot must match when assignedTo=me. Defaults to either. Only the
+            authenticated user's own assignments can be filtered; arbitrary user ids are not
+            accepted.
+          schema: { type: string, enum: [preparer, reviewer, either], default: either }
         - in: query
           name: cursor
           schema: { type: string }
@@ -1312,6 +1347,26 @@ paths:
   /tax-cases/{caseId}/reconciliations:
     parameters:
       - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Reconciliation]
+      operationId: listReconciliationRuns
+      summary: List reconciliation run summaries for a case
+      description: >-
+        Returns run-level summaries newest first, without item detail. Summaries are the stored
+        outcome of an earlier reconciliation run; this endpoint never recomputes or changes them.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Reconciliation run summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationSummaryPage' }
     post:
       tags: [Reconciliation]
       operationId: startReconciliation
@@ -1887,8 +1942,30 @@ components:
         status: { $ref: '#/components/schemas/CaseStatus' }
         itrFormCode: { type: [string, 'null'] }
         selectedRegimeCode: { type: [string, 'null'] }
+        assignedPreparerId: { type: [string, 'null'], format: uuid }
+        assignedReviewerId: { type: [string, 'null'], format: uuid }
+        dueDate: { type: [string, 'null'], format: date }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
+    TaxPeriod:
+      type: object
+      additionalProperties: false
+      required: [id, framework, periodKind, periodCode, periodStart, periodEnd, isOpenForNewCases]
+      properties:
+        id: { type: string, format: uuid }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        periodKind: { type: string, enum: [FINANCIAL_YEAR, TAX_YEAR] }
+        periodCode: { type: string }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        assessmentYearLabel: { type: [string, 'null'] }
+        taxYearLabel: { type: [string, 'null'] }
+        isOpenForNewCases: { type: boolean }
+    TaxPeriodPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TaxPeriod' } }
     TaxCasePage:
       type: object
       required: [items]
@@ -2409,6 +2486,29 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ReconciliationItem' } }
         nextCursor: { type: [string, 'null'] }
+    ReconciliationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, reconciliationType, sourceA, sourceB, status, summary, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        reconciliationType: { type: string }
+        sourceA: { type: string }
+        sourceB: { type: string }
+        status: { type: string, enum: [COMPLETED, FAILED] }
+        summary:
+          type: object
+          additionalProperties: true
+          description: >-
+            Outcome recorded when the run completed (item counts, matched and mismatched totals).
+            Absent for runs that never produced a summary.
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+    ReconciliationSummaryPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReconciliationSummary' } }
     ReconciliationItemResolutionInput:
       type: object
       additionalProperties: false

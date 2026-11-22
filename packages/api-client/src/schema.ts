@@ -59,6 +59,26 @@ export interface paths {
         patch: operations["updateClient"];
         trace?: never;
     };
+    "/tax-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List statutory periods available for new cases
+         * @description Reference data declared in the tax_periods registry. It is not firm-scoped. Each period carries its law framework and kind (financial year under the Income-tax Act, 1961 or tax year under the Income-tax Act, 2025) so a client never mixes frameworks.
+         */
+        get: operations["listTaxPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases": {
         parameters: {
             query?: never;
@@ -760,7 +780,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List reconciliation run summaries for a case
+         * @description Returns run-level summaries newest first, without item detail. Summaries are the stored outcome of an earlier reconciliation run; this endpoint never recomputes or changes them.
+         */
+        get: operations["listReconciliationRuns"];
         put?: never;
         /**
          * Reconcile two named source sets and record the outcome
@@ -1159,9 +1183,34 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
             itrFormCode?: string | null;
             selectedRegimeCode?: string | null;
+            /** Format: uuid */
+            assignedPreparerId?: string | null;
+            /** Format: uuid */
+            assignedReviewerId?: string | null;
+            /** Format: date */
+            dueDate?: string | null;
             version: number;
             /** Format: date-time */
             createdAt?: string;
+        };
+        TaxPeriod: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            framework: "ACT_1961" | "ACT_2025";
+            /** @enum {string} */
+            periodKind: "FINANCIAL_YEAR" | "TAX_YEAR";
+            periodCode: string;
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            assessmentYearLabel?: string | null;
+            taxYearLabel?: string | null;
+            isOpenForNewCases: boolean;
+        };
+        TaxPeriodPage: {
+            items: components["schemas"]["TaxPeriod"][];
         };
         TaxCasePage: {
             items: components["schemas"]["TaxCase"][];
@@ -1676,6 +1725,26 @@ export interface components {
             items: components["schemas"]["ReconciliationItem"][];
             nextCursor?: string | null;
         };
+        ReconciliationSummary: {
+            /** Format: uuid */
+            id: string;
+            reconciliationType: string;
+            sourceA: string;
+            sourceB: string;
+            /** @enum {string} */
+            status: "COMPLETED" | "FAILED";
+            /** @description Outcome recorded when the run completed (item counts, matched and mismatched totals). Absent for runs that never produced a summary. */
+            summary: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt?: string | null;
+        };
+        ReconciliationSummaryPage: {
+            items: components["schemas"]["ReconciliationSummary"][];
+        };
         ReconciliationItemResolutionInput: {
             /** @enum {string} */
             resolutionCode: "ACCEPTED" | "CORRECTED" | "WAIVED" | "ESCALATED";
@@ -2189,12 +2258,41 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
         };
     };
+    listTaxPeriods: {
+        parameters: {
+            query?: {
+                framework?: "ACT_1961" | "ACT_2025";
+                openForNewCases?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tax period registry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxPeriodPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listTaxCases: {
         parameters: {
             query?: {
                 clientId?: string;
                 periodCode?: string;
                 status?: components["schemas"]["CaseStatus"];
+                /** @description Restrict to cases assigned to the authenticated user. */
+                assignedTo?: "me";
+                /** @description Which assignment slot must match when assignedTo=me. Defaults to either. Only the authenticated user's own assignments can be filtered; arbitrary user ids are not accepted. */
+                assignedRole?: "preparer" | "reviewer" | "either";
                 cursor?: string;
                 limit?: number;
             };
@@ -3774,6 +3872,33 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listReconciliationRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reconciliation run summaries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     startReconciliation: {

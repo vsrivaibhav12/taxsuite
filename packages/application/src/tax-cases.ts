@@ -1,9 +1,10 @@
-import type { CasePurpose, CaseStatus, LawFramework, UUID } from '@taxsuite/domain';
+import type { CasePurpose, CaseStatus, LawFramework, PeriodKind, UUID } from '@taxsuite/domain';
 import { ServiceError, type ActorContext } from './errors';
 
 export interface TaxPeriodRecord {
   id: UUID;
   framework: LawFramework;
+  periodKind: PeriodKind;
   periodCode: string;
   periodStart: string;
   periodEnd: string;
@@ -53,10 +54,15 @@ export interface TaxCasePatchRecord {
   dueDate?: string;
 }
 
+export type CaseAssignmentRole = 'preparer' | 'reviewer' | 'either';
+
 export interface TaxCaseListQuery {
   clientId?: UUID;
   periodCode?: string;
   status?: CaseStatus;
+  /** When set, only cases where this user holds the requested assignment role. */
+  assigneeId?: UUID;
+  assigneeRole?: CaseAssignmentRole;
   cursor?: string;
   limit: number;
 }
@@ -179,6 +185,12 @@ const CASE_STATUSES: readonly CaseStatus[] = Object.freeze([
   'CANCELLED',
 ]);
 
+const CASE_ASSIGNMENT_ROLES: readonly CaseAssignmentRole[] = Object.freeze([
+  'preparer',
+  'reviewer',
+  'either',
+]);
+
 const PERIOD_CODE_PATTERN = /^[A-Za-z0-9_-]{4,24}$/;
 const ITR_FORM_PATTERN = /^ITR-[1-7]$/;
 const REGIME_CODE_PATTERN = /^[A-Z0-9_]{3,40}$/;
@@ -257,6 +269,14 @@ export class TaxCaseService {
   async list(actor: ActorContext, query: TaxCaseListQuery): Promise<TaxCasePageView> {
     if (query.status !== undefined && !CASE_STATUSES.includes(query.status)) {
       invalid('/status', 'Unknown case status');
+    }
+    if (query.assigneeRole !== undefined) {
+      if (!CASE_ASSIGNMENT_ROLES.includes(query.assigneeRole)) {
+        invalid('/assignedRole', 'assignedRole must be preparer, reviewer or either');
+      }
+      if (query.assigneeId === undefined) {
+        invalid('/assignedRole', 'assignedRole requires an assignee filter');
+      }
     }
     const limit = Math.min(Math.max(query.limit, 1), 100);
     const page = await this.repository.list(actor.firmId, { ...query, limit });

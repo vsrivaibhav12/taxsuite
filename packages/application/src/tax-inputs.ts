@@ -272,6 +272,18 @@ export interface ReconciliationRequest {
   sourceB: string;
 }
 
+/** Run-level summary without item detail, for dashboards and case workspaces. */
+export interface ReconciliationSummaryRecord {
+  id: UUID;
+  reconciliationType: string;
+  sourceA: string;
+  sourceB: string;
+  status: 'COMPLETED' | 'FAILED';
+  summary: Record<string, unknown>;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 /** Persistence port for confirmed tax inputs, provenance history and snapshots. */
 export interface TaxInputRepository {
   listIncomeItems(firmId: UUID, caseId: UUID): Promise<IncomeItemRecord[]>;
@@ -343,6 +355,11 @@ export interface TaxInputRepository {
     actorId: UUID;
   }): Promise<ReconciliationRecord>;
   findReconciliation(firmId: UUID, caseId: UUID, runId: UUID): Promise<ReconciliationRecord | null>;
+  listReconciliations(
+    firmId: UUID,
+    caseId: UUID,
+    limit: number,
+  ): Promise<ReconciliationSummaryRecord[]>;
   resolveReconciliationItem(input: {
     firmId: UUID;
     caseId: UUID;
@@ -1279,6 +1296,16 @@ export class TaxInputService {
   async getReconciliation(actor: ActorContext, caseId: UUID, runId: UUID) {
     await this.requireCase(actor, caseId, { editable: false });
     return this.inputs.findReconciliation(actor.firmId, caseId, runId);
+  }
+
+  async listReconciliations(
+    actor: ActorContext,
+    caseId: UUID,
+    limit: number,
+  ): Promise<{ items: ReconciliationSummaryRecord[] }> {
+    await this.requireCase(actor, caseId, { editable: false });
+    const clamped = Math.min(Math.max(limit, 1), 100);
+    return { items: await this.inputs.listReconciliations(actor.firmId, caseId, clamped) };
   }
 
   async getSnapshot(actor: ActorContext, caseId: UUID, snapshotId: UUID) {
