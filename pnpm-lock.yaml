@@ -299,6 +299,9 @@ importers:
       '@taxsuite/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@taxsuite/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       next:
         specifier: 16.4.6
         version: 16.4.6(@playwright/test@1.65.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

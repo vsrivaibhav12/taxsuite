@@ -6,6 +6,7 @@ import type {
   TaxCreditType,
   UUID,
 } from '@taxsuite/domain';
+import { isCatalogueDeductionCode } from '@taxsuite/domain';
 import { canonicalJson } from './canonical';
 import type { RuleReleaseSummary } from './computations';
 import type {
@@ -823,10 +824,24 @@ export class TaxInputService {
     if (!EVIDENCE_STATUSES.includes(input.evidenceStatus)) {
       badField('/evidenceStatus', 'evidenceStatus is not supported');
     }
+    const provisionCode = requireCode(input.provisionCode, 'provisionCode');
+    if (!isCatalogueDeductionCode(provisionCode)) {
+      throw new ServiceError(
+        'VALIDATION_FAILED',
+        'provisionCode is not in the deduction catalogue',
+        [
+          {
+            path: '/provisionCode',
+            code: 'UNKNOWN_PROVISION_CODE',
+            message: 'Choose a provision from the deduction catalogue, for example SEC_80C.',
+          },
+        ],
+      );
+    }
     const record = await this.inputs.insertDeductionClaim({
       firmId: actor.firmId,
       caseId,
-      provisionCode: requireCode(input.provisionCode, 'provisionCode'),
+      provisionCode,
       claimedAmount: money(input.claimedAmount, 'claimedAmount'),
       eligibleAmount: optionalMoney(input.eligibleAmount, 'eligibleAmount'),
       approvedAmount: optionalMoney(input.approvedAmount, 'approvedAmount'),

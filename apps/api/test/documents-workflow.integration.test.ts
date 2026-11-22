@@ -813,7 +813,7 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
   it('versions structured inputs and keeps correction history', async () => {
     const created = await as('preparer')
       .post(`/api/v1/tax-cases/${caseId}/deductions`)
-      .send({ provisionCode: 'SECTION_80C', claimedAmount: '150000.00', evidenceStatus: 'SUPPORTED' });
+      .send({ provisionCode: 'SEC_80C', claimedAmount: '150000.00', evidenceStatus: 'SUPPORTED' });
     expect(created.status).toBe(201);
     expect(created.headers.etag).toBe('"1"');
     const itemId = created.body.id;

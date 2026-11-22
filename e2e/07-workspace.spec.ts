@@ -377,8 +377,8 @@ test.describe('work dashboard', () => {
       const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
       await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
       const claimForm = deductions.getByRole('form', { name: 'Add deduction claim' });
-      await claimForm.getByLabel('Provision code').fill('SEC_80C');
-      await claimForm.getByLabel('Claimed amount').fill('150000.00');
+      await claimForm.getByLabel('Provision').selectOption('SEC_80C');
+      await claimForm.getByLabel('Amount claimed').fill('150000.00');
       await claimForm.getByLabel('Evidence status').selectOption('SUPPORTED');
       await claimForm.getByLabel('Source reference').fill('Synthetic premium receipts');
       await claimForm.getByRole('button', { name: 'Add claim' }).click();
@@ -388,6 +388,7 @@ test.describe('work dashboard', () => {
       await expect(claimRow).toContainText('150000.00');
       await expect(claimRow).toContainText('Supported by evidence');
       await expect(claimRow).toContainText('Synthetic premium receipts');
+      await expect(claimRow).toContainText('Not determined');
 
       const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
       await credits.getByRole('button', { name: 'Add tax credit' }).click();
@@ -413,6 +414,50 @@ test.describe('work dashboard', () => {
       await expect(facts).toContainText('0 proposed facts');
       await expect(facts).not.toContainText('SEC_80C');
       await expect(facts).not.toContainText('Synthetic Deductor');
+    });
+
+    test('keeps claimed, evidence, approved and allowed amounts distinct and autosaves', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      await expect(
+        deductions.getByText('Not determined: no approved statutory rule release'),
+      ).toBeVisible();
+
+      await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
+      const bad = deductions.getByRole('form', { name: 'Add deduction claim' });
+      await expect(bad.getByLabel('Approved amount')).toBeDisabled();
+      await bad.getByLabel('Provision').selectOption('SEC_80D');
+      await bad.getByLabel('Amount claimed').fill('25,000');
+      await bad.getByRole('button', { name: 'Add claim' }).click();
+      await expect(
+        bad.getByText('Enter the claimed amount as a number with up to two decimals', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await bad.getByLabel('Amount claimed').fill('25000.00');
+      await capture(page, '32-deduction-schedule-form.png');
+      await bad.getByRole('button', { name: 'Add claim' }).click();
+      await expect(deductions.getByText('Deduction claim added.')).toBeVisible();
+
+      const row = deductions.getByRole('row').filter({ hasText: 'SEC_80D' });
+      await expect(row).toContainText('Not reviewed');
+      await expect(row).toContainText('Manual entry');
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const form = deductions.getByRole('form', { name: 'Edit deduction claim' });
+      await expect(form.getByLabel('Provision')).toBeDisabled();
+      await form.getByLabel('Evidence status').selectOption('PARTIAL');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await expect(row).toContainText('Partly supported');
+      await capture(page, '32-deduction-schedule-autosave.png');
+      await form.getByRole('button', { name: 'Close' }).click();
+      await page.reload();
+      await expect(deductions.getByRole('row').filter({ hasText: 'SEC_80D' })).toContainText(
+        'Partly supported',
+      );
     });
 
     test('creates an engineering preview and labels it not a tax result', async ({ page }) => {

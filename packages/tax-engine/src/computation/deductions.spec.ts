@@ -115,4 +115,40 @@ describe('Chapter VI-A deductions', () => {
     computeDeductions({ input, regime: 'OLD', bankInterest, reader, trace, issues });
     expect(issues.list().map((issue) => issue.code)).toContain('INVALID_DEDUCTION_APPROVAL');
   });
+
+  it('matches a catalogue identifier to the released engine code', () => {
+    const input = syntheticInput({
+      deductions: [
+        {
+          id: '00000000-0000-4000-8000-0000000000e1',
+          provisionCode: 'SEC_80C',
+          claimedAmount: '100000.00',
+          evidenceStatus: 'SUPPORTED',
+          details: {},
+        },
+      ],
+    });
+    const { reader, trace, issues } = testContext();
+    const result = computeDeductions({ input, regime: 'OLD', bankInterest, reader, trace, issues });
+    expect(formatDecimal(result.totalAllowed)).toBe('100000.00');
+    expect(result.byCode['80C']).toBeDefined();
+    expect(issues.list().map((issue) => issue.code)).not.toContain('DEDUCTION_NOT_ALLOWED');
+  });
+
+  it('keeps the earlier normalisation for a code outside the catalogue', () => {
+    const input = syntheticInput({
+      deductions: [
+        {
+          id: '00000000-0000-4000-8000-0000000000e2',
+          provisionCode: '80-C',
+          claimedAmount: '1000.00',
+          evidenceStatus: 'SUPPORTED',
+          details: {},
+        },
+      ],
+    });
+    const { reader, trace, issues } = testContext();
+    const result = computeDeductions({ input, regime: 'OLD', bankInterest, reader, trace, issues });
+    expect(result.byCode['80C']).toBeDefined();
+  });
 });

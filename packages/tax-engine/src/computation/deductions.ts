@@ -1,4 +1,4 @@
-import type { DeductionClaim, TaxCaseInput } from '@taxsuite/domain';
+import { engineDeductionCode, type DeductionClaim, type TaxCaseInput } from '@taxsuite/domain';
 import { formatDecimal, parseMoney, type Decimal } from '../money';
 import type { CalculationTraceBuilder } from '../trace';
 import type { IssueCollector } from './blockers';
@@ -30,7 +30,7 @@ export function computeDeductions(args: {
 
   const claimsByCode = new Map<string, DeductionClaim[]>();
   for (const claim of input.deductions) {
-    const code = claim.provisionCode.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    const code = engineDeductionCode(claim.provisionCode);
     if (!allowedCodes.has(code)) {
       issues.warning(
         'DEDUCTION_NOT_ALLOWED',

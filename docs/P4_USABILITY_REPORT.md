@@ -271,6 +271,8 @@ Screenshots: `25-salary-schedule-form.png`, `25-salary-autosave.png`, `26-basic-
 
 Increment 7 (Other Sources schedule): the schedule offers three separate categories, a masked account reference and manual-entry provenance. A malformed amount and a full account number are refused before any request; an invalid autosave edit is held back with a visible message. Evidence: `docs/evidence/p4/31-other-sources-schedule.png` and `31-other-sources-autosave.png`.
 
+Increment 8 (Deduction schedule): the table separates Claimed, Evidence, Approved by reviewer and Allowed by approved rule (always "Not determined"); free-text provision codes are not offered, the provision is fixed after creation, and an evidence-status change autosaves. Evidence: `docs/evidence/p4/32-deduction-schedule-form.png` and `32-deduction-schedule-autosave.png`.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a

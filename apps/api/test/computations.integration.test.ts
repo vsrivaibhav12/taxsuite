@@ -656,4 +656,59 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     });
     expect(actions).toEqual(['CREATE', 'UPDATE']);
   });
+
+  it('accepts only catalogue provisions and maps them to the released engine code', async () => {
+    const target = await openCase('Deduction Catalogue Client');
+    await seedConfirmedFacts(target);
+    await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/income-items`)
+      .send({
+        headCode: 'SALARY',
+        sourceName: 'Synthetic Employer',
+        grossAmount: '1500000.00',
+        exemptAmount: '0.00',
+        details: { employerName: 'Synthetic Employer' },
+      })
+      .expect(201);
+    await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/tax-credits`)
+      .send({ creditType: 'TDS', deductorOrBank: 'Synthetic Employer', amountClaimed: '100000.00' })
+      .expect(201);
+    await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' })
+      .expect(201);
+
+    const freeText = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/deductions`)
+      .send({ provisionCode: 'MADE_UP_CODE', claimedAmount: '1000.00', evidenceStatus: 'SUPPORTED' });
+    expect(freeText.status).toBe(422);
+    expect(freeText.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/provisionCode', code: 'UNKNOWN_PROVISION_CODE' }),
+    ]);
+
+    const created = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/deductions`)
+      .send({ provisionCode: 'SEC_80C', claimedAmount: '100000.00', evidenceStatus: 'SUPPORTED' });
+    expect(created.status).toBe(201);
+    expect(created.body.provisionCode).toBe('SEC_80C');
+    expect(created.body.approvedAmount ?? null).toBeNull();
+    expect(created.body.eligibleAmount ?? null).toBeNull();
+
+    const snapshot = await as('preparer-a').post(`/api/v1/tax-cases/${target}/input-snapshots`);
+    expect(snapshot.status).toBe(201);
+    const run = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: snapshot.body.id, mode: 'PREVIEW' });
+    expect(run.status).toBe(201);
+    expect(run.body.status).toBe('SUCCEEDED');
+    const trace = run.body.output.trace as Array<{ lineCode: string; amount?: string }>;
+    // The synthetic release declares the engine code 80C; the catalogue maps SEC_80C onto it.
+    expect(trace.find((line) => line.lineCode === 'DEDUCTIONS.80C')?.amount).toBe('100000.00');
+    // Both regimes are computed; 80C is rejected only for the regime the release does not allow it in.
+    const notAllowed = (run.body.warnings as Array<{ code: string; message: string }>).filter(
+      (warning) => warning.code === 'DEDUCTION_NOT_ALLOWED',
+    );
+    expect(notAllowed.every((warning) => warning.message.includes('NEW regime'))).toBe(true);
+  });
 });
