@@ -6,6 +6,7 @@ export { PgIdentityRepository } from './identity-repository';
 export { PgSessionRepository } from './session-repository';
 export { PgTaxCaseRepository } from './tax-case-repository';
 export { PgTaxInputRepository } from './pg-tax-input-repository';
+export { PgTaxpayerProfileRepository } from './taxpayer-profile-repository';
 export { PgTaxPeriodRepository } from './tax-period-repository';
 export { PgWorkflowRepository } from './pg-workflow-repository';
 export { setTenant, withTenant } from './tenant';

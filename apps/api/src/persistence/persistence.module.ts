@@ -10,6 +10,7 @@ import {
   TaxCaseService,
   TaxInputService,
   TaxPeriodService,
+  TaxpayerProfileService,
   type ComputationRepository,
   type JobQueue,
   type ObjectStorage,
@@ -19,6 +20,7 @@ import {
   type TaxPeriodDirectory,
   type WorkflowRepository,
   type TaxInputRepository,
+  type TaxpayerProfileRepository,
   type ExtractionExecutor,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
@@ -30,6 +32,7 @@ import {
   PgTaxCaseRepository,
   PgTaxInputRepository,
   PgTaxPeriodRepository,
+  PgTaxpayerProfileRepository,
   PgWorkflowRepository,
   createPool,
 } from '@taxsuite/database';
@@ -139,6 +142,11 @@ function resolveStorage(): ObjectStorage {
       inject: [PG_POOL],
     },
     {
+      provide: 'TAXPAYER_PROFILE_REPOSITORY',
+      useFactory: (pg: Pool): TaxpayerProfileRepository => new PgTaxpayerProfileRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: 'TAX_CASE_REPOSITORY',
       useFactory: (pg: Pool) => new PgTaxCaseRepository(pg),
       inject: [PG_POOL],
@@ -183,6 +191,12 @@ function resolveStorage(): ObjectStorage {
       provide: ClientService,
       useFactory: (repository, protector) => new ClientService(repository, protector),
       inject: ['CLIENT_REPOSITORY', SENSITIVE_FIELD_PROTECTOR],
+    },
+    {
+      provide: TaxpayerProfileService,
+      useFactory: (repository: TaxpayerProfileRepository) =>
+        new TaxpayerProfileService(repository),
+      inject: ['TAXPAYER_PROFILE_REPOSITORY'],
     },
     {
       provide: TaxCaseService,
@@ -271,6 +285,7 @@ function resolveStorage(): ObjectStorage {
   ],
   exports: [
     ClientService,
+    TaxpayerProfileService,
     TaxCaseService,
     TaxPeriodService,
     SessionService,

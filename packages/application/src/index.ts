@@ -12,5 +12,6 @@ export * from './sessions';
 export * from './storage';
 export * from './tax-cases';
 export * from './tax-inputs';
+export * from './taxpayer-profiles';
 export * from './tax-periods';
 export * from './upload-intent';

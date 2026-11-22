@@ -148,6 +148,62 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Client' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /clients/{clientId}/taxpayer-profile:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Clients]
+      operationId: getTaxpayerProfile
+      summary: Read the client-level taxpayer profile
+      description: >-
+        Client-level reference data that stays stable across tax periods: taxpayer category,
+        default residential status, citizenship and passport country. It never feeds a tax
+        computation directly; period-specific income, deductions, credits and elections live on
+        the case. Returns recorded=false with empty defaults until the profile is first written.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Taxpayer profile, or its empty defaults when not yet recorded
+          headers:
+            ETag:
+              description: Quoted concurrency token; the literal unrecorded until a profile is recorded.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxpayerProfile' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Clients]
+      operationId: putTaxpayerProfile
+      summary: Create or replace the client-level taxpayer profile
+      description: >-
+        Full replacement: omitted fields reset to null, false or an empty object. verifiedAt and
+        verifiedBy are server-managed and cannot be written here. Send the ETag returned by GET as
+        If-Match; before the first write that is unrecorded, and * is also accepted. A stale
+        validator is rejected with 412 rather than overwriting another preparer's edit.
+      parameters:
+        - $ref: '#/components/parameters/IfMatchAny'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxpayerProfileInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Stored taxpayer profile
+          headers:
+            ETag:
+              description: Quoted concurrency token for the next write.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxpayerProfile' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /tax-periods:
     get:
       tags: [Tax Periods]
@@ -1831,6 +1887,14 @@ components:
       required: true
       description: Optimistic concurrency token returned as ETag.
       schema: { type: string }
+    IfMatchAny:
+      in: header
+      name: If-Match
+      required: true
+      description: >-
+        ETag returned by GET (the literal `unrecorded` before the first write), or `*` for the
+        first write.
+      schema: { type: string }
   responses:
     Unauthorized:
       description: No active server session, or the login attempt is invalid or expired
@@ -1911,6 +1975,35 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Client' } }
         nextCursor: { type: [string, 'null'] }
+    TaxpayerProfileInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        Full replacement of the client-level profile. Omitted fields reset to null, false or an
+        empty object. profileJson is stored without field-level encryption, so PAN-, Aadhaar- or
+        passport-style identifiers are rejected rather than persisted in the clear.
+      properties:
+        taxpayerCategory: { type: [string, 'null'], maxLength: 60 }
+        residentialStatusDefault: { type: [string, 'null'], maxLength: 60 }
+        citizenshipCountry: { type: [string, 'null'], pattern: '^[A-Za-z]{2}$' }
+        passportCountry: { type: [string, 'null'], pattern: '^[A-Za-z]{2}$' }
+        representativeAssessee: { type: boolean }
+        profileJson: { type: object, additionalProperties: true }
+    TaxpayerProfile:
+      type: object
+      required: [clientId, recorded, representativeAssessee, profileJson]
+      properties:
+        clientId: { type: string, format: uuid }
+        recorded: { type: boolean, description: False until the first write records the profile. }
+        taxpayerCategory: { type: [string, 'null'] }
+        residentialStatusDefault: { type: [string, 'null'] }
+        citizenshipCountry: { type: [string, 'null'] }
+        passportCountry: { type: [string, 'null'] }
+        representativeAssessee: { type: boolean }
+        profileJson: { type: object, additionalProperties: true }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        verifiedBy: { type: [string, 'null'], format: uuid }
+        updatedAt: { type: [string, 'null'], description: Null until recorded. }
     TaxCaseCreate:
       type: object
       required: [clientId, periodCode, purpose]

@@ -59,6 +59,32 @@ export interface paths {
         patch: operations["updateClient"];
         trace?: never;
     };
+    "/clients/{clientId}/taxpayer-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the client-level taxpayer profile
+         * @description Client-level reference data that stays stable across tax periods: taxpayer category, default residential status, citizenship and passport country. It never feeds a tax computation directly; period-specific income, deductions, credits and elections live on the case. Returns recorded=false with empty defaults until the profile is first written.
+         */
+        get: operations["getTaxpayerProfile"];
+        /**
+         * Create or replace the client-level taxpayer profile
+         * @description Full replacement: omitted fields reset to null, false or an empty object. verifiedAt and verifiedBy are server-managed and cannot be written here. Send the ETag returned by GET as If-Match; before the first write that is unrecorded, and * is also accepted. A stale validator is rejected with 412 rather than overwriting another preparer's edit.
+         */
+        put: operations["putTaxpayerProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-periods": {
         parameters: {
             query?: never;
@@ -1149,6 +1175,37 @@ export interface components {
             items: components["schemas"]["Client"][];
             nextCursor?: string | null;
         };
+        /** @description Full replacement of the client-level profile. Omitted fields reset to null, false or an empty object. profileJson is stored without field-level encryption, so PAN-, Aadhaar- or passport-style identifiers are rejected rather than persisted in the clear. */
+        TaxpayerProfileInput: {
+            taxpayerCategory?: string | null;
+            residentialStatusDefault?: string | null;
+            citizenshipCountry?: string | null;
+            passportCountry?: string | null;
+            representativeAssessee?: boolean;
+            profileJson?: {
+                [key: string]: unknown;
+            };
+        };
+        TaxpayerProfile: {
+            /** Format: uuid */
+            clientId: string;
+            /** @description False until the first write records the profile. */
+            recorded: boolean;
+            taxpayerCategory?: string | null;
+            residentialStatusDefault?: string | null;
+            citizenshipCountry?: string | null;
+            passportCountry?: string | null;
+            representativeAssessee: boolean;
+            profileJson: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            /** Format: uuid */
+            verifiedBy?: string | null;
+            /** @description Null until recorded. */
+            updatedAt?: string | null;
+        };
         TaxCaseCreate: {
             /** Format: uuid */
             clientId: string;
@@ -2116,6 +2173,8 @@ export interface components {
         RunId: string;
         /** @description Optimistic concurrency token returned as ETag. */
         IfMatch: string;
+        /** @description ETag returned by GET (the literal `unrecorded` before the first write), or `*` for the first write. */
+        IfMatchAny: string;
     };
     requestBodies: never;
     headers: never;
@@ -2258,6 +2317,69 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getTaxpayerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taxpayer profile, or its empty defaults when not yet recorded */
+            200: {
+                headers: {
+                    /** @description Quoted concurrency token; the literal unrecorded until a profile is recorded. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxpayerProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTaxpayerProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag returned by GET (the literal `unrecorded` before the first write), or `*` for the first write. */
+                "If-Match": components["parameters"]["IfMatchAny"];
+            };
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxpayerProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Stored taxpayer profile */
+            200: {
+                headers: {
+                    /** @description Quoted concurrency token for the next write. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxpayerProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     listTaxPeriods: {

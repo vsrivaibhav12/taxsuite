@@ -3,9 +3,9 @@
 **Date:** 2026-11-22
 **Scope:** Increment 1 — Playwright integration and browser testing of the P4 sign-in, document-review,
 computation-review, approval and permission scenarios — plus the follow-up polish cycle for the three
-findings recorded in section 3, and the WF-001A increment 2 work dashboard and read-only case
-workspace. Synthetic data only; no client documents, PANs, credentials or portal automation were
-involved.
+findings recorded in section 3, the WF-001A increment 2 work dashboard and read-only case
+workspace, and the increment 3 taxpayer-profile API. Synthetic data only; no client documents, PANs,
+credentials or portal automation were involved.
 **Runtime:** local loopback stack — embedded PostgreSQL `127.0.0.1:55432`, development OIDC provider
 `127.0.0.1:4000`, built API `127.0.0.1:3001`, built web app `127.0.0.1:3000`.
 **Command:** `pnpm test:e2e` (full build, migration, restricted-role bootstrap, synthetic seed, six
@@ -115,6 +115,32 @@ Scenarios exercised in `e2e/07-workspace.spec.ts`:
 The workspace and dashboard never write and never persist data in `localStorage` or
 `sessionStorage`. Taxpayer facts are read from the API; no synthetic client data is embedded in the
 client bundle.
+
+## 3b. WF-001A increment 3 — taxpayer-profile API
+
+This increment is backend-only; it adds no screen and no screenshot. `GET` and `PUT
+/clients/{clientId}/taxpayer-profile` expose the existing `taxpayer_profiles` row, which is scoped to a
+client and therefore stable across tax periods. The profile is deliberately not a tax fact: income,
+deductions, credits and elections remain case-level and continue to use the existing income-item and
+tax-input APIs, which already provide list/create/get/patch/delete with `version` ETags.
+
+Contract and safety properties asserted by `apps/api/test/taxpayer-profile.integration.test.ts` against
+PostgreSQL with RLS:
+
+- The first read returns `recorded:false` with null/false/empty defaults and `ETag: "unrecorded"`; no
+  profile value is invented.
+- A client from another firm, or an unknown id, is a 404 for both read and write; a partner in the
+  other firm can record their own client's profile but cannot read it back from firm A.
+- The first write accepts `If-Match: "unrecorded"` (or `*`) and returns a strong timestamp ETag; a
+  recorded profile accepts only the exact current token, so a stale editor gets 412 and a wildcard on
+  an existing profile is rejected.
+- `profileJson` rejects PAN-shaped values and identifier keys (`spousePan`, `aadhaarNumber`,
+  `passportNo`) because the column is not field-encrypted; `verifiedAt`/`verifiedBy` are server-managed
+  and rejected in the request body.
+- Read-only and reviewer roles can read but not write; the maker-checker boundary is unchanged.
+
+Limitations: profile verification (`verifiedAt`/`verifiedBy`) has no write endpoint yet, and no
+UI consumes the profile until increment 4's wizard.
 
 ## 4. Security test observations
 

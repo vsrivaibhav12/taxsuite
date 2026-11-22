@@ -14,13 +14,13 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm format:check` | passed |
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
-| `pnpm validate:openapi` | passed (79 operations) |
+| `pnpm validate:openapi` | passed (81 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
 | `pnpm test:e2e` | 23 Playwright tests: 22 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 56 test files, 409 passed, 1 skipped |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 58 test files, 429 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: tax-engine 121, api 78, security 45, application 43, tax-rules 26, qa-fixtures 21
+Per-package tests: tax-engine 121, api 87, security 45, application 54, tax-rules 26, qa-fixtures 21
 (+1 skipped), document-ingestion 18, database 15, validation 14, web 18, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
@@ -53,6 +53,19 @@ Case responses now publish the optional firm `caseReference`. The screens use th
 API-client types, perform no writes and keep no sensitive data in browser storage; RBAC, RLS and
 the existing approval and filing boundaries are unchanged. Browser evidence is in
 `docs/evidence/p4/09`–`11`.
+
+WF-001A increment 3 adds the client-level taxpayer profile as separate reference data. It is
+`GET`/`PUT /clients/{clientId}/taxpayer-profile`, backed by the existing RLS-protected
+`taxpayer_profiles` table through the client's firm. The profile carries identity category, a default
+residential status, citizenship and passport country, a representative-assessee flag and a bounded
+`profileJson`; it never feeds a computation, and period-specific income, deductions, credits and
+elections stay on the case as income items and other tax inputs. Reads always return an ETag
+(`unrecorded` before the first write); writes are full replacements guarded by If-Match, so a stale
+edit is rejected with 412 instead of overwriting another preparer's values. `verifiedAt`/`verifiedBy`
+are read-only, and `profileJson` rejects PAN-, Aadhaar- and passport-style identifiers because it is
+stored without field-level encryption. The existing case-scoped income-item CRUD already provides the
+income-source surface (list/create/get/patch/delete with `version` ETags); no statutory rule or
+schema change is involved.
 
 ### Database identity separation (P0-01)
 
