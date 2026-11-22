@@ -296,6 +296,22 @@ export interface ProvenanceRevision {
   sourceReference?: string | null;
 }
 
+/** One append-only revision row, read back for the history view. */
+export interface InputRevisionRecord {
+  id: UUID;
+  entityType: string;
+  entityId: UUID;
+  actionCode: string;
+  before: unknown;
+  after: unknown;
+  sourceDocumentId: UUID | null;
+  sourceReference: string | null;
+  actorId: UUID | null;
+  actorName: string | null;
+  correlationId: string | null;
+  occurredAt: string;
+}
+
 export interface WorkflowRepository {
   findCase(firmId: UUID, caseId: UUID): Promise<WorkflowCase | null>;
   createUploadIntent(input: {
@@ -453,6 +469,11 @@ export interface WorkflowRepository {
     actorId: UUID;
     correlationId?: string;
   }): Promise<TaxFactRecord>;
+  listInputRevisions(
+    firmId: UUID,
+    caseId: UUID,
+    filter: { entityType: string; entityId: UUID; limit: number },
+  ): Promise<InputRevisionRecord[]>;
   recordRevision(input: {
     firmId: UUID;
     caseId: UUID;

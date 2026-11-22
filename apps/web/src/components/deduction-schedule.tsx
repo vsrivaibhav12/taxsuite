@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { DEDUCTION_CODE_CATALOGUE } from '@taxsuite/domain';
 import { apiFetch } from '../lib/api';
+import { RevisionHistory } from './revision-history';
 import { problemText } from '../lib/workbench';
 import { EVIDENCE_STATUS_LABELS, EVIDENCE_STATUS_VALUES } from '../lib/claim-schemas';
 import {
@@ -328,6 +329,7 @@ export function DeductionSchedule({
   onChanged: () => void;
 }) {
   const [editor, setEditor] = useState<{ item: DeductionClaim | null } | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -452,6 +454,14 @@ export function DeductionSchedule({
                             <button
                               type="button"
                               className="link"
+                              onClick={() => setHistoryId(historyId === item.id ? null : item.id)}
+                              aria-expanded={historyId === item.id}
+                            >
+                              History
+                            </button>{' '}
+                            <button
+                              type="button"
+                              className="link"
                               onClick={() => setEditor({ item })}
                               disabled={editor !== null}
                             >
@@ -477,6 +487,26 @@ export function DeductionSchedule({
           <p className="small muted">{ALLOWED_AMOUNT_NOTE}</p>
         </>
       )}
+
+      {historyId
+        ? (() => {
+            const historyItem = items.find((entry) => entry.id === historyId);
+
+            return historyItem ? (
+              <RevisionHistory
+                caseId={caseId}
+
+                entityType="DEDUCTION_CLAIM"
+
+                entityId={historyItem.id}
+
+                heading={provisionLabel(historyItem.provisionCode)}
+
+                onClose={() => setHistoryId(null)}
+              />
+            ) : null;
+          })()
+        : null}
 
       {notice ? (
         <p className="state state-accepted" role="status">

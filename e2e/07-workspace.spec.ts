@@ -714,6 +714,78 @@ test.describe('work dashboard', () => {
       await expect(income.getByText('Salary item removed.')).toBeVisible();
     });
 
+    test('shows a read-only history of each schedule entry', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+
+      // Salary: created, then an autosaved gross-salary change.
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const salary = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
+      await salary.getByRole('button', { name: 'History' }).click();
+      const salaryHistory = income.getByRole('table', {
+        name: 'History of Synthetic E2E Employer',
+      });
+      await expect(salaryHistory.getByRole('row').filter({ hasText: 'Created' })).toBeVisible();
+      const salaryChange = salaryHistory
+        .getByRole('row')
+        .filter({ hasText: 'Gross amount: 1200000.00 → 1250000.00' });
+      await expect(salaryChange).toBeVisible();
+      await expect(salaryChange).toContainText('Changed');
+      await expect(salaryChange).toContainText('Dev Preparer');
+      await expect(salaryChange).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
+      await expect(income.getByText('nothing here can be edited or deleted')).toBeVisible();
+      await capture(page, '36-salary-history.png');
+      // The panel offers no edit controls of its own.
+      await expect(
+        income
+          .getByRole('region', { name: 'History of Synthetic E2E Employer' })
+          .getByRole('textbox'),
+      ).toHaveCount(0);
+      await income.getByRole('button', { name: 'Close history' }).click();
+      await expect(salaryHistory).not.toBeVisible();
+
+      // Other sources.
+      const fund = income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' });
+      await fund.getByRole('button', { name: 'History' }).click();
+      await expect(
+        income
+          .getByRole('table', { name: 'History of Synthetic Equity Fund' })
+          .getByRole('row')
+          .filter({ hasText: 'Gross amount: 5000.00 → 5250.00' }),
+      ).toBeVisible();
+      await income.getByRole('button', { name: 'Close history' }).click();
+
+      // Deductions.
+      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      await deductions
+        .getByRole('row')
+        .filter({ hasText: 'SEC_80D' })
+        .getByRole('button', { name: 'History' })
+        .click();
+      await expect(
+        deductions
+          .getByRole('table', { name: 'History of 80D' })
+          .getByRole('row')
+          .filter({ hasText: 'Evidence status: NOT_REVIEWED → PARTIAL' }),
+      ).toBeVisible();
+      await capture(page, '36-deduction-history.png');
+      await deductions.getByRole('button', { name: 'Close history' }).click();
+
+      // Tax credits.
+      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      await credits
+        .getByRole('row')
+        .filter({ hasText: 'Advance tax' })
+        .getByRole('button', { name: 'History' })
+        .click();
+      await expect(
+        credits
+          .getByRole('table', { name: /^History of Advance tax/ })
+          .getByRole('row')
+          .filter({ hasText: 'Amount claimed: 20000.00 → 22000.00' }),
+      ).toBeVisible();
+      await capture(page, '36-credit-history.png');
+    });
+
     test('records a regime election as declared without confirming a fact', async ({ page }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const elections = page.getByRole('region', { name: 'Regime and elections' });

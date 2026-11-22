@@ -819,6 +819,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InputSnapshot' }
+  /tax-cases/{caseId}/input-revisions:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listInputRevisions
+      summary: Read-only revision history of one income item, deduction claim or tax credit
+      description: >
+        Returns the append-only revisions of a single record, newest first, with the
+        acting user, time, resulting version, provenance and the fields that changed.
+        The history can be read but never altered or deleted through the API. Requires
+        audit:read and is limited to the caller's firm.
+      parameters:
+        - in: query
+          name: entityType
+          required: true
+          schema: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT] }
+        - in: query
+          name: entityId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Revisions, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InputRevisionPage' }
   /tax-cases/{caseId}/income-items:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2578,6 +2612,42 @@ components:
             version: { type: integer, minimum: 1 }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
+    InputRevisionChange:
+      type: object
+      required: [field, before, after]
+      properties:
+        field: { type: string }
+        before: {}
+        after: {}
+    InputRevision:
+      type: object
+      required: [id, entityType, entityId, action, version, occurredAt, actor, changes]
+      properties:
+        id: { type: string, format: uuid }
+        entityType: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT] }
+        entityId: { type: string, format: uuid }
+        action: { type: string, enum: [CREATE, UPDATE, DELETE] }
+        version: { type: [integer, 'null'] }
+        occurredAt: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: [string, 'null'], format: uuid }
+            name: { type: [string, 'null'] }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'] }
+        correlationId: { type: [string, 'null'] }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/InputRevisionChange' }
+    InputRevisionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InputRevision' }
     TaxCreditPage:
       type: object
       required: [items]

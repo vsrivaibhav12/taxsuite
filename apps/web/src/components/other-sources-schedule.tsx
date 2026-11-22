@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
+import { RevisionHistory } from './revision-history';
 import { problemText } from '../lib/workbench';
 import {
   OTHER_SOURCE_CATEGORIES,
@@ -370,6 +371,7 @@ export function OtherSourcesSchedule({
   onChanged: () => void;
 }) {
   const [editor, setEditor] = useState<{ item: IncomeItem | null } | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -503,6 +505,14 @@ export function OtherSourcesSchedule({
                               <button
                                 type="button"
                                 className="link"
+                                onClick={() => setHistoryId(historyId === item.id ? null : item.id)}
+                                aria-expanded={historyId === item.id}
+                              >
+                                History
+                              </button>{' '}
+                              <button
+                                type="button"
+                                className="link"
                                 onClick={() => setEditor({ item })}
                                 disabled={editor !== null}
                               >
@@ -539,6 +549,26 @@ export function OtherSourcesSchedule({
           </ul>
         </>
       )}
+
+      {historyId
+        ? (() => {
+            const historyItem = rows.find((entry) => entry.id === historyId);
+
+            return historyItem ? (
+              <RevisionHistory
+                caseId={caseId}
+
+                entityType="INCOME_ITEM"
+
+                entityId={historyItem.id}
+
+                heading={historyItem.sourceName ?? 'other-source entry'}
+
+                onClose={() => setHistoryId(null)}
+              />
+            ) : null;
+          })()
+        : null}
 
       {notice ? (
         <p className="state state-accepted" role="status">

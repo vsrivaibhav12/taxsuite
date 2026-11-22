@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   DeductionClaimsController,
   IncomeItemsController,
+  InputRevisionsController,
   TaxCreditsController,
   TaxElectionsController,
 } from './tax-inputs.controller.js';
@@ -14,6 +15,7 @@ import {
 @Module({
   controllers: [
     IncomeItemsController,
+    InputRevisionsController,
     DeductionClaimsController,
     TaxCreditsController,
     TaxElectionsController,

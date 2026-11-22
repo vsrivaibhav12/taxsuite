@@ -216,6 +216,84 @@ export interface LossBalanceRecord {
   verifiedStatus: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
 }
 
+export const REVISION_ENTITY_TYPES = ['INCOME_ITEM', 'DEDUCTION_CLAIM', 'TAX_CREDIT'] as const;
+export type RevisionEntityType = (typeof REVISION_ENTITY_TYPES)[number];
+
+export interface RevisionFieldChange {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+/** Read-only view of one append-only revision, with the changed fields worked out. */
+export interface InputRevisionView {
+  id: UUID;
+  entityType: RevisionEntityType;
+  entityId: UUID;
+  action: string;
+  /** Record version after the change (the last version for a delete). */
+  version: number | null;
+  occurredAt: string;
+  actor: { id: UUID | null; name: string | null };
+  sourceDocumentId: UUID | null;
+  sourceReference: string | null;
+  correlationId: string | null;
+  changes: RevisionFieldChange[];
+}
+
+/** Housekeeping columns are not taxpayer data; fingerprints are never shown. */
+const REVISION_IGNORED_FIELDS = new Set(['updatedAt', 'createdAt', 'version']);
+
+function withoutSensitive(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter(([key]) => !/fingerprint/i.test(key)),
+  );
+}
+
+export function describeRevision(row: {
+  id: UUID;
+  entityType: string;
+  entityId: UUID;
+  actionCode: string;
+  before: unknown;
+  after: unknown;
+  sourceDocumentId: UUID | null;
+  sourceReference: string | null;
+  actorId: UUID | null;
+  actorName: string | null;
+  correlationId: string | null;
+  occurredAt: string;
+}): InputRevisionView {
+  const before = withoutSensitive(row.before);
+  const after = withoutSensitive(row.after);
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+  const changes: RevisionFieldChange[] = [];
+  for (const field of fields) {
+    if (REVISION_IGNORED_FIELDS.has(field)) continue;
+    const previous = before[field] ?? null;
+    const next = after[field] ?? null;
+    if (JSON.stringify(previous) !== JSON.stringify(next)) {
+      changes.push({ field, before: previous, after: next });
+    }
+  }
+  const versionSource = row.actionCode === 'DELETE' ? before : after;
+  const version = versionSource['version'];
+  return {
+    id: row.id,
+    entityType: row.entityType as RevisionEntityType,
+    entityId: row.entityId,
+    action: row.actionCode,
+    version: typeof version === 'number' ? version : null,
+    occurredAt: row.occurredAt,
+    actor: { id: row.actorId, name: row.actorName },
+    sourceDocumentId: row.sourceDocumentId,
+    sourceReference: row.sourceReference,
+    correlationId: row.correlationId,
+    changes,
+  };
+}
+
 export interface TaxFactInput {
   factCode: string;
   value: unknown;
@@ -847,6 +925,30 @@ export class TaxInputService {
     const item = await this.inputs.findDeductionClaim(actor.firmId, caseId, itemId);
     if (!item) throw new ServiceError('NOT_FOUND', 'Deduction claim not found in this case');
     return item;
+  }
+
+  /**
+   * Read-only history of one income item, deduction claim or tax credit. The rows
+   * are append-only and firm-scoped; nothing here can change or delete them.
+   */
+  async listRevisions(
+    actor: ActorContext,
+    caseId: UUID,
+    filter: { entityType: string; entityId: UUID; limit?: number },
+  ): Promise<InputRevisionView[]> {
+    await this.requireCase(actor, caseId, { editable: false });
+    if (!(REVISION_ENTITY_TYPES as readonly string[]).includes(filter.entityType)) {
+      badField('/entityType', `entityType must be one of ${REVISION_ENTITY_TYPES.join(', ')}`);
+    }
+    const entityId = optionalUuid(filter.entityId, 'entityId');
+    if (!entityId) badField('/entityId', 'entityId is required');
+    const limit = Math.min(Math.max(filter.limit ?? 50, 1), 200);
+    const rows = await this.workflow.listInputRevisions(actor.firmId, caseId, {
+      entityType: filter.entityType,
+      entityId,
+      limit,
+    });
+    return rows.map(describeRevision);
   }
 
   async createDeductionClaim(actor: ActorContext, caseId: UUID, input: DeductionClaimInput) {

@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 // Nest injects TaxInputService through constructor metadata, which requires the value import.
@@ -135,6 +136,36 @@ function versioned<T extends { id: string; version: number }>(
 ): T {
   response.setHeader('ETag', `"${record.version}"`);
   return record;
+}
+
+const RevisionQuery = z
+  .object({
+    entityType: z.enum(['INCOME_ITEM', 'DEDUCTION_CLAIM', 'TAX_CREDIT']),
+    entityId: Uuid,
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+
+/** Read-only, firm-scoped view of the append-only revision history. */
+@Controller('tax-cases')
+export class InputRevisionsController {
+  constructor(private readonly inputs: TaxInputService) {}
+
+  @Get(':caseId/input-revisions')
+  @RequirePermission('audit:read')
+  async list(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Query() query: unknown,
+  ) {
+    const filter = parse(RevisionQuery, query);
+    const items = await this.inputs.listRevisions(actorOf(session), parse(Uuid, caseId), {
+      entityType: filter.entityType,
+      entityId: filter.entityId,
+      ...(filter.limit !== undefined ? { limit: filter.limit } : {}),
+    });
+    return { items };
+  }
 }
 
 @Controller('tax-cases')

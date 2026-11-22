@@ -279,6 +279,8 @@ Increment 10 (preview integration): the panel lists the inputs by section before
 
 Increment 11 (hardening): the salary form records exemption claims as RECORD_ONLY / NOT_COMPUTED, a second employer and a recorded exemption each stop the preview with a blocker that links back to the salary schedule. Evidence: `docs/evidence/p4/35-salary-exemption-record-only.png`, `35-preview-blocked-exemption.png` and `35-preview-blocked-employers.png`.
 
+Increment 13 (revision history): every schedule row has a History button that opens a read-only table of versions, actions, UTC times, actors, sources and previous → new values; the panel has no input fields and can be closed. Evidence: `docs/evidence/p4/36-salary-history.png`, `36-deduction-history.png` and `36-credit-history.png`.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a

@@ -1,6 +1,7 @@
 import {
   ServiceError,
   type ExtractedFactRecord,
+  type InputRevisionRecord,
   type ExtractedFactHistoryRecord,
   type ExtractionBundle,
   type ExtractionRunRecord,
@@ -1497,6 +1498,54 @@ export class PgWorkflowRepository implements WorkflowRepository {
         ...(input.correlationId !== undefined ? { correlationId: input.correlationId } : {}),
       });
       return fact;
+    });
+  }
+
+  async listInputRevisions(
+    firmId: UUID,
+    caseId: UUID,
+    filter: { entityType: string; entityId: UUID; limit: number },
+  ): Promise<InputRevisionRecord[]> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        entity_type: string;
+        entity_id: string;
+        action_code: string;
+        before_json: unknown;
+        after_json: unknown;
+        source_document_id: string | null;
+        source_reference: string | null;
+        actor_user_id: string | null;
+        actor_name: string | null;
+        correlation_id: string | null;
+        occurred_at: Date;
+      }>(
+        `SELECT r.id, r.entity_type, r.entity_id, r.action_code, r.before_json, r.after_json,
+                r.source_document_id, r.source_reference, r.actor_user_id,
+                u.full_name AS actor_name, r.correlation_id, r.occurred_at
+           FROM tax_input_revisions r
+           LEFT JOIN app_users u ON u.id = r.actor_user_id
+          WHERE r.firm_id = $1 AND r.tax_case_id = $2
+            AND r.entity_type = $3 AND r.entity_id = $4
+          ORDER BY r.occurred_at DESC, r.id DESC
+          LIMIT $5`,
+        [firmId, caseId, filter.entityType, filter.entityId, filter.limit],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        entityType: row.entity_type,
+        entityId: row.entity_id,
+        actionCode: row.action_code,
+        before: row.before_json,
+        after: row.after_json,
+        sourceDocumentId: row.source_document_id,
+        sourceReference: row.source_reference,
+        actorId: row.actor_user_id,
+        actorName: row.actor_name,
+        correlationId: row.correlation_id,
+        occurredAt: row.occurred_at.toISOString(),
+      }));
     });
   }
 

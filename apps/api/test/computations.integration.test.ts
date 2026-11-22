@@ -974,4 +974,164 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       expect(codes(run)).toContain('LOSSES_UNSUPPORTED');
     });
   });
+
+  describe('read-only revision history', () => {
+    let target = '';
+    let incomeId = '';
+    let deductionId = '';
+    let creditId = '';
+
+    const history = (roleKey: string, entityType: string, entityId: string, caseRef = target) =>
+      as(roleKey).get(
+        `/api/v1/tax-cases/${caseRef}/input-revisions?entityType=${entityType}&entityId=${entityId}`,
+      );
+
+    it('records create and update revisions for each schedule record', async () => {
+      target = await openCase('Revision History Client');
+      const created = await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/income-items`)
+        .send({
+          headCode: 'SALARY',
+          sourceName: 'Synthetic Employer',
+          grossAmount: '900000.00',
+          exemptAmount: '0.00',
+          sourceReference: 'Manual entry',
+          details: { employerName: 'Synthetic Employer' },
+        });
+      expect(created.status).toBe(201);
+      incomeId = created.body.id;
+      let etag = created.headers.etag as string;
+      for (const patch of [
+        { grossAmount: '950000.00' },
+        { grossAmount: '960000.00', sourceReference: 'Form 16 Part B' },
+      ]) {
+        const updated = await as('preparer-a')
+          .patch(`/api/v1/tax-cases/${target}/income-items/${incomeId}`)
+          .set('content-type', 'application/merge-patch+json')
+          .set('if-match', etag)
+          .send(patch);
+        expect(updated.status).toBe(200);
+        etag = updated.headers.etag as string;
+      }
+
+      const deduction = await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/deductions`)
+        .send({ provisionCode: 'SEC_80C', claimedAmount: '100000.00', evidenceStatus: 'NOT_REVIEWED' });
+      deductionId = deduction.body.id;
+      await as('preparer-a')
+        .patch(`/api/v1/tax-cases/${target}/deductions/${deductionId}`)
+        .set('content-type', 'application/merge-patch+json')
+        .set('if-match', deduction.headers.etag as string)
+        .send({ evidenceStatus: 'SUPPORTED' })
+        .expect(200);
+
+      const credit = await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/tax-credits`)
+        .send({
+          creditType: 'TDS',
+          amountClaimed: '40000.00',
+          deductorOrBank: 'Synthetic Payer',
+          identifierFingerprint: 'secret-fingerprint-value',
+        });
+      creditId = credit.body.id;
+      await as('preparer-a')
+        .patch(`/api/v1/tax-cases/${target}/tax-credits/${creditId}`)
+        .set('content-type', 'application/merge-patch+json')
+        .set('if-match', credit.headers.etag as string)
+        .send({ amountClaimed: '41000.00' })
+        .expect(200);
+    });
+
+    it('returns newest first with actor, time, version, provenance and changed fields', async () => {
+      const response = await history('preparer-a', 'INCOME_ITEM', incomeId);
+      expect(response.status).toBe(200);
+      const items = response.body.items as Array<{
+        action: string;
+        version: number;
+        occurredAt: string;
+        actor: { id: string; name: string };
+        sourceReference: string | null;
+        changes: Array<{ field: string; before: unknown; after: unknown }>;
+      }>;
+      expect(items.map((item) => item.action)).toEqual(['UPDATE', 'UPDATE', 'CREATE']);
+      expect(items.map((item) => item.version)).toEqual([3, 2, 1]);
+      expect(items[0]?.actor).toEqual({ id: PREPARER, name: 'Preparer A' });
+      expect(Number.isNaN(Date.parse(items[0]?.occurredAt ?? ''))).toBe(false);
+      expect(items[0]?.sourceReference).toBe('Form 16 Part B');
+      expect(items[0]?.changes).toEqual(
+        expect.arrayContaining([
+          { field: 'grossAmount', before: '950000.00', after: '960000.00' },
+          { field: 'sourceReference', before: 'Manual entry', after: 'Form 16 Part B' },
+        ]),
+      );
+      expect(items[0]?.changes.map((change) => change.field)).not.toContain('version');
+      expect(items[1]?.changes).toEqual([
+        { field: 'grossAmount', before: '900000.00', after: '950000.00' },
+      ]);
+      // A creation shows every recorded field arriving from nothing.
+      expect(items[2]?.changes.find((change) => change.field === 'grossAmount')).toEqual({
+        field: 'grossAmount',
+        before: null,
+        after: '900000.00',
+      });
+    });
+
+    it('covers deduction claims and tax credits and never exposes fingerprints', async () => {
+      const deduction = await history('reviewer-a', 'DEDUCTION_CLAIM', deductionId);
+      expect(deduction.status).toBe(200);
+      expect(deduction.body.items).toHaveLength(2);
+      expect(deduction.body.items[0].changes).toEqual([
+        { field: 'evidenceStatus', before: 'NOT_REVIEWED', after: 'SUPPORTED' },
+      ]);
+      const credit = await history('reviewer-a', 'TAX_CREDIT', creditId);
+      expect(credit.status).toBe(200);
+      expect(credit.body.items[0].changes).toEqual([
+        { field: 'amountClaimed', before: '40000.00', after: '41000.00' },
+      ]);
+      expect(JSON.stringify(credit.body)).not.toContain('secret-fingerprint-value');
+    });
+
+    it('is readable by a read-only user and hidden from another firm and anonymous callers', async () => {
+      expect((await history('readonly-a', 'INCOME_ITEM', incomeId)).status).toBe(200);
+      expect((await history('partner-b', 'INCOME_ITEM', incomeId)).status).toBe(404);
+      const anonymous = await request(server).get(
+        `/api/v1/tax-cases/${target}/input-revisions?entityType=INCOME_ITEM&entityId=${incomeId}`,
+      );
+      expect(anonymous.status).toBe(401);
+    });
+
+    it('rejects unsupported or missing filters and offers no way to write', async () => {
+      expect((await history('preparer-a', 'TAX_ELECTION', incomeId)).status).toBe(422);
+      expect((await history('preparer-a', 'INCOME_ITEM', 'not-a-uuid')).status).toBe(422);
+      const noEntity = await as('preparer-a').get(
+        `/api/v1/tax-cases/${target}/input-revisions?entityType=INCOME_ITEM`,
+      );
+      expect(noEntity.status).toBe(422);
+      const unknown = await history('preparer-a', 'INCOME_ITEM', randomUUID());
+      expect(unknown.status).toBe(200);
+      expect(unknown.body.items).toEqual([]);
+      for (const method of ['post', 'patch', 'delete'] as const) {
+        const response = await request(server)
+          [method](`/api/v1/tax-cases/${target}/input-revisions`)
+          .set('x-test-session', 'preparer-a')
+          .send({});
+        expect([404, 405]).toContain(response.status);
+      }
+    });
+
+    it('cannot be altered by the application role', async () => {
+      await expect(
+        withTenant(pool, FIRM_A, (client) =>
+          client.query(`UPDATE tax_input_revisions SET action_code = 'CREATE' WHERE entity_id = $1`, [
+            incomeId,
+          ]),
+        ),
+      ).rejects.toThrow(/permission denied/i);
+      await expect(
+        withTenant(pool, FIRM_A, (client) =>
+          client.query(`DELETE FROM tax_input_revisions WHERE entity_id = $1`, [incomeId]),
+        ),
+      ).rejects.toThrow(/permission denied/i);
+    });
+  });
 });

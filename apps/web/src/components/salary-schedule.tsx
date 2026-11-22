@@ -5,6 +5,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
+import { RevisionHistory } from './revision-history';
 import { problemText } from '../lib/workbench';
 import {
   MANUAL_ENTRY_REFERENCE,
@@ -563,6 +564,7 @@ export function SalarySchedule({
   onChanged: () => void;
 }) {
   const [editor, setEditor] = useState<{ item: IncomeItem | null } | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -696,6 +698,14 @@ export function SalarySchedule({
                             <button
                               type="button"
                               className="link"
+                              onClick={() => setHistoryId(historyId === item.id ? null : item.id)}
+                              aria-expanded={historyId === item.id}
+                            >
+                              History
+                            </button>{' '}
+                            <button
+                              type="button"
+                              className="link"
                               onClick={() => setEditor({ item })}
                               disabled={editor !== null}
                             >
@@ -720,6 +730,30 @@ export function SalarySchedule({
           </div>
         </>
       )}
+
+      {historyId
+        ? (() => {
+            const historyItem = rows.find((entry) => entry.id === historyId);
+
+            return historyItem ? (
+              <RevisionHistory
+                caseId={caseId}
+
+                entityType="INCOME_ITEM"
+
+                entityId={historyItem.id}
+
+                heading={
+                  detail(historyItem.details?.employerName) ||
+                  historyItem.sourceName ||
+                  'salary entry'
+                }
+
+                onClose={() => setHistoryId(null)}
+              />
+            ) : null;
+          })()
+        : null}
 
       {notice ? (
         <p className="state state-accepted" role="status">

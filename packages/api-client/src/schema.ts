@@ -505,6 +505,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/input-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read-only revision history of one income item, deduction claim or tax credit
+         * @description Returns the append-only revisions of a single record, newest first, with the acting user, time, resulting version, provenance and the fields that changed. The history can be read but never altered or deleted through the API. Requires audit:read and is limited to the caller's firm.
+         */
+        get: operations["listInputRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/income-items": {
         parameters: {
             query?: never;
@@ -1750,6 +1772,37 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        InputRevisionChange: {
+            field: string;
+            before: unknown;
+            after: unknown;
+        };
+        InputRevision: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT";
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE" | "DELETE";
+            version: number | null;
+            /** Format: date-time */
+            occurredAt: string;
+            actor: {
+                /** Format: uuid */
+                id: string | null;
+                name: string | null;
+            };
+            /** Format: uuid */
+            sourceDocumentId?: string | null;
+            sourceReference?: string | null;
+            correlationId?: string | null;
+            changes: components["schemas"]["InputRevisionChange"][];
+        };
+        InputRevisionPage: {
+            items: components["schemas"]["InputRevision"][];
         };
         TaxCreditPage: {
             items: components["schemas"]["TaxCredit"][];
@@ -3231,6 +3284,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listInputRevisions: {
+        parameters: {
+            query: {
+                entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT";
+                entityId: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revisions, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InputRevisionPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     listIncomeItems: {
