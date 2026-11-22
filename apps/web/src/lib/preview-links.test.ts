@@ -31,6 +31,13 @@ describe('linkForIssue', () => {
     expect(linkForIssue('INVALID_INPUT_AMOUNT')).toBeNull();
   });
 
+  it('links the hardening blockers and leaves loss balances without a link', () => {
+    expect(linkForIssue('MULTIPLE_EMPLOYERS_UNSUPPORTED')).toEqual(SECTION_LINKS.income);
+    expect(linkForIssue('SALARY_EXEMPTION_CLAIM_RECORD_ONLY')).toEqual(SECTION_LINKS.income);
+    expect(linkForIssue('LOSS_BALANCES_UNSUPPORTED')).toBeNull();
+    expect(gapKind('LOSS_BALANCES_UNSUPPORTED')).toBe('RULE');
+  });
+
   it('offers no link for rule gaps, which are not preparer data', () => {
     for (const code of [
       'MISSING_RULE_PARAMETER',

@@ -36,6 +36,7 @@ describe('summariseInputs', () => {
       'credits',
       'elections',
       'facts',
+      'losses',
     ]);
   });
 
@@ -65,6 +66,17 @@ describe('summariseInputs', () => {
     expect(empty.every((section) => section.count === 0)).toBe(true);
     const odd = summariseInputs({ incomeItems: [{ headCode: 'SALARY', grossAmount: '1,000' }] });
     expect(odd.find((section) => section.id === 'salary')?.recordedTotal).toBe('0.00');
+  });
+
+  it('reports recorded loss balances from a snapshot and says when they are not loaded', () => {
+    const loaded = summariseInputs({
+      lossBalances: [{ id: 'l1', closingAmount: '5000.50' }],
+    }).find((section) => section.id === 'losses');
+    expect(loaded).toMatchObject({ count: 1, recordedTotal: '5000.50', link: null });
+    expect(loaded?.lines[0]?.value).toBe('blocked');
+    const notLoaded = summariseInputs({}).find((section) => section.id === 'losses');
+    expect(notLoaded?.recordedTotal).toBeNull();
+    expect(notLoaded?.lines[0]?.label).toContain('snapshot');
   });
 
   it('formats paise without floating point', () => {

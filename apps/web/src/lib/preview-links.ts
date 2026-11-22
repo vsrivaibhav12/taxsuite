@@ -33,6 +33,8 @@ const BY_CODE: Readonly<Record<string, keyof typeof SECTION_LINKS>> = Object.fre
   DEDUCTION_EVIDENCE: 'deductions',
   // Engine issues.
   SALARY_EXEMPTION_UNSUPPORTED: 'income',
+  SALARY_EXEMPTION_CLAIM_RECORD_ONLY: 'income',
+  MULTIPLE_EMPLOYERS_UNSUPPORTED: 'income',
   MULTIPLE_EMPLOYERS: 'income',
   PROFESSIONAL_TAX_CAPPED: 'income',
   NEGATIVE_TAXABLE_INCOME: 'income',
@@ -84,6 +86,7 @@ function isRuleGap(code: string): boolean {
     code === 'INVALID_RULE_PARAMETER' ||
     code === 'RELEASE_NOT_APPROVED' ||
     code === 'LOSSES_UNSUPPORTED' ||
+    code === 'LOSS_BALANCES_UNSUPPORTED' ||
     code === 'CAPITAL_GAINS_UNSUPPORTED'
   );
 }

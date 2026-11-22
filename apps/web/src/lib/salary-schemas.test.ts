@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EXEMPTION_COMPUTATION,
+  EXEMPTION_TREATMENT,
+  exemptionClaimTotalPaise,
+  exemptionClaimsFromDetails,
   MANUAL_ENTRY_REFERENCE,
   SALARY_EXEMPT_AMOUNT,
   buildSalaryPatch,
@@ -17,6 +21,7 @@ const form: SalaryItemFormValues = {
   sourceDocumentId: '',
   sourceReference: 'Form 16 Part B',
   description: '',
+  exemptionClaims: [],
 };
 
 describe('salary item form schema', () => {
@@ -156,5 +161,72 @@ describe('autosave patches', () => {
     expect(salaryPatchForChanges(form, { ...form, sourceReference: '' })).toEqual({
       sourceReference: MANUAL_ENTRY_REFERENCE,
     });
+  });
+});
+
+describe('record-only exemption claims', () => {
+  const claim = {
+    label: 'As stated on the document',
+    claimedAmount: '120000.00',
+    sourceReference: '',
+  };
+
+  it('stores a claim with provenance and the RECORD_ONLY / NOT_COMPUTED markers', () => {
+    const payload = buildSalaryPayload({ ...form, exemptionClaims: [claim] });
+    expect(payload.exemptAmount).toBe(SALARY_EXEMPT_AMOUNT);
+    expect(payload.details['exemptionClaims']).toEqual([
+      {
+        label: 'As stated on the document',
+        claimedAmount: '120000.00',
+        sourceReference: MANUAL_ENTRY_REFERENCE,
+        treatment: EXEMPTION_TREATMENT,
+        computation: EXEMPTION_COMPUTATION,
+      },
+    ]);
+  });
+
+  it('omits the structure when no claim is recorded', () => {
+    expect(buildSalaryPayload(form).details).not.toHaveProperty('exemptionClaims');
+  });
+
+  it('validates the claim amount as a decimal string', () => {
+    for (const claimedAmount of ['1,000', '12.345', '-5', '']) {
+      expect(
+        salaryItemFormSchema.safeParse({ ...form, exemptionClaims: [{ ...claim, claimedAmount }] })
+          .success,
+      ).toBe(false);
+    }
+    expect(salaryItemFormSchema.safeParse({ ...form, exemptionClaims: [claim] }).success).toBe(
+      true,
+    );
+  });
+
+  it('autosaves a changed claim by resending the complete details object', () => {
+    const patch = salaryPatchForChanges(form, { ...form, exemptionClaims: [claim] });
+    expect(patch?.details?.['exemptionClaims']).toHaveLength(1);
+    expect(patch?.details?.['employerName']).toBe(form.employerName);
+    expect(
+      salaryPatchForChanges(
+        { ...form, exemptionClaims: [claim] },
+        { ...form, exemptionClaims: [claim] },
+      ),
+    ).toBeNull();
+  });
+
+  it('reads stored claims back, drops malformed entries and totals in paise', () => {
+    const stored = [
+      {
+        label: 'A',
+        claimedAmount: '100.10',
+        treatment: 'RECORD_ONLY',
+        computation: 'NOT_COMPUTED',
+      },
+      { label: 'B', claimedAmount: '0.20' },
+      { claimedAmount: '5.00' },
+      'junk',
+    ];
+    expect(exemptionClaimsFromDetails(stored)).toHaveLength(2);
+    expect(exemptionClaimTotalPaise(stored)).toBe(10030n);
+    expect(exemptionClaimsFromDetails(undefined)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
@@ -10,6 +10,8 @@ import {
   MANUAL_ENTRY_REFERENCE,
   SALARY_EXEMPT_AMOUNT,
   buildSalaryPayload,
+  exemptionClaimTotalPaise,
+  exemptionClaimsFromDetails,
   salaryItemFormSchema,
   salaryPatchForChanges,
   salaryProvenance,
@@ -37,6 +39,7 @@ function defaultsFor(item: IncomeItem | null): SalaryItemFormValues {
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     description: item?.description ?? '',
+    exemptionClaims: exemptionClaimsFromDetails(item?.details?.exemptionClaims),
   };
 }
 
@@ -48,7 +51,16 @@ function normalized(values: SalaryItemFormValues): SalaryItemFormValues {
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
     description: values.description.trim(),
+    exemptionClaims: values.exemptionClaims.map((claim) => ({
+      label: claim.label.trim(),
+      claimedAmount: claim.claimedAmount.trim(),
+      sourceReference: claim.sourceReference.trim(),
+    })),
   };
+}
+
+function paiseText(paise: bigint): string {
+  return `${paise / 100n}.${(paise % 100n).toString().padStart(2, '0')}`;
 }
 
 function saveError(status: number, response: Response): Promise<string> {
@@ -87,6 +99,7 @@ function SalaryItemForm({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     watch,
     getValues,
@@ -96,6 +109,7 @@ function SalaryItemForm({
     defaultValues: defaultsFor(item),
   });
   const selectedDocumentId = watch('sourceDocumentId');
+  const claimFields = useFieldArray({ control, name: 'exemptionClaims' });
 
   const itemId = item?.id ?? null;
   const versionRef = useRef(item?.version ?? 0);
@@ -390,6 +404,77 @@ function SalaryItemForm({
           ) : null}
         </label>
       </div>
+      <fieldset className="wizard-subsection">
+        <legend>Exemption claims (recorded only, not computed)</legend>
+        <p className="small muted">
+          No approved rule supports a salary exemption. A claim recorded here is stored with its
+          provenance, marked RECORD_ONLY / NOT_COMPUTED, never reduces the taxable salary, and makes
+          a preview stop with a blocker instead of being applied or ignored.
+        </p>
+        {claimFields.fields.map((field, index) => (
+          <div className="income-form-grid" key={field.id}>
+            <label className="field" htmlFor={`exemption-label-${index}`}>
+              Exemption as stated
+              <input
+                id={`exemption-label-${index}`}
+                maxLength={120}
+                aria-invalid={Boolean(errors.exemptionClaims?.[index]?.label)}
+                {...register(`exemptionClaims.${index}.label` as const)}
+              />
+              {errors.exemptionClaims?.[index]?.label?.message ? (
+                <span className="field-error" role="alert">
+                  {errors.exemptionClaims[index]?.label?.message}
+                </span>
+              ) : null}
+            </label>
+            <label className="field" htmlFor={`exemption-amount-${index}`}>
+              Claimed amount
+              <input
+                id={`exemption-amount-${index}`}
+                inputMode="decimal"
+                placeholder="120000.00"
+                aria-invalid={Boolean(errors.exemptionClaims?.[index]?.claimedAmount)}
+                {...register(`exemptionClaims.${index}.claimedAmount` as const)}
+              />
+              {errors.exemptionClaims?.[index]?.claimedAmount?.message ? (
+                <span className="field-error" role="alert">
+                  {errors.exemptionClaims[index]?.claimedAmount?.message}
+                </span>
+              ) : null}
+            </label>
+            <label className="field" htmlFor={`exemption-reference-${index}`}>
+              Source reference
+              <input
+                id={`exemption-reference-${index}`}
+                maxLength={300}
+                {...register(`exemptionClaims.${index}.sourceReference` as const)}
+              />
+            </label>
+            <div className="field">
+              <span className="small muted">RECORD_ONLY · NOT_COMPUTED</span>
+              <button type="button" className="link" onClick={() => claimFields.remove(index)}>
+                Remove claim
+              </button>
+            </div>
+          </div>
+        ))}
+        {errors.exemptionClaims?.message ? (
+          <p className="problem" role="alert">
+            {errors.exemptionClaims.message}
+          </p>
+        ) : null}
+        {claimFields.fields.length < 10 ? (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              claimFields.append({ label: '', claimedAmount: '', sourceReference: '' })
+            }
+          >
+            Add exemption claim
+          </button>
+        ) : null}
+      </fieldset>
       <p className="small muted">
         {item
           ? 'Edits save automatically about a second after you stop typing, through the versioned API; Save now forces an immediate save. If you close the workspace with unsaved edits the browser asks for confirmation. The workspace does not compute a taxable salary or confirm a fact.'
@@ -544,10 +629,17 @@ export function SalarySchedule({
                 : `${withoutDocument.length} salary items have no linked document and are recorded as manual entries.`}
             </p>
           ) : null}
-          {rows.length > 1 ? (
+          {rows.some((row) => exemptionClaimTotalPaise(row.details?.exemptionClaims) > 0n) ? (
             <p className="notice">
-              More than one employer is recorded. The preview raises a multiple-employer warning
-              instead of merging the entries silently.
+              An exemption claim is recorded. It is not applied to the salary, and a preview stops
+              with a blocker until the claim is removed or an approved rule supports it.
+            </p>
+          ) : null}
+          {new Set(rows.map((row) => detail(row.details?.employerName) || row.sourceName)).size >
+          1 ? (
+            <p className="notice">
+              More than one employer is recorded. No approved rule defines how to aggregate salary
+              across employers, so a preview stops with a blocker instead of merging the entries.
             </p>
           ) : null}
           <div className="table-scroll">
@@ -557,7 +649,7 @@ export function SalarySchedule({
                   <th scope="col">Employer</th>
                   <th scope="col">Gross salary</th>
                   <th scope="col">Professional tax</th>
-                  <th scope="col">Exempt</th>
+                  <th scope="col">Exemption claims (record only)</th>
                   <th scope="col">Provenance</th>
                   {!locked ? <th scope="col">Actions</th> : null}
                 </tr>
@@ -568,7 +660,11 @@ export function SalarySchedule({
                     <td>{detail(item.details?.employerName) || item.sourceName || '—'}</td>
                     <td className="numeric">{item.grossAmount}</td>
                     <td className="numeric">{detail(item.details?.professionalTax) || '—'}</td>
-                    <td className="numeric">{item.exemptAmount}</td>
+                    <td className="numeric">
+                      {exemptionClaimTotalPaise(item.details?.exemptionClaims) > 0n
+                        ? `${paiseText(exemptionClaimTotalPaise(item.details?.exemptionClaims))} · RECORD_ONLY · NOT_COMPUTED`
+                        : '—'}
+                    </td>
                     <td>
                       {salaryProvenance(item)}
                       {documentName(item.sourceDocumentId)
@@ -661,9 +757,9 @@ export function SalarySchedule({
             internal model consumes one gross salary figure per employer.
           </li>
           <li>
-            <strong>Salary exemptions</strong> — there is no exemption field. Exempt salary is fixed
-            at 0.00 because a non-zero amount is reported by the preview as unsupported rather than
-            interpreted.
+            <strong>Salary exemptions</strong> — exempt salary is fixed at 0.00. A claim can be
+            recorded above for the record only (RECORD_ONLY / NOT_COMPUTED); it is never applied,
+            and a preview stops with a blocker while one exists.
           </li>
           <li>
             <strong>Perquisites and profits in lieu of salary</strong> — not modelled. Include them

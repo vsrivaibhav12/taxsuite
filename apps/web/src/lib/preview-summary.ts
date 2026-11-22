@@ -13,6 +13,8 @@ export interface InputsPayload {
   deductionClaims?: ReadonlyArray<Record<string, unknown>>;
   taxCredits?: ReadonlyArray<Record<string, unknown>>;
   taxElections?: ReadonlyArray<Record<string, unknown>>;
+  /** Present only in a frozen snapshot; the workspace has no loss-balance endpoint yet. */
+  lossBalances?: ReadonlyArray<Record<string, unknown>>;
 }
 
 export interface SummaryLine {
@@ -21,9 +23,10 @@ export interface SummaryLine {
 }
 
 export interface SectionSummary {
-  id: 'salary' | 'otherSources' | 'deductions' | 'credits' | 'elections' | 'facts';
+  id: 'salary' | 'otherSources' | 'deductions' | 'credits' | 'elections' | 'facts' | 'losses';
   title: string;
-  link: SectionLink;
+  /** Null where the workspace has no schedule to edit the section. */
+  link: SectionLink | null;
   count: number;
   /** Recorded total in rupees where an amount applies; never a computed figure. */
   recordedTotal: string | null;
@@ -136,6 +139,28 @@ export function summariseInputs(payload: InputsPayload): SectionSummary[] {
       count: facts.length,
       recordedTotal: null,
       lines: [],
+      unconfirmed: 0,
+    },
+    {
+      id: 'losses',
+      title: 'Loss balances',
+      link: null,
+      count: payload.lossBalances?.length ?? 0,
+      recordedTotal:
+        payload.lossBalances === undefined
+          ? null
+          : formatPaise(sum(payload.lossBalances, 'closingAmount')),
+      lines:
+        payload.lossBalances === undefined
+          ? [{ label: 'Read when a snapshot is frozen', value: 'see requirements' }]
+          : payload.lossBalances.length > 0
+            ? [
+                {
+                  label: 'Not supported by any approved rule: the run is blocked',
+                  value: 'blocked',
+                },
+              ]
+            : [],
       unconfirmed: 0,
     },
   ];

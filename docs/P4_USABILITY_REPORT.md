@@ -277,6 +277,8 @@ Increment 9 (Taxes paid schedule): TDS, TCS, advance tax and self-assessment tax
 
 Increment 10 (preview integration): the panel lists the inputs by section before and after a run, groups outstanding items as missing, unconfirmed or rule gaps, links preparer-fixable items to their schedule, and states that earlier runs are preserved. Evidence: `docs/evidence/p4/34-preview-inputs-summary.png` and `34-preview-run-preserved.png`.
 
+Increment 11 (hardening): the salary form records exemption claims as RECORD_ONLY / NOT_COMPUTED, a second employer and a recorded exemption each stop the preview with a blocker that links back to the salary schedule. Evidence: `docs/evidence/p4/35-salary-exemption-record-only.png`, `35-preview-blocked-exemption.png` and `35-preview-blocked-employers.png`.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a

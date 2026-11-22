@@ -74,6 +74,7 @@ export function computeSalaryIncome(args: {
         `incomeItems[${item.id}]`,
       );
     }
+    recordOnlyExemptions(item.id, item.details['exemptionClaims'], issues);
     const declaredTax = item.details['professionalTax'];
     if (declaredTax !== undefined) {
       if (typeof declaredTax !== 'string') {
@@ -94,9 +95,13 @@ export function computeSalaryIncome(args: {
     items.map((item) => String(item.details['employerName'] ?? item.sourceName ?? item.id)),
   );
   if (employers.size > 1) {
-    issues.warning(
-      'MULTIPLE_EMPLOYERS',
-      `${employers.size} employers appear in the salary items; statutory aggregation must be reviewed`,
+    // Combining employers changes how the standard deduction and the
+    // professional-tax cap apply. No approved rule says how, so the run is
+    // blocked rather than summing the employers and hoping the result is right.
+    issues.blocker(
+      'MULTIPLE_EMPLOYERS_UNSUPPORTED',
+      `${employers.size} employers appear in the salary items; no approved rule defines how to aggregate salary across employers`,
+      '/incomeItems',
     );
   }
 
@@ -176,4 +181,50 @@ export function decimalMin(left: Decimal, right: Decimal): Decimal {
 
 export function DecimalMaxZero(value: Decimal): Decimal {
   return value.isNegative() ? parseMoney('0') : value;
+}
+
+/**
+ * Salary exemptions a preparer states are stored as typed claims on the item:
+ * `{ label, claimedAmount, sourceReference, treatment: 'RECORD_ONLY',
+ * computation: 'NOT_COMPUTED' }`. They never reduce taxable salary. A non-zero
+ * claim blocks the run, in preview as well, so no result can silently include
+ * or ignore an exemption that no approved rule supports.
+ */
+function recordOnlyExemptions(itemId: UUID, raw: unknown, issues: IssueCollector): void {
+  if (raw === undefined) return;
+  const path = `incomeItems[${itemId}].exemptionClaims`;
+  if (!Array.isArray(raw)) {
+    issues.blocker('INVALID_INPUT_AMOUNT', 'exemptionClaims must be an array', path);
+    return;
+  }
+  let total = parseMoney('0');
+  let count = 0;
+  raw.forEach((entry, index) => {
+    const claim = entry as Record<string, unknown> | null;
+    if (claim === null || typeof claim !== 'object' || Array.isArray(claim)) {
+      issues.blocker('INVALID_INPUT_AMOUNT', 'each exemption claim must be an object', path);
+      return;
+    }
+    if (claim['treatment'] !== 'RECORD_ONLY' || claim['computation'] !== 'NOT_COMPUTED') {
+      issues.blocker(
+        'INVALID_INPUT_AMOUNT',
+        'an exemption claim must be marked RECORD_ONLY and NOT_COMPUTED',
+        `${path}[${index}]`,
+      );
+      return;
+    }
+    const amount = typeof claim['claimedAmount'] === 'string' ? claim['claimedAmount'] : '';
+    const claimed = safeMoney(amount, `${path}[${index}].claimedAmount`, issues);
+    if (claimed.gt(0)) {
+      total = total.plus(claimed);
+      count += 1;
+    }
+  });
+  if (count > 0) {
+    issues.blocker(
+      'SALARY_EXEMPTION_CLAIM_RECORD_ONLY',
+      `salary item ${itemId} records ${count} exemption claim(s) totalling ${formatDecimal(total)} as RECORD_ONLY / NOT_COMPUTED; no approved salary-exemption rule exists, so the claim is neither applied nor ignored`,
+      path,
+    );
+  }
 }

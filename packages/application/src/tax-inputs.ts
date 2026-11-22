@@ -199,6 +199,23 @@ export type TaxElectionUpdate = {
   correlationId?: string;
 };
 
+/**
+ * A carried-forward loss balance held for the client and period. The workspace
+ * has no way to enter one yet (the loss endpoints are published but not
+ * implemented), but the table can hold rows, so the snapshot must carry them:
+ * dropping them would let a computation ignore a loss silently.
+ */
+export interface LossBalanceRecord {
+  id: UUID;
+  lossHeadCode: string;
+  lossTypeCode: string;
+  originPeriodCode: string;
+  openingAmount: DecimalString;
+  utilisedAmount: DecimalString;
+  closingAmount: DecimalString;
+  verifiedStatus: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
+}
+
 export interface TaxFactInput {
   factCode: string;
   value: unknown;
@@ -343,6 +360,7 @@ export interface TaxInputRepository {
   ): Promise<boolean>;
 
   listTaxElections(firmId: UUID, caseId: UUID): Promise<TaxElectionRecord[]>;
+  listLossBalances(firmId: UUID, caseId: UUID): Promise<LossBalanceRecord[]>;
   findTaxElection(firmId: UUID, caseId: UUID, itemId: UUID): Promise<TaxElectionRecord | null>;
   insertTaxElection(input: TaxElectionInsert): Promise<TaxElectionRecord>;
   updateTaxElection(input: TaxElectionUpdate): Promise<TaxElectionRecord | null>;
@@ -462,6 +480,7 @@ export function assessCompleteness(input: {
   credits: TaxCreditRecord[];
   elections: TaxElectionRecord[];
   facts: Array<{ factCode: string; value: unknown }>;
+  losses?: LossBalanceRecord[];
 }): SnapshotCompleteness {
   const requirements: SnapshotRequirement[] = [];
   const blocker = (code: string, message: string, evidence?: Record<string, unknown>) =>
@@ -516,6 +535,19 @@ export function assessCompleteness(input: {
         },
       );
     }
+  }
+  const relevantLosses = (input.losses ?? []).filter(
+    (loss) =>
+      paise(loss.openingAmount) > 0n ||
+      paise(loss.utilisedAmount) > 0n ||
+      paise(loss.closingAmount) > 0n,
+  );
+  if (relevantLosses.length > 0) {
+    warning(
+      'LOSS_BALANCES_UNSUPPORTED',
+      `${relevantLosses.length} loss balance(s) are recorded for this client and period, but no approved loss rule exists; a computation will be blocked rather than ignore them`,
+      { lossBalanceIds: relevantLosses.map((loss) => loss.id) },
+    );
   }
   for (const item of input.income) {
     if (!item.sourceDocumentId) {
@@ -1230,15 +1262,23 @@ export class TaxInputService {
     options: SnapshotCreateOptions = {},
   ): Promise<InputSnapshotRecord> {
     const taxCase = await this.requireCase(actor, caseId, { editable: false });
-    const [income, deductions, credits, elections, facts] = await Promise.all([
+    const [income, deductions, credits, elections, facts, losses] = await Promise.all([
       this.inputs.listIncomeItems(actor.firmId, caseId),
       this.inputs.listDeductionClaims(actor.firmId, caseId),
       this.inputs.listTaxCredits(actor.firmId, caseId),
       this.inputs.listTaxElections(actor.firmId, caseId),
       this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+      this.inputs.listLossBalances(actor.firmId, caseId),
     ]);
 
-    const assessment = assessCompleteness({ income, deductions, credits, elections, facts });
+    const assessment = assessCompleteness({
+      income,
+      deductions,
+      credits,
+      elections,
+      facts,
+      losses,
+    });
     const token = blockerToken(assessment.blockers);
 
     if (assessment.blockers.length > 0 && !options.override) {
@@ -1314,6 +1354,7 @@ export class TaxInputService {
       deductionClaims: deductions.map(stripDeduction),
       taxCredits: credits.map(stripCredit),
       taxElections: elections.map(stripElection),
+      lossBalances: [...losses].sort((a, b) => a.id.localeCompare(b.id)),
     };
     const { sha256 } = stablePayload(payload);
     const snapshot = await this.inputs.createSnapshot({
@@ -1336,14 +1377,22 @@ export class TaxInputService {
   /** Reports the mandatory inputs without creating a snapshot. */
   async checkCompleteness(actor: ActorContext, caseId: UUID) {
     await this.requireCase(actor, caseId, { editable: false });
-    const [income, deductions, credits, elections, facts] = await Promise.all([
+    const [income, deductions, credits, elections, facts, losses] = await Promise.all([
       this.inputs.listIncomeItems(actor.firmId, caseId),
       this.inputs.listDeductionClaims(actor.firmId, caseId),
       this.inputs.listTaxCredits(actor.firmId, caseId),
       this.inputs.listTaxElections(actor.firmId, caseId),
       this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+      this.inputs.listLossBalances(actor.firmId, caseId),
     ]);
-    const assessment = assessCompleteness({ income, deductions, credits, elections, facts });
+    const assessment = assessCompleteness({
+      income,
+      deductions,
+      credits,
+      elections,
+      facts,
+      losses,
+    });
     return { ...assessment, overrideToken: blockerToken(assessment.blockers) };
   }
 

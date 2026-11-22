@@ -841,4 +841,137 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       runOne.body.id,
     ]);
   });
+
+  describe('unsupported inputs block a preview instead of being ignored', () => {
+    async function prepare(
+      label: string,
+      salaries: Array<Record<string, unknown>>,
+    ): Promise<string> {
+      const target = await openCase(label);
+      await seedConfirmedFacts(target);
+      for (const salary of salaries) {
+        await as('preparer-a')
+          .post(`/api/v1/tax-cases/${target}/income-items`)
+          .send({ headCode: 'SALARY', exemptAmount: '0.00', ...salary })
+          .expect(201);
+      }
+      await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/tax-credits`)
+        .send({ creditType: 'TDS', deductorOrBank: 'Synthetic Employer', amountClaimed: '100000.00' })
+        .expect(201);
+      await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/elections`)
+        .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'NEW_REGIME' })
+        .expect(201);
+      return target;
+    }
+
+    async function preview(target: string) {
+      const snapshot = await as('preparer-a').post(`/api/v1/tax-cases/${target}/input-snapshots`);
+      expect(snapshot.status).toBe(201);
+      const run = await as('preparer-a')
+        .post(`/api/v1/tax-cases/${target}/calculations`)
+        .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: snapshot.body.id, mode: 'PREVIEW' });
+      expect(run.status).toBe(201);
+      return { snapshot: snapshot.body, run: run.body };
+    }
+
+    const codes = (run: { blockers: Array<{ code: string }> }) =>
+      run.blockers.map((blocker) => blocker.code);
+
+    it('blocks more than one employer', async () => {
+      const target = await prepare('Two Employers Client', [
+        {
+          sourceName: 'Employer A',
+          grossAmount: '800000.00',
+          details: { employerName: 'Employer A' },
+        },
+        {
+          sourceName: 'Employer B',
+          grossAmount: '700000.00',
+          details: { employerName: 'Employer B' },
+        },
+      ]);
+      const { run } = await preview(target);
+      expect(run.status).toBe('FAILED');
+      expect(run.output).toBeNull();
+      expect(codes(run)).toContain('MULTIPLE_EMPLOYERS_UNSUPPORTED');
+    });
+
+    it('stores a record-only exemption claim without applying it and blocks the preview', async () => {
+      const target = await prepare('Exemption Client', [
+        {
+          sourceName: 'Employer A',
+          grossAmount: '1500000.00',
+          details: {
+            employerName: 'Employer A',
+            exemptionClaims: [
+              {
+                label: 'As stated by the preparer',
+                claimedAmount: '120000.00',
+                sourceReference: 'Manual entry',
+                treatment: 'RECORD_ONLY',
+                computation: 'NOT_COMPUTED',
+              },
+            ],
+          },
+        },
+      ]);
+      const items = await as('preparer-a').get(`/api/v1/tax-cases/${target}/income-items`);
+      expect(items.body.items[0].exemptAmount).toBe('0.00');
+      expect(items.body.items[0].details.exemptionClaims[0]).toMatchObject({
+        claimedAmount: '120000.00',
+        treatment: 'RECORD_ONLY',
+        computation: 'NOT_COMPUTED',
+      });
+      const { run } = await preview(target);
+      expect(run.status).toBe('FAILED');
+      expect(run.output).toBeNull();
+      expect(codes(run)).toContain('SALARY_EXEMPTION_CLAIM_RECORD_ONLY');
+    });
+
+    it('carries recorded loss balances into the snapshot, warns, and blocks the preview', async () => {
+      const target = await prepare('Loss Balance Client', [
+        {
+          sourceName: 'Employer A',
+          grossAmount: '1500000.00',
+          details: { employerName: 'Employer A' },
+        },
+      ]);
+      await withTenant(pool, FIRM_A, async (client) => {
+        const { rows } = await client.query<{ client_id: string; tax_period_id: string }>(
+          `SELECT client_id, tax_period_id FROM tax_cases WHERE id = $1`,
+          [target],
+        );
+        await client.query(
+          `INSERT INTO loss_balances (client_id, tax_period_id, loss_head_code, loss_type_code,
+                                       opening_amount, closing_amount, details_json)
+           VALUES ($1,$2,'HOUSE_PROPERTY','BROUGHT_FORWARD',50000,50000,'{"originPeriodCode":"FY2023-24"}')`,
+          [rows[0]?.client_id, rows[0]?.tax_period_id],
+        );
+      });
+
+      const requirements = await as('preparer-a').get(
+        `/api/v1/tax-cases/${target}/input-snapshot-requirements`,
+      );
+      expect(requirements.body.warnings.map((warning: { code: string }) => warning.code)).toContain(
+        'LOSS_BALANCES_UNSUPPORTED',
+      );
+
+      const { snapshot, run } = await preview(target);
+      const stored = await as('preparer-a').get(
+        `/api/v1/tax-cases/${target}/input-snapshots/${snapshot.id}`,
+      );
+      expect(stored.body.payload.lossBalances).toEqual([
+        expect.objectContaining({
+          lossHeadCode: 'HOUSE_PROPERTY',
+          closingAmount: '50000.00',
+          originPeriodCode: 'FY2023-24',
+        }),
+      ]);
+      expect(run.status).toBe('FAILED');
+      expect(run.output).toBeNull();
+      expect(codes(run)).toContain('LOSSES_UNSUPPORTED');
+    });
+  });
 });

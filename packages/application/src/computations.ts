@@ -3,6 +3,7 @@ import type {
   DeductionClaim,
   IncomeItem,
   ISODateTime,
+  LossBalance,
   LawFramework,
   TaxCaseInput,
   TaxComputationOutput,
@@ -226,6 +227,7 @@ interface SnapshotPayload {
   deductionClaims?: unknown;
   taxCredits?: unknown;
   taxElections?: unknown;
+  lossBalances?: unknown;
 }
 
 /** Reads the election definitions the engineering bundle actually carries. */
@@ -672,12 +674,29 @@ export function buildTaxCaseInput(
     capitalTransactions: [],
     deductions: (payload.deductionClaims as Array<Record<string, unknown>>).map(toDeduction),
     credits: (payload.taxCredits as Array<Record<string, unknown>>).map(toCredit),
-    losses: [],
+    // Recorded loss balances reach the engine so it can block; an empty list is
+    // passed only when the snapshot genuinely holds none.
+    losses: Array.isArray(payload.lossBalances)
+      ? (payload.lossBalances as Array<Record<string, unknown>>).map(toLoss)
+      : [],
     elections: (payload.taxElections as Array<Record<string, unknown>>).map(toElection),
     accountingSnapshotRefs: [],
   };
 
   return caseInput;
+}
+
+function toLoss(raw: Record<string, unknown>): LossBalance {
+  return {
+    id: text(raw['id'], 'loss.id'),
+    lossHeadCode: text(raw['lossHeadCode'], 'loss.lossHeadCode'),
+    lossTypeCode: text(raw['lossTypeCode'], 'loss.lossTypeCode'),
+    originPeriodCode: typeof raw['originPeriodCode'] === 'string' ? raw['originPeriodCode'] : '',
+    openingAmount: text(raw['openingAmount'], 'loss.openingAmount'),
+    utilisedAmount: text(raw['utilisedAmount'], 'loss.utilisedAmount'),
+    closingAmount: text(raw['closingAmount'], 'loss.closingAmount'),
+    verified: raw['verifiedStatus'] === 'VERIFIED',
+  };
 }
 
 function toFact(raw: Record<string, unknown>, caseId: UUID): TaxFact {

@@ -621,6 +621,99 @@ test.describe('work dashboard', () => {
       await capture(page, '34-preview-run-preserved.png');
     });
 
+    test('a record-only exemption claim stops the preview with a blocker and never reduces salary', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const runs = page.getByRole('region', { name: 'Calculation runs' });
+
+      const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const form = income.getByRole('form', { name: 'Edit salary' });
+      await expect(form.getByLabel('Exempt salary')).toHaveValue('0.00');
+      await form.getByRole('button', { name: 'Add exemption claim' }).click();
+      await form.getByLabel('Exemption as stated').fill('Synthetic exemption as stated');
+      await form.getByLabel('Claimed amount').fill('120000.00');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await expect(form.getByText('RECORD_ONLY · NOT_COMPUTED')).toBeVisible();
+      await capture(page, '35-salary-exemption-record-only.png');
+      await form.getByRole('button', { name: 'Close' }).click();
+      await expect(row).toContainText('120000.00 · RECORD_ONLY · NOT_COMPUTED');
+      await expect(row).toContainText('1250000.00');
+      await expect(income.getByText('An exemption claim is recorded.')).toBeVisible();
+
+      await runs
+        .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
+        .first()
+        .click();
+      await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
+      const override = runs.getByLabel('Reason for previewing incomplete data');
+      if (await override.isVisible()) {
+        await override.fill('Synthetic preview while supporting documents are outstanding');
+      }
+      await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
+      await expect(runs.getByText(/Preview run #\d+ was recorded as failed\./)).toBeVisible();
+      await expect(
+        runs.getByText('RECORD_ONLY / NOT_COMPUTED', { exact: false }).first(),
+      ).toBeVisible();
+      await expect(
+        runs.getByRole('link', { name: 'Resolve in Salary and other sources' }).first(),
+      ).toHaveAttribute('href', '#income-heading');
+      await capture(page, '35-preview-blocked-exemption.png');
+
+      // Remove the claim again so later scenarios see an unchanged salary item.
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const again = income.getByRole('form', { name: 'Edit salary' });
+      await again.getByRole('button', { name: 'Remove claim' }).click();
+      await expect(
+        again.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await again.getByRole('button', { name: 'Close' }).click();
+      await expect(row).not.toContainText('RECORD_ONLY');
+    });
+
+    test('a second employer stops the preview with a blocker instead of a warning', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const runs = page.getByRole('region', { name: 'Calculation runs' });
+
+      await income.getByRole('button', { name: 'Add salary' }).click();
+      const form = income.getByRole('form', { name: 'Add salary' });
+      await form.getByLabel('Employer').fill('Second E2E Employer');
+      await form.getByLabel('Gross salary').fill('300000.00');
+      await form.getByRole('button', { name: 'Add salary' }).click();
+      await expect(income.getByText('Salary item added.')).toBeVisible();
+      await expect(
+        income.getByText('No approved rule defines how to aggregate salary'),
+      ).toBeVisible();
+
+      await runs
+        .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
+        .first()
+        .click();
+      await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
+      const override = runs.getByLabel('Reason for previewing incomplete data');
+      if (await override.isVisible()) {
+        await override.fill('Synthetic preview while supporting documents are outstanding');
+      }
+      await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
+      await expect(runs.getByText(/Preview run #\d+ was recorded as failed\./)).toBeVisible();
+      await expect(
+        runs.getByText('no approved rule defines how to aggregate salary across employers').first(),
+      ).toBeVisible();
+      await capture(page, '35-preview-blocked-employers.png');
+
+      const second = income.getByRole('row').filter({ hasText: 'Second E2E Employer' });
+      await second.getByRole('button', { name: 'Remove' }).click();
+      await second.getByRole('button', { name: 'Confirm remove' }).click();
+      await expect(income.getByText('Salary item removed.')).toBeVisible();
+    });
+
     test('records a regime election as declared without confirming a fact', async ({ page }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const elections = page.getByRole('region', { name: 'Regime and elections' });

@@ -60,7 +60,11 @@ function InputsTable({ title, payload }: { title: string; payload: InputsPayload
             {sections.map((section) => (
               <tr key={section.id}>
                 <th scope="row">
-                  <a href={`#${section.link.anchor}`}>{section.title}</a>
+                  {section.link ? (
+                    <a href={`#${section.link.anchor}`}>{section.title}</a>
+                  ) : (
+                    section.title
+                  )}
                 </th>
                 <td className="numeric">{section.count}</td>
                 <td className="numeric">{section.recordedTotal ?? '—'}</td>

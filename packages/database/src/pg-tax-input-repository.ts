@@ -15,6 +15,7 @@ import {
   type TaxCreditRecord,
   type TaxCreditUpdate,
   type TaxElectionInsert,
+  type LossBalanceRecord,
   type TaxElectionRecord,
   type TaxElectionUpdate,
   type TaxInputRepository,
@@ -587,6 +588,43 @@ export class PgTaxInputRepository implements TaxInputRepository {
         [firmId, caseId],
       );
       return rows.map(mapElection);
+    });
+  }
+
+  async listLossBalances(firmId: UUID, caseId: UUID): Promise<LossBalanceRecord[]> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        loss_head_code: string;
+        loss_type_code: string;
+        origin_period_code: string | null;
+        opening_amount: string;
+        utilised_amount: string;
+        closing_amount: string;
+        verified_status: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
+      }>(
+        `SELECT l.id, l.loss_head_code, l.loss_type_code,
+                l.details_json->>'originPeriodCode' AS origin_period_code,
+                l.opening_amount::text AS opening_amount,
+                l.utilised_amount::text AS utilised_amount,
+                l.closing_amount::text AS closing_amount,
+                l.verified_status
+           FROM loss_balances l
+           JOIN tax_cases c ON c.client_id = l.client_id AND c.tax_period_id = l.tax_period_id
+          WHERE c.firm_id = $1 AND c.id = $2
+          ORDER BY l.created_at, l.id`,
+        [firmId, caseId],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        lossHeadCode: row.loss_head_code,
+        lossTypeCode: row.loss_type_code,
+        originPeriodCode: row.origin_period_code ?? '',
+        openingAmount: row.opening_amount,
+        utilisedAmount: row.utilised_amount,
+        closingAmount: row.closing_amount,
+        verifiedStatus: row.verified_status,
+      }));
     });
   }
 
