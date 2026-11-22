@@ -23,7 +23,7 @@ const cli = path.join(
   'bin/cli.js',
 );
 
-let same = false;
+let same;
 try {
   const result = spawnSync(
     process.execPath,
