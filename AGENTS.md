@@ -61,10 +61,10 @@ Next.js/React with Zustand, React Hook Form, Zod, TanStack Query where useful; N
 ## Workspace layout and commands
 
 - `apps/web` (Next.js 16), `apps/api` (NestJS 12, ESM), `apps/worker` (BullMQ shell with no processors).
-- `packages/*` hold contracts and infrastructure; `packages/tax-engine` contains interfaces only — never add tax logic without an approved rule release and CA-verified fixtures. `packages/tax-rules` holds the rule-metadata contract and rule files.
-- `database/001_initial_schema.sql`, `api/openapi.yaml`, `infra/docker-compose.yml` and `docs/backlog.csv` are working copies of the v2 starter artifacts.
-- Verify changes with `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm validate:rules`.
-- Docker, PostgreSQL, Redis and MinIO are unavailable in this environment. Do not claim a migration, queue connection or Compose stack was executed unless it actually was.
+- `packages/*` hold contracts and infrastructure. `packages/tax-engine` implements the deterministic engine — `compute.ts` plus `computation/` modules for salary, other sources, deductions, slabs, rebate, surcharge, cess, credits, interest, rounding and blockers, with `money.ts`, `trace.ts` and `routing.ts` supporting them. It is unit-tested against a synthetic engineering release only; never add or promote tax logic without an approved rule release and CA-verified fixtures (R7, R9). `packages/tax-rules` holds the rule-metadata contract, rule files and release envelopes.
+- `database/001_initial_schema.sql` (with later migrations `database/00N_*.sql`), `api/openapi.yaml`, `infra/docker-compose.yml` and `docs/backlog.csv` are working copies of the v2 starter artifacts. `api/openapi.yaml` is the source for the generated `@taxsuite/api-client` types (`pnpm generate:api`); do not hand-write response shapes in the web app.
+- Verify changes with `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm validate:rules`, `pnpm validate:fixtures`, `pnpm validate:openapi`. Run `pnpm verify` for the full restricted-role path: it provisions the database, migrates as the migration role, bootstraps `taxsuite_app`/`taxsuite_worker`, enforces test-evidence floors and runs every gate with `CI=true`.
+- Embedded PostgreSQL is available and is the verified database runtime: `pnpm db:dev:up`, `pnpm db:migrate`, `pnpm db:dev:bootstrap`, or `pnpm verify` (which does all three on `127.0.0.1:55432`). Docker, Redis, MinIO, a live ClamAV daemon and Keycloak are unavailable. Do not claim a Compose stack, BullMQ/Redis connection, S3 store, clamd connection or live OIDC realm was exercised unless it actually was.
 - `knowledge-base/derived/` mirrors the Build Playbook and Research Library for review; the XLSX/DOCX originals remain authoritative.
 
 ## Read order before any implementation task
