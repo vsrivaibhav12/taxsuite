@@ -38,6 +38,7 @@ import {
   type WorkspaceSectionLink,
 } from '../../../components/workspace-shell';
 import { IncomeItemsEditor } from '../../../components/income-items-editor';
+import { DeductionClaimsEditor, TaxCreditsEditor } from '../../../components/claim-editors';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
 type TaxCase = components['schemas']['TaxCase'];
@@ -702,38 +703,20 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
           </section>
 
           <section className="panel" aria-labelledby="deductions-heading">
-            <h2 id="deductions-heading">Deduction claims</h2>
+            <h2 id="deductions-heading">Deductions (Chapter VI-A)</h2>
+            <p className="muted">
+              Each claim records the provision code, the amount claimed and the evidence you hold.
+              Caps and eligibility are applied by the computation from released rules, not in this
+              form, and recording a claim does not confirm a fact.
+            </p>
             <SectionProblem label="Deduction claims" error={data.deductions.error} />
-            {data.deductions.items && data.deductions.items.length === 0 ? (
-              <Empty>No deduction claims recorded for this case.</Empty>
-            ) : null}
-            {data.deductions.items && data.deductions.items.length > 0 ? (
-              <div className="table-scroll">
-                <table className="trace-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Provision</th>
-                      <th scope="col">Claimed</th>
-                      <th scope="col">Eligible</th>
-                      <th scope="col">Approved</th>
-                      <th scope="col">Evidence</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.deductions.items.map((claim) => (
-                      <tr key={claim.id}>
-                        <td>
-                          <code>{claim.provisionCode}</code>
-                        </td>
-                        <td className="numeric">{claim.claimedAmount}</td>
-                        <td className="numeric">{claim.eligibleAmount ?? '—'}</td>
-                        <td className="numeric">{claim.approvedAmount ?? '—'}</td>
-                        <td>{claim.evidenceStatus}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {data.deductions.items ? (
+              <DeductionClaimsEditor
+                caseId={caseId}
+                items={data.deductions.items}
+                locked={locked}
+                onChanged={() => setReloadKey((key) => key + 1)}
+              />
             ) : null}
           </section>
 
@@ -744,34 +727,13 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               recorded separately; a claimed credit is not a confirmed fact.
             </p>
             <SectionProblem label="Tax credits" error={data.credits.error} />
-            {data.credits.items && data.credits.items.length === 0 ? (
-              <Empty>No tax credits recorded for this case.</Empty>
-            ) : null}
-            {data.credits.items && data.credits.items.length > 0 ? (
-              <div className="table-scroll">
-                <table className="trace-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Type</th>
-                      <th scope="col">Deductor or bank</th>
-                      <th scope="col">Claimed</th>
-                      <th scope="col">Matched</th>
-                      <th scope="col">Reference</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.credits.items.map((credit) => (
-                      <tr key={credit.id}>
-                        <td>{credit.creditType}</td>
-                        <td>{credit.deductorOrBank ?? '—'}</td>
-                        <td className="numeric">{credit.amountClaimed}</td>
-                        <td className="numeric">{credit.amountMatched ?? '—'}</td>
-                        <td>{credit.challanOrReference ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {data.credits.items ? (
+              <TaxCreditsEditor
+                caseId={caseId}
+                items={data.credits.items}
+                locked={locked}
+                onChanged={() => setReloadKey((key) => key + 1)}
+              />
             ) : null}
           </section>
 

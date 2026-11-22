@@ -34,8 +34,19 @@ phase.
 > existing `taxpayer-profile` and `income-items` APIs: React Hook Form with Zod resolvers, amounts as
 > decimal strings, per-record ETag/If-Match writes, recorded source references and explicit stale
 > (412) and locked (409) messages. Saving a value never confirms a fact. House property remains a
-> disabled notice. Deductions, credits and elections are still read-only (increment 2), and the
-> preview stays engineering-only on the stored run (increment 3). Evidence: `docs/evidence/p4/25`–`26`.
+> disabled notice. Evidence: `docs/evidence/p4/25`–`26`.
+>
+> **Implementation note (23 November 2026, increment 2).** Deduction claims and taxes paid/credits
+> are now editable through the existing `deductions` and `tax-credits` APIs with the same form,
+> decimal, If-Match and error conventions. The deduction form records provision code, claimed amount
+> and evidence status only; eligible/approved amounts are not inputs and no cap or eligibility is
+> computed. The credit form records type, claimed amount, deductor/bank, challan/certificate
+> reference and optional payment date; a matched amount comes from reconciliation, not this form.
+> Because the merge-patch contract omits `provisionCode` and `creditType`, both are fixed once
+> recorded and the UI says so. The API's provision-code format requires a leading letter, so a
+> statutory label such as 80C is recorded as a code like `SEC_80C` until released rule metadata
+> supplies canonical codes (D1/D3). Elections remain read-only pending D1 and D2, and the preview
+> stays engineering-only on the stored run (increment 3). Evidence: `docs/evidence/p4/27`.
 
 ## 2. Information architecture
 
@@ -264,7 +275,7 @@ below. The adapter and multi-year work remain blocked as previously recorded.
 | --- | --- | --- | --- |
 | D1 | How the workspace learns the engineering release code and the election codes/values it offers | (a) add a read-only rule-release summary endpoint; (b) pin the engineering release code and `REGIME_PREFERENCE` values in one web module | **(a)** — a single `GET /rule-releases?framework=&periodCode=` returning code, kind, framework, period and election definitions; it keeps R10 pinning server-side. (b) is acceptable only as a temporary stop for the engineering release. |
 | D2 | Which write path records the regime choice | Election record `REGIME_PREFERENCE`, case field `selectedRegimeCode`, or both | **Election record only**; display the case field read-only to avoid `REGIME_ELECTION_CONFLICT`. The election carries source reference and evidence; the case field does not. |
-| D3 | Deduction `provisionCode` input | Free text, or a fixed list | Free text with format validation in this phase; a released list only when rule metadata exposes it. No caps or eligibility logic in the form. |
+| D3 | Deduction `provisionCode` input | Free text, or a fixed list | Free text with format validation in this phase; a released list only when rule metadata exposes it. No caps or eligibility logic in the form. The API format requires a leading letter, so 80C is entered as `SEC_80C` until a canonical release list exists (observed in increment 2). |
 | D4 | Preview blockers | Require override reason, or block preview entirely when incomplete | **Override with a mandatory reason** (the API already records the token and reason). Blocking would make preview useless mid-entry; silent preview would hide incompleteness. |
 | D5 | Section readiness granularity | Per-field, per-section, per-case | Per-section with a count of unresolved items; the three readiness dimensions from §8 stay independent. |
 | D6 | Edit scope while `READY_FOR_REVIEW`/`UNDER_REVIEW` | Lock at review, or allow edits with invalidation | Follow the server: no 409 at review, but any edit changes the snapshot and therefore invalidates preview/approval. Show a warning banner when edits occur after a run exists. |

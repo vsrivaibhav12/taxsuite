@@ -1,16 +1,5 @@
 import { z } from 'zod';
-
-/** Two decimal places, no separators; tax amounts are decimal strings, never numbers. */
-const DECIMAL_TWO_PLACES = /^\d+(\.\d{1,2})?$/;
-
-const requiredAmount = (message: string) =>
-  z.string().trim().min(1, { message }).regex(DECIMAL_TWO_PLACES, { message });
-
-const optionalAmount = (message: string) =>
-  z
-    .string()
-    .trim()
-    .refine((value) => value === '' || DECIMAL_TWO_PLACES.test(value), { message });
+import { optionalAmount, requiredAmount } from './decimal-amount';
 
 export const incomeItemFormSchema = z.object({
   sourceName: z

@@ -246,6 +246,52 @@ test.describe('work dashboard', () => {
       await capture(page, '26-basic-information.png');
     });
 
+    test('records a deduction claim and a tax credit without confirming a fact', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+
+      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
+      const claimForm = deductions.getByRole('form', { name: 'Add deduction claim' });
+      await claimForm.getByLabel('Provision code').fill('SEC_80C');
+      await claimForm.getByLabel('Claimed amount').fill('150000.00');
+      await claimForm.getByLabel('Evidence status').selectOption('SUPPORTED');
+      await claimForm.getByLabel('Source reference').fill('Synthetic premium receipts');
+      await claimForm.getByRole('button', { name: 'Add claim' }).click();
+      await expect(deductions.getByText('Deduction claim added.')).toBeVisible();
+
+      const claimRow = deductions.getByRole('row').filter({ hasText: 'SEC_80C' });
+      await expect(claimRow).toContainText('150000.00');
+      await expect(claimRow).toContainText('Supported by evidence');
+      await expect(claimRow).toContainText('Synthetic premium receipts');
+
+      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      await credits.getByRole('button', { name: 'Add tax credit' }).click();
+      const creditForm = credits.getByRole('form', { name: 'Add tax credit' });
+      await creditForm.getByLabel('Claimed amount').fill('50000.00');
+      await creditForm.getByLabel('Deductor or bank').fill('Synthetic Deductor Pvt Ltd');
+      await creditForm.getByLabel('Challan or certificate reference').fill('Synthetic Form 16A');
+      await capture(page, '27-deduction-and-credit-editors.png');
+      await creditForm.getByRole('button', { name: 'Add credit' }).click();
+      await expect(credits.getByText('Tax credit added.')).toBeVisible();
+
+      const creditRow = credits.getByRole('row').filter({ hasText: 'Synthetic Deductor' });
+      await expect(creditRow).toContainText('50000.00');
+      await expect(creditRow).toContainText('Synthetic Form 16A');
+
+      await page.reload();
+      await expect(deductions.getByRole('row').filter({ hasText: 'SEC_80C' })).toHaveCount(1);
+      await expect(credits.getByRole('row').filter({ hasText: 'Synthetic Deductor' })).toHaveCount(
+        1,
+      );
+
+      const facts = page.getByRole('region', { name: 'Documents and facts' });
+      await expect(facts).toContainText('0 proposed facts');
+      await expect(facts).not.toContainText('SEC_80C');
+      await expect(facts).not.toContainText('Synthetic Deductor');
+    });
+
     test('shows an unavailable case instead of data from another firm', async ({ page }) => {
       await page.goto('/cases/00000000-0000-4000-8000-0000000000fe');
       await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();

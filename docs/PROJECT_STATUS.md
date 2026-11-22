@@ -150,6 +150,23 @@ Eight web unit tests cover the income schema and payload/patch builders; two bro
 salary entry with provenance and profile saving; evidence is `docs/evidence/p4/25`–`26`. `pnpm build`
 (15 tasks) and `pnpm test:e2e` (35 passed, 1 headed-only test skipped) were run for this increment.
 
+Phase 2 increment 2 (23 November 2026) makes deduction claims and taxes paid editable in the same
+workspace. Both sections now add/edit/remove through `POST`/`PATCH`/`DELETE /tax-cases/{caseId}/deductions`
+and `/tax-credits` with per-record If-Match, decimal-string amounts, a recorded source reference and
+the same 412 stale / 409 locked handling. The deduction form records the provision code, claimed
+amount and evidence status only; eligible and approved amounts are never entered, and no cap or
+eligibility is computed. The credit form records the type, claimed amount, deductor or bank, challan
+or certificate reference and optional payment date; a matched amount is never entered. The
+merge-patch contract omits `provisionCode` and `creditType`, so those values are fixed after creation
+and the form says so. The API's provision-code format requires a leading letter, so a statutory
+label such as 80C must be recorded as a code like `SEC_80C`; this is recorded as an open decision
+until rule metadata exposes released codes. Ten web unit tests cover both schemas and payload/patch
+builders; a browser test adds a synthetic claim and credit, confirms both persist and that no fact is
+created or confirmed; evidence is `docs/evidence/p4/27`. Elections stay read-only: writing an election
+needs the release/election metadata endpoint in design decision D1, and the case's `selectedRegimeCode`
+is displayed rather than written (D2). `pnpm build` (15 tasks) and `pnpm test:e2e` (36 passed, 1
+headed-only test skipped) were run for this increment.
+
 ### Database identity separation (P0-01)
 
 - `DATABASE_MIGRATION_URL` is the only schema-admin credential. The API and worker read
