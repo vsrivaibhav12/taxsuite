@@ -1111,10 +1111,8 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       expect(unknown.status).toBe(200);
       expect(unknown.body.items).toEqual([]);
       for (const method of ['post', 'patch', 'delete'] as const) {
-        const response = await request(server)
-          [method](`/api/v1/tax-cases/${target}/input-revisions`)
-          .set('x-test-session', 'preparer-a')
-          .send({});
+        const url = `/api/v1/tax-cases/${target}/input-revisions`;
+        const response = await request(server)[method](url).set('x-test-session', 'preparer-a').send({});
         expect([404, 405]).toContain(response.status);
       }
     });
