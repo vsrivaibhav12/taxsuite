@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/.dev/**',
       '**/coverage/**',
       'packages/tax-rules/src/rule-metadata.generated.ts',
+      'packages/tax-rules/src/rule-release.generated.ts',
       'packages/qa-fixtures/src/fixture-manifest.generated.ts',
     ],
   },

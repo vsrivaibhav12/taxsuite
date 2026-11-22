@@ -1,0 +1,74 @@
+{
+  "fixtureId": "ENGINE-SYNTHETIC-001",
+  "classification": "ENGINEERING_ONLY",
+  "warning": "Synthetic parameters and a hand-derived expected result. This is not a CA golden case, not a statutory release, and must never be promoted to either.",
+  "scenario": {
+    "release": "ENGINE-TEST-NON-STATUTORY",
+    "engineVersion": "0.1.0",
+    "computedAt": "2026-06-01T10:00:00Z",
+    "taxPeriod": "AY2026-27 (income FY 2025-26, ACT_1961)",
+    "salaryGross": "1200000.00",
+    "professionalTax": "2400.00",
+    "bankInterest": "50000.00",
+    "deductionsClaimed": {
+      "80C": "150000.00",
+      "80D": "25000.00",
+      "80TTA": "10000.00"
+    },
+    "tdsCredit": "100000.00"
+  },
+  "expected": {
+    "selectedRegimeCode": "NEW",
+    "incomeByHead": {
+      "SALARY": "1122600.00",
+      "OTHER_SOURCES": "50000.00"
+    },
+    "grossTotalIncome": "1172600.00",
+    "deductionsAllowed": "0.00",
+    "totalIncome": "1172600.00",
+    "normalRateTax": "75890.00",
+    "specialRateTax": "0.00",
+    "rebate": "0.00",
+    "surcharge": "0.00",
+    "cess": "3035.60",
+    "interest": {},
+    "grossTaxLiability": "78925.60",
+    "taxCreditsAllowed": "100000.00",
+    "netPayableOrRefund": "-21074.40"
+  },
+  "regimes": {
+    "OLD": {
+      "grossTotalIncome": "1197600.00",
+      "deductionsAllowed": "185000.00",
+      "totalIncome": "1012600.00",
+      "slabTax": "116280.00",
+      "rebate": "0.00",
+      "surcharge": "0.00",
+      "cess": "4651.20",
+      "liability": "120931.20"
+    },
+    "NEW": {
+      "grossTotalIncome": "1172600.00",
+      "deductionsAllowed": "0.00",
+      "totalIncome": "1172600.00",
+      "slabTax": "75890.00",
+      "rebate": "0.00",
+      "surcharge": "0.00",
+      "cess": "3035.60",
+      "liability": "78925.60"
+    }
+  },
+  "derivation": [
+    "OLD salary: 1200000 - 50000 standard deduction - 2400 professional tax = 1147600.",
+    "OLD gross total income: 1147600 + 50000 bank interest = 1197600.",
+    "OLD deductions: 80C 150000 + 80D 25000 + 80TTA min(10000, 50000 bank interest) = 185000.",
+    "OLD total income: 1197600 - 185000 = 1012600.",
+    "OLD slab tax: 12500 (250k-500k at 5%) + 100000 (500k-1M at 20%) + 3780 (12600 at 30%) = 116280.",
+    "OLD cess: 116280 * 4% = 4651.20; liability 120931.20; TDS 100000 leaves 20931.20 payable.",
+    "NEW salary: 1200000 - 75000 standard deduction - 2400 professional tax = 1122600.",
+    "NEW gross total income: 1122600 + 50000 = 1172600; no 80C/80D/80TTA under the synthetic NEW list, so deductions are 0.",
+    "NEW slab tax: 20000 (300k-700k at 5%) + 30000 (700k-1M at 10%) + 25890 (172600 at 15%) = 75890.",
+    "NEW cess: 75890 * 4% = 3035.60; liability 78925.60; TDS 100000 leaves a refund of 21074.40.",
+    "NEW is selected because 78925.60 < 120931.20."
+  ]
+}

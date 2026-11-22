@@ -47,7 +47,17 @@ export type SVMDTaxSuiteRuleMetadata = {
    */
   form_sources: FormSource[];
   tests: Tests;
-  status: 'DRAFT' | 'SOURCE_VERIFIED' | 'CA_REVIEWED' | 'APPROVED' | 'RELEASED' | 'SUPERSEDED';
+  /**
+   * Approval state. IMPLEMENTED means code and tests exist but release controls have not approved activation.
+   */
+  status:
+    | 'DRAFT'
+    | 'SOURCE_VERIFIED'
+    | 'CA_REVIEWED'
+    | 'IMPLEMENTED'
+    | 'APPROVED'
+    | 'RELEASED'
+    | 'SUPERSEDED';
   review: Review;
   /**
    * Required when status is SUPERSEDED.

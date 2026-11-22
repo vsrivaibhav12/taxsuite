@@ -1,9 +1,17 @@
-import type { TaxCaseInput, TaxComputationOutput, RuleReleaseRef, UUID } from '@taxsuite/domain';
+import type {
+  ISODateTime,
+  TaxCaseInput,
+  TaxComputationOutput,
+  RuleReleaseRef,
+  UUID,
+} from '@taxsuite/domain';
 
 /** A validated, immutable collection of effective-dated parameters and source references. */
 export interface RuleBundle {
   release: RuleReleaseRef;
   parameters: Readonly<Record<string, unknown>>;
+  /** Citation for each parameter; the engine refuses to trace a value without one. */
+  parameterSources?: Readonly<Record<string, RuleParameterSource>>;
   sourceReferences: ReadonlyArray<{
     title: string;
     url?: string;
@@ -13,10 +21,24 @@ export interface RuleBundle {
   }>;
 }
 
+export interface RuleParameterSource {
+  legalProvision: string;
+  ruleReference?: string;
+  sourceId: string;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  description: string;
+}
+
 export interface TaxEngineRequest {
   input: TaxCaseInput;
   rules: RuleBundle;
   engineVersion: string;
+  /**
+   * Supplied by the caller so calculation functions never read the clock.
+   * It is also the date used to test parameter effectiveness.
+   */
+  computedAt: ISODateTime;
 }
 
 /** Pure deterministic function: no database, network, clock or mutable global state. */

@@ -1,0 +1,342 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://taxsuite.local/schemas/rule-release.schema.json",
+  "title": "SVMD TaxSuite Rule Release",
+  "description": "A versioned, effective-dated bundle of rule parameters and their legal sources. A release is the only input the tax engine may compute from; it never contains a rule without a legal-source citation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "release_id",
+    "release_code",
+    "framework",
+    "period_kind",
+    "period_code",
+    "effective_from",
+    "engine_compatibility",
+    "status",
+    "created_at",
+    "rule_ids",
+    "legal_sources",
+    "parameters",
+    "review"
+  ],
+  "properties": {
+    "release_id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*\\.[A-Z0-9-]+\\.[A-Z0-9-]+$",
+      "description": "Stable identifier, for example ACT1961.AY2026-27.RL-001."
+    },
+    "release_code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,63}$",
+      "description": "Human-facing release code shared by every rule file in the release."
+    },
+    "framework": {
+      "enum": ["ACT_1961", "ACT_2025"]
+    },
+    "period_kind": {
+      "enum": ["ASSESSMENT_YEAR", "TAX_YEAR"]
+    },
+    "period_code": {
+      "type": "string",
+      "pattern": "^(AY|TY)\\d{4}-\\d{2}$"
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date"
+    },
+    "effective_to": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "engine_compatibility": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Semver range the engine release must satisfy, for example >=0.1.0 <0.2.0."
+    },
+    "status": {
+      "enum": ["DRAFT", "APPROVED", "RELEASED", "SUPERSEDED", "WITHDRAWN"]
+    },
+    "supersedes_release_id": {
+      "type": ["string", "null"]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "released_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "withdrawn_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "withdraw_reason": {
+      "type": ["string", "null"]
+    },
+    "rule_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^ACT(1961|2025)\\.(AY|TY)\\d{4}-\\d{2}\\."
+      }
+    },
+    "golden_fixture_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^GOLD-[A-Z0-9-]+$"
+      }
+    },
+    "legal_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "instrument",
+          "provision",
+          "publication_date",
+          "effective_from",
+          "source_sha256"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must exist in knowledge-base/10_Source_Register/source_manifest.json."
+          },
+          "instrument": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_reference": {
+            "type": ["string", "null"],
+            "description": "Applicable Rule, for example Rule 3 of the Income-tax Rules, 1962."
+          },
+          "publication_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "effective_to": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "source_url": {
+            "type": ["string", "null"],
+            "format": "uri"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the archived source bytes, not of a web page."
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value",
+          "legal_provision",
+          "source_id",
+          "effective_from",
+          "description"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "DECIMAL",
+              "INTEGER",
+              "BOOLEAN",
+              "STRING",
+              "ENUM",
+              "DECIMAL_LIST",
+              "OBJECT_LIST"
+            ]
+          },
+          "value": {
+            "type": ["string", "number", "boolean", "array", "object"]
+          },
+          "legal_provision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_reference": {
+            "type": ["string", "null"]
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "effective_to": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prepared_by", "prepared_at", "approvals"],
+      "properties": {
+        "prepared_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prepared_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "reviewer", "reviewed_at", "scope"],
+            "properties": {
+              "role": {
+                "enum": ["CA_REVIEWER", "TAX_LEAD", "ENGINEERING"]
+              },
+              "reviewer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "scope": {
+                "enum": ["LEGAL_SOURCE", "RULE_INTERPRETATION", "EXPECTED_RESULTS", "RELEASE"]
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "comments": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "An approved release needs a CA reviewer sign-off on the release itself.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "enum": ["APPROVED", "RELEASED"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "review": {
+            "required": ["approvals"],
+            "properties": {
+              "approvals": {
+                "contains": {
+                  "type": "object",
+                  "required": ["role", "scope"],
+                  "properties": {
+                    "role": {
+                      "const": "CA_REVIEWER"
+                    },
+                    "scope": {
+                      "const": "RELEASE"
+                    }
+                  }
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "A released bundle must name at least one CA-approved golden fixture (R9).",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "const": "RELEASED"
+          }
+        }
+      },
+      "then": {
+        "required": ["released_at", "golden_fixture_ids"],
+        "properties": {
+          "golden_fixture_ids": {
+            "minItems": 1,
+            "type": "array"
+          },
+          "released_at": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "A withdrawn release must say when and why.",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "const": "WITHDRAWN"
+          }
+        }
+      },
+      "then": {
+        "required": ["withdrawn_at", "withdraw_reason"],
+        "properties": {
+          "withdrawn_at": {
+            "type": "string"
+          },
+          "withdraw_reason": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ]
+}

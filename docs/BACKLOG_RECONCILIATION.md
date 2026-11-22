@@ -2,16 +2,16 @@
 
 All 71 tickets in `docs/backlog.csv` were re-checked against the repository. The CSV `Status` column now uses four values: **Done**, **In Progress**, **Blocked**, **Not Started**.
 
-**Done** means every acceptance criterion passes, automated tests exist, runtime behaviour was verified, documentation is updated and any required approval exists. A module existing is not evidence. This cycle adds no tax provision, no expected fixture result and no unapproved legal conclusion. The Wave 1.5 document-intelligence slice now scans, quarantines, parses a text PDF, returns `PARTIAL`, records reviewer decisions with append-only history, replays dead-lettered jobs and enforces completeness blockers before freezing a canonical snapshot. Runtime evidence is in `docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md`.
+**Done** means every acceptance criterion passes, automated tests exist, runtime behaviour was verified, documentation is updated and any required approval exists. A module existing is not evidence. The Wave 2 cycle changed no tax provision, no expected fixture result and no unapproved legal conclusion: it added the rule-release envelope and a deterministic engine proven only against synthetic parameters. Runtime evidence is in `docs/WAVE2_RULE_RELEASES.md` and `docs/WAVE2_TAX_ENGINE.md`.
 
 The 21 November remediation added migration `006_privilege_separation`, mandatory database tests, a single production extractor factory, isolated Decimal configuration and security hardening. It does not change any status count: the new work closes infrastructure criteria inside tickets that still have named acceptance gaps. See `docs/REMEDIATION_2026-11-21.md`.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
 | Done | 6 | Acceptance criteria, tests, runtime and approvals all satisfied |
-| In Progress | 21 | Substantive work exists; named criteria remain |
+| In Progress | 26 | Substantive work exists; named criteria remain |
 | Blocked | 3 | External decision, source or CA action required |
-| Not Started | 41 | No substantive implementation |
+| Not Started | 36 | No substantive implementation |
 
 ## Ticket register
 
@@ -40,23 +40,23 @@ The 21 November remediation added migration `006_privilege_separation`, mandator
 | IMP-004B | 3 | Import normalized Tally trial balance and financial statements | Not Started | Not started. |
 | REC-001 | 3 | Build generic reconciliation framework | In Progress | Generic run and item persistence with tolerance matching, matched/mismatched outcomes, source references and per-item reviewer resolution with a mandatory reason, optimistic version check (412 on stale) and revision/audit history. Configurable tolerances remain. |
 | REC-002 | 3 | Reconcile TDS credits | In Progress | `FORM16_TDS_VS_TAX_CREDITS` matched a confirmed TDS fact to a persisted tax credit at runtime; `FORM16_SALARY_VS_INCOME_ITEMS` also matched. PAN/TAN-aware matching and linkage of the reviewed outcome to a tax fact are absent. |
-| RULE-001 | 4 | Build tax rule release registry | In Progress | Canonical rule-metadata schema, authoring template, release-lock validation and tests exist. DB registry, typed effective-dated parameters and approval workflow pending. |
-| RULE-002 | 4 | Create legal source and change workflow | In Progress | ITR-1 source matrix with URLs, dates, hashes and LEGAL_SOURCE_REQUIRED tickets. Change-request and sign-off workflow pending. |
+| RULE-001 | 4 | Build tax rule release registry | In Progress | Canonical rule-metadata schema (now including `IMPLEMENTED`), release envelope schema, authoring templates, archived-source hash checks, release locks with immutability, release comparison and tests exist (26 tax-rules tests). No statutory release can be authored until the 1961 Act/FA 2026/Rules bytes are archived. |
+| RULE-002 | 4 | Create legal source and change workflow | In Progress | ITR-1 source matrix with URLs, dates, hashes and LEGAL_SOURCE_REQUIRED tickets. Release-level approval scopes and `compareReleases(requiresCaReview)` exist; a persisted change-request record and sign-off console do not. |
 | TAX-001 | 4 | Implement decimal money primitives | In Progress | decimal.js money parsing, arithmetic, rounding and increment helpers implemented with 8 tests, including proof that `Decimal.clone()` isolates tax precision from global configuration; no JS Number for rupee values. API money boundary not yet exercised. |
 | TAX-002 | 4 | Implement calculation input snapshot assembler | Done | Snapshot v2 (`taxsuite.confirmed-inputs.v2`) includes only `CONFIRMED` facts and persisted structured inputs in canonical order, a SHA-256 payload hash and an immutable row. Six completeness blockers (confirmed facts, income items, salary income, taxable-salary fact, regime election, TDS credit) and two warnings are evaluated before creation; blocked snapshots return 422 with the blocker list and an override token, and a stale token is rejected. Verified at runtime, including a reasoned incomplete-snapshot override. |
-| TAX-003A | 4 | Implement salary income computation | Not Started | Not started. Blocked by approved legal sources and CA salary specification. |
+| TAX-003A | 4 | Implement salary income computation | In Progress | Salary computation implemented in `packages/tax-engine/src/computation/salary.ts`: gross, released standard deduction per regime, capped professional tax, negative-income blocker, multi-employer and exemption warnings, full trace. Unit-tested with synthetic parameters only; no CA salary specification, statutory release or golden fixture yet. |
 | TAX-003B | 4 | Implement house-property and other-sources baseline | Not Started | Not started. Blocked by approved legal sources and CA house-property specification. |
 | TAX-004A | 5 | Implement equity and mutual-fund capital gains engine | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
 | TAX-004B | 5 | Implement property and unlisted-asset capital gains engine | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
 | TAX-004C | 5 | Implement capital-gains adjustments and computation trace | Not Started | Not started. Out of scope until the ITR-1 slice is accepted. |
-| TAX-005A | 5 | Implement deduction eligibility and limit engine | Not Started | Not started. Blocked by approved Chapter VI-A sources and limits. |
+| TAX-005A | 5 | Implement deduction eligibility and limit engine | In Progress | Chapter VI-A engine implemented: per-regime allow-list, per-section cap, bank-interest base, approved-amount preference, disallowed/unsupported warnings and capped total. Synthetic tests only (6 cases); CA-approved limits and golden case remain. |
 | TAX-005B | 5 | Implement exemption and deduction schedule mapping | Not Started | Not started. |
 | TAX-006A | 5 | Implement current-year loss set-off rules | Not Started | Not started. |
 | TAX-006B | 5 | Implement brought-forward loss ledger and expiry | Not Started | Not started. |
-| TAX-007A | 5 | Implement regime eligibility and slab-rate comparison | Not Started | Not started. Enacted Finance Act 2025 now archived (`03_Finance_Acts/Finance_Act_2025.pdf`, SHA-256 recorded); provision-level commencement mapping and CA sign-off still required. |
-| TAX-007B | 5 | Implement rebates, surcharge, cess and marginal relief | Not Started | Not started. Blocked on mapped Finance Act 2025 thresholds and CA-approved expected results. |
+| TAX-007A | 5 | Implement regime eligibility and slab-rate comparison | In Progress | Slab validation (contiguity from zero, single open-ended band, rate bounds), slab tax, deterministic regime comparison and released tie-break implemented, with a warning when the case selection differs. Synthetic tests only; statutory AY 2026-27 rates, eligibility and CA sign-off remain blocked. |
+| TAX-007B | 5 | Implement rebates, surcharge, cess and marginal relief | In Progress | Rebate (threshold, maximum, optional marginal relief), surcharge bands with marginal relief and cess implemented and traced, including explicit zero lines. Synthetic tests only; approved thresholds, rounding policy and expected results remain. |
 | TAX-008A | 5 | Implement tax-credit matching and claim application | Not Started | Not started. |
-| TAX-008B | 5 | Implement interest and final payable/refund bridge | Not Started | Not started. Blocked by interest and due-date sources. |
+| TAX-008B | 5 | Implement interest and final payable/refund bridge | In Progress | Assessment-style interest from released parameters and the credit-to-payable/refund bridge implemented (applied credit types, reconciliation warning, refund or non-refund excess). Synthetic tests only; statutory interest sources, due dates and golden case remain. |
 | ITR-001 | 5 | Create schema release catalogue | In Progress | AY 2026-27 catalogue, FORM ITR-1, schema V1.1 and validation V1.0 archived with SHA-256; schema parses as draft-04. No DB release registry or approval state. |
 | ITR-002A | 5 | Build AY 2026-27 ITR-1 adapter | Not Started | Not started. Adapter registry is empty; legal gates and schema/validation pairing must close first. |
 | ITR-002B | 5 | Build AY 2026-27 ITR-2 adapter | Not Started | Not started. Explicitly deferred until ITR-1 passes acceptance. |

@@ -151,7 +151,7 @@ export function roundToIncrement(
   format: MoneyFormat = {},
 ): DecimalString {
   const parsedIncrement = parseDecimal(increment, 'increment');
-  if (!parsedIncrement.isPositive()) {
+  if (!parsedIncrement.gt(0)) {
     throw new MoneyError('INVALID_INCREMENT', 'increment must be greater than zero');
   }
   const scale = format.scale ?? 2;

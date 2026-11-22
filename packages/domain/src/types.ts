@@ -235,6 +235,8 @@ export interface RuleReleaseRef {
   framework: LawFramework;
   engineCompatibility: string;
   sourceManifestHash: string;
+  /** Approval state recorded by the resolver; the engine refuses anything else. */
+  status?: 'APPROVED' | 'RELEASED';
 }
 
 export interface CalculationTraceLine {

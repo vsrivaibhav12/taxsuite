@@ -1,0 +1,46 @@
+# Authoring template for packages/tax-rules/src/rule-release.schema.json.
+# Copy to releases/<release_code>.yml — never leave a template inside releases/,
+# because every YAML file there is validated as a live release.
+# Validate with: pnpm validate:rules   (or pnpm --filter @taxsuite/tax-rules validate:rules)
+# Placeholders are intentionally invalid. This is an envelope, never a legal rule or law.
+# Lifecycle and rollback: docs/WAVE2_RULE_RELEASES.md
+release_id: '[ACT1961.AY2026-27.RL-001]'
+release_code: '[RL-001]'
+framework: ACT_1961 # or ACT_2025 with TAX_YEAR / TY period
+period_kind: ASSESSMENT_YEAR # or TAX_YEAR
+period_code: 'AY2026-27'
+effective_from: 'YYYY-MM-DD'
+effective_to: null # required when the release is period-bounded
+supersedes_release_id: null
+engine_compatibility: '>=0.1.0 <0.2.0'
+status: DRAFT # DRAFT / APPROVED / RELEASED / SUPERSEDED / WITHDRAWN
+created_at: 'YYYY-MM-DDTHH:MM:SSZ'
+released_at: null
+golden_fixture_ids: [] # RELEASED requires at least one CA-approved fixture
+rule_ids:
+  - '[ACT1961.AY2026-27.SUBJECT.RULE_CODE]'
+legal_sources:
+  - source_id: '[manifest source ID]'
+    instrument: '[Act / Rule / Finance Act / Notification / Circular]'
+    provision: '[exact section / rule / clause / paragraph]'
+    rule_reference: null
+    publication_date: 'YYYY-MM-DD'
+    effective_from: 'YYYY-MM-DD'
+    effective_to: null
+    source_url: null
+    source_sha256: '[64-hex SHA-256 of the archived bytes]'
+parameters:
+  '[PARAMETER.CODE]':
+    kind: DECIMAL # DECIMAL / INTEGER / BOOLEAN / STRING / ENUM / DECIMAL_LIST / OBJECT_LIST
+    value: '[plain decimal string, never a JSON number]'
+    legal_provision: '[exact statutory provision]'
+    rule_reference: null
+    source_id: '[manifest source ID]'
+    effective_from: 'YYYY-MM-DD'
+    effective_to: null
+    description: '[plain-language meaning a CA reviewer can verify]'
+review:
+  prepared_by: '[name or role]'
+  prepared_at: 'YYYY-MM-DDTHH:MM:SSZ'
+  approvals: [] # APPROVED/RELEASED require a CA_REVIEWER approval with scope RELEASE
+  comments: null

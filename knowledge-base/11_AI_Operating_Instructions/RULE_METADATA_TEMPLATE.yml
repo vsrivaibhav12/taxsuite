@@ -37,7 +37,11 @@ form_sources:
 tests:
   unit_test_ids: []
   golden_fixture_ids: []
-status: DRAFT # DRAFT / SOURCE_VERIFIED / CA_REVIEWED / APPROVED / RELEASED / SUPERSEDED
+status: DRAFT # DRAFT / SOURCE_VERIFIED / CA_REVIEWED / IMPLEMENTED / APPROVED / RELEASED / SUPERSEDED
+# A rule enters the engine only through a release envelope
+# (packages/tax-rules/src/rule-release.schema.json, template at
+# packages/tax-rules/RELEASE_TEMPLATE.yml). The envelope carries the
+# effective-dated parameters, legal-source hashes and CA approvals.
 review:
   reviewer: null
   reviewed_at: null

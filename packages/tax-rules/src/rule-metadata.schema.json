@@ -93,7 +93,16 @@
       "$ref": "#/definitions/tests"
     },
     "status": {
-      "enum": ["DRAFT", "SOURCE_VERIFIED", "CA_REVIEWED", "APPROVED", "RELEASED", "SUPERSEDED"]
+      "enum": [
+        "DRAFT",
+        "SOURCE_VERIFIED",
+        "CA_REVIEWED",
+        "IMPLEMENTED",
+        "APPROVED",
+        "RELEASED",
+        "SUPERSEDED"
+      ],
+      "description": "Approval state. IMPLEMENTED means code and tests exist but release controls have not approved activation."
     },
     "review": {
       "$ref": "#/definitions/review"
@@ -257,7 +266,7 @@
         "required": ["status"],
         "properties": {
           "status": {
-            "enum": ["SOURCE_VERIFIED", "CA_REVIEWED", "APPROVED", "RELEASED"]
+            "enum": ["SOURCE_VERIFIED", "CA_REVIEWED", "IMPLEMENTED", "APPROVED", "RELEASED"]
           }
         }
       },
@@ -284,7 +293,7 @@
         "required": ["status"],
         "properties": {
           "status": {
-            "enum": ["CA_REVIEWED", "APPROVED", "RELEASED"]
+            "enum": ["CA_REVIEWED", "IMPLEMENTED", "APPROVED", "RELEASED"]
           }
         }
       },

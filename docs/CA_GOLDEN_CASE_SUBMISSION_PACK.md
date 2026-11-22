@@ -12,6 +12,17 @@ QA-001C (CA-verified expected results). See `docs/backlog.csv`.
 Related rules: R8 (traceability), R9 (golden tests), R12 (extraction is not truth),
 R13 (maker-checker), AGENTS.md golden-fixture contract.
 
+## 0. Wave 2 first slot (21 November 2026)
+
+`GOLD-AY2026-ITR-1-001` is now reserved in the repository as a `DRAFT` manifest
+with no evidence and no expected values:
+`packages/qa-fixtures/cases/GOLD-AY2026-ITR-1-001/`. Its slot-level checklist is
+`INTAKE.md` in the same directory. That case is the acceptance fixture for the
+current milestone (salary + bank interest + TDS + regime comparison, ITR-1), so
+it should be the first pack requested from the CA owner. Everything in sections
+1–8 below applies unchanged; no expected value may come from our engine or from
+an AI calculation.
+
 ## 1. What the firm provides
 
 For each case, the CA owner supplies one folder containing:

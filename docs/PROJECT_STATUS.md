@@ -12,14 +12,14 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm typecheck` | 24/24 tasks passed |
 | `pnpm lint` | passed, no warnings |
 | `pnpm format:check` | passed |
-| `pnpm validate:rules` | passed (rule-metadata schema only; no tax rules released) |
-| `pnpm validate:fixtures` | passed (0 approved golden cases) |
+| `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
+| `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (75 operations) |
-| `pnpm test` with restricted roles, `CI=true` | 11 packages, 37 test files, 258 passed, 1 skipped |
+| `pnpm test` with restricted roles, `CI=true` | 11 packages, 50 test files, 332 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`006` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: api 62, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 18,
-document-ingestion 18, database 15, validation 14, tax-rules 13, storage 7, worker 3.
+Per-package tests: api 62, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 79,
+document-ingestion 18, database 15, validation 14, tax-rules 26, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 40 tables, 31 with forced row-level
 security, migrations `001_initial_schema` … `006_privilege_separation` recorded in
@@ -92,7 +92,40 @@ security, migrations `001_initial_schema` … `006_privilege_separation` recorde
 - Git repository initialised with a clean baseline commit and tag `taxsuite-wave1.5-baseline`.
 - `.gitignore` excludes `node_modules/`, build output, `.turbo/`, `coverage/`, `.dev/`, `var/`,
   logs and all `.env*` files except `.env.example`. No uploaded client documents, embedded database
-  files or golden cases are tracked (`packages/qa-fixtures/cases` contains only `.gitkeep`).
+  files or golden cases are tracked. `packages/qa-fixtures/cases` contains `.gitkeep` and the
+  reserved `GOLD-AY2026-ITR-1-001` slot (manifest `DRAFT`, no documents, no expected values).
+
+### Wave 2 — tax engine (started 2026-11-21)
+
+Wave 2A release infrastructure (code and gates verified; no statutory release exists yet):
+
+- Rule metadata contract extended with the `IMPLEMENTED` state; `APPROVED` remains the only state a
+  release can compute from (alongside `RELEASED`). Authoring template:
+  `knowledge-base/11_AI_Operating_Instructions/RULE_METADATA_TEMPLATE.yml`.
+- Release envelope `packages/tax-rules/src/rule-release.schema.json` with
+  `releases/<release_code>.yml`, template `packages/tax-rules/RELEASE_TEMPLATE.yml`, documented
+  lifecycle in `docs/WAVE2_RULE_RELEASES.md`. Every parameter carries a legal provision, source id
+  and effective dates; `DECIMAL` values must be strings.
+- `pnpm validate:rules` validates rules and releases, checks archived-source SHA-256 values,
+  rule/release hash locks (immutability, no RELEASED → DRAFT), and requires CA_REVIEWER `RELEASE`
+  approval plus a CA-approved golden fixture for a released bundle.
+- `compareReleases()` reports parameter and source changes with `requiresCaReview`;
+  `toRuleBundle()` / `toEffectiveRelease()` / `sourceManifestHash()` connect a release to the engine
+  and router.
+
+Wave 2B computation core (implemented and unit-tested; **not** CA-verified tax law):
+
+- `computeTaxCase()` implements salary, bank interest/other sources, Chapter VI-A deductions,
+  old/new slabs, rebate, surcharge with marginal relief, cess, interest, TDS/TCS/advance/
+  self-assessment credits, regime comparison and final payable/refund. Interface and limits:
+  `docs/WAVE2_TAX_ENGINE.md`.
+- Deterministic and decimal-exact: no clock/database/network inside the engine, caller-supplied
+  `computedAt`, private decimal.js constructor, effective dates tested against the case period end.
+- Every material amount has a calculation trace; missing, uncited or stale parameters, unsupported
+  income heads, capital gains, losses and negative taxable income are explicit blockers.
+- `ENGINE-SYNTHETIC-001` is a hand-derived engineering regression fixture. It is **not** a golden
+  case and cannot satisfy R9.
+
 
 ## 2. Capability status by area
 
@@ -132,7 +165,10 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | --- | --- |
 | Decimal money primitives, rounding, trace, effective-date routing | Implemented with tests; no tax provisions |
 | Input snapshot assembler | Verified |
-| Salary, house property, other sources, deductions, regime comparison, credits, interest, PGBP, capital gains | Not started — no released rules or CA-approved expected results |
+| Rule release envelope, validation, version comparison, release locks | Implemented and tested (26 tax-rules tests); no statutory release |
+| Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`); **not CA-verified, not released** |
+| House property, PGBP/presumptive, capital gains, loss set-off, elections | Not started; explicit blockers |
+| Statutory AY 2026-27 parameter release | Blocked — 1961 Act consolidated text, Finance Act 2026 and Rules bytes are not archived in the knowledge base |
 
 ### Return adapters and QA
 
@@ -141,14 +177,14 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | ITR-1 statutory source matrix and schema/validation pinning records | Catalogue only |
 | ITR-1 AY 2026-27 adapter | Not started; adapter registry intentionally empty until schema release and CA approval |
 | Any official-schema validation of a computed return | Not started |
-| Approved golden cases | 0 of the 25–30 target; QA-001A/QA-001C blocked on CA reviewer |
+| Approved golden cases | 0 of the 25–30 target; `GOLD-AY2026-ITR-1-001` reserved as `DRAFT`; QA-001A/QA-001C blocked on CA reviewer |
 
 ### Backlog
 
-`docs/backlog.csv` has 71 tickets: **Done 6, In Progress 21, Not Started 41, Blocked 3**.
+`docs/backlog.csv` has 71 tickets: **Done 6, In Progress 26, Not Started 36, Blocked 3**.
 The ticket-by-ticket evidence register is `docs/BACKLOG_RECONCILIATION.md`. "Done" requires
 acceptance criteria, tests, runtime verification, documentation and any required approval — a module
-existing is not evidence.
+existing is not evidence. Wave 2 moved five engine tickets to In Progress; none qualifies as Done.
 
 ## 3. Known limitations and open external dependencies
 
@@ -158,7 +194,11 @@ existing is not evidence.
 - No live Keycloak realm, MFA enrollment or production OIDC run. Authentication is exercised against
   a fake provider.
 - No OCR, no CA layout sign-off for Form 16 variants.
-- No tax rule releases, no CA-approved expected results, no golden cases, no activated ITR adapter.
+- No tax rule releases, no CA-approved expected results and no approved golden cases; the engine is
+  verified only against synthetic engineering parameters.
+- The consolidated Income-tax Act, 1961 text, Finance Act 2026 and the AY 2026-27 Rules are recorded
+  in the source register as URLs only; their bytes are not archived, so no release can cite them
+  with a verified SHA-256. This is the controlling external blocker for statutory computation.
 - Backups/restore drills and monitoring are not implemented.
 - The baseline is committed locally only; no Git remote exists and the GitHub Actions workflow has
   not run on a hosted runner.
@@ -169,19 +209,23 @@ existing is not evidence.
 2. Complete the ITR-1 statutory source matrix (`03_Finance_Acts`, Rules, schema/validation pairs).
 3. Rule specifications for the first salary and interest scenarios, with effective dates, citations,
    source hashes, release IDs and reviewer approval (RULE-001/RULE-002).
-4. Salary computation engine with traces and approved fixtures (TAX-003A).
-5. House-property and other-sources engines against approved cases (TAX-003B).
-6. Deduction and exemption engine (TAX-005A/TAX-005B).
-7. Regime comparison and tax computation, including rebate/surcharge/cess/marginal relief
-   (TAX-007A/TAX-007B).
-8. Tax credits, interest and final payable/refund bridge (TAX-008A/TAX-008B).
+4. Salary engine with traces: code complete and synthetic-tested; awaiting the CA-approved release
+   and fixture (TAX-003A).
+5. Other-sources engine: bank interest implemented; house property not started (TAX-003B).
+6. Deduction engine: Chapter VI-A implemented behind a released allow-list; exemption computation
+   not started (TAX-005A/TAX-005B).
+7. Regime comparison, slabs, rebate, surcharge, cess and marginal relief: implemented and
+   synthetic-tested; awaiting rule release (TAX-007A/TAX-007B).
+8. Credits, interest and the payable/refund bridge: implemented and synthetic-tested; awaiting rule
+   release (TAX-008A/TAX-008B).
 9. ITR-1 adapter bound to the pinned AY 2026-27 schema and validation release (ITR-002A), with
    official-schema verification (ITR-003).
 10. CA review and a validated JSON export; adapter activation only after CA approval of the exact
     schema/validation release.
 
-No tax computation rule may be written before its legal sources and expected results are approved.
-Extracted facts remain proposals until a preparer confirms them.
+No statutory tax computation may be activated, released or presented as verified before its legal
+sources and expected results are approved. Engine code exists only to prove arithmetic and the
+pipeline under synthetic parameters. Extracted facts remain proposals until a preparer confirms them.
 
 ## 5. Historical documents
 
@@ -192,3 +236,6 @@ Extracted facts remain proposals until a preparer confirms them.
 | `docs/WAVE1_DOCUMENT_WORKFLOW_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Document-workflow checkpoint evidence |
 | `docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Document-intelligence checkpoint evidence |
 | `docs/REMEDIATION_2026-11-21.md` | 2026-11-21 | Remediation record: privilege separation, tests, extractor factory and hardening |
+| `docs/WAVE2_RULE_RELEASES.md` | 2026-11-21 | Wave 2A: release envelope, CA approval, version comparison and rollback |
+| `docs/WAVE2_TAX_ENGINE.md` | 2026-11-21 | Wave 2B: computation modules, parameter/trace/blocker contracts, limitations |
+| `docs/WAVE2_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Wave 2 checkpoint: delivered artefacts, runtime evidence, external blockers |

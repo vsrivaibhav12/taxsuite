@@ -2,3 +2,27 @@ export * from './interfaces';
 export * from './money';
 export * from './routing';
 export * from './trace';
+export * from './compatibility';
+export * from './compute';
+export {
+  ComputationBlockedError,
+  EngineCompatibilityError,
+  IssueCollector,
+} from './computation/blockers';
+export type { ComputationIssue, IssueSeverity } from './computation/blockers';
+export { RuleParameterReader } from './computation/parameters';
+export { computeSalaryIncome } from './computation/salary';
+export type { SalaryComputation } from './computation/salary';
+export { computeOtherSourcesIncome } from './computation/other-sources';
+export type { OtherSourcesComputation } from './computation/other-sources';
+export { computeDeductions } from './computation/deductions';
+export type { DeductionResult } from './computation/deductions';
+export { computeSlabTax, readBands, readSlabs, taxForBands } from './computation/slabs';
+export type { SlabBand } from './computation/slabs';
+export { computeRebate } from './computation/rebate';
+export { computeSurcharge } from './computation/surcharge';
+export { computeCess } from './computation/cess';
+export { applyTaxCredits } from './computation/credits';
+export type { CreditResult } from './computation/credits';
+export { computeInterest } from './computation/interest';
+export type { InterestResult } from './computation/interest';

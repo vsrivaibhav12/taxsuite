@@ -1,0 +1,357 @@
+import type { DecimalString, TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
+import { parseIsoDate, validateTaxPeriod, RuleRoutingError } from './routing';
+import type { TaxEngineRequest } from './interfaces';
+import { CalculationTraceBuilder } from './trace';
+import { formatDecimal, parseMoney, type Decimal } from './money';
+import { assertEngineCompatibility } from './compatibility';
+import { ComputationBlockedError, IssueCollector } from './computation/blockers';
+import { RuleParameterReader } from './computation/parameters';
+import { computeSalaryIncome } from './computation/salary';
+import { computeOtherSourcesIncome } from './computation/other-sources';
+import { computeDeductions } from './computation/deductions';
+import { computeSlabTax, readSlabs } from './computation/slabs';
+import { computeRebate } from './computation/rebate';
+import { computeSurcharge } from './computation/surcharge';
+import { computeCess } from './computation/cess';
+import { applyTaxCredits } from './computation/credits';
+import { computeInterest } from './computation/interest';
+
+const ZERO = parseMoney('0');
+const SUPPORTED_HEADS = new Set(['SALARY', 'OTHER_SOURCES', 'EXEMPT', 'AGRICULTURAL']);
+const UNCONFIRMED_CASE_STATUSES = new Set(['DRAFT', 'COLLECTING', 'PROCESSING', 'CLARIFICATION']);
+const COMPUTED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+interface RegimeResult {
+  regime: string;
+  salaryIncome: Decimal;
+  grossTotalIncome: Decimal;
+  deductionsAllowed: Decimal;
+  totalIncome: Decimal;
+  slabTax: Decimal;
+  rebate: Decimal;
+  surcharge: Decimal;
+  cess: Decimal;
+  liability: Decimal;
+}
+
+/**
+ * Pure deterministic orchestrator. It reads no clock, database or network:
+ * the release, the confirmed snapshot and the caller-supplied computedAt are
+ * its only inputs. Any gap in the rule data produces a blocker and no output.
+ */
+export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput {
+  const { input, rules, engineVersion, computedAt } = request;
+  const issues = new IssueCollector();
+  const trace = new CalculationTraceBuilder();
+
+  validateRequest(request, issues);
+  // Rules are effective for the case period, not for the wall-clock moment of
+  // computation: an AY 2026-27 return may be computed months after year end.
+  const asOf = input.case.taxPeriod.periodEnd;
+  const reader = new RuleParameterReader(rules, asOf, issues);
+
+  reportSnapshotGaps(input, issues);
+
+  const otherSources = computeOtherSourcesIncome({ input, trace, issues });
+  const regimes = reader.stringList('REGIME.COMPARISON_CODES');
+  if (regimes.length === 0 && !issues.hasBlockers()) {
+    issues.blocker(
+      'MISSING_REGIME_CODES',
+      'REGIME.COMPARISON_CODES must list at least one regime',
+      '/parameters/REGIME.COMPARISON_CODES',
+    );
+  }
+  if (new Set(regimes).size !== regimes.length) {
+    issues.blocker('DUPLICATE_REGIME_CODE', 'REGIME.COMPARISON_CODES contains duplicates');
+  }
+  const selected = input.case.selectedRegimeCode;
+  if (selected && regimes.length > 0 && !regimes.includes(selected)) {
+    issues.blocker(
+      'UNKNOWN_REGIME',
+      `case selects regime ${selected}, which the release does not define`,
+      '/case/selectedRegimeCode',
+    );
+  }
+
+  const results: RegimeResult[] = [];
+  for (const regime of regimes) {
+    const salary = computeSalaryIncome({ input, regime, reader, trace, issues });
+    const grossTotalIncome = salary.income.plus(otherSources.taxable);
+    trace.add({
+      lineCode: `GTI.${regime}`,
+      label: `${regime} gross total income`,
+      amount: formatDecimal(grossTotalIncome),
+      method: 'salary income + other-source income',
+      sourceFactIds: [...salary.sourceItemIds, ...otherSources.sourceItemIds],
+      explanation: `Gross total income before Chapter VI-A deductions under the ${regime} regime.`,
+    });
+
+    const deductions = computeDeductions({
+      input,
+      regime,
+      bankInterest: otherSources.bankInterest,
+      reader,
+      trace,
+      issues,
+    });
+    let deductionsAllowed = deductions.totalAllowed;
+    if (deductionsAllowed.greaterThan(grossTotalIncome)) {
+      issues.warning(
+        'DEDUCTIONS_EXCEED_GTI',
+        `deductions of ${formatDecimal(deductionsAllowed)} exceed gross total income and were capped`,
+        `/regime/${regime}`,
+      );
+      deductionsAllowed = grossTotalIncome;
+    }
+    const totalIncome = grossTotalIncome.minus(deductionsAllowed);
+    trace.add({
+      lineCode: `TOTAL_INCOME.${regime}`,
+      label: `${regime} total income`,
+      amount: formatDecimal(totalIncome),
+      method: 'gross total income - allowed Chapter VI-A deductions',
+      explanation: `Total income on which the ${regime} regime rates are applied.`,
+    });
+
+    const bands = readSlabs(reader, regime, issues);
+    const slabTax = computeSlabTax({ totalIncome, regime, bands, reader, trace });
+    const rebate = computeRebate({
+      taxBeforeRebate: slabTax,
+      totalIncome,
+      regime,
+      reader,
+      trace,
+      issues,
+    });
+    const taxAfterRebate = slabTax.minus(rebate);
+    const surcharge = computeSurcharge({
+      taxAfterRebate,
+      totalIncome,
+      regime,
+      slabs: bands,
+      reader,
+      trace,
+      issues,
+    });
+    const cess = computeCess({
+      taxPlusSurcharge: taxAfterRebate.plus(surcharge),
+      reader,
+      trace,
+      issues,
+    });
+    const liability = taxAfterRebate.plus(surcharge).plus(cess);
+
+    results.push({
+      regime,
+      salaryIncome: salary.income,
+      grossTotalIncome,
+      deductionsAllowed,
+      totalIncome,
+      slabTax,
+      rebate,
+      surcharge,
+      cess,
+      liability,
+    });
+  }
+
+  const chosen = selectRegime(results, selected, reader, issues);
+  if (chosen && selected && selected !== chosen.regime) {
+    issues.warning(
+      'REGIME_SELECTION_DIFFERS',
+      `case selects ${selected}, but ${chosen.regime} produces the lower liability`,
+    );
+  }
+
+  const interest = computeInterest({ reader, trace, issues });
+  const grossTaxLiability = (chosen?.liability ?? ZERO).plus(interest.total);
+  const credits = applyTaxCredits({
+    input,
+    liabilityBeforeCredits: grossTaxLiability,
+    reader,
+    trace,
+    issues,
+  });
+  const net = grossTaxLiability.minus(credits.allowed);
+
+  trace.add({
+    lineCode: 'REGIME.COMPARISON',
+    label: 'Regime comparison',
+    amount: chosen ? formatDecimal(chosen.liability) : undefined,
+    method: 'lower total liability wins; released tie-break applies on equality',
+    explanation:
+      results.length === 0
+        ? 'No regime could be evaluated.'
+        : results
+            .map((result) => `${result.regime}: ${formatDecimal(result.liability)}`)
+            .join('; '),
+  });
+  trace.add({
+    lineCode: 'TAX.GROSS_LIABILITY',
+    label: 'Gross tax liability',
+    amount: formatDecimal(grossTaxLiability),
+    method: 'tax after rebate + surcharge + cess + interest',
+    explanation: `Liability before tax credits; interest ${formatDecimal(interest.total)}.`,
+  });
+  trace.add({
+    lineCode: 'PAYABLE.OR_REFUND',
+    label: net.isNegative() ? 'Refund due' : 'Tax payable',
+    amount: formatDecimal(net.abs()),
+    method: 'gross tax liability - tax credits applied',
+    explanation: net.isNegative()
+      ? `Credits exceed the liability by ${formatDecimal(net.abs())}; the return claims a refund.`
+      : `Amount payable after applying ${formatDecimal(credits.allowed)} of credits.`,
+  });
+  if (net.isNegative()) {
+    issues.info('REFUND_DUE', `Computation results in a refund of ${formatDecimal(net.abs())}`);
+  }
+
+  if (issues.hasBlockers() || !chosen) {
+    throw new ComputationBlockedError(issues.list());
+  }
+
+  const incomeByHead: Record<string, DecimalString> = {};
+  if (chosen.salaryIncome.gt(0) || input.incomeItems.some((item) => item.headCode === 'SALARY')) {
+    incomeByHead['SALARY'] = formatDecimal(chosen.salaryIncome);
+  }
+  if (otherSources.sourceItemIds.length > 0) {
+    incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
+  }
+
+  const interestOut: Record<string, DecimalString> = {};
+  for (const [code, amount] of Object.entries(interest.byCode)) {
+    interestOut[code] = formatDecimal(amount);
+  }
+
+  return {
+    caseId: input.case.id,
+    ruleRelease: rules.release,
+    engineVersion,
+    selectedRegimeCode: chosen.regime,
+    incomeByHead,
+    grossTotalIncome: formatDecimal(chosen.grossTotalIncome),
+    deductionsAllowed: formatDecimal(chosen.deductionsAllowed),
+    totalIncome: formatDecimal(chosen.totalIncome),
+    normalRateTax: formatDecimal(chosen.slabTax),
+    specialRateTax: formatDecimal(ZERO),
+    rebate: formatDecimal(chosen.rebate),
+    surcharge: formatDecimal(chosen.surcharge),
+    cess: formatDecimal(chosen.cess),
+    interest: interestOut,
+    grossTaxLiability: formatDecimal(grossTaxLiability),
+    taxCreditsAllowed: formatDecimal(credits.allowed),
+    netPayableOrRefund: formatDecimal(net),
+    trace: [...trace.build()],
+    warnings: issues
+      .list()
+      .filter((issue) => issue.severity !== 'BLOCKER')
+      .map((issue) => ({
+        code: issue.code,
+        message: issue.message,
+        severity: issue.severity as 'INFO' | 'WARNING',
+      })),
+    computedAt,
+  };
+}
+
+function validateRequest(request: TaxEngineRequest, issues: IssueCollector): void {
+  const { input, rules, engineVersion, computedAt } = request;
+  if (!input?.case?.taxPeriod) {
+    throw new TypeError('request.input.case.taxPeriod is required');
+  }
+  validateTaxPeriod(input.case.taxPeriod);
+  if (rules.release.framework !== input.case.taxPeriod.framework) {
+    throw new RuleRoutingError(
+      'FRAMEWORK_PERIOD_MISMATCH',
+      `release ${rules.release.framework} cannot compute case ${input.case.taxPeriod.framework}/${input.case.taxPeriod.periodCode}`,
+    );
+  }
+  assertEngineCompatibility(engineVersion, rules.release.engineCompatibility);
+
+  if (rules.release.status !== 'APPROVED' && rules.release.status !== 'RELEASED') {
+    issues.blocker(
+      'RELEASE_NOT_APPROVED',
+      `release ${rules.release.releaseCode} is not approved or released`,
+    );
+  }
+  if (typeof computedAt !== 'string' || !COMPUTED_AT.test(computedAt)) {
+    issues.blocker('INVALID_COMPUTED_AT', 'computedAt must be an ISO date-time with a zone');
+  } else {
+    parseIsoDate(computedAt.slice(0, 10), 'computedAt');
+  }
+}
+
+function reportSnapshotGaps(input: TaxCaseInput, issues: IssueCollector): void {
+  if (UNCONFIRMED_CASE_STATUSES.has(input.case.status)) {
+    issues.warning(
+      'INPUT_NOT_CONFIRMED',
+      `case status is ${input.case.status}; the input snapshot is not confirmed for filing`,
+    );
+  }
+  for (const fact of input.facts) {
+    if (fact.status === 'PROPOSED' || fact.status === 'DISPUTED') {
+      issues.warning(
+        'UNCONFIRMED_FACT',
+        `fact ${fact.factCode} is ${fact.status}`,
+        `facts[${fact.id}]`,
+      );
+    }
+  }
+  const heads = new Set(input.incomeItems.map((item) => item.headCode));
+  for (const head of heads) {
+    if (!SUPPORTED_HEADS.has(head)) {
+      issues.blocker(
+        'UNSUPPORTED_INCOME_HEAD',
+        `income head ${head} has no approved rule in this release`,
+      );
+    }
+    if (head === 'EXEMPT' || head === 'AGRICULTURAL') {
+      issues.info('EXEMPT_INCOME_IGNORED', `${head} income is excluded from taxable income`);
+    }
+  }
+  if (input.capitalTransactions.length > 0) {
+    issues.blocker(
+      'CAPITAL_GAINS_UNSUPPORTED',
+      'capital transactions require a capital-gains rule that this release does not contain',
+    );
+  }
+  if (input.losses.length > 0) {
+    issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off requires an approved loss rule');
+  }
+  if (input.elections.length > 0) {
+    issues.warning(
+      'ELECTIONS_NOT_APPLIED',
+      `${input.elections.length} election(s) are present but the engine does not apply elections yet`,
+    );
+  }
+}
+
+function selectRegime(
+  results: readonly RegimeResult[],
+  selected: string | undefined,
+  reader: RuleParameterReader,
+  issues: IssueCollector,
+): RegimeResult | undefined {
+  if (results.length === 0) return undefined;
+  const [first, ...rest] = results as [RegimeResult, ...RegimeResult[]];
+  let chosen = first;
+  for (const result of rest) {
+    if (result.liability.lessThan(chosen.liability)) chosen = result;
+    else if (result.liability.equals(chosen.liability)) {
+      const tieBreak = reader.string('REGIME.TIE_BREAK');
+      const tied = [chosen, result].find((candidate) => candidate.regime === tieBreak);
+      if (tied) chosen = tied;
+      else {
+        issues.blocker(
+          'REGIME_TIE_UNRESOLVED',
+          `regimes ${chosen.regime} and ${result.regime} produce equal liability and REGIME.TIE_BREAK does not resolve it`,
+        );
+      }
+    }
+  }
+  return chosen;
+}
+
+/** Re-exported so callers can compare a selected snapshot without recomputing. */
+export function isConfirmedSnapshot(input: TaxCaseInput): boolean {
+  return !UNCONFIRMED_CASE_STATUSES.has(input.case.status);
+}

@@ -6,9 +6,9 @@ import type {
   TaxPeriod,
 } from '@taxsuite/domain';
 
-export type RuleReleaseStatus = 'DRAFT' | 'APPROVED' | 'SUPERSEDED' | 'WITHDRAWN';
+export type RuleReleaseStatus = 'DRAFT' | 'APPROVED' | 'RELEASED' | 'SUPERSEDED' | 'WITHDRAWN';
 
-export interface EffectiveRuleRelease extends RuleReleaseRef {
+export interface EffectiveRuleRelease extends Omit<RuleReleaseRef, 'status'> {
   periodCode: string;
   effectiveFrom: ISODate;
   effectiveTo?: ISODate;
@@ -92,6 +92,8 @@ export function isEffectiveOn(asOf: ISODate, from: ISODate, to?: ISODate): boole
 
 /**
  * Selects the single approved release for a framework, period and date.
+ * A release that has been RELEASED is treated as approved: releasing is the
+ * final approval step under R7, and it never reverts to APPROVED.
  * Ordering is deterministic: latest effectiveFrom wins; equal effective dates
  * are an ambiguity and fail instead of picking arbitrarily.
  */
@@ -104,7 +106,7 @@ export function selectApprovedRelease(
   const candidates = releases
     .filter(
       (release) =>
-        release.status === 'APPROVED' &&
+        (release.status === 'APPROVED' || release.status === 'RELEASED') &&
         release.framework === query.framework &&
         release.periodCode === query.periodCode &&
         parseIsoDate(release.effectiveFrom, 'effectiveFrom') <= asOf &&

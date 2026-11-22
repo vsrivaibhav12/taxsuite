@@ -518,6 +518,9 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
       json-schema-to-typescript:
         specifier: ^15.0.4
         version: 15.0.4
