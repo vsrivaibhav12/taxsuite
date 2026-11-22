@@ -132,6 +132,28 @@ test('issues a verifiable ID token with issuer, audience, nonce and expiry', asy
   }
 });
 
+test('permits the allowlisted callback origin in the picker form-action policy', async () => {
+  const { idp, issuer } = await startIdp();
+  try {
+    const { challenge } = pkcePair();
+    const response = await fetch(
+      authorizeUrl(issuer, {
+        state: randomBytes(16).toString('base64url'),
+        nonce: randomBytes(32).toString('base64url'),
+        challenge,
+      }),
+    );
+    assert.equal(response.status, 200);
+    // Chrome applies form-action to the redirect target, so a policy that only
+    // allows 'self' blocks every browser sign-in.
+    const policy = response.headers.get('content-security-policy') ?? '';
+    assert.match(policy, /form-action 'self' /);
+    assert.match(policy, /http:\/\/127\.0\.0\.1:3100/);
+  } finally {
+    await idp.close();
+  }
+});
+
 test('denied sign-in redirects with access_denied and no code', async () => {
   const { idp, issuer } = await startIdp();
   try {

@@ -116,12 +116,12 @@ function json(response, status, body) {
   response.end(payload);
 }
 
-function html(response, status, body) {
+function html(response, status, body, formAction = "'self'") {
   response.writeHead(status, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+    'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}`,
   });
   response.end(body);
 }
@@ -158,6 +158,12 @@ export function createDevIdp(options = {}) {
   const port = options.port ?? 4000;
   const clientId = options.clientId ?? 'taxsuite-web';
   const redirectUris = [...(options.redirectUris ?? DEFAULT_DEV_REDIRECT_URIS)];
+  // Chrome applies form-action to the redirect target of a form POST, so the
+  // allowlisted client callbacks must be permitted alongside the provider itself.
+  const formAction = ["'self'", ...new Set(redirectUris.map((uri) => new URL(uri).origin))].join(
+    ' ',
+  );
+  const sendHtml = (response, status, body) => html(response, status, body, formAction);
   const accounts = [...(options.accounts ?? DEFAULT_DEV_ACCOUNTS)];
   const codeTtlMs = options.codeTtlMs ?? 60_000;
   const pendingTtlMs = options.pendingTtlMs ?? 600_000;
@@ -289,8 +295,8 @@ ${buttons}
 
     if (route === 'GET /authorize') {
       const result = authorizePage(request);
-      if ('error' in result) return html(response, 400, `<p>${escapeHtml(result.error)}</p>`);
-      return html(response, 200, renderAuthorize(result.state));
+      if ('error' in result) return sendHtml(response, 400, `<p>${escapeHtml(result.error)}</p>`);
+      return sendHtml(response, 200, renderAuthorize(result.state));
     }
 
     if (route === 'POST /authorize/decision') {
@@ -298,14 +304,14 @@ ${buttons}
       try {
         form = await readForm(request);
       } catch (error) {
-        return html(response, 400, `<p>${escapeHtml(error.message)}</p>`);
+        return sendHtml(response, 400, `<p>${escapeHtml(error.message)}</p>`);
       }
       const state = form.get('state') ?? '';
       const accountKey = form.get('account') ?? '';
       const requestPending = pending.get(state);
       if (!requestPending || requestPending.expiresAt <= now()) {
         pending.delete(state);
-        return html(
+        return sendHtml(
           response,
           400,
           '<p>This sign-in request has expired. Return to the application.</p>',
@@ -321,7 +327,7 @@ ${buttons}
         return response.end();
       }
       const account = accounts.find((candidate) => candidate.key === accountKey);
-      if (!account) return html(response, 400, '<p>Unknown development account.</p>');
+      if (!account) return sendHtml(response, 400, '<p>Unknown development account.</p>');
 
       sweep();
       const code = randomBytes(24).toString('base64url');
@@ -381,7 +387,7 @@ ${buttons}
       });
     }
 
-    return html(response, 404, '<p>Not found</p>');
+    return sendHtml(response, 404, '<p>Not found</p>');
   }
 
   const server = createServer((request, response) => {
