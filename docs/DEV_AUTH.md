@@ -58,6 +58,7 @@ No browser automation has run yet; Increment 1 adds Playwright and screenshot ev
 | `dev-preparer` | TAX_PREPARER | yes (`amr: pwd, otp`) |
 | `dev-reviewer` | REVIEWER | yes |
 | `dev-reviewer-no-mfa` | REVIEWER | no (proves the MFA refusal path) |
+| `dev-partner` | PARTNER | yes |
 | `dev-admin` | ADMIN | yes |
 | `dev-auditor` | AUDITOR | yes |
 

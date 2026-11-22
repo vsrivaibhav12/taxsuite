@@ -43,6 +43,14 @@ export const DEFAULT_DEV_ACCOUNTS = Object.freeze([
     amr: ['pwd'],
   },
   {
+    key: 'dev-partner',
+    subject: 'dev-partner',
+    email: 'dev-partner@dev.taxsuite.test',
+    name: 'Dev Partner',
+    role: 'PARTNER',
+    amr: ['pwd', 'otp'],
+  },
+  {
     key: 'dev-admin',
     subject: 'dev-admin',
     email: 'dev-admin@dev.taxsuite.test',
