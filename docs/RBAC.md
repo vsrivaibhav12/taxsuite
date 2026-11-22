@@ -136,13 +136,16 @@ Implemented endpoints:
 | `GET /api/v1/tax-cases/{caseId}/input-snapshot-requirements` | `case:read` | Completeness blockers and a stable override token (SHA-256 of the blocker set). |
 | `POST /api/v1/tax-cases/{caseId}/input-snapshots` | `case:write` | Freezes confirmed inputs with a canonical SHA-256; `INCOMPLETE` requires the current token and a reason, both recorded in the snapshot. |
 | `GET /api/v1/tax-cases/{caseId}/input-snapshots[/{snapshotId}]` | `case:read` | Immutable snapshots. |
+| `POST /api/v1/tax-cases/{caseId}/calculations` | `calculation:run` | Runs the engine from a confirmed snapshot and named release; `ETag` is the result SHA-256. FINAL requires a READY_FOR_REVIEW case and a statutory release; the only resolvable release is `ENGINEERING-TEST-001` outside production. |
+| `GET /api/v1/tax-cases/{caseId}/calculations[/{runId}]` | `calculation:run` | Persisted runs with pinned snapshot/release/input/result hashes, trace and approvals; `404` outside the firm. |
+| `POST /api/v1/tax-cases/{caseId}/calculations/{runId}/approvals` | `package:approve` | Maker-checker decision bound to run and hashes. Also requires an MFA-elevated session and a REVIEWER/PARTNER role; no self-approval, no duplicate active decision; engineering runs record an `ENGINEERING_ACKNOWLEDGEMENT`. |
 | `POST /api/v1/tax-cases/{caseId}/reconciliations` | `case:write` | Runs `FORM16_TDS_VS_TAX_CREDITS` or `FORM16_SALARY_VS_INCOME_ITEMS`. |
 | `GET /api/v1/tax-cases/{caseId}/reconciliations/{runId}[/items]` | `case:read` | Run summary and paginated items. |
 | `PATCH /api/v1/tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}` | `case:write` | Resolves an item (`ACCEPTED`/`CORRECTED`/`WAIVED`/`ESCALATED`) with a mandatory note and `If-Match`; stale version returns `412`; revisions are append-only. |
 
-Contract-only resources (`capital-transactions`, `losses`, calculations, return
-packages and filing records) document permissions but have no controller; calling
-them returns `404`.
+Contract-only resources (`capital-transactions`, `losses`, return packages and
+filing records) document permissions but have no controller; calling them
+returns `404`. Calculations are implemented as described above.
 
 ## Sensitive identifiers
 

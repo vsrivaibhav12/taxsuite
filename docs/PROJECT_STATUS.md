@@ -1,12 +1,12 @@
 # SVMD TaxSuite — Project status
 
-**Authoritative status document. Last verified: 2026-11-21.**
+**Authoritative status document. Last verified: 2026-11-22.**
 Where this document conflicts with an older report, this document wins for current state.
 Historical checkpoint reports remain in `docs/` as dated evidence and are not rewritten.
 
 ## 1. Verified state
 
-| Gate | Result (2026-11-21) |
+| Gate | Result (2026-11-22) |
 | --- | --- |
 | `pnpm build` | 15/15 tasks passed |
 | `pnpm typecheck` | 24/24 tasks passed |
@@ -14,16 +14,19 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm format:check` | passed |
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
-| `pnpm validate:openapi` | passed (75 operations) |
-| `pnpm test` with restricted roles, `CI=true` | 11 packages, 50 test files, 332 passed, 1 skipped |
-| `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`006` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
+| `pnpm validate:openapi` | passed (77 operations) |
+| `pnpm test` with restricted roles, `CI=true` | 11 packages, 51 test files, 382 passed, 1 skipped |
+| `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: api 62, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 79,
+Per-package tests: api 73, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 118,
 document-ingestion 18, database 15, validation 14, tax-rules 26, storage 7, worker 3.
 
-Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 40 tables, 31 with forced row-level
-security, migrations `001_initial_schema` … `006_privilege_separation` recorded in
+Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
+security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
 `schema_migrations`.
+
+The web review screen compiles and is included in the production build; no browser session has been
+exercised because no authenticated provider is configured (P4).
 
 ### Database identity separation (P0-01)
 
@@ -128,6 +131,29 @@ Wave 2B computation core (implemented and unit-tested; **not** CA-verified tax l
   claim). It is permanently non-promotable, cannot approve a release and cannot
   satisfy R9.
 
+Wave 2C application integration (verified at runtime; **not** statutory tax law):
+
+- `POST/GET /api/v1/tax-cases/{caseId}/calculations`, `GET …/{runId}` and
+  `POST …/{runId}/approvals` run the engine only from an authorised, confirmed
+  snapshot and a named release. FINAL refuses unconfirmed cases and incomplete
+  snapshots; PREVIEW converts blockers to warnings.
+- Each `calculation_runs` row pins case, snapshot id and SHA-256, release code,
+  kind and SHA-256, input hash, result hash, engine version, computation mode,
+  status, trace, warnings/blockers and `computedAt`. Identical requests return
+  the stored row; `forceNewRun` inserts a new sequence, supersedes the prior run
+  and invalidates its active decision atomically (migration `008`).
+- The only resolvable release is `ENGINEERING-TEST-001`; the provider refuses it
+  when `NODE_ENV=production`. Every result persists as `NOT_A_TAX_RESULT` with a
+  disclaimer; a statutory release code returns 404 because none exists.
+- Maker-checker decisions bind run id, snapshot/release/output hashes, approver,
+  note and time. REVIEWER/PARTNER plus MFA are required, self-approval and
+  duplicate active decisions are refused, and an engineering decision is stored
+  as `ENGINEERING_ACKNOWLEDGEMENT`, not a statutory CA approval.
+- `/cases/[caseId]/calculations/[runId]` renders provenance, totals, every trace
+  line with legal provision and source facts, warnings/blockers, supersession
+  and the decision history.
+- `apps/api/test/computations.integration.test.ts` (11 tests) proves the above
+  through HTTP against embedded PostgreSQL.
 
 ## 2. Capability status by area
 
@@ -167,6 +193,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | --- | --- |
 | Decimal money primitives, rounding, trace, effective-date routing | Implemented with tests; no tax provisions |
 | Input snapshot assembler | Verified |
+| Confirmed-snapshot computation run API, persisted trace, reviewer screen and maker-checker decisions | Runtime-tested through HTTP; screen builds but was not browser-exercised; engineering-test release only |
 | Rule release envelope, validation, version comparison, release locks | Implemented and tested (26 tax-rules tests); no statutory release |
 | Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`, `SYNTHETIC_NO_STATUTORY_PERIOD`); **not CA-verified, not released** |
 | House property, PGBP/presumptive, capital gains, loss set-off, elections | Not started; explicit blockers |

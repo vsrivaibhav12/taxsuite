@@ -263,3 +263,73 @@ tax-law half: no CA-approved AY 2026-27 release, no archived statutory source
 bytes, and no CA-approved golden case (`GOLD-AY2026-ITR-1-001` is reserved and
 awaiting CA intake). Until those exist, no computed number may be presented as a
 verified tax result.
+
+## 10. Application integration (Wave 2 remediation P3)
+
+The engine is reachable only from an authorised, confirmed case. A run is never
+computed from draft or partially confirmed data.
+
+### Endpoints (`api/openapi.yaml`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/tax-cases/{caseId}/calculations` | Run the engine for a confirmed snapshot and a named release; `ETag` is the result hash |
+| GET | `/api/v1/tax-cases/{caseId}/calculations` | List runs for the case (newest first, `limit` 1–100) |
+| GET | `/api/v1/tax-cases/{caseId}/calculations/{runId}` | Read a run with its trace, hashes and approvals |
+| POST | `/api/v1/tax-cases/{caseId}/calculations/{runId}/approvals` | Record a maker-checker decision bound to the run hashes |
+
+All routes require `calculation:run`; the decision route additionally requires
+`package:approve`, an MFA-elevated session and, in the service, REVIEWER or
+PARTNER.
+
+### Persistence
+
+- Migration `007_computation_runs` adds `calculation_runs` and
+  `calculation_approvals` with firm-scoped row-level security, immutable
+  provenance columns, unique `(tax_case_id, run_sequence)` and a request-key
+  uniqueness rule for idempotent retries.
+- Migration `008_calculation_run_supersede_after_insert` moves the supersession
+  trigger to `AFTER INSERT`. The prior `BEFORE INSERT` timing failed the
+  self-referencing foreign key when a new run superseded the previous row; the
+  released `007` file is unchanged.
+- A successful rerun with `forceNewRun: true` inserts a new sequence, sets
+  `superseded_by_run_id` on the prior run and invalidates its active approval
+  with `SUPERSEDED_BY_NEW_CALCULATION_RUN` in the same transaction.
+
+### Pinned record per run
+
+Snapshot id and SHA-256, release code, release kind and SHA-256, input hash,
+result hash, engine version, computation mode, engine status, `resultStatus`,
+the full output trace, warnings and blockers, `computedAt` and the request key.
+Identical requests return the stored run; they are not recomputed. `FINAL`
+requires a COMPLETE snapshot, a READY_FOR_REVIEW/UNDER_REVIEW case and a
+statutory release. `PREVIEW` converts blockers to warnings and always carries
+`computationMode: PREVIEW`.
+
+The only resolvable release in this build is `ENGINEERING-TEST-001`
+(`releaseKind: ENGINEERING_TEST`). It is refused when the API's
+`allowEngineeringTestRelease` flag is false (production), and every result is
+persisted with `resultStatus: NOT_A_TAX_RESULT` and a disclaimer. A request for
+`STATUTORY-2026-27-ITR1` or any other statutory code returns 404 because no such
+release exists.
+
+### Review screen
+
+`/cases/[caseId]/calculations/[runId]` shows the pinned provenance, totals, every
+trace line (amount, method, legal provision, released parameter, source fact ids,
+explanation), warnings/blockers, supersession state, and the approval history
+with an APPROVED/REJECTED form. Engineering runs display a
+`NOT A TAX RESULT` banner; an engineering decision is labelled
+`ENGINEERING_ACKNOWLEDGEMENT`, never a statutory CA approval. The screen
+typechecks and builds; it has not been exercised in a browser because no
+authenticated session provider is available in this environment (P4).
+
+### Verification
+
+`apps/api/test/computations.integration.test.ts` exercises the slice against
+embedded PostgreSQL through HTTP: unauthenticated rejection, snapshot build,
+case advancement, FINAL success with stored trace and hashes, idempotent retry,
+cross-firm isolation, incomplete-snapshot FINAL refusal with PREVIEW acceptance,
+unknown statutory release refusal, role enforcement (preparer/read-only/reviewer),
+self-approval refusal, duplicate decision refusal and forced-rerun supersession
+with approval invalidation.

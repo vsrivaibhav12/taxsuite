@@ -1,6 +1,7 @@
 import { Global, Logger, Module, type OnModuleDestroy } from '@nestjs/common';
 import {
   ClientService,
+  ComputationService,
   DocumentService,
   ExtractionService,
   InlineJobQueue,
@@ -8,10 +9,12 @@ import {
   SessionService,
   TaxCaseService,
   TaxInputService,
+  type ComputationRepository,
   type JobQueue,
   type ObjectStorage,
   type SessionRepository,
   type IdentityRepository,
+  type TaxCaseRepository,
   type WorkflowRepository,
   type TaxInputRepository,
   type ExtractionExecutor,
@@ -19,6 +22,7 @@ import {
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
   PgClientRepository,
+  PgComputationRepository,
   PgIdentityRepository,
   PgSessionRepository,
   PgTaxCaseRepository,
@@ -43,6 +47,7 @@ export const PG_POOL = 'PG_POOL';
 export const SENSITIVE_FIELD_PROTECTOR = 'SENSITIVE_FIELD_PROTECTOR';
 export const WORKFLOW_REPOSITORY = 'WORKFLOW_REPOSITORY';
 export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
+export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export const JOB_QUEUE = 'JOB_QUEUE';
 export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
@@ -156,6 +161,11 @@ function resolveStorage(): ObjectStorage {
       inject: [PG_POOL],
     },
     {
+      provide: COMPUTATION_REPOSITORY,
+      useFactory: (pg: Pool): ComputationRepository => new PgComputationRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: SessionService,
       useFactory: (sessions: SessionRepository, identities: IdentityRepository) =>
         new SessionService(sessions, identities, sessionPolicyFromEnv()),
@@ -227,6 +237,24 @@ function resolveStorage(): ObjectStorage {
         new TaxInputService(inputs, workflow),
       inject: [TAX_INPUT_REPOSITORY, WORKFLOW_REPOSITORY],
     },
+    {
+      provide: ComputationService,
+      useFactory: (
+        computations: ComputationRepository,
+        cases: TaxCaseRepository,
+        inputs: TaxInputRepository,
+        workflow: WorkflowRepository,
+      ) =>
+        new ComputationService(computations, cases, inputs, workflow, {
+          allowEngineeringTestRelease: process.env.NODE_ENV !== 'production',
+        }),
+      inject: [
+        COMPUTATION_REPOSITORY,
+        'TAX_CASE_REPOSITORY',
+        TAX_INPUT_REPOSITORY,
+        WORKFLOW_REPOSITORY,
+      ],
+    },
   ],
   exports: [
     ClientService,
@@ -235,8 +263,10 @@ function resolveStorage(): ObjectStorage {
     DocumentService,
     ExtractionService,
     TaxInputService,
+    ComputationService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
+    COMPUTATION_REPOSITORY,
     OBJECT_STORAGE,
     JOB_QUEUE,
     PG_POOL,

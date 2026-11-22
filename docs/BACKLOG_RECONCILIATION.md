@@ -6,6 +6,9 @@ All 71 tickets in `docs/backlog.csv` were re-checked against the repository. The
 
 The 21 November remediation added migration `006_privilege_separation`, mandatory database tests, a single production extractor factory, isolated Decimal configuration and security hardening. It does not change any status count: the new work closes infrastructure criteria inside tickets that still have named acceptance gaps. See `docs/REMEDIATION_2026-11-21.md`.
 
+The 22 November Wave 2 remediation added versioned rounding policies, confirmed-snapshot-only FINAL computation, statutory-instruction interest, the calculation-run API and persistence (migrations 007–008), the reviewer screen and engineering-only maker-checker decisions. No tax provision or expected fixture result changed and no statutory release exists. Status counts
+remain Done 6, In Progress 26, Blocked 3, Not Started 36.
+
 | Status | Count | Meaning |
 | --- | ---: | --- |
 | Done | 6 | Acceptance criteria, tests, runtime and approvals all satisfied |
@@ -19,8 +22,8 @@ The 21 November remediation added migration `006_privilege_separation`, mandator
 | --- | ---: | --- | --- | --- |
 | PLAT-001 | 0 | Create TypeScript monorepo | In Progress | Workspace builds, typechecks, tests, lints and formats locally; strict TS and package boundaries documented. CI workflow exists but has not executed (no repository/runner yet). |
 | PLAT-002 | 0 | Create local infrastructure | In Progress | Compose file present; Docker unavailable. Embedded PostgreSQL 16.15 harness is the verified local runtime. Redis and MinIO remain unverified. |
-| PLAT-003 | 0 | Create migration pipeline | In Progress | Migrations 001–006 applied to PostgreSQL 16.15 (40 tables, 31 with forced RLS); `schema_migrations` records all six. Migration 006 separates runtime grants from the migration role and protects the ledger and append-only tables. Migration runs are verified by `pnpm verify` and the CI workflow; rollback/recovery documentation is still outstanding. |
-| PLAT-004 | 0 | Implement API error and correlation conventions | In Progress | Problem+JSON filter, stable error codes and correlation middleware implemented; contract tests cover health, correlation echo/replacement and 404 problem+json. OpenAPI lint is clean; the contract now publishes 75 operations, including scan, replay, snapshot requirements and extracted-fact history, all asserted for authentication. Job-to-request correlation not yet wired. |
+| PLAT-003 | 0 | Create migration pipeline | In Progress | Migrations 001–008 applied to PostgreSQL 16.15 (41 tables, 32 with forced RLS); `schema_migrations` records all eight. Migration 006 separates runtime grants from the migration role and protects the ledger and append-only tables; 007 adds computation runs/approvals and 008 corrects the supersession trigger to `AFTER INSERT`. Migration runs are verified by `pnpm verify` and the CI workflow; rollback/recovery documentation is still outstanding. |
+| PLAT-004 | 0 | Implement API error and correlation conventions | In Progress | Problem+JSON filter, stable error codes and correlation middleware implemented; contract tests cover health, correlation echo/replacement and 404 problem+json. OpenAPI lint is clean; the contract now publishes 77 operations, including scan, replay, snapshot requirements, extracted-fact history and computation runs/decisions, all asserted for authentication. Job-to-request correlation not yet wired. |
 | SEC-001 | 0 | Implement authentication and MFA | In Progress | Provider decided (Keycloak OIDC, ADR-021). OIDC code flow with PKCE, state/nonce, JWKS verification, MFA-claim enforcement, server sessions and CSRF are implemented and tested against a fake provider; login attempts are persisted in PostgreSQL with atomic single-use consumption. No live realm connected and it fails closed without configuration. Remaining: realm/client/redirect configuration, live-provider end-to-end run. |
 | SEC-002 | 0 | Implement firm membership and RBAC | In Progress | Global session and permission guards, tenant context and RLS proven through HTTP against `taxsuite_app`: cross-firm `404`, permission denial, mandatory MFA, membership re-read and pooled-connection reuse. RBAC matrix owner approval and live-provider MFA remain. |
 | CASE-001 | 0 | Build client master APIs | In Progress | Client load/list/patch services, PostgreSQL repository, ETag concurrency, field protection and RLS-scoped queries implemented; routed in the API and covered by 10 workflow integration tests plus unit tests. UI and bulk import remain. |
@@ -66,7 +69,7 @@ The 21 November remediation added migration `006_privilege_separation`, mandator
 | WF-001B | 1 | Implement server-saved draft and resume workflow | Not Started | Not started. |
 | WF-002 | 2 | Build dynamic document checklist | Not Started | Not started. |
 | WF-003 | 3 | Build targeted clarification queue | Not Started | Not started. |
-| REV-001 | 6 | Build maker-checker return approval | In Progress | Approval domain logic enforces no self-approval, pending state and payload-hash binding with 6 tests. API, persistence and reviewer view pending. |
+| REV-001 | 6 | Build maker-checker return approval | In Progress | Computation-run decision API, persistence, service rules and reviewer screen exist: `POST /tax-cases/{caseId}/calculations/{runId}/approvals` binds the decision to run id, snapshot/release/output SHA-256, approver and note; REVIEWER/PARTNER only, MFA elevated, no self-approval, no duplicate active decision, superseded or failed runs refused. Decisions on engineering runs are labelled `ENGINEERING_ACKNOWLEDGEMENT`; a forced rerun invalidates the active decision inside the same transaction. Runtime-tested (11 computation integration tests) including cross-firm 404. Remaining before Done: the return-package decision (ITR payload hash) still depends on the adapter/validation slice, and the reviewer screen has not been exercised in a browser. |
 | FILE-001 | 6 | Build manual filing tracker | Not Started | Not started. |
 | QA-001A | 0 | Select and catalogue historical golden cases | Blocked | Blocked: 0 of 25 cases. Selection and internal-use permission are CA/owner actions; the five-slot first batch is specified in `docs/CA_GOLDEN_CASE_SUBMISSION_PACK.md`. |
 | QA-001B | 0 | Anonymise golden cases and prepare fixtures | Not Started | Not started. Manifest validator, template, secure import CLI (PAN scan, allowlist, hashes) and the CA submission pack are ready; no case has been submitted. |
@@ -88,6 +91,14 @@ The 21 November remediation added migration `006_privilege_separation`, mandator
 | TAX-PGBP-003 | 8 | Implement disallowances and Tally tax-adjustment mapping | Not Started | Not started. |
 | ITR-005 | 8 | Build AY 2026-27 ITR-4 adapter | Not Started | Not started. |
 | ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | Not Started | Not started. |
+
+## Tickets advanced this cycle (Wave 2 remediation — 22 November 2026)
+
+- `TAX-001`: versioned rounding policies with effective dates, per-target restrictions and a null policy; no statutory policy shipped.
+- `TAX-008B`: interest now requires confirmed `ITR_DUE_DATE`/`ITR_FILING_DATE` facts and released instructions; missing data yields `MISSING_RULE`/`NOT_COMPUTED` instead of an implicit date.
+- `REV-001`: computation-run decision API, persistence, service rules and reviewer screen; see its register row for remaining gaps.
+- `PLAT-003`/`PLAT-004`: migrations 007–008 applied and the contract/client regenerated to 77 operations.
+- `TAX-002`/`QA-002`: the confirmed snapshot is now the only input to a FINAL run, exercised end-to-end against PostgreSQL.
 
 ## Tickets advanced this cycle (Wave 1.5 — real document intelligence)
 

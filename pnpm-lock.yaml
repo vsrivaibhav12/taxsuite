@@ -368,6 +368,9 @@ importers:
       '@taxsuite/security':
         specifier: workspace:*
         version: link:../security
+      '@taxsuite/tax-engine':
+        specifier: workspace:*
+        version: link:../tax-engine
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

@@ -43,6 +43,10 @@ const DOCUMENT_WORKFLOW_ROUTES: Array<[method: 'get' | 'post' | 'put' | 'patch',
   ['get', `/api/v1/tax-cases/${ID}/reconciliations/${ID}`],
   ['get', `/api/v1/tax-cases/${ID}/reconciliations/${ID}/items`],
   ['patch', `/api/v1/tax-cases/${ID}/reconciliations/${ID}/items/${ID}`],
+  ['get', `/api/v1/tax-cases/${ID}/calculations`],
+  ['post', `/api/v1/tax-cases/${ID}/calculations`],
+  ['get', `/api/v1/tax-cases/${ID}/calculations/${ID}`],
+  ['post', `/api/v1/tax-cases/${ID}/calculations/${ID}/approvals`],
 ];
 
 describe('HTTP contract', () => {

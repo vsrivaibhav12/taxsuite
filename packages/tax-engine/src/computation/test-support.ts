@@ -3,146 +3,16 @@ import type { RuleBundle, TaxEngineRequest } from '../interfaces';
 import { CalculationTraceBuilder } from '../trace';
 import { IssueCollector } from './blockers';
 import { RuleParameterReader } from './parameters';
+import {
+  ENGINEERING_TEST_RELEASE_CODE,
+  createEngineeringTestBundle,
+} from '../engineering-test-release';
 
-/**
- * SYNTHETIC TEST DATA ONLY.
- *
- * These parameters exist to prove arithmetic and pipeline behaviour. They are
- * not statutory values and must never be promoted to a CA golden case or a
- * released rule package. Every synthetic citation says so explicitly.
- */
-export const SYNTHETIC_RELEASE_CODE = 'ENGINE-TEST-NON-STATUTORY';
-
-const SYNTHETIC_PARAMETERS: Record<string, unknown> = {
-  'REGIME.COMPARISON_CODES': ['OLD', 'NEW'],
-  'REGIME.TIE_BREAK': 'OLD',
-  'SALARY.STANDARD_DEDUCTION.OLD': '50000.00',
-  'SALARY.STANDARD_DEDUCTION.NEW': '75000.00',
-  'SALARY.PROFESSIONAL_TAX_CAP': '2500.00',
-  'TAX.SLABS.OLD': [
-    { from: '0', to: '250000', rate: '0' },
-    { from: '250000', to: '500000', rate: '0.05' },
-    { from: '500000', to: '1000000', rate: '0.20' },
-    { from: '1000000', to: null, rate: '0.30' },
-  ],
-  'TAX.SLABS.NEW': [
-    { from: '0', to: '300000', rate: '0' },
-    { from: '300000', to: '700000', rate: '0.05' },
-    { from: '700000', to: '1000000', rate: '0.10' },
-    { from: '1000000', to: '1200000', rate: '0.15' },
-    { from: '1200000', to: '1500000', rate: '0.20' },
-    { from: '1500000', to: null, rate: '0.30' },
-  ],
-  'REBATE.OLD.THRESHOLD': '500000.00',
-  'REBATE.OLD.MAX_AMOUNT': '12500.00',
-  'REBATE.OLD.MARGINAL_RELIEF': false,
-  'REBATE.NEW.THRESHOLD': '700000.00',
-  'REBATE.NEW.MAX_AMOUNT': '25000.00',
-  'REBATE.NEW.MARGINAL_RELIEF': true,
-  'SURCHARGE.BANDS.OLD': [
-    { from: '0', to: '5000000', rate: '0' },
-    { from: '5000000', to: '10000000', rate: '0.10' },
-    { from: '10000000', to: null, rate: '0.15' },
-  ],
-  'SURCHARGE.BANDS.NEW': [
-    { from: '0', to: '5000000', rate: '0' },
-    { from: '5000000', to: '10000000', rate: '0.10' },
-    { from: '10000000', to: null, rate: '0.15' },
-  ],
-  'SURCHARGE.MARGINAL_RELIEF': true,
-  'CESS.RATE': '0.04',
-  'DEDUCTION.ALLOWED.OLD': ['80C', '80D', '80TTA'],
-  'DEDUCTION.ALLOWED.NEW': ['80CCD2'],
-  'DEDUCTION.80C.CAP': '150000.00',
-  'DEDUCTION.80D.CAP': '25000.00',
-  'DEDUCTION.80TTA.CAP': '10000.00',
-  'DEDUCTION.80TTA.BASE': 'BANK_INTEREST',
-  'DEDUCTION.80CCD2.CAP': '1000000.00',
-  'CREDITS.APPLIED_TYPES': ['TDS', 'TCS', 'ADVANCE_TAX', 'SELF_ASSESSMENT_TAX'],
-  'CREDITS.REFUND_EXCESS': true,
-  /**
-   * Zero-rate instructions exercise the interest pipeline without asserting a
-   * statutory rate. Positive-interest arithmetic is tested with explicit
-   * overrides in interest.spec.ts.
-   */
-  'INTEREST.PROVISIONS': [
-    {
-      code: 'S234A',
-      label: 'Synthetic late-filing interest',
-      trigger: 'LATE_FILING',
-      ratePerMonth: '0',
-      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
-      monthCounting: 'PART_MONTH_AS_FULL',
-      legalProvision: 'TEST-ONLY S234A (not statutory)',
-      sourceId: 'SYNTHETIC',
-      effectiveFrom: '2025-04-01',
-      effectiveTo: '2026-03-31',
-    },
-    {
-      code: 'S234B',
-      label: 'Synthetic shortfall interest',
-      trigger: 'TAX_SHORTFALL',
-      ratePerMonth: '0',
-      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
-      monthCounting: 'PART_MONTH_AS_FULL',
-      legalProvision: 'TEST-ONLY S234B (not statutory)',
-      sourceId: 'SYNTHETIC',
-      effectiveFrom: '2025-04-01',
-      effectiveTo: '2026-03-31',
-    },
-    {
-      code: 'S234C',
-      label: 'Synthetic instalment interest',
-      trigger: 'INSTALMENT_SHORTFALL',
-      ratePerMonth: '0',
-      baseMethodology: 'GROSS_TAX',
-      monthCounting: 'PART_MONTH_AS_FULL',
-      instalments: [
-        { dueDate: '2025-06-15', cumulativePercent: '15' },
-        { dueDate: '2025-09-15', cumulativePercent: '45' },
-        { dueDate: '2025-12-15', cumulativePercent: '75' },
-        { dueDate: '2026-03-15', cumulativePercent: '100' },
-      ],
-      legalProvision: 'TEST-ONLY S234C (not statutory)',
-      sourceId: 'SYNTHETIC',
-      effectiveFrom: '2025-04-01',
-      effectiveTo: '2026-03-31',
-    },
-  ],
-};
+/** Alias retained for test readability; the data is engineering-only. */
+export const SYNTHETIC_RELEASE_CODE = ENGINEERING_TEST_RELEASE_CODE;
 
 export function syntheticBundle(overrides: Record<string, unknown> = {}): RuleBundle {
-  const parameters = { ...SYNTHETIC_PARAMETERS, ...overrides };
-  return {
-    release: {
-      id: '00000000-0000-4000-8000-000000000001',
-      releaseCode: SYNTHETIC_RELEASE_CODE,
-      framework: 'ACT_1961',
-      engineCompatibility: '^0.1.0',
-      sourceManifestHash: '0'.repeat(64),
-      status: 'RELEASED',
-    },
-    parameters,
-    parameterSources: Object.fromEntries(
-      Object.keys(parameters).map((code) => [
-        code,
-        {
-          legalProvision: `TEST-ONLY ${code} (not statutory)`,
-          sourceId: 'SYNTHETIC',
-          effectiveFrom: '2025-04-01',
-          effectiveTo: '2026-03-31',
-          description: 'Synthetic engineering parameter; never a legal source.',
-        },
-      ]),
-    ),
-    sourceReferences: [
-      {
-        title: 'SYNTHETIC ENGINE TEST DATA - NOT LAW',
-        effectiveFrom: '2025-04-01',
-        effectiveTo: '2026-03-31',
-      },
-    ],
-  };
+  return createEngineeringTestBundle(overrides);
 }
 
 export function testContext(bundle: RuleBundle = syntheticBundle()) {

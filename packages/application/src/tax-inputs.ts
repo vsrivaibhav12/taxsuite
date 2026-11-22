@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CaseStatus, DecimalString, TaxCreditType, UUID } from '@taxsuite/domain';
+import { canonicalJson } from './canonical';
 import type {
   DeductionClaimRecord,
   IncomeItemRecord,
@@ -410,7 +411,7 @@ function detailsOf(value: unknown): Record<string, unknown> {
 }
 
 function stablePayload(payload: Record<string, unknown>): { text: string; sha256: string } {
-  const text = JSON.stringify(payload);
+  const text = canonicalJson(payload);
   return { text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') };
 }
 

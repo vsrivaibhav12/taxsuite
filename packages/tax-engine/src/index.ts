@@ -26,3 +26,7 @@ export { applyTaxCredits } from './computation/credits';
 export type { CreditResult } from './computation/credits';
 export { computeInterest } from './computation/interest';
 export type { InterestResult } from './computation/interest';
+export {
+  ENGINEERING_TEST_RELEASE_CODE,
+  createEngineeringTestBundle,
+} from './engineering-test-release';

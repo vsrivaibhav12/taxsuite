@@ -1,4 +1,6 @@
+export * from './canonical';
 export * from './clients';
+export * from './computations';
 export * from './document-workflow';
 export * from './documents';
 export * from './errors';

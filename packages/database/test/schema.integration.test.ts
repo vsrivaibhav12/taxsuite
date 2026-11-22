@@ -126,6 +126,8 @@ suite('database schema and tenant isolation', () => {
       '004_document_workflow_and_input_provenance',
       '005_document_intelligence',
       '006_privilege_separation',
+      '007_computation_runs',
+      '008_calculation_run_supersede_after_insert',
     ]);
   });
 

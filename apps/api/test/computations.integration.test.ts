@@ -1,0 +1,467 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { withTenant, requireAppDatabaseUrl } from '@taxsuite/database';
+import { createFieldProtector } from '@taxsuite/security';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ServerSession, SessionResolver } from '../src/auth/session.js';
+import { createApp } from '../src/bootstrap.js';
+
+const connectionString = requireAppDatabaseUrl('api computations');
+const suite = connectionString ? describe : describe.skip;
+
+const run = randomBytes(4).toString('hex');
+const FIRM_A = randomUUID();
+const FIRM_B = randomUUID();
+const PREPARER = randomUUID();
+const REVIEWER = randomUUID();
+const READ_ONLY = randomUUID();
+const PARTNER = randomUUID();
+const OUTSIDER = randomUUID();
+const PERIOD_CODE = `FY2025-26-${run}`;
+const RELEASE_CODE = 'ENGINE-TEST-NON-STATUTORY';
+
+const farFuture = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+const SESSIONS: Record<string, ServerSession> = {
+  'preparer-a': {
+    sessionId: `sess-preparer-${run}`,
+    userId: PREPARER,
+    firmId: FIRM_A,
+    roles: ['TAX_PREPARER'],
+    mfaSatisfied: false,
+    expiresAt: farFuture(),
+  },
+  'reviewer-a': {
+    sessionId: `sess-reviewer-${run}`,
+    userId: REVIEWER,
+    firmId: FIRM_A,
+    roles: ['REVIEWER'],
+    mfaSatisfied: true,
+    expiresAt: farFuture(),
+  },
+  'readonly-a': {
+    sessionId: `sess-readonly-${run}`,
+    userId: READ_ONLY,
+    firmId: FIRM_A,
+    roles: ['READ_ONLY'],
+    mfaSatisfied: false,
+    expiresAt: farFuture(),
+  },
+  'partner-a': {
+    sessionId: `sess-partner-${run}`,
+    userId: PARTNER,
+    firmId: FIRM_A,
+    roles: ['PARTNER'],
+    mfaSatisfied: true,
+    expiresAt: farFuture(),
+  },
+  'partner-b': {
+    sessionId: `sess-outsider-${run}`,
+    userId: OUTSIDER,
+    firmId: FIRM_B,
+    roles: ['PARTNER'],
+    mfaSatisfied: true,
+    expiresAt: farFuture(),
+  },
+};
+
+const resolver: SessionResolver = {
+  async resolve(request_) {
+    const key = request_.header('x-test-session');
+    return key ? (SESSIONS[key] ?? null) : null;
+  },
+};
+
+suite('computation runs and maker-checker decisions against PostgreSQL', () => {
+  let pool: Pool;
+  let app: NestExpressApplication;
+  let server: ReturnType<NestExpressApplication['getHttpServer']>;
+  let caseId = '';
+  let snapshotId = '';
+  let firstRunId = '';
+  let firstOutputSha = '';
+  let emptyCaseId = '';
+  let incompleteSnapshotId = '';
+
+  beforeAll(async () => {
+    if (!connectionString) throw new Error('connection string missing');
+    pool = new Pool({ connectionString, max: 4, application_name: 'taxsuite-api-test' });
+
+    const role = await pool.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+      `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+    );
+    if (role.rows[0]?.rolsuper || role.rows[0]?.rolbypassrls) {
+      throw new Error('API integration tests must connect as a non-superuser role');
+    }
+
+    await pool.query(
+      `INSERT INTO app_users (id, email, full_name)
+       VALUES ($1,$2,'Preparer A'), ($3,$4,'Reviewer A'), ($5,$6,'Read Only A'),
+              ($7,$8,'Partner A'), ($9,$10,'Partner B')`,
+      [
+        PREPARER,
+        `preparer-${run}@example.test`,
+        REVIEWER,
+        `reviewer-${run}@example.test`,
+        READ_ONLY,
+        `readonly-${run}@example.test`,
+        PARTNER,
+        `partner-${run}@example.test`,
+        OUTSIDER,
+        `outsider-${run}@example.test`,
+      ],
+    );
+
+    await withTenant(pool, FIRM_A, async (client) => {
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm A','Firm A')`, [FIRM_A]);
+      for (const [userId, roleCode] of [
+        [PREPARER, 'TAX_PREPARER'],
+        [REVIEWER, 'REVIEWER'],
+        [READ_ONLY, 'READ_ONLY'],
+        [PARTNER, 'PARTNER'],
+      ] as Array<[string, string]>) {
+        await client.query(
+          `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,$3)`,
+          [FIRM_A, userId, roleCode],
+        );
+      }
+    });
+    await withTenant(pool, FIRM_B, async (client) => {
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm B','Firm B')`, [FIRM_B]);
+      await client.query(
+        `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'PARTNER')`,
+        [FIRM_B, OUTSIDER],
+      );
+    });
+
+    await pool.query(
+      `INSERT INTO tax_periods (framework, period_kind, period_code, period_start, period_end,
+                                assessment_year_label, is_open_for_new_cases)
+       VALUES ('ACT_1961','FINANCIAL_YEAR',$1, DATE '2025-04-01', DATE '2026-03-31', 'AY 2026-27', TRUE)`,
+      [PERIOD_CODE],
+    );
+
+    app = await createApp({
+      pool,
+      sessionResolver: resolver,
+      fieldProtector: createFieldProtector({
+        encryptionKey: randomBytes(32),
+        fingerprintKey: randomBytes(32),
+      }),
+    });
+    await app.init();
+    server = app.getHttpServer();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+  });
+
+  function as(roleKey: string) {
+    return {
+      get: (url: string) => request(server).get(url).set('x-test-session', roleKey),
+      post: (url: string) => request(server).post(url).set('x-test-session', roleKey),
+      patch: (url: string) => request(server).patch(url).set('x-test-session', roleKey),
+    };
+  }
+
+  async function openCase(label: string): Promise<string> {
+    const client = await as('preparer-a')
+      .post('/api/v1/clients')
+      .send({ clientKind: 'INDIVIDUAL', displayName: label });
+    expect(client.status).toBe(201);
+    const taxCase = await as('preparer-a').post('/api/v1/tax-cases').send({
+      clientId: client.body.id,
+      periodCode: PERIOD_CODE,
+      purpose: 'ORIGINAL',
+      assignedPreparerId: PREPARER,
+      assignedReviewerId: REVIEWER,
+    });
+    expect(taxCase.status).toBe(201);
+    return taxCase.body.id;
+  }
+
+  async function seedConfirmedFacts(targetCaseId: string): Promise<void> {
+    await withTenant(pool, FIRM_A, async (client) => {
+      for (const [code, value, type] of [
+        ['SALARY_TAXABLE', '1500000.00', 'MONEY'],
+        ['TDS_DEDUCTED', '100000.00', 'MONEY'],
+        ['ITR_DUE_DATE', '2026-07-31', 'DATE'],
+        ['ITR_FILING_DATE', '2026-07-31', 'DATE'],
+      ] as Array<[string, string, string]>) {
+        await client.query(
+          `INSERT INTO tax_facts (tax_case_id, fact_code, fact_value, value_type, status,
+                                  confirmed_by, confirmed_at, created_by)
+           VALUES ($1,$2,to_jsonb($3::text),$4,'CONFIRMED',$5,now(),$5)`,
+          [targetCaseId, code, value, type, PREPARER],
+        );
+      }
+    });
+  }
+
+  it('rejects an unauthenticated request', async () => {
+    const response = await request(server).get(`/api/v1/tax-cases/${randomUUID()}/calculations`);
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('builds a confirmed snapshot for the computation case', async () => {
+    caseId = await openCase('Computation Client');
+    await seedConfirmedFacts(caseId);
+
+    const income = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/income-items`)
+      .send({
+        headCode: 'SALARY',
+        sourceName: 'Example Analytics Pvt Ltd',
+        grossAmount: '1500000.00',
+        exemptAmount: '0.00',
+        details: { employerName: 'Example Analytics Pvt Ltd', professionalTax: '2400.00' },
+      });
+    expect(income.status).toBe(201);
+
+    const credit = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/tax-credits`)
+      .send({
+        creditType: 'TDS',
+        deductorOrBank: 'Example Analytics Pvt Ltd',
+        amountClaimed: '100000.00',
+      });
+    expect(credit.status).toBe(201);
+
+    const election = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' });
+    expect(election.status).toBe(201);
+
+    const requirements = await as('preparer-a').get(
+      `/api/v1/tax-cases/${caseId}/input-snapshot-requirements`,
+    );
+    expect(requirements.body.status).toBe('COMPLETE');
+
+    const snapshot = await as('preparer-a').post(`/api/v1/tax-cases/${caseId}/input-snapshots`);
+    expect(snapshot.status).toBe(201);
+    snapshotId = snapshot.body.id;
+
+    const stored = await as('preparer-a').get(
+      `/api/v1/tax-cases/${caseId}/input-snapshots/${snapshotId}`,
+    );
+    expect(stored.status).toBe(200);
+    expect(stored.body.payload.completeness.status).toBe('COMPLETE');
+  });
+
+  it('advances the case to a confirmed review state before a final run', async () => {
+    let etag = '"1"';
+    for (const status of ['COLLECTING', 'PROCESSING', 'READY_FOR_REVIEW']) {
+      const transition = await as('preparer-a')
+        .patch(`/api/v1/tax-cases/${caseId}`)
+        .set('if-match', etag)
+        .send({ status });
+      expect(transition.status).toBe(200);
+      etag = transition.headers.etag;
+    }
+    expect(etag).toBe('"4"');
+  });
+
+  it('runs a FINAL computation that is pinned, reproducible and never a tax result', async () => {
+    const response = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId, mode: 'FINAL' });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.etag).toBe(`"${response.body.outputSha256}"`);
+    expect(response.body).toMatchObject({
+      caseId,
+      runSequence: 1,
+      ruleReleaseCode: RELEASE_CODE,
+      releaseKind: 'ENGINEERING_TEST',
+      resultStatus: 'NOT_A_TAX_RESULT',
+      status: 'SUCCEEDED',
+      computationMode: 'FINAL',
+      snapshotId,
+      supersededByRunId: null,
+      activeApproval: null,
+    });
+    expect(response.body.disclaimer).toMatch(/NOT A TAX RESULT/);
+    expect(response.body.output.computationMode).toBe('FINAL');
+    expect(response.body.output.trace.length).toBeGreaterThan(0);
+    expect(response.body.output.snapshotSha256).toBe(response.body.snapshotSha256);
+    expect(response.body.outputSha256).toMatch(/^[0-9a-f]{64}$/);
+
+    firstRunId = response.body.id;
+    firstOutputSha = response.body.outputSha256;
+
+    const stored = await withTenant(pool, FIRM_A, async (client) =>
+      client.query<{ computation_status: string; result_status: string; release_code: string }>(
+        `SELECT computation_status, result_status, release_code FROM calculation_runs WHERE id = $1`,
+        [firstRunId],
+      ),
+    );
+    expect(stored.rows[0]).toMatchObject({
+      computation_status: 'SUCCEEDED',
+      result_status: 'NOT_A_TAX_RESULT',
+      release_code: RELEASE_CODE,
+    });
+  });
+
+  it('returns the same run for an identical request', async () => {
+    const again = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId, mode: 'FINAL' });
+    expect(again.status).toBe(201);
+    expect(again.body.id).toBe(firstRunId);
+    expect(again.body.outputSha256).toBe(firstOutputSha);
+  });
+
+  it('lists runs newest first and hides them from another firm', async () => {
+    const listed = await as('reviewer-a').get(`/api/v1/tax-cases/${caseId}/calculations?limit=10`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0].id).toBe(firstRunId);
+
+    const crossFirm = await as('partner-b').get(`/api/v1/tax-cases/${caseId}/calculations`);
+    expect(crossFirm.status).toBe(404);
+
+    const crossFirmRun = await as('partner-b').get(
+      `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}`,
+    );
+    expect(crossFirmRun.status).toBe(404);
+  });
+
+  it('refuses FINAL from an overridden incomplete snapshot but allows PREVIEW', async () => {
+    emptyCaseId = await openCase('Incomplete Computation Client');
+
+    const requirements = await as('preparer-a').get(
+      `/api/v1/tax-cases/${emptyCaseId}/input-snapshot-requirements`,
+    );
+    expect(requirements.body.status).toBe('INCOMPLETE');
+
+    const overridden = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${emptyCaseId}/input-snapshots`)
+      .send({
+        override: {
+          reason: 'Synthetic empty snapshot is required to exercise preview behaviour',
+          token: requirements.body.overrideToken,
+        },
+      });
+    expect(overridden.status).toBe(201);
+    incompleteSnapshotId = overridden.body.id;
+
+    const stored = await as('preparer-a').get(
+      `/api/v1/tax-cases/${emptyCaseId}/input-snapshots/${incompleteSnapshotId}`,
+    );
+    expect(stored.status).toBe(200);
+    expect(stored.body.payload.completeness.override.used).toBe(true);
+
+    const final = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${emptyCaseId}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: incompleteSnapshotId, mode: 'FINAL' });
+    expect(final.status).toBe(422);
+    expect(final.body.code).toBe('VALIDATION_FAILED');
+
+    const preview = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${emptyCaseId}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId: incompleteSnapshotId, mode: 'PREVIEW' });
+    expect(preview.status).toBe(201);
+    expect(preview.body.computationMode).toBe('PREVIEW');
+    expect(preview.body.resultStatus).toBe('NOT_A_TAX_RESULT');
+    expect(preview.body.disclaimer).toMatch(/NOT A TAX RESULT/);
+    expect(preview.body.output.disclaimer).toBe('NOT A TAX RESULT');
+  });
+
+  it('refuses an unknown statutory release instead of approximating one', async () => {
+    const response = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations`)
+      .send({ ruleReleaseCode: 'STATUTORY-2026-27-ITR1', snapshotId, mode: 'FINAL' });
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('NOT_FOUND');
+  });
+
+  it('requires reviewer authority and records an engineering acknowledgement', async () => {
+    const preparer = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Preparer cannot approve this run' });
+    expect(preparer.status).toBe(403);
+
+    const readOnly = await as('readonly-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Read-only access cannot approve' });
+    expect(readOnly.status).toBe(403);
+
+    const approved = await as('reviewer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Reviewed engineering trace; acknowledgement only' });
+    expect(approved.status).toBe(201);
+    expect(approved.body).toMatchObject({
+      calculationRunId: firstRunId,
+      approvalKind: 'ENGINEERING_ACKNOWLEDGEMENT',
+      decision: 'APPROVED',
+      approverId: REVIEWER,
+      snapshotSha256: expect.any(String),
+      releaseSha256: expect.any(String),
+      outputSha256: firstOutputSha,
+      invalidatedAt: null,
+      invalidationReason: null,
+    });
+    expect(approved.body.label).toMatch(/not a statutory CA approval/);
+
+    const duplicate = await as('reviewer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Second acknowledgement of the same run' });
+    expect(duplicate.status).toBe(409);
+
+    const view = await as('reviewer-a').get(
+      `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}`,
+    );
+    expect(view.status).toBe(200);
+    expect(view.body.approvals).toHaveLength(1);
+    expect(view.body.activeApproval.id).toBe(approved.body.id);
+  });
+
+  it('rejects self-approval by a partner who made the run', async () => {
+    const partnerRun = await as('partner-a')
+      .post(`/api/v1/tax-cases/${emptyCaseId}/calculations`)
+      .send({
+        ruleReleaseCode: RELEASE_CODE,
+        snapshotId: incompleteSnapshotId,
+        mode: 'PREVIEW',
+        forceNewRun: true,
+      });
+    expect(partnerRun.status).toBe(201);
+
+    const self = await as('partner-a')
+      .post(`/api/v1/tax-cases/${emptyCaseId}/calculations/${partnerRun.body.id}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Attempting to approve my own engineering run' });
+    expect(self.status).toBe(403);
+    expect(self.body.code).toBe('FORBIDDEN');
+  });
+
+  it('supersedes the previous run and invalidates its approval on a forced rerun', async () => {
+    const rerun = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations`)
+      .send({ ruleReleaseCode: RELEASE_CODE, snapshotId, mode: 'FINAL', forceNewRun: true });
+    expect(rerun.status).toBe(201);
+    expect(rerun.body.id).not.toBe(firstRunId);
+    expect(rerun.body.runSequence).toBe(2);
+    expect(rerun.body.disclaimer).toMatch(/NOT A TAX RESULT/);
+
+    const previous = await as('reviewer-a').get(
+      `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}`,
+    );
+    expect(previous.status).toBe(200);
+    expect(previous.body.supersededByRunId).toBe(rerun.body.id);
+    expect(previous.body.activeApproval).toBeNull();
+    expect(previous.body.approvals[0].invalidatedAt).toBeTruthy();
+    expect(previous.body.approvals[0].invalidationReason).toBe(
+      'SUPERSEDED_BY_NEW_CALCULATION_RUN',
+    );
+
+    const approval = await as('reviewer-a')
+      .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
+      .send({ decision: 'APPROVED', note: 'Superseded runs cannot be approved' });
+    expect(approval.status).toBe(409);
+  });
+});

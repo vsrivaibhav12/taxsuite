@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@taxsuite/domain": "workspace:*",
-    "@taxsuite/security": "workspace:*"
+    "@taxsuite/security": "workspace:*",
+    "@taxsuite/tax-engine": "workspace:*"
   }
 }

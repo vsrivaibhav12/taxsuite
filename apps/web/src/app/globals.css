@@ -305,6 +305,155 @@ code {
   padding: 0.5rem 1.1rem 1rem;
 }
 
+.badge {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-danger {
+  background: #8b1f1f;
+  color: #fff;
+}
+
+.badge-ok {
+  background: #e3f4e7;
+  color: #1d6b33;
+}
+
+.notice-danger {
+  border-color: #c0392b;
+  background: #fbe7e7;
+  color: #6b1414;
+  font-weight: 600;
+}
+
+.panel {
+  margin-top: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 1.1rem 1.2rem;
+}
+
+.panel h2 {
+  margin-top: 0.9rem;
+}
+
+.hash-grid {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.hash-grid dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.hash-grid dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.6rem;
+  margin: 0.6rem 0 1rem;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+}
+
+.metric span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.metric strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.trace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.trace-table th,
+.trace-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.trace-table th {
+  background: #f3f5f7;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.trace-table .numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trace-table code {
+  font-size: 0.75rem;
+  display: inline-block;
+  margin-right: 0.2rem;
+}
+
+.issue-list,
+.approval-list {
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+
+.issue-list li + li,
+.approval-list li + li {
+  margin-top: 0.4rem;
+}
+
+.state-info {
+  background: #eef1f4;
+  color: var(--muted);
+}
+
+.state-warning {
+  background: #fff8e6;
+  color: #6b4c00;
+}
+
+.state-blocker {
+  background: #fbe7e7;
+  color: #8b1f1f;
+}
+
+.approval-form {
+  margin-top: 0.75rem;
+}
+
 @media (max-width: 980px) {
   .review-grid {
     grid-template-columns: 1fr;

@@ -782,11 +782,12 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** List calculation runs for a case, newest first */
+        get: operations["listCalculationRuns"];
         put?: never;
         /**
          * Run deterministic tax computation using an approved rules release
-         * @description Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle. A FINAL run requires a confirmed immutable input snapshot and confirmed computation inputs; PREVIEW accepts provisional inputs but its output is labelled NOT A TAX RESULT and can never be approved as a filing result.
+         * @description Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle. A FINAL run requires a confirmed immutable input snapshot and confirmed computation inputs; PREVIEW accepts provisional inputs but its output is labelled NOT A TAX RESULT and can never be approved as a filing result. Identical requests return the existing run unless forceNewRun is set; a new run supersedes earlier runs and invalidates their approvals.
          */
         post: operations["runCalculation"];
         delete?: never;
@@ -809,6 +810,29 @@ export interface paths {
         get: operations["getCalculationRun"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/calculations/{runId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a maker-checker decision bound to a calculation run
+         * @description The decision is bound to the run's snapshot, release and output hashes. The maker may not approve their own run; only REVIEWER or PARTNER roles may decide. Engineering-test runs accept ENGINEERING_ACKNOWLEDGEMENT only and never a statutory approval. Any later run invalidates the decision.
+         */
+        post: operations["decideCalculationApproval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1728,29 +1752,101 @@ export interface components {
             sourceA: string;
             sourceB: string;
         };
+        CalculationRunRequest: {
+            ruleReleaseCode: string;
+            /** Format: uuid */
+            snapshotId: string;
+            /**
+             * @description FINAL computes a filing-grade result from a confirmed snapshot. PREVIEW may use provisional inputs; its output is labelled NOT A TAX RESULT and is not approvable.
+             * @enum {string}
+             */
+            mode: "FINAL" | "PREVIEW";
+            /**
+             * @description Persist a new run even when the same snapshot, release and mode already produced a run. The new run supersedes earlier runs.
+             * @default false
+             */
+            forceNewRun: boolean;
+        };
+        CalculationDecisionRequest: {
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            /** @description Review rationale recorded with the immutable decision. */
+            note: string;
+        };
+        CalculationIssue: {
+            code: string;
+            message: string;
+            /** @enum {string} */
+            severity: "INFO" | "WARNING" | "BLOCKER";
+            path?: string;
+        };
+        CalculationApproval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            calculationRunId: string;
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            approvalKind: "ENGINEERING_ACKNOWLEDGEMENT" | "STATUTORY_APPROVAL";
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            /** Format: uuid */
+            approverId: string;
+            snapshotSha256: string;
+            releaseSha256: string;
+            outputSha256: string;
+            decisionNote: string;
+            /** Format: date-time */
+            decidedAt: string;
+            /** Format: date-time */
+            invalidatedAt: string | null;
+            invalidationReason: string | null;
+            /** @description Human label; engineering acknowledgements are explicitly not a statutory CA approval. */
+            label?: string;
+        };
+        CalculationRunList: {
+            items: components["schemas"]["CalculationRun"][];
+        };
         CalculationRun: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             caseId: string;
+            runSequence: number;
             ruleReleaseCode: string;
+            releaseSha256: string;
+            /** @enum {string} */
+            releaseKind: "ENGINEERING_TEST" | "STATUTORY";
+            /** @enum {string} */
+            resultStatus: "STATUTORY" | "NOT_A_TAX_RESULT";
             engineVersion: string;
             /** @enum {string} */
             computationMode: "FINAL" | "PREVIEW";
             /** Format: uuid */
             snapshotId: string;
             snapshotSha256: string;
-            /**
-             * @description Present exactly when computationMode is PREVIEW.
-             * @enum {string}
-             */
-            disclaimer?: "NOT A TAX RESULT";
+            /** @description Present exactly when resultStatus is NOT_A_TAX_RESULT; states the output is not a tax result. */
+            disclaimer?: string;
             /** @enum {string} */
             status: "SUCCEEDED" | "FAILED";
-            output: components["schemas"]["TaxComputationOutput"];
-            warnings?: components["schemas"]["ComputationWarning"][];
-            inputSha256?: string;
-            outputSha256?: string;
+            output: components["schemas"]["TaxComputationOutput"] | null;
+            blockers: components["schemas"]["CalculationIssue"][];
+            error: {
+                code: string;
+                message: string;
+            } | null;
+            warnings: components["schemas"]["ComputationWarning"][];
+            inputSha256: string;
+            outputSha256: string;
+            /** Format: date-time */
+            computedAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            supersededByRunId: string | null;
+            approvals: components["schemas"]["CalculationApproval"][];
+            activeApproval: components["schemas"]["CalculationApproval"] | null;
         };
         ReturnPackage: {
             /** Format: uuid */
@@ -3687,6 +3783,34 @@ export interface operations {
             422: components["responses"]["ValidationFailure"];
         };
     };
+    listCalculationRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs with their approval history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
     runCalculation: {
         parameters: {
             query?: never;
@@ -3698,24 +3822,15 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    ruleReleaseCode: string;
-                    /** Format: uuid */
-                    snapshotId: string;
-                    /**
-                     * @description FINAL computes a filing-grade result from a confirmed snapshot. PREVIEW may use provisional inputs; its output is labelled NOT A TAX RESULT and is not approvable.
-                     * @enum {string}
-                     */
-                    mode: "FINAL" | "PREVIEW";
-                    /** @default false */
-                    forceNewRun?: boolean;
-                };
+                "application/json": components["schemas"]["CalculationRunRequest"];
             };
         };
         responses: {
             /** @description Calculation run completed or persisted */
             201: {
                 headers: {
+                    /** @description Quoted SHA-256 of the canonical run output. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3724,6 +3839,8 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailure"];
         };
     };
@@ -3750,6 +3867,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideCalculationApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decision recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationApproval"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     createReturnPackage: {

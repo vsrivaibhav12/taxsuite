@@ -1341,33 +1341,47 @@ paths:
         case facts and the approved effective-dated rule bundle. A FINAL run requires a
         confirmed immutable input snapshot and confirmed computation inputs; PREVIEW
         accepts provisional inputs but its output is labelled NOT A TAX RESULT and can
-        never be approved as a filing result.
+        never be approved as a filing result. Identical requests return the existing
+        run unless forceNewRun is set; a new run supersedes earlier runs and
+        invalidates their approvals.
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [ruleReleaseCode, snapshotId, mode]
-              properties:
-                ruleReleaseCode: { type: string }
-                snapshotId: { type: string, format: uuid }
-                mode:
-                  type: string
-                  enum: [FINAL, PREVIEW]
-                  description: >-
-                    FINAL computes a filing-grade result from a confirmed snapshot.
-                    PREVIEW may use provisional inputs; its output is labelled
-                    NOT A TAX RESULT and is not approvable.
-                forceNewRun: { type: boolean, default: false }
+            schema: { $ref: '#/components/schemas/CalculationRunRequest' }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '201':
           description: Calculation run completed or persisted
+          headers:
+            ETag:
+              description: Quoted SHA-256 of the canonical run output.
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CalculationRun' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    get:
+      tags: [Computation]
+      operationId: listCalculationRuns
+      summary: List calculation runs for a case, newest first
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Runs with their approval history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalculationRunList' }
         '422': { $ref: '#/components/responses/ValidationFailure' }
   /tax-cases/{caseId}/calculations/{runId}:
     parameters:
@@ -1383,11 +1397,44 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '200':
           description: Calculation result
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CalculationRun' }
+  /tax-cases/{caseId}/calculations/{runId}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: runId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Computation]
+      operationId: decideCalculationApproval
+      summary: Record a maker-checker decision bound to a calculation run
+      description: >-
+        The decision is bound to the run's snapshot, release and output hashes.
+        The maker may not approve their own run; only REVIEWER or PARTNER roles may
+        decide. Engineering-test runs accept ENGINEERING_ACKNOWLEDGEMENT only and
+        never a statutory approval. Any later run invalidates the decision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalculationDecisionRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '201':
+          description: Decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalculationApproval' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /tax-cases/{caseId}/return-packages:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2429,26 +2476,117 @@ components:
         reconciliationType: { type: string, enum: [FORM16_TDS_VS_TAX_CREDITS, FORM16_SALARY_VS_INCOME_ITEMS] }
         sourceA: { type: string, minLength: 1, maxLength: 100 }
         sourceB: { type: string, minLength: 1, maxLength: 100 }
+    CalculationRunRequest:
+      type: object
+      additionalProperties: false
+      required: [ruleReleaseCode, snapshotId, mode]
+      properties:
+        ruleReleaseCode: { type: string, minLength: 1, maxLength: 120 }
+        snapshotId: { type: string, format: uuid }
+        mode:
+          type: string
+          enum: [FINAL, PREVIEW]
+          description: >-
+            FINAL computes a filing-grade result from a confirmed snapshot.
+            PREVIEW may use provisional inputs; its output is labelled
+            NOT A TAX RESULT and is not approvable.
+        forceNewRun:
+          type: boolean
+          default: false
+          description: >-
+            Persist a new run even when the same snapshot, release and mode
+            already produced a run. The new run supersedes earlier runs.
+    CalculationDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        note:
+          type: string
+          minLength: 5
+          maxLength: 2000
+          description: Review rationale recorded with the immutable decision.
+    CalculationIssue:
+      type: object
+      required: [code, message, severity]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        severity: { type: string, enum: [INFO, WARNING, BLOCKER] }
+        path: { type: string }
+    CalculationApproval:
+      type: object
+      required: [id, calculationRunId, caseId, approvalKind, decision, approverId, snapshotSha256, releaseSha256, outputSha256, decisionNote, decidedAt, invalidatedAt, invalidationReason]
+      properties:
+        id: { type: string, format: uuid }
+        calculationRunId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        approvalKind: { type: string, enum: [ENGINEERING_ACKNOWLEDGEMENT, STATUTORY_APPROVAL] }
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        approverId: { type: string, format: uuid }
+        snapshotSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        releaseSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        outputSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        decisionNote: { type: string }
+        decidedAt: { type: string, format: date-time }
+        invalidatedAt: { type: [string, 'null'], format: date-time }
+        invalidationReason: { type: [string, 'null'] }
+        label:
+          type: string
+          description: >-
+            Human label; engineering acknowledgements are explicitly not a
+            statutory CA approval.
+    CalculationRunList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CalculationRun' } }
     CalculationRun:
       type: object
-      required: [id, caseId, ruleReleaseCode, engineVersion, computationMode, snapshotId, snapshotSha256, status, output]
+      required: [id, caseId, runSequence, ruleReleaseCode, releaseSha256, releaseKind, resultStatus, engineVersion, computationMode, snapshotId, snapshotSha256, status, output, blockers, error, warnings, inputSha256, outputSha256, computedAt, createdAt, supersededByRunId, approvals, activeApproval]
       properties:
         id: { type: string, format: uuid }
         caseId: { type: string, format: uuid }
+        runSequence: { type: integer, minimum: 1 }
         ruleReleaseCode: { type: string }
+        releaseSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        releaseKind: { type: string, enum: [ENGINEERING_TEST, STATUTORY] }
+        resultStatus: { type: string, enum: [STATUTORY, NOT_A_TAX_RESULT] }
         engineVersion: { type: string }
         computationMode: { type: string, enum: [FINAL, PREVIEW] }
         snapshotId: { type: string, format: uuid }
         snapshotSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
         disclaimer:
           type: string
-          enum: [NOT A TAX RESULT]
-          description: Present exactly when computationMode is PREVIEW.
+          description: >-
+            Present exactly when resultStatus is NOT_A_TAX_RESULT; states the
+            output is not a tax result.
         status: { type: string, enum: [SUCCEEDED, FAILED] }
-        output: { $ref: '#/components/schemas/TaxComputationOutput' }
+        output:
+          oneOf:
+            - $ref: '#/components/schemas/TaxComputationOutput'
+            - type: 'null'
+        blockers: { type: array, items: { $ref: '#/components/schemas/CalculationIssue' } }
+        error:
+          oneOf:
+            - type: object
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+            - type: 'null'
         warnings: { type: array, items: { $ref: '#/components/schemas/ComputationWarning' } }
-        inputSha256: { type: string }
-        outputSha256: { type: string }
+        inputSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        outputSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        computedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        supersededByRunId: { type: [string, 'null'], format: uuid }
+        approvals: { type: array, items: { $ref: '#/components/schemas/CalculationApproval' } }
+        activeApproval:
+          oneOf:
+            - $ref: '#/components/schemas/CalculationApproval'
+            - type: 'null'
     ReturnPackage:
       type: object
       required: [id, caseId, formCode, packageVersion, payloadSha256, validationStatus, approvalStatus, isLocked]
