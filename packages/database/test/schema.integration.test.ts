@@ -129,6 +129,7 @@ suite('database schema and tenant isolation', () => {
       '007_computation_runs',
       '008_calculation_run_supersede_after_insert',
       '009_election_uniqueness',
+      '010_reconciliation_rejected_resolution',
     ]);
   });
 

@@ -24,7 +24,7 @@ pnpm install
 pnpm db:dev:up                     # starts embedded PostgreSQL on 127.0.0.1:55432
 
 export DATABASE_MIGRATION_URL='postgresql://taxsuite:taxsuite_dev_password@127.0.0.1:55432/taxsuite'
-pnpm db:migrate                    # applies database/001..009
+pnpm db:migrate                    # applies database/001..010
 pnpm db:dev:bootstrap              # creates taxsuite_app / taxsuite_worker, prints both URLs
 export DATABASE_APP_URL='postgresql://taxsuite_app:...@127.0.0.1:55432/taxsuite'
 export DATABASE_WORKER_URL='postgresql://taxsuite_worker:...@127.0.0.1:55432/taxsuite'
@@ -110,7 +110,7 @@ Secrets belong in environment-specific configuration, never in the repository.
 | `packages/document-ingestion`                                                                | Extractor registry, production factory, Form 16 PDF parser               |
 | `packages/tax-engine`                                                                        | Decimal money, trace, routing, synthetic-parameter computation (not law) |
 | `packages/tax-rules`, `packages/qa-fixtures`, `packages/validation`, `packages/itr-adapters` | Contracts only; intentionally empty of rules, cases and adapters         |
-| `database/`                                                                                  | Migrations `001`–`009`                                                   |
+| `database/`                                                                                  | Migrations `001`–`010`                                                   |
 | `api/openapi.yaml`                                                                           | OpenAPI 3.1 contract                                                     |
 | `knowledge-base/`                                                                            | Authoritative project knowledge base                                     |
 
