@@ -255,6 +255,11 @@ export interface TaxComputationOutput {
   caseId: UUID;
   ruleRelease: RuleReleaseRef;
   engineVersion: string;
+  computationMode: 'FINAL' | 'PREVIEW';
+  snapshotId: UUID;
+  snapshotSha256: string;
+  /** `NOT A TAX RESULT` is present exactly when computationMode is PREVIEW. */
+  disclaimer?: 'NOT A TAX RESULT';
   selectedRegimeCode: string;
   incomeByHead: Record<string, DecimalString>;
   grossTotalIncome: DecimalString;

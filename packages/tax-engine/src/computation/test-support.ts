@@ -189,6 +189,12 @@ export function syntheticRequest(overrides: Partial<TaxEngineRequest> = {}): Tax
     rules: syntheticBundle(),
     engineVersion: '0.1.0',
     computedAt: '2026-06-01T10:00:00Z',
+    mode: 'FINAL',
+    snapshot: {
+      id: '00000000-0000-4000-8000-0000000000e1',
+      sha256: 'a'.repeat(64),
+      confirmed: true,
+    },
     ...overrides,
   };
 }

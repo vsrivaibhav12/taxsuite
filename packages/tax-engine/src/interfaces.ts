@@ -30,6 +30,21 @@ export interface RuleParameterSource {
   description: string;
 }
 
+/**
+ * FINAL requires a confirmed case, a confirmed immutable snapshot and only
+ * confirmed computation inputs. PREVIEW accepts provisional inputs but its
+ * output is labelled `NOT A TAX RESULT` and is never approvable as a return.
+ */
+export type ComputationMode = 'FINAL' | 'PREVIEW';
+
+export interface InputSnapshotRef {
+  id: UUID;
+  /** SHA-256 of the canonical frozen snapshot payload, lowercase hex. */
+  sha256: string;
+  /** True only when the snapshot was frozen from confirmed inputs. */
+  confirmed: boolean;
+}
+
 export interface TaxEngineRequest {
   input: TaxCaseInput;
   rules: RuleBundle;
@@ -39,6 +54,8 @@ export interface TaxEngineRequest {
    * It is also the date used to test parameter effectiveness.
    */
   computedAt: ISODateTime;
+  mode: ComputationMode;
+  snapshot: InputSnapshotRef;
 }
 
 /** Pure deterministic function: no database, network, clock or mutable global state. */

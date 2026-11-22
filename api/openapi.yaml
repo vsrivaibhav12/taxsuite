@@ -1336,16 +1336,29 @@ paths:
       tags: [Computation]
       operationId: runCalculation
       summary: Run deterministic tax computation using an approved rules release
-      description: Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle.
+      description: >-
+        Client-supplied tax amounts are not authoritative. The server loads confirmed
+        case facts and the approved effective-dated rule bundle. A FINAL run requires a
+        confirmed immutable input snapshot and confirmed computation inputs; PREVIEW
+        accepts provisional inputs but its output is labelled NOT A TAX RESULT and can
+        never be approved as a filing result.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [ruleReleaseCode]
+              required: [ruleReleaseCode, snapshotId, mode]
               properties:
                 ruleReleaseCode: { type: string }
+                snapshotId: { type: string, format: uuid }
+                mode:
+                  type: string
+                  enum: [FINAL, PREVIEW]
+                  description: >-
+                    FINAL computes a filing-grade result from a confirmed snapshot.
+                    PREVIEW may use provisional inputs; its output is labelled
+                    NOT A TAX RESULT and is not approvable.
                 forceNewRun: { type: boolean, default: false }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2375,11 +2388,18 @@ components:
         factCodes: { type: array, items: { type: string } }
     TaxComputationOutput:
       type: object
-      required: [caseId, ruleRelease, engineVersion, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, grossTaxLiability, taxCreditsAllowed, netPayableOrRefund, trace, warnings, computedAt]
+      required: [caseId, ruleRelease, engineVersion, computationMode, snapshotId, snapshotSha256, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, grossTaxLiability, taxCreditsAllowed, netPayableOrRefund, trace, warnings, computedAt]
       properties:
         caseId: { type: string, format: uuid }
         ruleRelease: { $ref: '#/components/schemas/RuleReleaseRef' }
         engineVersion: { type: string }
+        computationMode: { type: string, enum: [FINAL, PREVIEW] }
+        snapshotId: { type: string, format: uuid }
+        snapshotSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        disclaimer:
+          type: string
+          enum: [NOT A TAX RESULT]
+          description: Present exactly when computationMode is PREVIEW.
         selectedRegimeCode: { type: string }
         incomeByHead:
           type: object
@@ -2411,12 +2431,19 @@ components:
         sourceB: { type: string, minLength: 1, maxLength: 100 }
     CalculationRun:
       type: object
-      required: [id, caseId, ruleReleaseCode, engineVersion, status, output]
+      required: [id, caseId, ruleReleaseCode, engineVersion, computationMode, snapshotId, snapshotSha256, status, output]
       properties:
         id: { type: string, format: uuid }
         caseId: { type: string, format: uuid }
         ruleReleaseCode: { type: string }
         engineVersion: { type: string }
+        computationMode: { type: string, enum: [FINAL, PREVIEW] }
+        snapshotId: { type: string, format: uuid }
+        snapshotSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        disclaimer:
+          type: string
+          enum: [NOT A TAX RESULT]
+          description: Present exactly when computationMode is PREVIEW.
         status: { type: string, enum: [SUCCEEDED, FAILED] }
         output: { $ref: '#/components/schemas/TaxComputationOutput' }
         warnings: { type: array, items: { $ref: '#/components/schemas/ComputationWarning' } }

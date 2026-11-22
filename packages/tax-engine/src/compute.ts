@@ -20,6 +20,7 @@ const ZERO = parseMoney('0');
 const SUPPORTED_HEADS = new Set(['SALARY', 'OTHER_SOURCES', 'EXEMPT', 'AGRICULTURAL']);
 const UNCONFIRMED_CASE_STATUSES = new Set(['DRAFT', 'COLLECTING', 'PROCESSING', 'CLARIFICATION']);
 const COMPUTED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const SNAPSHOT_SHA256 = /^[0-9a-f]{64}$/;
 
 interface RegimeResult {
   regime: string;
@@ -41,6 +42,10 @@ interface RegimeResult {
  */
 export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput {
   const { input, rules, engineVersion, computedAt } = request;
+  const mode = request.mode;
+  const snapshot = (request as Partial<TaxEngineRequest>).snapshot;
+  const snapshotId = snapshot?.id ?? '';
+  const snapshotSha256 = snapshot?.sha256 ?? '';
   const issues = new IssueCollector();
   const trace = new CalculationTraceBuilder();
 
@@ -50,7 +55,17 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   const asOf = input.case.taxPeriod.periodEnd;
   const reader = new RuleParameterReader(rules, asOf, issues);
 
-  reportSnapshotGaps(input, issues);
+  trace.add({
+    lineCode: 'COMPUTATION.MODE',
+    label: mode === 'PREVIEW' ? 'Preview computation (NOT A TAX RESULT)' : 'Final computation',
+    method: 'computation mode and frozen snapshot provenance',
+    explanation:
+      mode === 'PREVIEW'
+        ? `Preview mode used provisional inputs; snapshot ${snapshotId || 'missing'} (sha256 ${snapshotSha256 || 'missing'}). NOT A TAX RESULT.`
+        : `Final computation from confirmed snapshot ${snapshotId || 'missing'} (sha256 ${snapshotSha256 || 'missing'}).`,
+  });
+
+  reportSnapshotGaps(input, issues, mode);
 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
@@ -226,6 +241,10 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     caseId: input.case.id,
     ruleRelease: rules.release,
     engineVersion,
+    computationMode: mode === 'PREVIEW' ? 'PREVIEW' : 'FINAL',
+    snapshotId,
+    snapshotSha256,
+    ...(mode === 'PREVIEW' ? { disclaimer: 'NOT A TAX RESULT' as const } : {}),
     selectedRegimeCode: chosen.regime,
     incomeByHead,
     grossTotalIncome: formatDecimal(chosen.grossTotalIncome),
@@ -278,24 +297,111 @@ function validateRequest(request: TaxEngineRequest, issues: IssueCollector): voi
   } else {
     parseIsoDate(computedAt.slice(0, 10), 'computedAt');
   }
+
+  validateModeAndSnapshot(request, issues);
 }
 
-function reportSnapshotGaps(input: TaxCaseInput, issues: IssueCollector): void {
+/**
+ * R12: a final result is only produced from a confirmed case and a confirmed
+ * immutable snapshot. Preview keeps the run possible but labels it.
+ */
+function validateModeAndSnapshot(request: TaxEngineRequest, issues: IssueCollector): void {
+  const { mode, snapshot } = request as Partial<TaxEngineRequest>;
+
+  if (mode !== 'FINAL' && mode !== 'PREVIEW') {
+    issues.blocker('INVALID_COMPUTATION_MODE', 'mode must be FINAL or PREVIEW', '/mode');
+  }
+  if (!snapshot) {
+    issues.blocker(
+      'SNAPSHOT_REQUIRED',
+      'a frozen immutable input snapshot reference is required',
+      '/snapshot',
+    );
+    return;
+  }
+  if (typeof snapshot.id !== 'string' || snapshot.id.trim().length === 0) {
+    issues.blocker(
+      'INVALID_SNAPSHOT_ID',
+      'snapshot.id must identify the frozen snapshot',
+      '/snapshot/id',
+    );
+  }
+  if (typeof snapshot.sha256 !== 'string' || !SNAPSHOT_SHA256.test(snapshot.sha256)) {
+    issues.blocker(
+      'INVALID_SNAPSHOT_HASH',
+      'snapshot.sha256 must be a lowercase SHA-256 hex digest',
+      '/snapshot/sha256',
+    );
+  }
+  if (mode === 'FINAL' && snapshot.confirmed !== true) {
+    issues.blocker(
+      'SNAPSHOT_NOT_CONFIRMED',
+      'final computation requires a snapshot frozen from confirmed inputs',
+      '/snapshot/confirmed',
+    );
+  }
+}
+
+function reportSnapshotGaps(
+  input: TaxCaseInput,
+  issues: IssueCollector,
+  mode: TaxEngineRequest['mode'],
+): void {
+  const preview = mode === 'PREVIEW';
+  /**
+   * A gap that invalidates a final result. Preview keeps computing with
+   * provisional data but records the same gap as a warning, and the output
+   * itself is labelled `NOT A TAX RESULT`.
+   */
+  const unresolved = (code: string, message: string, path?: string): void => {
+    if (preview) {
+      issues.warning(`PREVIEW_${code}`, `${message}; preview only and NOT A TAX RESULT`, path);
+    } else {
+      issues.blocker(code, message, path);
+    }
+  };
+
+  if (preview) {
+    issues.info('PREVIEW_MODE', 'Computation ran in PREVIEW mode; output is NOT A TAX RESULT');
+  }
   if (UNCONFIRMED_CASE_STATUSES.has(input.case.status)) {
-    issues.warning(
-      'INPUT_NOT_CONFIRMED',
-      `case status is ${input.case.status}; the input snapshot is not confirmed for filing`,
+    unresolved(
+      'CASE_NOT_CONFIRMED',
+      `case status is ${input.case.status}; final computation requires a confirmed case`,
+      '/case/status',
     );
   }
   for (const fact of input.facts) {
-    if (fact.status === 'PROPOSED' || fact.status === 'DISPUTED') {
-      issues.warning(
-        'UNCONFIRMED_FACT',
-        `fact ${fact.factCode} is ${fact.status}`,
+    if (fact.status === 'CONFIRMED') continue;
+    if (fact.status === 'PROPOSED') {
+      unresolved(
+        'FACT_NOT_CONFIRMED',
+        `fact ${fact.factCode} is PROPOSED and has not been confirmed`,
+        `facts[${fact.id}]`,
+      );
+    } else if (fact.status === 'DISPUTED') {
+      unresolved(
+        'FACT_DISPUTED',
+        `fact ${fact.factCode} is DISPUTED and the dispute is unresolved`,
+        `facts[${fact.id}]`,
+      );
+    } else {
+      unresolved(
+        'FACT_REJECTED_OR_SUPERSEDED',
+        `fact ${fact.factCode} is ${fact.status} and cannot support a final result`,
         `facts[${fact.id}]`,
       );
     }
   }
+  for (const claim of input.deductions) {
+    if (claim.evidenceStatus === 'SUPPORTED' || claim.evidenceStatus === 'NOT_REQUIRED') continue;
+    unresolved(
+      'DEDUCTION_EVIDENCE_UNRESOLVED',
+      `deduction ${claim.provisionCode} evidence is ${claim.evidenceStatus}`,
+      `deductions[${claim.id}]`,
+    );
+  }
+
   const heads = new Set(input.incomeItems.map((item) => item.headCode));
   for (const head of heads) {
     if (!SUPPORTED_HEADS.has(head)) {
@@ -354,4 +460,13 @@ function selectRegime(
 /** Re-exported so callers can compare a selected snapshot without recomputing. */
 export function isConfirmedSnapshot(input: TaxCaseInput): boolean {
   return !UNCONFIRMED_CASE_STATUSES.has(input.case.status);
+}
+
+/**
+ * A stored result is approvable only when it was computed in FINAL mode and
+ * carries no preview disclaimer. Approval must also check the persisted run
+ * record; preview mode is not promotable by editing this output.
+ */
+export function isFinalResult(output: TaxComputationOutput): boolean {
+  return output.computationMode === 'FINAL' && output.disclaimer === undefined;
 }

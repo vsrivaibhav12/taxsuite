@@ -786,7 +786,7 @@ export interface paths {
         put?: never;
         /**
          * Run deterministic tax computation using an approved rules release
-         * @description Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle.
+         * @description Client-supplied tax amounts are not authoritative. The server loads confirmed case facts and the approved effective-dated rule bundle. A FINAL run requires a confirmed immutable input snapshot and confirmed computation inputs; PREVIEW accepts provisional inputs but its output is labelled NOT A TAX RESULT and can never be approved as a filing result.
          */
         post: operations["runCalculation"];
         delete?: never;
@@ -1689,6 +1689,16 @@ export interface components {
             caseId: string;
             ruleRelease: components["schemas"]["RuleReleaseRef"];
             engineVersion: string;
+            /** @enum {string} */
+            computationMode: "FINAL" | "PREVIEW";
+            /** Format: uuid */
+            snapshotId: string;
+            snapshotSha256: string;
+            /**
+             * @description Present exactly when computationMode is PREVIEW.
+             * @enum {string}
+             */
+            disclaimer?: "NOT A TAX RESULT";
             selectedRegimeCode: string;
             incomeByHead: {
                 [key: string]: components["schemas"]["DecimalString"];
@@ -1725,6 +1735,16 @@ export interface components {
             caseId: string;
             ruleReleaseCode: string;
             engineVersion: string;
+            /** @enum {string} */
+            computationMode: "FINAL" | "PREVIEW";
+            /** Format: uuid */
+            snapshotId: string;
+            snapshotSha256: string;
+            /**
+             * @description Present exactly when computationMode is PREVIEW.
+             * @enum {string}
+             */
+            disclaimer?: "NOT A TAX RESULT";
             /** @enum {string} */
             status: "SUCCEEDED" | "FAILED";
             output: components["schemas"]["TaxComputationOutput"];
@@ -3680,6 +3700,13 @@ export interface operations {
             content: {
                 "application/json": {
                     ruleReleaseCode: string;
+                    /** Format: uuid */
+                    snapshotId: string;
+                    /**
+                     * @description FINAL computes a filing-grade result from a confirmed snapshot. PREVIEW may use provisional inputs; its output is labelled NOT A TAX RESULT and is not approvable.
+                     * @enum {string}
+                     */
+                    mode: "FINAL" | "PREVIEW";
                     /** @default false */
                     forceNewRun?: boolean;
                 };

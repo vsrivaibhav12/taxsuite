@@ -94,24 +94,46 @@ rebate parameter), so a reviewer can see that the step ran.
 ## 5. Blocker and warning codes
 
 Blockers: `RELEASE_NOT_APPROVED`, `INVALID_COMPUTED_AT`, `MISSING_REGIME_CODES`,
-`DUPLICATE_REGIME_CODE`, `UNKNOWN_REGIME`, `INPUT_NOT_CONFIRMED` is only a
-warning; `UNSUPPORTED_INCOME_HEAD`, `CAPITAL_GAINS_UNSUPPORTED`,
-`LOSSES_UNSUPPORTED`, `NEGATIVE_TAXABLE_INCOME`, `INVALID_INPUT_AMOUNT`,
-`SALARY_EXEMPTION_UNSUPPORTED`, `MISSING_RULE_PARAMETER`,
+`DUPLICATE_REGIME_CODE`, `UNKNOWN_REGIME`, `UNSUPPORTED_INCOME_HEAD`,
+`CAPITAL_GAINS_UNSUPPORTED`, `LOSSES_UNSUPPORTED`, `NEGATIVE_TAXABLE_INCOME`,
+`INVALID_INPUT_AMOUNT`, `SALARY_EXEMPTION_UNSUPPORTED`, `MISSING_RULE_PARAMETER`,
 `UNSOURCED_RULE_PARAMETER`, `PARAMETER_NOT_EFFECTIVE`,
 `INVALID_RULE_PARAMETER`, `MISSING_SLABS`, `INVALID_SLAB`, `MISSING_BANDS`,
 `INVALID_DEDUCTION_APPROVAL`, `INVALID_INTEREST_ASSESSMENT`,
-`REGIME_TIE_UNRESOLVED`.
+`REGIME_TIE_UNRESOLVED`, plus the R12 confirmation blockers below.
 
-Warnings/info: `INPUT_NOT_CONFIRMED`, `UNCONFIRMED_FACT`,
-`EXEMPT_INCOME_IGNORED`, `ELECTIONS_NOT_APPLIED`, `MULTIPLE_EMPLOYERS`,
-`PROFESSIONAL_TAX_CAPPED`, `DEDUCTION_NOT_ALLOWED`, `DEDUCTION_UNSUPPORTED`,
-`DEDUCTIONS_EXCEED_GTI`, `CREDIT_TYPE_NOT_APPLIED`,
+Warnings/info: `EXEMPT_INCOME_IGNORED`, `ELECTIONS_NOT_APPLIED`,
+`MULTIPLE_EMPLOYERS`, `PROFESSIONAL_TAX_CAPPED`, `DEDUCTION_NOT_ALLOWED`,
+`DEDUCTION_UNSUPPORTED`, `DEDUCTIONS_EXCEED_GTI`, `CREDIT_TYPE_NOT_APPLIED`,
 `CREDIT_RECONCILIATION_DIFFERENCE`, `CREDIT_EXCESS_NOT_REFUNDED`,
-`REGIME_SELECTION_DIFFERS`, `REFUND_DUE`.
+`REGIME_SELECTION_DIFFERS`, `REFUND_DUE`, plus the `PREVIEW_*` codes below.
 
-The distinction is deliberate: a warning can still produce a filing-ready number
-for review; a blocker cannot produce a number at all.
+The distinction is deliberate: only a FINAL computation can be reviewed as a
+filing result; a blocker cannot produce a number at all.
+
+### Computation modes and R12
+
+Every request declares `mode` (`FINAL` or `PREVIEW`) and the frozen
+`snapshot` (`id`, `sha256`, `confirmed`). The output records the mode and
+snapshot hash, and only a FINAL output has no disclaimer.
+
+- `FINAL` requires a confirmed case, a snapshot frozen from confirmed inputs,
+  a lowercase SHA-256 digest, only `CONFIRMED` facts, and only `SUPPORTED` or
+  `NOT_REQUIRED` deduction evidence. Otherwise it blocks with
+  `CASE_NOT_CONFIRMED`, `SNAPSHOT_NOT_CONFIRMED`, `SNAPSHOT_REQUIRED`,
+  `INVALID_SNAPSHOT_ID`, `INVALID_SNAPSHOT_HASH`, `FACT_NOT_CONFIRMED`,
+  `FACT_DISPUTED`, `FACT_REJECTED_OR_SUPERSEDED`,
+  `DEDUCTION_EVIDENCE_UNRESOLVED` or `INVALID_COMPUTATION_MODE`. Structural
+  gaps (unsupported heads, capital gains, losses) block in both modes because
+  no arithmetic can be produced for them.
+- `PREVIEW` still calculates with provisional data, but the same gaps become
+  `PREVIEW_*` warnings and the output carries `computationMode: PREVIEW` and
+  `disclaimer: NOT A TAX RESULT`. It cannot be approved, cannot generate a
+  return package, and `isFinalResult()` returns false; changing the mode field
+  alone does not remove the disclaimer.
+
+The trace begins with `COMPUTATION.MODE`, which names the mode and snapshot
+digest, so a persisted trace shows which basis produced the numbers.
 
 ## 6. Determinism
 
@@ -126,6 +148,9 @@ for review; a blocker cannot produce a number at all.
 `packages/tax-engine/src/**/*.spec.ts` covers each module's boundaries and
 exceptions (negative amounts, cap interaction, slab contiguity, marginal relief,
 credit excess, missing/uncited/stale parameters, framework mixing, tie-break).
+`compute.confirmation.spec.ts` covers confirmed, unconfirmed, proposed,
+disputed, rejected/superseded, incomplete and missing-snapshot cases, plus the
+preview disclaimer and non-promotion rule.
 `packages/tax-rules/src/release-validation.spec.ts` covers the envelope, hash and
 approval gates, and `compareReleases`.
 
