@@ -56,6 +56,8 @@ export async function createApp(
 
   app.setGlobalPrefix('api/v1');
   app.use(correlationMiddleware);
+  // Browsers send merge-patch bodies, which the default JSON parser ignores.
+  app.useBodyParser('json', { type: ['application/json', 'application/merge-patch+json'] });
   // The upload target streams opaque bytes; JSON parsing would corrupt them.
   app.use('/api/v1/document-uploads', express.raw({ type: () => true, limit: '25mb' }));
   app.useGlobalFilters(new ProblemDetailsFilter());

@@ -273,9 +273,21 @@ function resolveStorage(): ObjectStorage {
     },
     {
       provide: TaxInputService,
-      useFactory: (inputs: TaxInputRepository, workflow: WorkflowRepository) =>
-        new TaxInputService(inputs, workflow),
-      inject: [TAX_INPUT_REPOSITORY, WORKFLOW_REPOSITORY],
+      useFactory: (
+        inputs: TaxInputRepository,
+        workflow: WorkflowRepository,
+        cases: TaxCaseRepository,
+        releases: ComputationService,
+      ) =>
+        new TaxInputService(inputs, workflow, cases, {
+          listReleases: (framework) => releases.listReleases(framework),
+        }),
+      inject: [
+        TAX_INPUT_REPOSITORY,
+        WORKFLOW_REPOSITORY,
+        'TAX_CASE_REPOSITORY',
+        ComputationService,
+      ],
     },
     {
       provide: ComputationService,

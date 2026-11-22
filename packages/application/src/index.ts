@@ -3,6 +3,7 @@ export * from './clients';
 export * from './computations';
 export * from './document-workflow';
 export * from './documents';
+export * from './election-definitions';
 export * from './errors';
 export * from './extraction';
 export * from './firm-members';

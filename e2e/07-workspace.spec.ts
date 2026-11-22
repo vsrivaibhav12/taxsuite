@@ -322,6 +322,9 @@ test.describe('work dashboard', () => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const elections = page.getByRole('region', { name: 'Regime and elections' });
       await expect(elections.getByText('Case-declared regime (display only)')).toBeVisible();
+      await expect(elections.getByRole('row').filter({ hasText: 'REGIME_PREFERENCE' })).toHaveCount(
+        1,
+      );
 
       await elections.getByRole('button', { name: 'Add election' }).click();
       const form = elections.getByRole('form', { name: 'Add election' });
@@ -329,9 +332,21 @@ test.describe('work dashboard', () => {
       await form.getByLabel('Selected value').fill('NEW_REGIME');
       await form.getByLabel('Effective from').fill('2025-04-01');
       await form.getByLabel('Source reference').fill('Synthetic regime declaration');
-      await capture(page, '30-elections-editor.png');
       await form.getByRole('button', { name: 'Record election' }).click();
-      await expect(elections.getByText('Election recorded.')).toBeVisible();
+      await expect(form.getByRole('alert')).toContainText(
+        'An election for REGIME_PREFERENCE already exists',
+      );
+      await form.getByRole('button', { name: 'Cancel' }).click();
+
+      const existing = elections.getByRole('row').filter({ hasText: 'REGIME_PREFERENCE' });
+      await existing.getByRole('button', { name: 'Edit' }).click();
+      const edit = elections.getByRole('form', { name: 'Edit election' });
+      await edit.getByLabel('Selected value').fill('NEW_REGIME');
+      await edit.getByLabel('Effective from').fill('2025-04-01');
+      await edit.getByLabel('Source reference').fill('Synthetic regime declaration');
+      await capture(page, '30-elections-editor.png');
+      await edit.getByRole('button', { name: 'Save changes' }).click();
+      await expect(elections.getByText('Election updated.')).toBeVisible();
 
       const row = elections.getByRole('row').filter({ hasText: 'Synthetic regime declaration' });
       await expect(row).toContainText('NEW_REGIME');
@@ -341,6 +356,9 @@ test.describe('work dashboard', () => {
       await expect(
         elections.getByRole('row').filter({ hasText: 'Synthetic regime declaration' }),
       ).toHaveCount(1);
+      await expect(elections.getByRole('row').filter({ hasText: 'REGIME_PREFERENCE' })).toHaveCount(
+        1,
+      );
       const facts = page.getByRole('region', { name: 'Documents and facts' });
       await expect(facts).toContainText('0 proposed facts');
       await expect(facts).not.toContainText('Synthetic regime declaration');

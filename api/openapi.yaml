@@ -1305,6 +1305,12 @@ paths:
       tags: [Tax Inputs]
       operationId: createTaxElection
       summary: Create a tax election record
+      description: >
+        The server resolves the election definitions from the release covering the case
+        framework and period. A code, selected value or effective date the release does not
+        declare, or a second active election for the same code, is rejected with 422 and a
+        field error. Whether the election is statutorily available is decided by the tax
+        engine, never by this endpoint.
       requestBody:
         required: true
         content:
@@ -1340,6 +1346,10 @@ paths:
       tags: [Tax Inputs]
       operationId: updateTaxElection
       summary: Update a tax election record before the case is locked
+      description: >
+        The merged record is validated against the same release definitions as creation, so a
+        value or effective date the release does not declare is rejected with 422. The election
+        code is immutable. Requires If-Match; a stale version returns 412.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:

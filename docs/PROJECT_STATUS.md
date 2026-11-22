@@ -198,6 +198,24 @@ tests cover the election schema and payload/patch builders; a browser test recor
 created; evidence is `docs/evidence/p4/30`. `pnpm build` (15 tasks) and `pnpm verify` (38 browser
 tests passed, 1 headed-only test skipped) passed for this increment.
 
+Phase 2 increment 5 (23 November 2026, design decision D7) makes election values server-validated
+instead of client-trusted. The server resolves the election definitions from the release that covers
+the case framework and period (the same `listReleases` contract the engine uses) and rejects an
+undefined election code, a value the definition does not declare, a non-text value, a date outside the
+release/case window or a reversed range as 422 field errors; a case whose framework has no covering
+release accepts no election at all. One active election per election code is enforced in the service
+and by migration `009_election_uniqueness` (unique index on client, tax period, code); a duplicate
+submission is rejected rather than creating a second row. `If-Match` and `tax_input_revisions` are
+unchanged, and a stale election `PATCH` now correctly returns 412 instead of reporting a successful
+update that matched no row. The browser suite exposed a related defect: the API's default JSON parser ignored
+`application/merge-patch+json`, so every in-workspace `PATCH` (income items, claims, credits, elections)
+failed with a generic 422. The API now parses that media type, and the election integration test sends it.
+The browser election test now proves the duplicate rejection in the add form, then updates the existing
+election through `If-Match` and sees it survive a reload. Statutory entitlement to exercise an election is
+still decided only by the engine/legal layer. Twelve validator unit tests, six API integration tests, one
+database integration test, the browser test and the regenerated OpenAPI client cover this increment;
+`pnpm verify` passed, including 38 browser tests (one headed-only test skipped).
+
 ### Database identity separation (P0-01)
 
 - `DATABASE_MIGRATION_URL` is the only schema-admin credential. The API and worker read

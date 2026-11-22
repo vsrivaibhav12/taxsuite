@@ -20,6 +20,7 @@ const READ_ONLY = randomUUID();
 const PARTNER = randomUUID();
 const OUTSIDER = randomUUID();
 const PERIOD_CODE = `FY2025-26-${run}`;
+const TY_PERIOD_CODE = `TY2026-27-${run}`;
 const RELEASE_CODE = 'ENGINE-TEST-NON-STATUTORY';
 
 const farFuture = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -142,6 +143,12 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
        VALUES ('ACT_1961','FINANCIAL_YEAR',$1, DATE '2025-04-01', DATE '2026-03-31', 'AY 2026-27', TRUE)`,
       [PERIOD_CODE],
     );
+    await pool.query(
+      `INSERT INTO tax_periods (framework, period_kind, period_code, period_start, period_end,
+                                tax_year_label, is_open_for_new_cases)
+       VALUES ('ACT_2025','TAX_YEAR',$1, DATE '2026-04-01', DATE '2027-03-31', 'TY 2026-27', TRUE)`,
+      [TY_PERIOD_CODE],
+    );
 
     app = await createApp({
       pool,
@@ -168,14 +175,14 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     };
   }
 
-  async function openCase(label: string): Promise<string> {
+  async function openCase(label: string, periodCode = PERIOD_CODE): Promise<string> {
     const client = await as('preparer-a')
       .post('/api/v1/clients')
       .send({ clientKind: 'INDIVIDUAL', displayName: label });
     expect(client.status).toBe(201);
     const taxCase = await as('preparer-a').post('/api/v1/tax-cases').send({
       clientId: client.body.id,
-      periodCode: PERIOD_CODE,
+      periodCode,
       purpose: 'ORIGINAL',
       assignedPreparerId: PREPARER,
       assignedReviewerId: REVIEWER,
@@ -500,5 +507,153 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
   it('requires an authenticated session to discover releases', async () => {
     const response = await request(server).get('/api/v1/rule-releases?framework=ACT_1961');
     expect(response.status).toBe(401);
+  });
+
+  it('rejects an election code the covering release does not define', async () => {
+    const target = await openCase('Election unknown code');
+    const response = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'HRA_EXEMPTION', selectedValue: 'CLAIMED' });
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+    expect(response.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/electionCode', code: 'UNKNOWN_ELECTION_CODE' }),
+    ]);
+  });
+
+  it('rejects election values the release does not declare, including non-text values', async () => {
+    const target = await openCase('Election undeclared value');
+    const undeclared = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'LOW_REGIME' });
+    expect(undeclared.status).toBe(422);
+    expect(undeclared.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/selectedValue', code: 'VALUE_NOT_PERMITTED' }),
+    ]);
+
+    const notText = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 42 });
+    expect(notText.status).toBe(422);
+    expect(notText.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/selectedValue', code: 'INVALID_VALUE_TYPE' }),
+    ]);
+
+    const list = await as('preparer-a').get(`/api/v1/tax-cases/${target}/elections`);
+    expect(list.body.items).toEqual([]);
+  });
+
+  it('rejects a second active election for the same election code', async () => {
+    const target = await openCase('Election duplicate');
+    const first = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' });
+    expect(first.status).toBe(201);
+
+    const duplicate = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'NEW_REGIME' });
+    expect(duplicate.status).toBe(422);
+    expect(duplicate.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/electionCode', code: 'DUPLICATE_ELECTION' }),
+    ]);
+
+    const list = await as('preparer-a').get(`/api/v1/tax-cases/${target}/elections`);
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0].selectedValue).toBe('OLD_REGIME');
+  });
+
+  it('rejects effective dates outside the case period or out of order', async () => {
+    const target = await openCase('Election bad dates');
+    const outside = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({
+        electionCode: 'REGIME_PREFERENCE',
+        selectedValue: 'OLD_REGIME',
+        effectiveFrom: '2024-04-01',
+      });
+    expect(outside.status).toBe(422);
+    expect(outside.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/effectiveFrom', code: 'OUTSIDE_EFFECTIVE_PERIOD' }),
+    ]);
+
+    const reversed = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({
+        electionCode: 'REGIME_PREFERENCE',
+        selectedValue: 'OLD_REGIME',
+        effectiveFrom: '2026-03-01',
+        effectiveTo: '2025-04-01',
+      });
+    expect(reversed.status).toBe(422);
+    expect(reversed.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/effectiveTo', code: 'INVALID_DATE_RANGE' }),
+    ]);
+  });
+
+  it('fails closed when no release covers the case framework and period', async () => {
+    const target = await openCase('Election without release', TY_PERIOD_CODE);
+    const response = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'NEW_REGIME' });
+    expect(response.status).toBe(422);
+    expect(response.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/electionCode', code: 'NO_RELEASE' }),
+    ]);
+  });
+
+  it('keeps If-Match and revision history when a validated election changes', async () => {
+    const target = await openCase('Election revision');
+    const created = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${target}/elections`)
+      .send({
+        electionCode: 'REGIME_PREFERENCE',
+        selectedValue: 'OLD_REGIME',
+        effectiveFrom: '2025-04-01',
+        sourceReference: 'Synthetic regime declaration',
+      });
+    expect(created.status).toBe(201);
+    expect(created.headers.etag).toBe('"1"');
+
+    const updated = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/elections/${created.body.id}`)
+      .set('content-type', 'application/merge-patch+json')
+      .set('if-match', '"1"')
+      .send({ selectedValue: 'NEW_REGIME' });
+    expect(updated.status).toBe(200);
+    expect(updated.headers.etag).toBe('"2"');
+    expect(updated.body).toMatchObject({
+      selectedValue: 'NEW_REGIME',
+      effectiveFrom: '2025-04-01',
+      sourceReference: 'Synthetic regime declaration',
+      version: 2,
+    });
+
+    const stale = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/elections/${created.body.id}`)
+      .set('content-type', 'application/merge-patch+json')
+      .set('if-match', '"1"')
+      .send({ selectedValue: 'OLD_REGIME' });
+    expect(stale.status).toBe(412);
+
+    const invalid = await as('preparer-a')
+      .patch(`/api/v1/tax-cases/${target}/elections/${created.body.id}`)
+      .set('if-match', '"2"')
+      .send({ selectedValue: 'FOREIGN_REGIME' });
+    expect(invalid.status).toBe(422);
+    expect(invalid.body.fieldErrors).toEqual([
+      expect.objectContaining({ path: '/selectedValue', code: 'VALUE_NOT_PERMITTED' }),
+    ]);
+
+    const actions = await withTenant(pool, FIRM_A, async (client) => {
+      const { rows } = await client.query<{ action_code: string }>(
+        `SELECT action_code FROM tax_input_revisions
+          WHERE tax_case_id = $1 AND entity_type = 'TAX_ELECTION' AND entity_id = $2
+          ORDER BY occurred_at, action_code`,
+        [target, created.body.id],
+      );
+      return rows.map((row) => row.action_code);
+    });
+    expect(actions).toEqual(['CREATE', 'UPDATE']);
   });
 });

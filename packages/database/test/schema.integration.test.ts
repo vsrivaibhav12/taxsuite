@@ -128,6 +128,7 @@ suite('database schema and tenant isolation', () => {
       '006_privilege_separation',
       '007_computation_runs',
       '008_calculation_run_supersede_after_insert',
+      '009_election_uniqueness',
     ]);
   });
 
@@ -226,6 +227,22 @@ suite('database schema and tenant isolation', () => {
     );
     const { rows } = await client.query(`SELECT count(*)::int AS n FROM income_items`);
     expect(rows[0].n).toBe(1);
+  });
+
+  it('allows only one active election per client, period and election code', async () => {
+    const insert = (code: string, value: string) =>
+      client.query(
+        `INSERT INTO tax_elections (client_id, tax_period_id, election_code, selected_value)
+         VALUES ($1, $2, $3, $4::jsonb)`,
+        [CLIENT_A, PERIOD, code, JSON.stringify(value)],
+      );
+    await insert('REGIME_PREFERENCE', 'OLD_REGIME');
+    await expectPgError('23505', () => insert('REGIME_PREFERENCE', 'NEW_REGIME'));
+    await insert('OTHER_ELECTION', 'ANY');
+    const { rows } = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM tax_elections`,
+    );
+    expect(rows[0].n).toBe(2);
   });
 
   it('isolates server sessions and looks them up before a tenant exists', async () => {

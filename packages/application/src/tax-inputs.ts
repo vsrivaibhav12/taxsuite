@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
-import type { CaseStatus, DecimalString, TaxCreditType, UUID } from '@taxsuite/domain';
+import type {
+  CaseStatus,
+  DecimalString,
+  LawFramework,
+  TaxCreditType,
+  UUID,
+} from '@taxsuite/domain';
 import { canonicalJson } from './canonical';
+import type { RuleReleaseSummary } from './computations';
 import type {
   DeductionClaimRecord,
   IncomeItemRecord,
@@ -10,7 +17,9 @@ import type {
   WorkflowCase,
   WorkflowRepository,
 } from './document-workflow';
+import { validateElectionDeclaration, type ElectionDeclarationInput } from './election-definitions';
 import { ServiceError, type ActorContext } from './errors';
+import type { TaxCaseRepository } from './tax-cases';
 
 const MONEY = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
 const CODE = /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/;
@@ -119,6 +128,15 @@ export interface TaxElectionInput {
 }
 
 export type TaxElectionPatch = Partial<Omit<TaxElectionInput, 'electionCode'>>;
+
+/**
+ * Read-only source of the releases this server can resolve. The computation
+ * service implements it from the same release contract the engine uses, so the
+ * workspace and the engine can never disagree about the declared values.
+ */
+export interface ElectionDefinitionSource {
+  listReleases(framework: LawFramework): RuleReleaseSummary[];
+}
 
 export type IncomeItemInsert = Omit<IncomeItemRecord, 'id' | 'createdAt' | 'updatedAt'> & {
   firmId: UUID;
@@ -527,7 +545,33 @@ export class TaxInputService {
   constructor(
     private readonly inputs: TaxInputRepository,
     private readonly workflow: WorkflowRepository,
+    private readonly cases: TaxCaseRepository,
+    private readonly releases: ElectionDefinitionSource,
   ) {}
+
+  /**
+   * Resolves the election definitions from the release the server itself holds
+   * for the case framework and period. The request supplies a value only; every
+   * code, permitted value and effective date is checked against the release.
+   */
+  private async validateElection(
+    taxCase: WorkflowCase,
+    declaration: ElectionDeclarationInput,
+  ): Promise<ReturnType<typeof validateElectionDeclaration>> {
+    const period = await this.cases.findPeriodByCode(taxCase.periodCode);
+    if (!period) {
+      throw new ServiceError(
+        'CONFLICT',
+        `The case period ${taxCase.periodCode} is not registered, so no election can be validated`,
+      );
+    }
+    return validateElectionDeclaration(declaration, {
+      framework: taxCase.framework,
+      periodStart: period.periodStart,
+      periodEnd: period.periodEnd,
+      releases: this.releases.listReleases(taxCase.framework),
+    });
+  }
 
   private async requireCase(
     actor: ActorContext,
@@ -986,15 +1030,35 @@ export class TaxInputService {
     const taxCase = await this.requireCase(actor, caseId, { editable: true });
     const documentId = optionalUuid(input.evidenceDocumentId, 'evidenceDocumentId');
     await this.requireDocument(actor, caseId, documentId);
+    const declaration = await this.validateElection(taxCase, {
+      electionCode: requireCode(input.electionCode, 'electionCode'),
+      selectedValue: input.selectedValue,
+      effectiveFrom: optionalText(input.effectiveFrom, 'effectiveFrom', 10),
+      effectiveTo: optionalText(input.effectiveTo, 'effectiveTo', 10),
+    });
+    const existing = await this.inputs.listTaxElections(actor.firmId, caseId);
+    if (existing.some((record) => record.electionCode === declaration.electionCode)) {
+      throw new ServiceError(
+        'VALIDATION_FAILED',
+        `An election for ${declaration.electionCode} already exists in this case; edit the existing record instead`,
+        [
+          {
+            path: '/electionCode',
+            code: 'DUPLICATE_ELECTION',
+            message: 'Only one active election per election code is allowed for a case',
+          },
+        ],
+      );
+    }
     const record = await this.inputs.insertTaxElection({
       firmId: actor.firmId,
       caseId,
       clientId: taxCase.clientId,
       taxPeriodId: taxCase.taxPeriodId,
-      electionCode: requireCode(input.electionCode, 'electionCode'),
-      selectedValue: input.selectedValue ?? null,
-      effectiveFrom: optionalText(input.effectiveFrom, 'effectiveFrom', 10),
-      effectiveTo: optionalText(input.effectiveTo, 'effectiveTo', 10),
+      electionCode: declaration.electionCode,
+      selectedValue: declaration.selectedValue,
+      effectiveFrom: declaration.effectiveFrom,
+      effectiveTo: declaration.effectiveTo,
       evidenceDocumentId: documentId,
       sourceReference: optionalText(input.sourceReference, 'sourceReference'),
       confirmedBy: null,
@@ -1016,7 +1080,7 @@ export class TaxInputService {
     patch: TaxElectionPatch,
     expectedVersion: number,
   ) {
-    await this.requireCase(actor, caseId, { editable: true });
+    const taxCase = await this.requireCase(actor, caseId, { editable: true });
     const before = await this.getTaxElection(actor, caseId, itemId);
     const changes: Record<string, unknown> = {};
     if (patch.selectedValue !== undefined) changes.selectedValue = patch.selectedValue;
@@ -1032,6 +1096,21 @@ export class TaxInputService {
       changes.evidenceDocumentId = documentId;
     }
     if (Object.keys(changes).length === 0) return before;
+    if ('selectedValue' in changes || 'effectiveFrom' in changes || 'effectiveTo' in changes) {
+      const declaration = await this.validateElection(taxCase, {
+        electionCode: before.electionCode,
+        selectedValue: 'selectedValue' in changes ? changes.selectedValue : before.selectedValue,
+        effectiveFrom:
+          'effectiveFrom' in changes
+            ? (changes.effectiveFrom as string | null)
+            : before.effectiveFrom,
+        effectiveTo:
+          'effectiveTo' in changes ? (changes.effectiveTo as string | null) : before.effectiveTo,
+      });
+      changes.selectedValue = declaration.selectedValue;
+      changes.effectiveFrom = declaration.effectiveFrom;
+      changes.effectiveTo = declaration.effectiveTo;
+    }
     const updated = await this.inputs.updateTaxElection({
       firmId: actor.firmId,
       caseId,

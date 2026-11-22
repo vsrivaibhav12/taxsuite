@@ -742,7 +742,10 @@ export interface paths {
         /** List tax election records for the tax case */
         get: operations["listTaxElections"];
         put?: never;
-        /** Create a tax election record */
+        /**
+         * Create a tax election record
+         * @description The server resolves the election definitions from the release covering the case framework and period. A code, selected value or effective date the release does not declare, or a second active election for the same code, is rejected with 422 and a field error. Whether the election is statutorily available is decided by the tax engine, never by this endpoint.
+         */
         post: operations["createTaxElection"];
         delete?: never;
         options?: never;
@@ -771,7 +774,10 @@ export interface paths {
         delete: operations["deleteTaxElection"];
         options?: never;
         head?: never;
-        /** Update a tax election record before the case is locked */
+        /**
+         * Update a tax election record before the case is locked
+         * @description The merged record is validated against the same release definitions as creation, so a value or effective date the release does not declare is rejected with 422. The election code is immutable. Requires If-Match; a stale version returns 412.
+         */
         patch: operations["updateTaxElection"];
         trace?: never;
     };

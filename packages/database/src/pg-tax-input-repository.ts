@@ -607,26 +607,44 @@ export class PgTaxInputRepository implements TaxInputRepository {
 
   async insertTaxElection(input: TaxElectionInsert): Promise<TaxElectionRecord> {
     return withTenant(this.pool, input.firmId, async (client) => {
-      const inserted = await client.query<{ id: string }>(
-        `INSERT INTO tax_elections (
-           client_id, tax_period_id, election_code, selected_value, effective_from,
-           effective_to, evidence_document_id, source_reference, version,
-           created_by, updated_by
-         ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$10)
-         RETURNING id`,
-        [
-          input.clientId,
-          input.taxPeriodId,
-          input.electionCode,
-          JSON.stringify(input.selectedValue ?? null),
-          input.effectiveFrom,
-          input.effectiveTo,
-          input.evidenceDocumentId,
-          input.sourceReference,
-          input.version,
-          input.actorId,
-        ],
-      );
+      let inserted;
+      try {
+        inserted = await client.query<{ id: string }>(
+          `INSERT INTO tax_elections (
+             client_id, tax_period_id, election_code, selected_value, effective_from,
+             effective_to, evidence_document_id, source_reference, version,
+             created_by, updated_by
+           ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$10)
+           RETURNING id`,
+          [
+            input.clientId,
+            input.taxPeriodId,
+            input.electionCode,
+            JSON.stringify(input.selectedValue ?? null),
+            input.effectiveFrom,
+            input.effectiveTo,
+            input.evidenceDocumentId,
+            input.sourceReference,
+            input.version,
+            input.actorId,
+          ],
+        );
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505') {
+          throw new ServiceError(
+            'VALIDATION_FAILED',
+            `An election for ${input.electionCode} already exists for this client and tax period`,
+            [
+              {
+                path: '/electionCode',
+                code: 'DUPLICATE_ELECTION',
+                message: 'Only one active election per election code is allowed for a case',
+              },
+            ],
+          );
+        }
+        throw error;
+      }
       const id = inserted.rows[0]?.id;
       if (!id) throw new Error('Tax election insert returned no row');
       const { rows } = await client.query<ElectionRow>(
@@ -667,11 +685,13 @@ export class PgTaxInputRepository implements TaxInputRepository {
       if (selected !== undefined) add('selected_value', JSON.stringify(selected), '::jsonb');
       values.push(input.actorId);
       assignments.push(`updated_by = $${values.length}`, 'updated_at = now()', 'version = version + 1');
-      await client.query(
+      const updated = await client.query(
         `UPDATE tax_elections SET ${assignments.join(', ')}
           WHERE client_id = $1 AND tax_period_id = $2 AND id = $3 AND version = $4`,
         values,
       );
+      // A stale If-Match must not be reported as a successful update.
+      if ((updated.rowCount ?? 0) === 0) return null;
       const { rows } = await client.query<ElectionRow>(
         `SELECT ${ELECTION_COLUMNS} ${ELECTION_FROM}
           WHERE c.firm_id = $1 AND c.id = $2 AND e.id = $3`,

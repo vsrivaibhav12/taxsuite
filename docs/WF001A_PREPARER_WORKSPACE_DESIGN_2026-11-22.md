@@ -66,6 +66,17 @@ phase.
 > code is fixed after creation because the merge-patch contract omits it. Recording an election
 > declares it and creates no fact; the regime applied to a run is resolved by the release, and the
 > case's `selectedRegimeCode` is displayed read-only per D2. Evidence: `docs/evidence/p4/30`.
+>
+> **Implementation note (23 November 2026, increment 5, D7).** Election values are now validated by
+> the server against the release that covers the case framework and period — the case's 1961/2025
+> framework and its registered period dates decide which release definitions apply, and the client
+> only submits a code and value. An undefined code, an undeclared value, a non-text value, a date
+> outside the release/case window or a reversed range is a 422 field error; a case whose framework
+> has no covering release accepts no election. One active election per election code is rejected as a
+> duplicate in the service and by a unique index (migration `009`), because an election is a single
+> current declaration changed through `PATCH` with revision history, not a new row. A stale election
+> `PATCH` now returns 412. Whether the taxpayer may exercise an election remains the engine/legal
+> question and is not decided by the workspace or this endpoint.
 
 ## 2. Information architecture
 
@@ -298,5 +309,6 @@ below. The adapter and multi-year work remain blocked as previously recorded.
 | D4 | Preview blockers | Require override reason, or block preview entirely when incomplete | **Override with a mandatory reason** (the API already records the token and reason). Blocking would make preview useless mid-entry; silent preview would hide incompleteness. |
 | D5 | Section readiness granularity | Per-field, per-section, per-case | Per-section with a count of unresolved items; the three readiness dimensions from §8 stay independent. |
 | D6 | Edit scope while `READY_FOR_REVIEW`/`UNDER_REVIEW` | Lock at review, or allow edits with invalidation | Follow the server: no 409 at review, but any edit changes the snapshot and therefore invalidates preview/approval. Show a warning banner when edits occur after a run exists. |
+| D7 | Where election values are validated | (a) client-side only against the release metadata; (b) the server resolves the release definitions from the case framework and period and rejects anything the release does not declare | **(b)** — the client may suggest values, but only the server-resolved definitions decide what is accepted; unknown codes/values and out-of-period dates are 422 field errors, one active election per code is enforced in the service and by a unique index, and statutory eligibility stays with the engine. Implemented in increment 5. |
 
-None of D1–D6 changes tax logic, releases or CA gates; they are engineering decisions for this phase.
+None of D1–D7 changes tax logic, releases or CA gates; they are engineering decisions for this phase.
