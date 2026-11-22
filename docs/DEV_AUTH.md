@@ -1,7 +1,7 @@
 # Development authentication (P4)
 
-Local development sign-in for browser work and, from Increment 1, repeatable Playwright tests.
-It is **not** a production identity provider and contains no client data.
+Local development sign-in for browser work, plus the repeatable Playwright suite (`pnpm test:e2e`)
+added in Increment 1. It is **not** a production identity provider and contains no client data.
 
 ## What it is
 
@@ -49,7 +49,17 @@ Exercised over HTTP through the web proxy against embedded PostgreSQL on 2026-11
 - `POST /auth/logout` without the `x-csrf-token` header returns 403 `CSRF token is missing or
   invalid`; with the header it returns `{"revoked":true}`, and `/auth/me` then returns 401.
 
-No browser automation has run yet; Increment 1 adds Playwright and screenshot evidence.
+## Browser verification (Increment 1)
+
+`pnpm test:e2e` provisions the database, seeds, builds the API and web app, starts the IdP plus the
+built services, creates one storage state per synthetic account, prepares synthetic Form 16 and
+computation workflows, runs Playwright (17 tests), and tears the services down. Screenshots for
+review live in `docs/evidence/p4/`; traces stay in the ignored `test-results/`. Local runs use the
+installed Chrome channel and CI uses the downloaded Chromium; `E2E_BROWSER=chrome|chromium`
+overrides. The stack sets `RATE_LIMIT_MULTIPLIER=10` because every navigation probes `/auth/me`;
+the limiter stays enabled and is unit-tested. `docs/P4_USABILITY_REPORT.md` records the scenarios,
+results and open usability findings. Sign-out, the account loop and preserved `returnTo` are
+exercised in the browser, not only over HTTP.
 
 ## Synthetic accounts
 
@@ -102,8 +112,8 @@ the development provider must not be used as evidence that step-up is enforced.
   required for production verification.
 - Signing keys are ephemeral per IdP restart; already-issued server-side sessions survive, new
   logins require the running provider.
-- No browser automation exists yet (Increment 1 adds Playwright). This increment only proves the
-  provider and the seeded sign-in path.
+- No production browser automation: the Playwright suite drives the loopback provider only, with
+  synthetic identities and data.
 - Wizard drafts are React state only; WF-001B server-side draft/resume is required before real
   client use. `localStorage`/`sessionStorage` must not hold taxpayer information.
 - Do not enter real client data; synthetic fixtures only (R12, R15).

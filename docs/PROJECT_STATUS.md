@@ -15,8 +15,9 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (77 operations) |
-| `pnpm test:dev-auth` | 8/8 (production refusal, discovery/JWKS, token, denial, redirect allowlist, PKCE/state, replay, expiry) |
-| `pnpm test` with restricted roles, `CI=true` | 11 packages, 51 test files, 382 passed, 1 skipped |
+| `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
+| `pnpm test:e2e` | 17/17 Playwright tests against the built stack; screenshots in `docs/evidence/p4/` |
+| `pnpm test` with restricted roles, `CI=true` | 11 packages, 51 test files, 383 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
 Per-package tests: api 73, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 118,
@@ -26,9 +27,12 @@ Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with fo
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
 `schema_migrations`.
 
-The web review screens compile and are included in the production build. The development
-authentication stack (P4 Increment 0) now signs in over HTTP against a loopback OIDC provider; no
-browser session has been automated yet (Increment 1 adds Playwright).
+The web review screens compile and are included in the production build. P4 Increment 1 adds a
+Playwright suite that drives the built web app, built API and loopback OIDC provider in a real browser
+(installed Chrome locally, Chromium in CI) over synthetic data. `docs/P4_USABILITY_REPORT.md` records
+the 17 scenarios, the screenshot index and the open usability findings; three findings (interest
+summary `[object Object]`, MFA-denied session-bar state, unverified PDF preview) are recorded, not
+silently fixed.
 
 ### Database identity separation (P0-01)
 
@@ -96,8 +100,9 @@ browser session has been automated yet (Increment 1 adds Playwright).
 
 - `scripts/lib/dev-idp.mjs` is a loopback-only OIDC provider: production refusal, exact redirect
   allowlist (no redirect on mismatch), PKCE S256 only, one-time 60-second codes, bounded state/code
-  stores, nonce/issuer/audience/expiry verification against an ephemeral RS256 key, and an account
-  picker with explicit deny. Eight regression tests run in `pnpm verify` and CI.
+  stores, nonce/issuer/audience/expiry verification against an ephemeral RS256 key, an account
+  picker with explicit deny, and a `form-action` policy that permits the allowlisted client callback
+  origins. Nine regression tests run in `pnpm verify` and CI.
 - `scripts/dev-seed.mjs` refuses production and non-loopback databases, requires
   `DEV_SEED_ALLOW=true`, and idempotently creates the synthetic firm, five accounts, `FY2025-26`
   (Act 1961) and `TY2026-27` (Act 2025), one client and one draft case. No PAN or real data.
@@ -202,7 +207,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | Scan/quarantine gate (fail closed) | Runtime-tested with signature scanner; ClamAV adapter unit-tested |
 | Job lifecycle: retry, dead-letter, heartbeat, lease, timeout, replay | Runtime-tested on the inline queue |
 | Real text-PDF Form 16 extraction with page/locator/confidence; PARTIAL path | Runtime-tested with generated synthetic PDFs |
-| Extracted-fact review, corrections, append-only history | Runtime-tested; review UI builds but was not exercised in a browser |
+| Extracted-fact review, corrections, append-only history | Runtime-tested; exercised in a browser by `e2e/02` (accept, correct, reject, history, CSRF denial) |
 | Reconciliation runs and item resolutions | Runtime-tested for Form 16 salary/TDS scenarios |
 | Confirmed-input snapshot v2 with completeness blockers and override token | Runtime-tested |
 | OCR/scanned-document extraction | Not implemented |
@@ -214,7 +219,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | --- | --- |
 | Decimal money primitives, rounding, trace, effective-date routing | Implemented with tests; no tax provisions |
 | Input snapshot assembler | Verified |
-| Confirmed-snapshot computation run API, persisted trace, reviewer screen and maker-checker decisions | Runtime-tested through HTTP; screen builds but was not browser-exercised; engineering-test release only |
+| Confirmed-snapshot computation run API, persisted trace, reviewer screen and maker-checker decisions | Runtime-tested through HTTP and exercised in a browser by `e2e/03`–`e2e/06` (banner, trace, superseded block, permission and maker denials, approval); engineering-test release only |
 | Rule release envelope, validation, version comparison, release locks | Implemented and tested (26 tax-rules tests); no statutory release |
 | Salary, other sources, deductions, slabs, rebate, surcharge, cess, interest, credits, regime comparison | Implemented and unit-tested with synthetic parameters only (`ENGINE-SYNTHETIC-001`, `SYNTHETIC_NO_STATUTORY_PERIOD`); **not CA-verified, not released** |
 | House property, PGBP/presumptive, capital gains, loss set-off, elections | Not started; explicit blockers |
@@ -232,15 +237,16 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 ### Backlog
 
 `docs/backlog.csv` has 76 tickets (data rows counted from the `Status` column):
-**Done 6, In Progress 27, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
+**Done 7, In Progress 26, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
 `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`; the four LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
 Rule 119A interest-base rounding and 2026 Rules interest-base rounding).
 The ticket-by-ticket evidence register is `docs/BACKLOG_RECONCILIATION.md`. "Done" requires
 acceptance criteria, tests, runtime verification, documentation and any required approval — a module
 existing is not evidence. Wave 2 moved five engine tickets to In Progress; none qualifies as Done.
-`SEC-003` records the P4 work; only Increment 0 is complete, so it stays In Progress until the
-browser suites and usability evidence exist.
+`SEC-003` records the P4 work. Increment 1 completed the browser suite, curated evidence and usability
+report, so its acceptance criteria — sign-in, MFA/RBAC/CSRF denial, document and computation review,
+and maker-checker behaviour through a real browser — are demonstrated.
 
 ## 3. Known limitations and open external dependencies
 
@@ -248,7 +254,8 @@ browser suites and usability evidence exist.
   is the verified database runtime. No Compose service, BullMQ broker, S3 store or clamd connection
   is claimed as executed.
 - No live Keycloak realm, MFA enrollment or production OIDC run. Authentication is exercised against
-  a fake provider and the loopback development provider; no browser session has been automated yet.
+  a fake provider and the loopback development provider; the browser suite drives the loopback
+  provider only, and role-level MFA is not ADR-029 step-up.
 - No OCR, no CA layout sign-off for Form 16 variants.
 - No tax rule releases, no CA-approved expected results and no approved golden cases; the engine is
   verified only against synthetic engineering parameters.
