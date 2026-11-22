@@ -3,8 +3,9 @@
 **Date:** 2026-11-22
 **Scope:** Increment 1 — Playwright integration and browser testing of the P4 sign-in, document-review,
 computation-review, approval and permission scenarios — plus the follow-up polish cycle for the three
-findings recorded in section 3. Synthetic data only; no client documents, PANs,
-credentials or portal automation were involved.
+findings recorded in section 3, and the WF-001A increment 2 work dashboard and read-only case
+workspace. Synthetic data only; no client documents, PANs, credentials or portal automation were
+involved.
 **Runtime:** local loopback stack — embedded PostgreSQL `127.0.0.1:55432`, development OIDC provider
 `127.0.0.1:4000`, built API `127.0.0.1:3001`, built web app `127.0.0.1:3000`.
 **Command:** `pnpm test:e2e` (full build, migration, restricted-role bootstrap, synthetic seed, six
@@ -14,10 +15,10 @@ synthetic identities, browser suite, teardown).
 
 | Item | Result |
 | --- | --- |
-| Playwright tests | 18 tests: 17 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all three document-review tests |
-| Web unit tests | 10 passed (`interest-summary`, `session-state`) |
+| Playwright tests | 23 tests: 22 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all three document-review tests |
+| Web unit tests | 18 passed (`interest-summary`, `session-state`, `workbench`) |
 | Browser | installed Chrome locally (headless and headed); Chromium in CI |
-| Evidence | 8 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
+| Evidence | 11 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
 | Raw artefacts | traces and failure screenshots only under ignored `test-results/` |
 | Secrets | storage states and stack logs stay under ignored `.dev/`; nothing committed |
 | Command integration | `pnpm test:e2e` runs directly and inside `pnpm verify`; CI runs it after `pnpm build` |
@@ -89,6 +90,31 @@ instead of embedding it, and the frame document stayed an empty HTML page.
   `docs/evidence/p4/08-pdf-preview-headed.png`.
 - Tests: API integration asserts inline for PDFs and attachment for the JSON fixture; the headed
   browser check is skipped in headless runs.
+
+## 3a. WF-001A increment 2 — work dashboard and read-only case workspace
+
+The sign-in landing page is now a work dashboard rather than the scaffold page. It reads the
+caller's own assignment-filtered cases and the open tax-period registry, and every case links to a
+read-only workspace that assembles the existing read APIs.
+
+Scenarios exercised in `e2e/07-workspace.spec.ts`:
+
+- Preparer dashboard lists the seeded `DEV-0001` with the client name, Act label, status, due date
+  and "Preparer" role, and the open `FY2025-26` / `TY2026-27` periods with their AY/TY labels
+  (`09-work-dashboard.png`).
+- Following the case link opens the read-only workspace with explicit empty states for documents,
+  facts, reconciliation runs and calculation runs (`11-case-workspace-empty.png`).
+- A prepared case shows the uploaded Form 16, confirmed facts, and both calculation runs marked
+  "Not a tax result"; an "Open run" link reaches the computation-review screen and its
+  `NOT A TAX RESULT` banner (`10-case-workspace.png`).
+- A reviewer sees `DEV-0001` in the reviewer slot; switching to the preparer filter returns the
+  empty state and switching back restores it, proving the server-side `assignedRole` filter.
+- An auditor sees the open period registry but no assigned cases, and can still open the workspace
+  because every read stays server-authorised by `case:read` / `document:read`.
+
+The workspace and dashboard never write and never persist data in `localStorage` or
+`sessionStorage`. Taxpayer facts are read from the API; no synthetic client data is embedded in the
+client bundle.
 
 ## 4. Security test observations
 

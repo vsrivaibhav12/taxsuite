@@ -16,12 +16,12 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (79 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
-| `pnpm test:e2e` | 18 Playwright tests: 17 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 55 test files, 401 passed, 1 skipped |
+| `pnpm test:e2e` | 23 Playwright tests: 22 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 56 test files, 409 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
 Per-package tests: tax-engine 121, api 78, security 45, application 43, tax-rules 26, qa-fixtures 21
-(+1 skipped), document-ingestion 18, database 15, validation 14, web 10, storage 7, worker 3.
+(+1 skipped), document-ingestion 18, database 15, validation 14, web 18, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
@@ -43,6 +43,16 @@ on `GET /tax-cases` (`assignedTo=me` with `assignedRole=preparer|reviewer|either
 reviewer and due-date fields now published on the case response; and
 `GET /tax-cases/{caseId}/reconciliations`, which lists stored reconciliation run summaries newest first
 without recomputing them. No statutory computation, wizard UI or schema change is involved.
+
+WF-001A increment 2 builds the browser workbench on those endpoints. `/` is now a work dashboard:
+the caller's own assigned cases with the preparer/reviewer filter, client names, status, due date,
+role and links, plus the open tax-period registry with Act/AY/TY labels. `/cases/{caseId}` is a
+read-only workspace that assembles case metadata, documents, recorded facts, reconciliation
+summaries and calculation runs, linking each document to review and each run to computation review.
+Case responses now publish the optional firm `caseReference`. The screens use the generated
+API-client types, perform no writes and keep no sensitive data in browser storage; RBAC, RLS and
+the existing approval and filing boundaries are unchanged. Browser evidence is in
+`docs/evidence/p4/09`–`11`.
 
 ### Database identity separation (P0-01)
 

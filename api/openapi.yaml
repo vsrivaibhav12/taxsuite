@@ -1944,6 +1944,7 @@ components:
         selectedRegimeCode: { type: [string, 'null'] }
         assignedPreparerId: { type: [string, 'null'], format: uuid }
         assignedReviewerId: { type: [string, 'null'], format: uuid }
+        caseReference: { type: [string, 'null'], description: Firm-assigned case reference. }
         dueDate: { type: [string, 'null'], format: date }
         version: { type: integer }
         createdAt: { type: string, format: date-time }

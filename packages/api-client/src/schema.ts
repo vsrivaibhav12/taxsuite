@@ -1187,6 +1187,8 @@ export interface components {
             assignedPreparerId?: string | null;
             /** Format: uuid */
             assignedReviewerId?: string | null;
+            /** @description Firm-assigned case reference. */
+            caseReference?: string | null;
             /** Format: date */
             dueDate?: string | null;
             version: number;

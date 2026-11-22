@@ -161,6 +161,7 @@ describe('TaxCaseService', () => {
     });
     expect(view.status).toBe('DRAFT');
     expect(view.framework).toBe('ACT_1961');
+    expect(view.caseReference).toBeNull();
     expect(view.version).toBe(1);
     expect(view.etag).toBe('1');
   });

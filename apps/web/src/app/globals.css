@@ -135,11 +135,28 @@ a.button-link {
   color: var(--muted);
 }
 
-.page-control input {
+.page-control input,
+.page-control select {
   width: 6rem;
   padding: 0.35rem;
   border: 1px solid var(--line);
   border-radius: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.page-control select {
+  width: 13rem;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.small {
+  font-size: 0.75rem;
 }
 
 .notice {

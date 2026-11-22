@@ -117,6 +117,7 @@ export interface TaxCaseView {
   selectedRegimeCode: string | null;
   assignedPreparerId: UUID | null;
   assignedReviewerId: UUID | null;
+  caseReference: string | null;
   dueDate: string | null;
   version: number;
   createdAt: string;
@@ -214,6 +215,7 @@ function toView(record: TaxCaseRecord): TaxCaseView {
     selectedRegimeCode: record.selectedRegimeCode,
     assignedPreparerId: record.assignedPreparerId,
     assignedReviewerId: record.assignedReviewerId,
+    caseReference: record.caseReference,
     dueDate: record.dueDate,
     version: record.version,
     createdAt: record.createdAt,

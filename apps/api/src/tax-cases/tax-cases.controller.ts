@@ -82,6 +82,7 @@ function toResponse(view: TaxCaseView): Record<string, unknown> {
     selectedRegimeCode: view.selectedRegimeCode,
     assignedPreparerId: view.assignedPreparerId,
     assignedReviewerId: view.assignedReviewerId,
+    caseReference: view.caseReference,
     dueDate: view.dueDate,
     version: view.version,
     createdAt: view.createdAt,
