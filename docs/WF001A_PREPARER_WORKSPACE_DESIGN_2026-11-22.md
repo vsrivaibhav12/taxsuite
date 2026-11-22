@@ -29,6 +29,14 @@ phase.
 > the tax-inputs controllers and `api/openapi.yaml` against this design. They record the verified API
 > reuse map, dependencies, data-model implications and the decisions still open before Phase 2 code.
 
+> **Implementation note (23 November 2026).** Phase 2 increment 1 is built. The workspace renders
+> the client-level basic-information form and editable salary/other-income schedules through the
+> existing `taxpayer-profile` and `income-items` APIs: React Hook Form with Zod resolvers, amounts as
+> decimal strings, per-record ETag/If-Match writes, recorded source references and explicit stale
+> (412) and locked (409) messages. Saving a value never confirms a fact. House property remains a
+> disabled notice. Deductions, credits and elections are still read-only (increment 2), and the
+> preview stays engineering-only on the stored run (increment 3). Evidence: `docs/evidence/p4/25`–`26`.
+
 ## 2. Information architecture
 
 ```

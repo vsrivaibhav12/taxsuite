@@ -684,6 +684,40 @@ a.button-link {
   gap: 0.4rem;
 }
 
+.income-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.income-editor + .income-editor {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.income-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.income-editor-head h3 {
+  margin: 0 0 0.15rem;
+}
+
+.income-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0 1rem;
+}
+
+.income-form .field-wide {
+  grid-column: 1 / -1;
+}
+
 .wizard-inline-actions {
   display: flex;
   align-items: center;
@@ -775,6 +809,94 @@ a.button-link {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.35rem;
+}
+
+.workspace-body {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 17rem;
+  gap: 1rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.workspace-toc,
+.tax-summary {
+  position: sticky;
+  top: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.8rem 0.9rem;
+}
+
+.workspace-toc ul {
+  list-style: none;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.workspace-toc a {
+  display: block;
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.workspace-toc a:hover,
+.workspace-toc a:focus-visible {
+  background: var(--line);
+}
+
+.workspace-sections {
+  min-width: 0;
+}
+
+.workspace-sections > .panel:first-child {
+  margin-top: 0;
+}
+
+.tax-summary h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.tax-summary .state {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+}
+
+.tax-summary .detail {
+  margin: 0.4rem 0;
+}
+
+.tax-summary .notice {
+  font-size: 0.78rem;
+  padding: 0.5rem 0.6rem;
+}
+
+@media (max-width: 1180px) {
+  .workspace-body {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+
+  .tax-summary {
+    position: static;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 860px) {
+  .workspace-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-toc {
+    position: static;
+  }
 }
 
 .readiness-grid {

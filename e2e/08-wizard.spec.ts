@@ -106,7 +106,7 @@ test.describe('new-case wizard', () => {
       await expect(page.getByRole('heading', { name: 'Draft case created' })).toBeVisible();
       await capture(page, '18-wizard-created.png');
       await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
-      await expect(page.getByText(/Read-only workspace|Case /).first()).toBeVisible();
+      await expect(page.getByText(/Preparation workspace|Case /).first()).toBeVisible();
     });
 
     test('validates the profile country code and keeps selections on back/next', async ({

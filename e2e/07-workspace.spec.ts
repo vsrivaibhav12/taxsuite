@@ -34,13 +34,10 @@ test.describe('work dashboard', () => {
         .getByRole('link', { name: 'DEV-0001' })
         .click();
       await expect(page.getByRole('heading', { name: 'DEV-0001' })).toBeVisible();
-      await expect(page.getByText('Read-only workspace.')).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Documents' })).toContainText(
-        'No documents recorded',
-      );
-      await expect(page.getByRole('region', { name: 'Recorded facts' })).toContainText(
-        'No tax facts',
-      );
+      await expect(page.getByText('Preparation workspace.')).toBeVisible();
+      const evidence = page.getByRole('region', { name: 'Documents and facts' });
+      await expect(evidence).toContainText('No documents recorded');
+      await expect(evidence).toContainText('No tax facts');
       await expect(page.getByRole('region', { name: 'Reconciliation runs' })).toContainText(
         'No reconciliation runs',
       );
@@ -54,13 +51,11 @@ test.describe('work dashboard', () => {
       await page.goto(`/cases/${state.computation.caseId}`);
       await expect(page.getByRole('heading', { level: 1, name: /^Case / })).toBeVisible();
 
-      const documents = page.getByRole('region', { name: 'Documents' });
-      await expect(documents.getByText('form16-e2e.pdf')).toBeVisible();
-      await expect(documents.getByRole('link', { name: 'Open review' })).toBeVisible();
-
-      const facts = page.getByRole('region', { name: 'Recorded facts' });
-      await expect(facts.getByText('ITR_DUE_DATE')).toBeVisible();
-      await expect(facts.getByText('CONFIRMED').first()).toBeVisible();
+      const evidence = page.getByRole('region', { name: 'Documents and facts' });
+      await expect(evidence.getByText('form16-e2e.pdf')).toBeVisible();
+      await expect(evidence.getByRole('link', { name: 'Open review' })).toBeVisible();
+      await expect(evidence.getByText('ITR_DUE_DATE')).toBeVisible();
+      await expect(evidence.getByText('CONFIRMED').first()).toBeVisible();
 
       const runs = page.getByRole('region', { name: 'Calculation runs' });
       await expect(runs.getByText('Not a tax result').first()).toBeVisible();
@@ -127,7 +122,7 @@ test.describe('work dashboard', () => {
     }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
 
-      const income = page.getByRole('region', { name: 'Structured income' });
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
       const salaryRow = income.getByRole('row').filter({ hasText: '1500000.00' });
       await expect(salaryRow).toHaveCount(1);
 
@@ -201,12 +196,62 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
     });
 
+    test('records a salary item with provenance and rejects a malformed amount', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await expect(page.getByText('Recording a value is not a confirmation')).toBeVisible();
+
+      await income.getByRole('button', { name: 'Add salary' }).click();
+      const form = income.getByRole('form', { name: 'Add income item' });
+      await form.getByLabel('Source name').fill('Synthetic E2E Employer');
+      await form.getByLabel('Gross amount').fill('1,200.00');
+      await form.getByLabel('Exempt amount').fill('0.00');
+      await form.getByRole('button', { name: 'Add item' }).click();
+      await expect(
+        form.getByText('Enter the gross amount as a number with up to two decimals', {
+          exact: false,
+        }),
+      ).toBeVisible();
+
+      await form.getByLabel('Gross amount').fill('1200000.00');
+      await form.getByLabel('Employer').fill('Synthetic E2E Employer Pvt Ltd');
+      await form.getByLabel('Source reference').fill('Synthetic Form 16');
+      await capture(page, '25-income-editor-form.png');
+      await form.getByRole('button', { name: 'Add item' }).click();
+      await expect(income.getByText('Income item added.')).toBeVisible();
+
+      const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
+      await expect(row).toContainText('1200000.00');
+      await expect(row).toContainText('Synthetic Form 16');
+      await page.reload();
+      await expect(
+        income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' }),
+      ).toHaveCount(1);
+    });
+
+    test('records basic information without confirming any fact', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const basic = page.getByRole('region', { name: 'Basic information' });
+      await expect(basic.getByText('Profile not recorded yet')).toBeVisible();
+
+      await basic.getByLabel('Taxpayer category').fill('Individual');
+      await basic.getByLabel('Default residential status').fill('Resident');
+      await basic.getByRole('button', { name: 'Save profile' }).click();
+      await expect(basic.getByText('Profile recorded')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Documents and facts' })).not.toContainText(
+        'Profile confirmed',
+      );
+      await capture(page, '26-basic-information.png');
+    });
+
     test('shows an unavailable case instead of data from another firm', async ({ page }) => {
       await page.goto('/cases/00000000-0000-4000-8000-0000000000fe');
       await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();
       await expect(page.locator('main [role="alert"]')).toContainText('was not found');
       await expect(page.getByRole('region', { name: 'Case readiness' })).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Documents' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Documents and facts' })).toHaveCount(0);
     });
   });
 

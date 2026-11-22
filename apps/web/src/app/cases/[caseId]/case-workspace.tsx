@@ -27,12 +27,18 @@ import {
 } from '../../../lib/workbench';
 import {
   INCOME_CATEGORIES,
-  incomeCategoryLabel,
   memberName,
   type FirmMember,
   type IncomeHead,
   type TaxpayerProfile,
 } from '../../../lib/wizard';
+import {
+  TaxSummaryRail,
+  WorkspaceToc,
+  type WorkspaceSectionLink,
+} from '../../../components/workspace-shell';
+import { IncomeItemsEditor } from '../../../components/income-items-editor';
+import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
 type TaxCase = components['schemas']['TaxCase'];
 type TaxPeriod = components['schemas']['TaxPeriod'];
@@ -72,6 +78,7 @@ interface WorkspaceData {
   members: FirmMember[] | null;
   membersError: string | null;
   profile: TaxpayerProfile | null;
+  profileEtag: string | null;
   profileError: string | null;
   documents: Section<SourceDocument>;
   facts: Section<TaxFact>;
@@ -86,6 +93,19 @@ interface WorkspaceData {
 }
 
 const API = '/api/v1';
+
+const WORKSPACE_SECTIONS: WorkspaceSectionLink[] = [
+  { id: 'readiness-heading', label: 'Preparation' },
+  { id: 'profile-heading', label: 'Basic information' },
+  { id: 'income-heading', label: 'Salary and other sources' },
+  { id: 'deductions-heading', label: 'Deductions' },
+  { id: 'credits-heading', label: 'Taxes paid and TDS' },
+  { id: 'elections-heading', label: 'Regime and elections' },
+  { id: 'documents-heading', label: 'Documents and facts' },
+  { id: 'reconciliations-heading', label: 'Reconciliation' },
+  { id: 'runs-heading', label: 'Preview' },
+];
+
 const LOCKED_STATUSES: ReadonlySet<string> = new Set([
   'APPROVED',
   'RETURN_PREPARED',
@@ -174,6 +194,17 @@ function decisionLabel(decision: RunDecision): string {
   }`;
 }
 
+async function loadProfile(
+  clientId: string,
+): Promise<{ profile: TaxpayerProfile; etag: string | null }> {
+  const response = await apiFetch(`${API}/clients/${clientId}/taxpayer-profile`);
+  if (!response.ok) throw new Error(await problemText(response));
+  return {
+    profile: (await response.json()) as TaxpayerProfile,
+    etag: response.headers.get('etag'),
+  };
+}
+
 async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
   const caseResponse = await apiFetch(`${API}/tax-cases/${caseId}`);
   if (!caseResponse.ok) throw new Error(await problemText(caseResponse));
@@ -182,7 +213,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
 
   const [clientResult, profileResult, periodsResult, membersResult] = await Promise.allSettled([
     loadJson<Client>(`${API}/clients/${taxCase.clientId}`),
-    loadJson<TaxpayerProfile>(`${API}/clients/${taxCase.clientId}/taxpayer-profile`),
+    loadProfile(taxCase.clientId),
     loadJson<{ items: TaxPeriod[] }>(`${API}/tax-periods`),
     loadJson<{ items: FirmMember[] }>(`${API}/firm-members`),
   ]);
@@ -251,7 +282,8 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     period,
     members: membersResult.status === 'fulfilled' ? membersResult.value.items : null,
     membersError: membersResult.status === 'rejected' ? messageOf(membersResult.reason) : null,
-    profile: profileResult.status === 'fulfilled' ? profileResult.value : null,
+    profile: profileResult.status === 'fulfilled' ? profileResult.value.profile : null,
+    profileEtag: profileResult.status === 'fulfilled' ? profileResult.value.etag : null,
     profileError: profileResult.status === 'rejected' ? messageOf(profileResult.reason) : null,
     documents: sectionOf(documentsResult),
     facts: sectionOf(factsResult),
@@ -267,11 +299,11 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
 }
 
 /**
- * Case workspace: client/profile reference, framework and period, assignments,
- * case setup, three independent readiness views, a missing-information panel
- * and the recorded evidence sections. It reads existing APIs and writes only
- * the typed case-setup selection; it never confirms facts, computes tax,
- * approves or files.
+ * Case workspace: preparation, basic information, the income schedules,
+ * deduction claims, credits and elections, the evidence sections and the
+ * computation history. Edits save through the existing versioned APIs; saving
+ * a value is never a confirmation, and nothing here computes tax, approves a
+ * run or files.
  */
 export function CaseWorkspace({ caseId }: { caseId: string }) {
   const [data, setData] = useState<WorkspaceData | null>(null);
@@ -408,580 +440,636 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       ) : null}
 
       <p className="notice">
-        Read-only workspace. Readiness is derived from recorded evidence only; it never assumes a
-        case is ready because a document was uploaded or a status changed, and it invents no
-        statutory deadline or mandatory document. The only write here is the typed case-setup
-        selection. Fact confirmation, computation approval and filing stay in their own audited
-        screens.
+        Preparation workspace. You can record the taxpayer profile, salary, other income, deduction
+        claims, credits and elections here; every save goes through the existing versioned APIs and
+        a stale page is rejected rather than overwritten. Recording a value is not a confirmation:
+        only facts are confirmed, and only in their own audited screen. Readiness is derived from
+        recorded evidence; nothing here computes tax, approves a run or files.
       </p>
 
-      <section className="panel" aria-labelledby="readiness-heading">
-        <h2 id="readiness-heading">Case readiness</h2>
-        <div className="readiness-grid">
-          <ReadinessCard
-            code="preparation"
-            title="Preparation progress"
-            state={readiness.preparation.state}
-            summary={readiness.preparation.summary}
-          >
-            <ul className="readiness-steps">
-              {readiness.preparation.steps.map((step) => (
-                <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
-                  <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
-                  {step.done ? step.label : <a href={step.href}>{step.label}</a>}
-                </li>
-              ))}
-            </ul>
-          </ReadinessCard>
-          <ReadinessCard
-            code="tax-data"
-            title="Tax-data readiness"
-            state={readiness.taxData.state}
-            summary={readiness.taxData.summary}
-          >
-            <dl className="readiness-counts">
-              <dt>Genuine blockers</dt>
-              <dd>{readiness.taxData.blockerCount}</dd>
-              <dt>Warnings</dt>
-              <dd>{readiness.taxData.warningCount}</dd>
-              <dt>Work not started</dt>
-              <dd>{readiness.taxData.notStartedCount}</dd>
-            </dl>
-            <p className="small muted">
-              {readiness.taxData.requirementsAvailable
-                ? `${plural(
-                    readiness.taxData.blockerCount +
-                      readiness.taxData.warningCount +
-                      readiness.taxData.notStartedCount,
-                    'snapshot requirement',
-                  )} unmet.`
-                : 'Snapshot requirements could not be read.'}
-            </p>
-          </ReadinessCard>
-          <ReadinessCard
-            code="approval"
-            title="Approval readiness"
-            state={readiness.approval.state}
-            summary={readiness.approval.summary}
-          >
-            <p className="small muted">
-              {readiness.approval.runId
-                ? `Latest live run #${readiness.approval.runSequence ?? '?'}.`
-                : 'No live computation run.'}
-            </p>
-            <p>
-              <a
-                href={
-                  readiness.approval.runId
-                    ? `/cases/${caseId}/calculations/${readiness.approval.runId}`
-                    : `#runs-heading`
-                }
+      <div className="workspace-body">
+        <WorkspaceToc sections={WORKSPACE_SECTIONS} />
+        <div className="workspace-sections">
+          <section className="panel" aria-labelledby="readiness-heading">
+            <h2 id="readiness-heading">Case readiness</h2>
+            <div className="readiness-grid">
+              <ReadinessCard
+                code="preparation"
+                title="Preparation progress"
+                state={readiness.preparation.state}
+                summary={readiness.preparation.summary}
               >
-                {readiness.approval.runId
-                  ? 'Open the computation run'
-                  : 'Go to computation history'}
-              </a>
-            </p>
-          </ReadinessCard>
-        </div>
-      </section>
-
-      <section className="panel" aria-labelledby="missing-info-heading">
-        <h2 id="missing-info-heading">Missing information</h2>
-        <p className="muted">
-          Items are separated into genuine blockers, warnings and work that has not started. Every
-          item links to the place where it is recorded or reviewed.
-        </p>
-        {readiness.issues.length === 0 ? (
-          <p className="state state-accepted" role="status">
-            No outstanding items from the current evidence.
-          </p>
-        ) : (
-          <ul className="missing-list">
-            {readiness.issues.map((issue) => (
-              <MissingItem key={`${issue.dimension}:${issue.code}`} issue={issue} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="panel" aria-labelledby="case-details-heading">
-        <h2 id="case-details-heading">Case and assignments</h2>
-        <SectionProblem label="Firm members" error={data.membersError} />
-        {data.clientError ? (
-          <p className="problem" role="alert">
-            Client details are unavailable: {data.clientError}
-          </p>
-        ) : null}
-        <dl className="detail">
-          <dt>Status</dt>
-          <dd>
-            <span className={`state ${caseStatusClass(taxCase.status)}`}>
-              {caseStatusLabel(taxCase.status)}
-            </span>
-          </dd>
-          <dt>Purpose</dt>
-          <dd>{purposeLabel(taxCase.purpose)}</dd>
-          <dt>Tax period</dt>
-          <dd>{period ? periodLabel(period) : taxCase.periodCode}</dd>
-          <dt>Framework</dt>
-          <dd>{frameworkLabel(taxCase.framework)}</dd>
-          <dt>Preparer</dt>
-          <dd>
-            {taxCase.assignedPreparerId ? (
-              <span title={taxCase.assignedPreparerId}>
-                {memberName(members ?? [], taxCase.assignedPreparerId)}
-              </span>
-            ) : (
-              'Unassigned'
-            )}
-          </dd>
-          <dt>Reviewer</dt>
-          <dd>
-            {taxCase.assignedReviewerId ? (
-              <span title={taxCase.assignedReviewerId}>
-                {memberName(members ?? [], taxCase.assignedReviewerId)}
-              </span>
-            ) : (
-              'Unassigned'
-            )}
-          </dd>
-          <dt>Due date</dt>
-          <dd>{dueDateLabel(taxCase.dueDate)}</dd>
-          <dt>Case version</dt>
-          <dd>{taxCase.version}</dd>
-          <dt>Client</dt>
-          <dd>
-            {client ? (
-              <>
-                {client.displayName} · {client.clientKind} · PAN{' '}
-                {client.panMasked ?? 'not recorded'} · Email {client.emailMasked ?? 'not recorded'}
-              </>
-            ) : (
-              <span title={taxCase.clientId}>Client {shortId(taxCase.clientId)}</span>
-            )}
-          </dd>
-          <dt>Taxpayer profile</dt>
-          <dd>
-            {data.profileError ? (
-              <span>Unavailable: {data.profileError}</span>
-            ) : data.profile?.recorded ? (
-              <>
-                Recorded · {data.profile.taxpayerCategory ?? 'category not set'} ·{' '}
-                {data.profile.residentialStatusDefault ?? 'status not set'}
-              </>
-            ) : (
-              'Not recorded yet'
-            )}{' '}
-            <a href={`/clients/${taxCase.clientId}/taxpayer-profile`}>Open taxpayer profile</a>
-          </dd>
-        </dl>
-      </section>
-
-      <section className="panel" aria-labelledby="case-setup-heading">
-        <h2 id="case-setup-heading">Case setup</h2>
-        <p className="muted">
-          The income categories this case expects to collect. This is typed case-setup information:
-          it creates no income amount, income item or confirmed fact.
-        </p>
-        {setupNotice ? (
-          <p className="state state-accepted" role="status">
-            {setupNotice}
-          </p>
-        ) : null}
-        <CaseSetupEditor
-          key={`${taxCase.id}:${taxCase.version}`}
-          taxCase={taxCase}
-          etag={data.etag}
-          locked={locked}
-          onSaved={(next, etag) => {
-            setData((current) => (current ? { ...current, taxCase: next, etag } : current));
-            setSetupNotice(`Case setup saved at version ${next.version}.`);
-          }}
-        />
-      </section>
-
-      <section className="panel" aria-labelledby="documents-heading">
-        <h2 id="documents-heading">Documents</h2>
-        <SectionProblem label="Documents" error={data.documents.error} />
-        {data.documents.items && data.documents.items.length === 0 ? (
-          <Empty>No documents recorded for this case.</Empty>
-        ) : null}
-        {data.documents.items && data.documents.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">File</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Uploaded</th>
-                  <th scope="col">Scan</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.documents.items.map((document) => (
-                  <tr key={document.id}>
-                    <td>{document.filename}</td>
-                    <td>{document.documentType}</td>
-                    <td>{document.status}</td>
-                    <td>{utcTimestamp(document.uploadedAt)}</td>
-                    <td>{document.scanStatus}</td>
-                    <td>
-                      <a href={`/review/${document.id}`}>Open review</a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="facts-heading">
-        <h2 id="facts-heading">Recorded facts</h2>
-        <SectionProblem label="Recorded facts" error={data.facts.error} />
-        {data.facts.items ? (
-          <p className="small muted">
-            {plural(confirmed, 'confirmed fact')} · {plural(proposed, 'proposed fact')} ·{' '}
-            {plural(disputed, 'disputed fact')}. Only confirmed facts feed a computation snapshot.
-          </p>
-        ) : null}
-        {data.facts.items && data.facts.items.length === 0 ? (
-          <Empty>No tax facts are recorded for this case.</Empty>
-        ) : null}
-        {data.facts.items && data.facts.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Fact</th>
-                  <th scope="col">Value</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Confirmed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.facts.items.map((fact) => (
-                  <tr key={fact.id}>
-                    <td>
-                      <code>{fact.factCode}</code>
-                    </td>
-                    <td>{factValueText(fact.value)}</td>
-                    <td>{fact.valueType}</td>
-                    <td>
-                      <span
-                        className={`state ${
-                          fact.status === 'CONFIRMED'
-                            ? 'state-accepted'
-                            : fact.status === 'DISPUTED'
-                              ? 'state-rejected'
-                              : ''
-                        }`}
-                      >
-                        {fact.status}
-                      </span>
-                    </td>
-                    <td>{utcTimestamp(fact.confirmedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="income-heading">
-        <h2 id="income-heading">Structured income</h2>
-        <SectionProblem label="Income items" error={data.income.error} />
-        {data.income.items && data.income.items.length === 0 ? (
-          <Empty>No structured income items recorded for this case.</Empty>
-        ) : null}
-        {data.income.items && data.income.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Head</th>
-                  <th scope="col">Source</th>
-                  <th scope="col">Gross</th>
-                  <th scope="col">Exempt</th>
-                  <th scope="col">Taxable</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.income.items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{incomeCategoryLabel(item.headCode)}</td>
-                    <td>{item.sourceName ?? item.subheadCode ?? '—'}</td>
-                    <td className="numeric">{item.grossAmount}</td>
-                    <td className="numeric">{item.exemptAmount}</td>
-                    <td className="numeric">{item.taxableAmount ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="credits-heading">
-        <h2 id="credits-heading">Tax credits</h2>
-        <SectionProblem label="Tax credits" error={data.credits.error} />
-        {data.credits.items && data.credits.items.length === 0 ? (
-          <Empty>No tax credits recorded for this case.</Empty>
-        ) : null}
-        {data.credits.items && data.credits.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Type</th>
-                  <th scope="col">Deductor or bank</th>
-                  <th scope="col">Claimed</th>
-                  <th scope="col">Matched</th>
-                  <th scope="col">Reference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.credits.items.map((credit) => (
-                  <tr key={credit.id}>
-                    <td>{credit.creditType}</td>
-                    <td>{credit.deductorOrBank ?? '—'}</td>
-                    <td className="numeric">{credit.amountClaimed}</td>
-                    <td className="numeric">{credit.amountMatched ?? '—'}</td>
-                    <td>{credit.challanOrReference ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="deductions-heading">
-        <h2 id="deductions-heading">Deduction claims</h2>
-        <SectionProblem label="Deduction claims" error={data.deductions.error} />
-        {data.deductions.items && data.deductions.items.length === 0 ? (
-          <Empty>No deduction claims recorded for this case.</Empty>
-        ) : null}
-        {data.deductions.items && data.deductions.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Provision</th>
-                  <th scope="col">Claimed</th>
-                  <th scope="col">Eligible</th>
-                  <th scope="col">Approved</th>
-                  <th scope="col">Evidence</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.deductions.items.map((claim) => (
-                  <tr key={claim.id}>
-                    <td>
-                      <code>{claim.provisionCode}</code>
-                    </td>
-                    <td className="numeric">{claim.claimedAmount}</td>
-                    <td className="numeric">{claim.eligibleAmount ?? '—'}</td>
-                    <td className="numeric">{claim.approvedAmount ?? '—'}</td>
-                    <td>{claim.evidenceStatus}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="elections-heading">
-        <h2 id="elections-heading">Elections</h2>
-        <SectionProblem label="Elections" error={data.elections.error} />
-        {data.elections.items && data.elections.items.length === 0 ? (
-          <Empty>No elections recorded for this case.</Empty>
-        ) : null}
-        {data.elections.items && data.elections.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Election</th>
-                  <th scope="col">Selected value</th>
-                  <th scope="col">Effective</th>
-                  <th scope="col">Source</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.elections.items.map((election) => (
-                  <tr key={election.id}>
-                    <td>
-                      <code>{election.electionCode}</code>
-                    </td>
-                    <td>{factValueText(election.selectedValue)}</td>
-                    <td>{election.effectiveFrom ?? 'not stated'}</td>
-                    <td>{election.sourceReference ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="reconciliations-heading">
-        <h2 id="reconciliations-heading">Reconciliation runs</h2>
-        <SectionProblem label="Reconciliation runs" error={data.reconciliations.error} />
-        {data.reconciliations.items && data.reconciliations.items.length === 0 ? (
-          <Empty>No reconciliation runs recorded for this case.</Empty>
-        ) : null}
-        {data.reconciliations.items && data.reconciliations.items.length > 0 ? (
-          <>
-            <div className="table-scroll">
-              <table className="trace-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Type</th>
-                    <th scope="col">Sources</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Outcome</th>
-                    <th scope="col">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.reconciliations.items.map((view) => (
-                    <tr key={view.summary.id}>
-                      <td>{view.summary.reconciliationType}</td>
-                      <td>
-                        {view.summary.sourceA} ↔ {view.summary.sourceB}
-                      </td>
-                      <td>{view.summary.status}</td>
-                      <td>{reconciliationSummaryText(view.summary.summary ?? null)}</td>
-                      <td>{utcTimestamp(view.summary.createdAt)}</td>
-                    </tr>
+                <ul className="readiness-steps">
+                  {readiness.preparation.steps.map((step) => (
+                    <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
+                      <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
+                      {step.done ? step.label : <a href={step.href}>{step.label}</a>}
+                    </li>
                   ))}
-                </tbody>
-              </table>
+                </ul>
+              </ReadinessCard>
+              <ReadinessCard
+                code="tax-data"
+                title="Tax-data readiness"
+                state={readiness.taxData.state}
+                summary={readiness.taxData.summary}
+              >
+                <dl className="readiness-counts">
+                  <dt>Genuine blockers</dt>
+                  <dd>{readiness.taxData.blockerCount}</dd>
+                  <dt>Warnings</dt>
+                  <dd>{readiness.taxData.warningCount}</dd>
+                  <dt>Work not started</dt>
+                  <dd>{readiness.taxData.notStartedCount}</dd>
+                </dl>
+                <p className="small muted">
+                  {readiness.taxData.requirementsAvailable
+                    ? `${plural(
+                        readiness.taxData.blockerCount +
+                          readiness.taxData.warningCount +
+                          readiness.taxData.notStartedCount,
+                        'snapshot requirement',
+                      )} unmet.`
+                    : 'Snapshot requirements could not be read.'}
+                </p>
+              </ReadinessCard>
+              <ReadinessCard
+                code="approval"
+                title="Approval readiness"
+                state={readiness.approval.state}
+                summary={readiness.approval.summary}
+              >
+                <p className="small muted">
+                  {readiness.approval.runId
+                    ? `Latest live run #${readiness.approval.runSequence ?? '?'}.`
+                    : 'No live computation run.'}
+                </p>
+                <p>
+                  <a
+                    href={
+                      readiness.approval.runId
+                        ? `/cases/${caseId}/calculations/${readiness.approval.runId}`
+                        : `#runs-heading`
+                    }
+                  >
+                    {readiness.approval.runId
+                      ? 'Open the computation run'
+                      : 'Go to computation history'}
+                  </a>
+                </p>
+              </ReadinessCard>
             </div>
-            {data.reconciliations.items
-              .filter((view) => view.latest)
-              .map((view) => (
-                <ReconciliationItems key={view.summary.id} view={view} />
-              ))}
-          </>
-        ) : null}
-      </section>
+          </section>
 
-      <section className="panel" aria-labelledby="runs-heading">
-        <h2 id="runs-heading">Calculation runs</h2>
-        {engineeringRuns ? (
-          <p className="notice">
-            These are engineering outputs on a synthetic rules release. They are not tax results and
-            cannot be filed.
-          </p>
-        ) : null}
-        <SectionProblem label="Calculation runs" error={data.runs.error} />
-        {data.runs.items && data.runs.items.length === 0 ? (
-          <Empty>No computation runs recorded for this case.</Empty>
-        ) : null}
-        {data.runs.items && data.runs.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Run</th>
-                  <th scope="col">Mode</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Result</th>
-                  <th scope="col">Release</th>
-                  <th scope="col">Approval</th>
-                  <th scope="col">Computed</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.runs.items.map((run) => {
-                  const decision = latestDecisionOf(run);
-                  return (
-                    <tr key={run.id}>
-                      <td>#{run.runSequence}</td>
-                      <td>{run.computationMode}</td>
-                      <td>
-                        {run.status}
-                        {run.supersededByRunId ? ' · superseded' : ''}
-                      </td>
-                      <td>
-                        {run.resultStatus === 'NOT_A_TAX_RESULT' ? 'Not a tax result' : 'Statutory'}
-                      </td>
-                      <td>
-                        <code>{run.ruleReleaseCode}</code>
-                      </td>
-                      <td>
-                        {decision
-                          ? `${decisionLabel(decision)}${
-                              decision.decisionNote ? ` · ${decision.decisionNote}` : ''
-                            }`
-                          : run.approvals.length > 0
-                            ? 'No live decision'
-                            : 'Not decided'}
-                      </td>
-                      <td>{utcTimestamp(run.computedAt)}</td>
-                      <td>
-                        <a href={`/cases/${caseId}/calculations/${run.id}`}>Open run</a>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="panel" aria-labelledby="approval-heading">
-        <h2 id="approval-heading">Review decision</h2>
-        {currentRun ? (
-          <>
-            <dl className="detail">
-              <dt>Latest live run</dt>
-              <dd>
-                #{currentRun.runSequence} · {currentRun.status} ·{' '}
-                {currentRun.resultStatus === 'NOT_A_TAX_RESULT' ? 'Not a tax result' : 'Statutory'}
-              </dd>
-              <dt>Computed</dt>
-              <dd>{utcTimestamp(currentRun.computedAt)}</dd>
-              <dt>Decision</dt>
-              <dd>{currentDecision ? decisionLabel(currentDecision) : 'No decision recorded'}</dd>
-              {currentDecision ? (
-                <>
-                  <dt>Decided</dt>
-                  <dd>
-                    {utcTimestamp(currentDecision.decidedAt)} by{' '}
-                    {memberName(members ?? [], currentDecision.approverId)}
-                  </dd>
-                  <dt>Note</dt>
-                  <dd>{currentDecision.decisionNote || 'No note recorded'}</dd>
-                  <dt>Payload hash</dt>
-                  <dd>
-                    <code title={currentDecision.outputSha256}>
-                      {currentDecision.outputSha256.slice(0, 16)}…
-                    </code>
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-            <p>
-              <a href={`/cases/${caseId}/calculations/${currentRun.id}`}>
-                Open the latest computation run
-              </a>
+          <section className="panel" aria-labelledby="missing-info-heading">
+            <h2 id="missing-info-heading">Missing information</h2>
+            <p className="muted">
+              Items are separated into genuine blockers, warnings and work that has not started.
+              Every item links to the place where it is recorded or reviewed.
             </p>
-          </>
-        ) : (
-          <Empty>No live computation run exists, so no review decision can apply.</Empty>
-        )}
-      </section>
+            {readiness.issues.length === 0 ? (
+              <p className="state state-accepted" role="status">
+                No outstanding items from the current evidence.
+              </p>
+            ) : (
+              <ul className="missing-list">
+                {readiness.issues.map((issue) => (
+                  <MissingItem key={`${issue.dimension}:${issue.code}`} issue={issue} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel" aria-labelledby="profile-heading">
+            <h2 id="profile-heading">Basic information</h2>
+            <p className="muted">
+              Identity, residence and representative status for this client. The profile is stored
+              once per client and applies to every tax year; saving it records the values for later
+              review and does not confirm any fact of this case.
+            </p>
+            <dl className="detail">
+              <dt>Tax period</dt>
+              <dd>{period ? periodLabel(period) : taxCase.periodCode}</dd>
+              <dt>Framework</dt>
+              <dd>{frameworkLabel(taxCase.framework)}</dd>
+            </dl>
+            {data.profileError ? (
+              <p className="problem" role="alert">
+                The taxpayer profile is unavailable: {data.profileError}
+              </p>
+            ) : (
+              <TaxpayerProfileForm
+                clientId={taxCase.clientId}
+                profile={data.profile}
+                etag={data.profileEtag}
+                showMeta
+                onSaved={(profile, etag) =>
+                  setData((current) =>
+                    current
+                      ? { ...current, profile, profileEtag: etag, profileError: null }
+                      : current,
+                  )
+                }
+                onReload={() => setReloadKey((key) => key + 1)}
+              />
+            )}
+            <p className="small muted">
+              {client ? client.displayName : `Client ${shortId(taxCase.clientId)}`} ·{' '}
+              {data.profile?.recorded ? 'Profile recorded' : 'Profile not recorded yet'}
+            </p>
+          </section>
+
+          <section className="panel" aria-labelledby="case-details-heading">
+            <h2 id="case-details-heading">Case and assignments</h2>
+            <SectionProblem label="Firm members" error={data.membersError} />
+            {data.clientError ? (
+              <p className="problem" role="alert">
+                Client details are unavailable: {data.clientError}
+              </p>
+            ) : null}
+            <dl className="detail">
+              <dt>Status</dt>
+              <dd>
+                <span className={`state ${caseStatusClass(taxCase.status)}`}>
+                  {caseStatusLabel(taxCase.status)}
+                </span>
+              </dd>
+              <dt>Purpose</dt>
+              <dd>{purposeLabel(taxCase.purpose)}</dd>
+              <dt>Tax period</dt>
+              <dd>{period ? periodLabel(period) : taxCase.periodCode}</dd>
+              <dt>Framework</dt>
+              <dd>{frameworkLabel(taxCase.framework)}</dd>
+              <dt>Preparer</dt>
+              <dd>
+                {taxCase.assignedPreparerId ? (
+                  <span title={taxCase.assignedPreparerId}>
+                    {memberName(members ?? [], taxCase.assignedPreparerId)}
+                  </span>
+                ) : (
+                  'Unassigned'
+                )}
+              </dd>
+              <dt>Reviewer</dt>
+              <dd>
+                {taxCase.assignedReviewerId ? (
+                  <span title={taxCase.assignedReviewerId}>
+                    {memberName(members ?? [], taxCase.assignedReviewerId)}
+                  </span>
+                ) : (
+                  'Unassigned'
+                )}
+              </dd>
+              <dt>Due date</dt>
+              <dd>{dueDateLabel(taxCase.dueDate)}</dd>
+              <dt>Case version</dt>
+              <dd>{taxCase.version}</dd>
+              <dt>Client</dt>
+              <dd>
+                {client ? (
+                  <>
+                    {client.displayName} · {client.clientKind} · PAN{' '}
+                    {client.panMasked ?? 'not recorded'} · Email{' '}
+                    {client.emailMasked ?? 'not recorded'}
+                  </>
+                ) : (
+                  <span title={taxCase.clientId}>Client {shortId(taxCase.clientId)}</span>
+                )}
+              </dd>
+            </dl>
+          </section>
+
+          <section className="panel" aria-labelledby="case-setup-heading">
+            <h2 id="case-setup-heading">Case setup</h2>
+            <p className="muted">
+              The income categories this case expects to collect. This is typed case-setup
+              information: it creates no income amount, income item or confirmed fact.
+            </p>
+            {setupNotice ? (
+              <p className="state state-accepted" role="status">
+                {setupNotice}
+              </p>
+            ) : null}
+            <CaseSetupEditor
+              key={`${taxCase.id}:${taxCase.version}`}
+              taxCase={taxCase}
+              etag={data.etag}
+              locked={locked}
+              onSaved={(next, etag) => {
+                setData((current) => (current ? { ...current, taxCase: next, etag } : current));
+                setSetupNotice(`Case setup saved at version ${next.version}.`);
+              }}
+            />
+          </section>
+
+          <section className="panel" aria-labelledby="income-heading">
+            <h2 id="income-heading">Salary and other sources</h2>
+            <p className="muted">
+              Amounts are recorded as entered, with the source reference that supports them. The
+              workspace does not compute a taxable amount or tax, and recording an item does not
+              confirm a fact.
+            </p>
+            <SectionProblem label="Income items" error={data.income.error} />
+            {data.income.items ? (
+              <>
+                <IncomeItemsEditor
+                  caseId={caseId}
+                  headCode="SALARY"
+                  title="Salary"
+                  hint="Salary income with its employer and any recorded professional tax."
+                  items={data.income.items}
+                  locked={locked}
+                  onChanged={() => setReloadKey((key) => key + 1)}
+                />
+                <IncomeItemsEditor
+                  caseId={caseId}
+                  headCode="OTHER_SOURCES"
+                  title="Other income"
+                  hint="Interest and other income offered under other sources."
+                  items={data.income.items}
+                  locked={locked}
+                  onChanged={() => setReloadKey((key) => key + 1)}
+                />
+              </>
+            ) : null}
+            <div className="wizard-subsection">
+              <h3>House property</h3>
+              <p className="notice">
+                House property is not available in this phase. Its scope and legal requirements are
+                not approved, so no entry is offered here.
+              </p>
+            </div>
+          </section>
+
+          <section className="panel" aria-labelledby="deductions-heading">
+            <h2 id="deductions-heading">Deduction claims</h2>
+            <SectionProblem label="Deduction claims" error={data.deductions.error} />
+            {data.deductions.items && data.deductions.items.length === 0 ? (
+              <Empty>No deduction claims recorded for this case.</Empty>
+            ) : null}
+            {data.deductions.items && data.deductions.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Provision</th>
+                      <th scope="col">Claimed</th>
+                      <th scope="col">Eligible</th>
+                      <th scope="col">Approved</th>
+                      <th scope="col">Evidence</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.deductions.items.map((claim) => (
+                      <tr key={claim.id}>
+                        <td>
+                          <code>{claim.provisionCode}</code>
+                        </td>
+                        <td className="numeric">{claim.claimedAmount}</td>
+                        <td className="numeric">{claim.eligibleAmount ?? '—'}</td>
+                        <td className="numeric">{claim.approvedAmount ?? '—'}</td>
+                        <td>{claim.evidenceStatus}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="credits-heading">
+            <h2 id="credits-heading">Taxes paid and TDS</h2>
+            <p className="muted">
+              Credits are recorded as claimed. Matching against the deductor or bank statement is
+              recorded separately; a claimed credit is not a confirmed fact.
+            </p>
+            <SectionProblem label="Tax credits" error={data.credits.error} />
+            {data.credits.items && data.credits.items.length === 0 ? (
+              <Empty>No tax credits recorded for this case.</Empty>
+            ) : null}
+            {data.credits.items && data.credits.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Type</th>
+                      <th scope="col">Deductor or bank</th>
+                      <th scope="col">Claimed</th>
+                      <th scope="col">Matched</th>
+                      <th scope="col">Reference</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.credits.items.map((credit) => (
+                      <tr key={credit.id}>
+                        <td>{credit.creditType}</td>
+                        <td>{credit.deductorOrBank ?? '—'}</td>
+                        <td className="numeric">{credit.amountClaimed}</td>
+                        <td className="numeric">{credit.amountMatched ?? '—'}</td>
+                        <td>{credit.challanOrReference ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="elections-heading">
+            <h2 id="elections-heading">Regime and elections</h2>
+            <p className="muted">
+              Elections are recorded as declared. The regime applied to a run is resolved from these
+              elections and the released rule instructions, never chosen because its computed tax is
+              lower. A conflicting election is surfaced as a blocker rather than silently resolved.
+            </p>
+            <SectionProblem label="Elections" error={data.elections.error} />
+            {data.elections.items && data.elections.items.length === 0 ? (
+              <Empty>No elections recorded for this case.</Empty>
+            ) : null}
+            {data.elections.items && data.elections.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Election</th>
+                      <th scope="col">Selected value</th>
+                      <th scope="col">Effective</th>
+                      <th scope="col">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.elections.items.map((election) => (
+                      <tr key={election.id}>
+                        <td>
+                          <code>{election.electionCode}</code>
+                        </td>
+                        <td>{factValueText(election.selectedValue)}</td>
+                        <td>{election.effectiveFrom ?? 'not stated'}</td>
+                        <td>{election.sourceReference ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="documents-heading">
+            <h2 id="documents-heading">Documents and facts</h2>
+            <p className="muted">
+              Documents are evidence; facts are proposals until a reviewer confirms them. Only
+              confirmed facts feed a computation snapshot, and confirmation happens in the facts
+              screen, not here.
+            </p>
+            <h3>Documents</h3>
+            <SectionProblem label="Documents" error={data.documents.error} />
+            {data.documents.items && data.documents.items.length === 0 ? (
+              <Empty>No documents recorded for this case.</Empty>
+            ) : null}
+            {data.documents.items && data.documents.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">File</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Uploaded</th>
+                      <th scope="col">Scan</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.documents.items.map((document) => (
+                      <tr key={document.id}>
+                        <td>{document.filename}</td>
+                        <td>{document.documentType}</td>
+                        <td>{document.status}</td>
+                        <td>{utcTimestamp(document.uploadedAt)}</td>
+                        <td>{document.scanStatus}</td>
+                        <td>
+                          <a href={`/review/${document.id}`}>Open review</a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+            <h3>Recorded facts</h3>
+            <SectionProblem label="Recorded facts" error={data.facts.error} />
+            {data.facts.items ? (
+              <p className="small muted">
+                {plural(confirmed, 'confirmed fact')} · {plural(proposed, 'proposed fact')} ·{' '}
+                {plural(disputed, 'disputed fact')}. Only confirmed facts feed a computation
+                snapshot.
+              </p>
+            ) : null}
+            {data.facts.items && data.facts.items.length === 0 ? (
+              <Empty>No tax facts are recorded for this case.</Empty>
+            ) : null}
+            {data.facts.items && data.facts.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Fact</th>
+                      <th scope="col">Value</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Confirmed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.facts.items.map((fact) => (
+                      <tr key={fact.id}>
+                        <td>
+                          <code>{fact.factCode}</code>
+                        </td>
+                        <td>{factValueText(fact.value)}</td>
+                        <td>{fact.valueType}</td>
+                        <td>
+                          <span
+                            className={`state ${
+                              fact.status === 'CONFIRMED'
+                                ? 'state-accepted'
+                                : fact.status === 'DISPUTED'
+                                  ? 'state-rejected'
+                                  : ''
+                            }`}
+                          >
+                            {fact.status}
+                          </span>
+                        </td>
+                        <td>{utcTimestamp(fact.confirmedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="reconciliations-heading">
+            <h2 id="reconciliations-heading">Reconciliation runs</h2>
+            <SectionProblem label="Reconciliation runs" error={data.reconciliations.error} />
+            {data.reconciliations.items && data.reconciliations.items.length === 0 ? (
+              <Empty>No reconciliation runs recorded for this case.</Empty>
+            ) : null}
+            {data.reconciliations.items && data.reconciliations.items.length > 0 ? (
+              <>
+                <div className="table-scroll">
+                  <table className="trace-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Type</th>
+                        <th scope="col">Sources</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Created</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.reconciliations.items.map((view) => (
+                        <tr key={view.summary.id}>
+                          <td>{view.summary.reconciliationType}</td>
+                          <td>
+                            {view.summary.sourceA} ↔ {view.summary.sourceB}
+                          </td>
+                          <td>{view.summary.status}</td>
+                          <td>{reconciliationSummaryText(view.summary.summary ?? null)}</td>
+                          <td>{utcTimestamp(view.summary.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {data.reconciliations.items
+                  .filter((view) => view.latest)
+                  .map((view) => (
+                    <ReconciliationItems key={view.summary.id} view={view} />
+                  ))}
+              </>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="runs-heading">
+            <h2 id="runs-heading">Calculation runs</h2>
+            {engineeringRuns ? (
+              <p className="notice">
+                These are engineering outputs on a synthetic rules release. They are not tax results
+                and cannot be filed.
+              </p>
+            ) : null}
+            <SectionProblem label="Calculation runs" error={data.runs.error} />
+            {data.runs.items && data.runs.items.length === 0 ? (
+              <Empty>No computation runs recorded for this case.</Empty>
+            ) : null}
+            {data.runs.items && data.runs.items.length > 0 ? (
+              <div className="table-scroll">
+                <table className="trace-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Run</th>
+                      <th scope="col">Mode</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Result</th>
+                      <th scope="col">Release</th>
+                      <th scope="col">Approval</th>
+                      <th scope="col">Computed</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.runs.items.map((run) => {
+                      const decision = latestDecisionOf(run);
+                      return (
+                        <tr key={run.id}>
+                          <td>#{run.runSequence}</td>
+                          <td>{run.computationMode}</td>
+                          <td>
+                            {run.status}
+                            {run.supersededByRunId ? ' · superseded' : ''}
+                          </td>
+                          <td>
+                            {run.resultStatus === 'NOT_A_TAX_RESULT'
+                              ? 'Not a tax result'
+                              : 'Statutory'}
+                          </td>
+                          <td>
+                            <code>{run.ruleReleaseCode}</code>
+                          </td>
+                          <td>
+                            {decision
+                              ? `${decisionLabel(decision)}${
+                                  decision.decisionNote ? ` · ${decision.decisionNote}` : ''
+                                }`
+                              : run.approvals.length > 0
+                                ? 'No live decision'
+                                : 'Not decided'}
+                          </td>
+                          <td>{utcTimestamp(run.computedAt)}</td>
+                          <td>
+                            <a href={`/cases/${caseId}/calculations/${run.id}`}>Open run</a>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="panel" aria-labelledby="approval-heading">
+            <h2 id="approval-heading">Review decision</h2>
+            {currentRun ? (
+              <>
+                <dl className="detail">
+                  <dt>Latest live run</dt>
+                  <dd>
+                    #{currentRun.runSequence} · {currentRun.status} ·{' '}
+                    {currentRun.resultStatus === 'NOT_A_TAX_RESULT'
+                      ? 'Not a tax result'
+                      : 'Statutory'}
+                  </dd>
+                  <dt>Computed</dt>
+                  <dd>{utcTimestamp(currentRun.computedAt)}</dd>
+                  <dt>Decision</dt>
+                  <dd>
+                    {currentDecision ? decisionLabel(currentDecision) : 'No decision recorded'}
+                  </dd>
+                  {currentDecision ? (
+                    <>
+                      <dt>Decided</dt>
+                      <dd>
+                        {utcTimestamp(currentDecision.decidedAt)} by{' '}
+                        {memberName(members ?? [], currentDecision.approverId)}
+                      </dd>
+                      <dt>Note</dt>
+                      <dd>{currentDecision.decisionNote || 'No note recorded'}</dd>
+                      <dt>Payload hash</dt>
+                      <dd>
+                        <code title={currentDecision.outputSha256}>
+                          {currentDecision.outputSha256.slice(0, 16)}…
+                        </code>
+                      </dd>
+                    </>
+                  ) : null}
+                </dl>
+                <p>
+                  <a href={`/cases/${caseId}/calculations/${currentRun.id}`}>
+                    Open the latest computation run
+                  </a>
+                </p>
+              </>
+            ) : (
+              <Empty>No live computation run exists, so no review decision can apply.</Empty>
+            )}
+          </section>
+        </div>
+        <TaxSummaryRail caseId={caseId} run={currentRun} />
+      </div>
     </main>
   );
 }

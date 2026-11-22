@@ -133,7 +133,22 @@ E2E orchestrator now creates and drops a disposable per-run database instead of 
 shared development database. WF-001A stays In Progress: server-side draft/resume is WF-001B, and
 taxpayer-profile verification and further missing-information refinements remain. A revised
 preparer-workspace design covering all eight tax-data sections is proposed in
-`docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md`; it is not approved or implemented.
+`docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md`; its first implementation increment is
+described next.
+
+Phase 2 increment 1 (23 November 2026) makes the workspace an editable preparation surface for
+basic information, salary and other income. The page now has a section navigation and a persistent
+tax-summary rail that renders only the latest live run and never asserts a payable or refund while
+interest is unverified. Basic information uses the shared client-level taxpayer-profile form
+(React Hook Form, Zod, If-Match, preserved extra fields). Salary and other income use one editor per
+head with add/edit/remove against `POST`/`PATCH`/`DELETE /tax-cases/{caseId}/income-items`;
+amounts stay decimal strings, the source reference is recorded, an emptied note is cleared with an
+explicit null, and a stale record returns 412 while a locked case returns 409. Saving any of these
+values is not a confirmation: facts still become confirmed only in the facts screen, house property
+is a disabled notice, and deductions, credits and elections remain read-only until increment 2.
+Eight web unit tests cover the income schema and payload/patch builders; two browser tests cover
+salary entry with provenance and profile saving; evidence is `docs/evidence/p4/25`–`26`. `pnpm build`
+(15 tasks) and `pnpm test:e2e` (35 passed, 1 headed-only test skipped) were run for this increment.
 
 ### Database identity separation (P0-01)
 
