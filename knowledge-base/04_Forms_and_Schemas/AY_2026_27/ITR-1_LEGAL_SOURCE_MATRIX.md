@@ -95,9 +95,9 @@ Every row below is required by the first slice. Because the Act text is blocked 
 | --- | --- | --- | --- |
 | s.139(1) | Return of income and due date | Filing workflow, s.234A/B/C | `BLOCKED_ACCESS` (Act); due-date notification not collected |
 | s.140A | Self-assessment | Tax payable computation | `BLOCKED_ACCESS` |
-| s.234A, 234B, 234C | Interest for default | Interest computation | `BLOCKED_ACCESS`; exact rounding/rate source not collected |
+| s.234A, 234B, 234C | Interest for default | Interest computation | `BLOCKED_ACCESS`; exact rounding/rate source not collected (KB-013) |
 | s.234F | Late filing fee | Fee computation | `BLOCKED_ACCESS` |
-| s.288A, 288B | Rounding of total income and tax | Final rounding | `BLOCKED_ACCESS` |
+| s.288A, 288B | Rounding of total income and tax | Final rounding | `BLOCKED_ACCESS` (KB-011); no statutory rounding policy may be released |
 | s.15, 16, 17 | Salaries | Salary schedule | `BLOCKED_ACCESS` |
 | s.10(5), 10(10), 10(10AA), 10(13A), 10(14) | Salary exemptions (LTA, gratuity, leave encashment, HRA, special allowances) | Exemptions in salary | `BLOCKED_ACCESS`; underlying Rules also not collected |
 | s.22–27 | Income from house property, including s.23(2) two self-occupied properties and s.24 deductions | House-property schedule | `BLOCKED_ACCESS` |

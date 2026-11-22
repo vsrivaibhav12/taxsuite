@@ -15,6 +15,7 @@ import { computeSurcharge } from './computation/surcharge';
 import { computeCess } from './computation/cess';
 import { applyTaxCredits } from './computation/credits';
 import { computeInterest } from './computation/interest';
+import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 
 const ZERO = parseMoney('0');
 const SUPPORTED_HEADS = new Set(['SALARY', 'OTHER_SOURCES', 'EXEMPT', 'AGRICULTURAL']);
@@ -54,6 +55,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   // computation: an AY 2026-27 return may be computed months after year end.
   const asOf = input.case.taxPeriod.periodEnd;
   const reader = new RuleParameterReader(rules, asOf, issues);
+  const roundingPolicies = readRoundingPolicies({
+    reader,
+    framework: input.case.taxPeriod.framework,
+    periodCode: input.case.taxPeriod.periodCode,
+    asOf,
+    preview: mode === 'PREVIEW',
+    issues,
+  });
 
   trace.add({
     lineCode: 'COMPUTATION.MODE',
@@ -118,7 +127,13 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       );
       deductionsAllowed = grossTotalIncome;
     }
-    const totalIncome = grossTotalIncome.minus(deductionsAllowed);
+    const totalIncome = roundAtStage({
+      policies: roundingPolicies,
+      stage: 'TOTAL_INCOME',
+      amount: grossTotalIncome.minus(deductionsAllowed),
+      trace,
+      context: regime,
+    });
     trace.add({
       lineCode: `TOTAL_INCOME.${regime}`,
       label: `${regime} total income`,
@@ -153,7 +168,13 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       trace,
       issues,
     });
-    const liability = taxAfterRebate.plus(surcharge).plus(cess);
+    const liability = roundAtStage({
+      policies: roundingPolicies,
+      stage: 'TAX_PAYABLE',
+      amount: taxAfterRebate.plus(surcharge).plus(cess),
+      trace,
+      context: regime,
+    });
 
     results.push({
       regime,
@@ -184,6 +205,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     trace,
     issues,
     preview: mode === 'PREVIEW',
+    roundBase: (amount, context) =>
+      roundAtStage({
+        policies: roundingPolicies,
+        stage: 'INTEREST_BASE',
+        amount,
+        trace,
+        context,
+      }),
   });
   const interestTotal = interest.total ?? ZERO;
   const grossTaxLiability = (chosen?.liability ?? ZERO).plus(interestTotal);
@@ -194,7 +223,12 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     trace,
     issues,
   });
-  const net = grossTaxLiability.minus(credits.allowed);
+  const net = roundAtStage({
+    policies: roundingPolicies,
+    stage: 'REFUND_OR_PAYABLE',
+    amount: grossTaxLiability.minus(credits.allowed),
+    trace,
+  });
 
   trace.add({
     lineCode: 'REGIME.COMPARISON',

@@ -161,6 +161,29 @@ export function roundToIncrement(
   return formatDecimal(rounded.times(parsedIncrement), { scale, rounding });
 }
 
+/**
+ * Decimal-valued increment rounding for intermediate computation stages. No
+ * formatting is applied, so a stage-rounded amount keeps full precision until
+ * the caller decides to present it.
+ */
+export function roundDecimalToIncrement(
+  value: Decimal,
+  increment: Decimal,
+  rounding: RoundingMode = 'HALF_UP',
+): Decimal {
+  if (!increment.gt(0)) {
+    throw new MoneyError('INVALID_INCREMENT', 'increment must be greater than zero');
+  }
+  const units = value.dividedBy(increment).toDecimalPlaces(0, ROUNDING[rounding]);
+  return units.times(increment);
+}
+
+/** Truncates toward zero to the requested number of decimal places. */
+export function truncateDecimal(value: Decimal, places = 0): Decimal {
+  assertScale(places);
+  return value.toDecimalPlaces(places, DecimalJs.ROUND_DOWN);
+}
+
 export function compareMoney(left: DecimalString, right: DecimalString): -1 | 0 | 1 {
   return parseMoney(left, 'left').comparedTo(parseMoney(right, 'right')) as -1 | 0 | 1;
 }

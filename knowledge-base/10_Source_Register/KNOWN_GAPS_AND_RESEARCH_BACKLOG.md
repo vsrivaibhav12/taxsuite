@@ -12,5 +12,9 @@
 | KB-008 | Historical law packs for AYs before AY 2026-27 | Historical return support | Build period-specific rule releases only as product scope requires | NOT IN MVP |
 | KB-009 | Full CBDT circulars / instructions and judicial precedent catalog | Advanced interpretation | Feature-specific legal research and status checks | ONGOING |
 | KB-010 | New form 26 / 145 / 146 technical schemas and utilities | New Act statutory form generation | Download current prescribed form, rules, schema and validation; version and test | OPEN |
+| KB-011 | Enacted text of Income-tax Act, 1961 §§288A and 288B | Statutory rounding of total income and tax payable for AY 2026-27 | Archive official Act/Gazette bytes with SHA-256; obtain CA interpretation and independently derived boundary expected results before any rounding policy is released | LEGAL_SOURCE_REQUIRED |
+| KB-012 | Income-tax Act, 2025 §516 rounding provision and commencement | TY 2026-27 statutory rounding | Verify the enacted section text, the Rules 2026 cross-reference and commencement separately from Act 1961; CA sign-off | LEGAL_SOURCE_REQUIRED |
+| KB-013 | Income-tax Rules, 1962 Rule 119A interest-base rounding | Interest under Act 1961 §§234A/234B/234C | Archive rule text and amendments; confirm the base-rounding method, thresholds and month conventions; CA sign-off | LEGAL_SOURCE_REQUIRED |
+| KB-014 | Income-tax Rules, 2026 interest-base rounding instructions | TY 2026-27 interest computation | Obtain notified Rules 2026 text and circulars; confirm the mapping from the 1961 provisions; CA sign-off | LEGAL_SOURCE_REQUIRED |
 
 The presence of a link in the source manifest does not mean its legal contents have been fully extracted or validated. Mark source status and feature availability separately.

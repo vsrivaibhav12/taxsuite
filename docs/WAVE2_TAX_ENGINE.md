@@ -35,6 +35,7 @@ statutory release exists yet; see `docs/WAVE2_RULE_RELEASES.md` and section 9.
 | Surcharge and marginal relief | `computation/surcharge.ts` | `computeSurcharge` |
 | Cess | `computation/cess.ts` | `computeCess` |
 | Interest | `computation/interest.ts` | `computeInterest` |
+| Statutory rounding | `computation/rounding.ts` | `readRoundingPolicies`, `roundAtStage` |
 | TDS/TCS/advance/self-assessment credits | `computation/credits.ts` | `applyTaxCredits` |
 | Regime comparison and result | `compute.ts` | `selectRegime` |
 
@@ -65,6 +66,7 @@ effective date and citation in the release envelope.
 | `CREDITS.APPLIED_TYPES` | string list | credits; unlisted credit types are not applied |
 | `CREDITS.REFUND_EXCESS` | boolean | credits; false turns an excess into a warning |
 | `INTEREST.PROVISIONS` | object list (see below) | interest; absent is a blocked state, not zero |
+| `ROUNDING.POLICIES` | object list (see below) | stage rounding; absent means no statutory rounding |
 
 Rules of the reader (`RuleParameterReader`):
 
@@ -101,6 +103,33 @@ yields `MISSING_FACTS`; only a complete computation asserts a total. Section
 234A/234B/234C and the Income-tax Act, 2025 equivalents remain separate
 instructions; no generic formula merges them (R3).
 
+### Rounding policy contract
+
+`ROUNDING.POLICIES` is optional. Each policy is versioned and names the stage,
+scope, arithmetic and approval evidence:
+
+| Field | Meaning |
+| --- | --- |
+| `policyId` / `policyVersion` | stable identity and positive revision number |
+| `targetStage` | `TOTAL_INCOME`, `TAX_PAYABLE` (per regime, before interest/credits), `REFUND_OR_PAYABLE` or `INTEREST_BASE` |
+| `framework` / `periodCode` | must equal the case framework and period; mixing is rejected (R3) |
+| `unit` | positive decimal increment in rupees, for example `"10"` or `"100"` |
+| `method` | `HALF_UP`, `HALF_EVEN`, `DOWN`, `UP`, `CEIL` or `FLOOR` |
+| `paiseTreatment` | `INCLUDED` (paise participate) or `DISCARDED` (truncate paise toward zero first) |
+| `legalProvision` / `sourceId` | the controlling provision and archived source |
+| `effectiveFrom` / `effectiveTo` | policy window, tested against the case period end |
+| `caApproval` | `APPROVED` with `approvedBy`, `approvedOn` and `evidenceRef` naming the signed expected results |
+
+At most one policy per stage is allowed. Computation stays at full decimal
+precision; a policy rounds only its named stage, and output serialization at
+scale 2 remains a separate presentation step that no policy changes. A missing
+legal source, ineffective window or pending/incomplete CA approval means the
+policy is never applied: FINAL blocks, PREVIEW records `PREVIEW_ROUNDING_*` and
+computes without it. No statutory policy is shipped, because the 1961 Act
+§§288A/288B sources are blocked and the 2025 Act §516, Rule 119A (1962 Rules)
+and Rules 2026 interest-base rounding instructions are not yet archived or
+CA-verified (`LEGAL_SOURCE_REQUIRED`).
+
 ## 4. Traceability (R8)
 
 Every computed amount emits a trace line with amount, method, explanation,
@@ -111,7 +140,7 @@ source parameter codes and source fact ids where applicable:
 `GTI.<regime>`, `DEDUCTIONS.<CODE>`, `DEDUCTIONS.TOTAL`, `TOTAL_INCOME.<regime>`,
 `TAX.SLAB.<regime>.<n>`, `TAX.SLAB_TOTAL.<regime>`, `REBATE.<regime>`,
 `SURCHARGE.<regime>`, `CESS`, `INTEREST.<code>`, `INTEREST.TOTAL`,
-`INTEREST.NOT_COMPUTED`, `CREDITS.<TYPE>`, `CREDITS.APPLIED`,
+`INTEREST.NOT_COMPUTED`, `ROUNDING.<stage>`, `CREDITS.<TYPE>`, `CREDITS.APPLIED`,
 `REGIME.COMPARISON`, `TAX.GROSS_LIABILITY`, `PAYABLE.OR_REFUND`.
 
 A trace line is produced even for an explicit zero (for example a regime with no
@@ -128,6 +157,9 @@ Blockers: `RELEASE_NOT_APPROVED`, `INVALID_COMPUTED_AT`, `MISSING_REGIME_CODES`,
 `INVALID_DEDUCTION_APPROVAL`, `INTEREST_RULE_MISSING`,
 `INTEREST_NOT_COMPUTED`, `INTEREST_FACT_MISSING`,
 `INVALID_INTEREST_INSTRUCTION`, `INTEREST_INSTRUCTION_NOT_EFFECTIVE`,
+`INVALID_ROUNDING_POLICY`, `ROUNDING_FRAMEWORK_MISMATCH`,
+`ROUNDING_PERIOD_MISMATCH`, `ROUNDING_POLICY_NOT_EFFECTIVE`,
+`ROUNDING_POLICY_NOT_APPROVED`, `DUPLICATE_ROUNDING_POLICY`,
 `REGIME_TIE_UNRESOLVED`, plus the R12 confirmation blockers below.
 
 Warnings/info: `EXEMPT_INCOME_IGNORED`, `ELECTIONS_NOT_APPLIED`,
@@ -179,6 +211,9 @@ credit excess, missing/uncited/stale parameters, framework mixing, tie-break).
 `interest.spec.ts` covers missing rules, missing dates, undated advance-tax
 payments, late filing, dated shortfalls, instalment shortfalls with a deferred
 payment, an ineffective instruction and determinism across repeated runs.
+`rounding.spec.ts` covers absent policies, CA approval gates, framework/period
+mismatches, ineffective and duplicate policies, half-unit and paise boundaries,
+hundred-rupee interest bases, and each stage's effect on the final result.
 `compute.confirmation.spec.ts` covers confirmed, unconfirmed, proposed,
 disputed, rejected/superseded, incomplete and missing-snapshot cases, plus the
 preview disclaimer and non-promotion rule.
@@ -204,6 +239,12 @@ case and cannot satisfy R9.
   CA-verified, so every instruction in use is synthetic. Section 234A/B/C
   (Act 1961) and the Act 2025 provisions must remain separate releases with
   their own archived sources and effective dates (R1, R2, R3).
+- Rounding infrastructure is implemented, but no statutory rounding policy is
+  shipped. Act 1961 §§288A/288B are listed as `BLOCKED_ACCESS` in the ITR-1
+  source matrix; Act 2025 §516, Rule 119A (1962 Rules) and Rules 2026
+  interest-base rounding have not been archived or CA-approved. Until those
+  exist, a policy that claims statutory effect must not enter a release; see
+  `LEGAL_SOURCE_REQUIRED` research tickets in the source register.
 - No ITR serialization lives here: the domain output is independent of any form
   schema (R5). The ITR-1 adapter is a separate package created only after the
   schema/validation evidence and CA approval required by the Wave 2 directive.

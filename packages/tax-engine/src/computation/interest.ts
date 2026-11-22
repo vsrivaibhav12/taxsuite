@@ -80,8 +80,10 @@ export function computeInterest(args: {
   trace: CalculationTraceBuilder;
   issues: IssueCollector;
   preview: boolean;
+  /** Optional released rounding for each interest base (Rules 2026 / Rule 119A mechanism). */
+  roundBase?: (amount: Decimal, context: string) => Decimal;
 }): InterestResult {
-  const { input, taxBeforeInterest, reader, trace, issues, preview } = args;
+  const { input, taxBeforeInterest, reader, trace, issues, preview, roundBase } = args;
   const asOf = input.case.taxPeriod.periodEnd;
   const report: Reporter = (code, message, path) => {
     if (preview) {
@@ -185,6 +187,7 @@ export function computeInterest(args: {
       due,
       filing,
       report,
+      roundBase,
     });
     if (computed.status === 'COMPUTED' || computed.status === 'COMPUTED_ZERO') {
       total = total.plus(parseMoney(computed.amount ?? '0'));
@@ -352,8 +355,9 @@ function computeComponent(args: {
   due: ISODate | undefined;
   filing: ISODate | undefined;
   report: Reporter;
+  roundBase?: (amount: Decimal, context: string) => Decimal;
 }): InterestComponentResult {
-  const { instruction, input, taxBeforeInterest, due, filing, report } = args;
+  const { instruction, input, taxBeforeInterest, due, filing, report, roundBase } = args;
   const missing = (explanation: string): InterestComponentResult => ({
     code: instruction.code,
     label: instruction.label,
@@ -381,7 +385,7 @@ function computeComponent(args: {
     };
   }
   if (instruction.trigger === 'INSTALMENT_SHORTFALL') {
-    return computeInstalments(instruction, input, taxBeforeInterest, filing, report);
+    return computeInstalments(instruction, input, taxBeforeInterest, filing, report, roundBase);
   }
 
   const base = deriveBase(instruction.baseMethodology, input, taxBeforeInterest, due, report);
@@ -395,8 +399,9 @@ function computeComponent(args: {
       `Advance/self-assessment credit ${base.missingCreditIds.join(', ')} has no payment date; interest was not computed.`,
     );
   }
+  const baseAmount = roundBase ? roundBase(base.amount, instruction.code) : base.amount;
   const months = monthsBetween(due, filing, instruction.monthCounting);
-  return amountFor(instruction, base.amount, months, `Interest from ${due} to ${filing}.`);
+  return amountFor(instruction, baseAmount, months, `Interest from ${due} to ${filing}.`);
 }
 
 function computeInstalments(
@@ -405,6 +410,7 @@ function computeInstalments(
   taxBeforeInterest: Decimal,
   filing: ISODate,
   report: Reporter,
+  roundBase?: (amount: Decimal, context: string) => Decimal,
 ): InterestComponentResult {
   const advance = advancePayments(input, report);
   if (advance.missingCreditIds.length > 0) {
@@ -431,7 +437,10 @@ function computeInstalments(
     if (dateValue(instalment.dueDate) > dateValue(filing)) continue;
     const required = taxBeforeInterest.times(instalment.cumulativePercent).dividedBy(HUNDRED);
     const paid = advance.paidBy(instalment.dueDate);
-    const shortfall = required.minus(paid).lessThan(ZERO) ? ZERO : required.minus(paid);
+    const rawShortfall = required.minus(paid).lessThan(ZERO) ? ZERO : required.minus(paid);
+    const shortfall = roundBase
+      ? roundBase(rawShortfall, `${instruction.code}.${instalment.dueDate}`)
+      : rawShortfall;
     const months = monthsBetween(instalment.dueDate, filing, instruction.monthCounting);
     const amount = shortfall.times(instruction.ratePerMonth).times(months);
     shortfallTotal = shortfallTotal.plus(shortfall);

@@ -58,8 +58,15 @@ Validation is offline and deterministic: it reads repository files only.
 4. Fill `parameters`. Each value has a `kind`, plain-language `description`, the
    `legal_provision`, the `source_id` and its own effective dates. `DECIMAL`
    values are strings; JSON numbers are rejected.
-5. Record preparation in `review.prepared_by` / `prepared_at`.
-6. Run `pnpm validate:rules`. Fix every reported path before requesting review.
+5. If the provision requires statutory rounding, add a `ROUNDING.POLICIES`
+   entry naming the stage, framework/period, increment, method, paise
+   treatment, legal provision, source and a CA approval with signed expected
+   results. The 1961 Act §§288A/288B and the 2025 Act §516 sources, Rule 119A
+   and the Rules 2026 interest-base instructions are not yet archived or
+   CA-verified, so no such policy may be released today. Omit the parameter
+   rather than encoding a default.
+6. Record preparation in `review.prepared_by` / `prepared_at`.
+7. Run `pnpm validate:rules`. Fix every reported path before requesting review.
 
 Effective-date rules enforced by validation: a parameter may not start before
 its release or its legal source, may not outlive either, and must end when its
@@ -128,6 +135,9 @@ change note for a CA reviewer and to decide whether re-sign-off is needed.
    manifest.
 2. A plain-language interpretation per rule, signed with reviewer and timestamp.
 3. The calculation contract (inputs, outputs, rounding mode and stage) per rule.
+   Where statutory rounding applies, this includes a `ROUNDING.POLICIES` entry
+   with the archived provision, effective dates and independently derived
+   boundary expected results.
 4. Independently prepared expected results for the golden case — the engine's own
    output is never accepted as the expected result.
 5. A `CA_REVIEWER` release approval once the bundle is complete.
