@@ -5,6 +5,7 @@ import {
   buildSalaryPatch,
   buildSalaryPayload,
   salaryItemFormSchema,
+  salaryPatchForChanges,
   salaryProvenance,
   type SalaryItemFormValues,
 } from './salary-schemas';
@@ -111,5 +112,49 @@ describe('salary item payloads', () => {
     expect(salaryProvenance({ sourceDocumentId: null, sourceReference: null })).toBe(
       MANUAL_ENTRY_REFERENCE,
     );
+  });
+});
+
+describe('autosave patches', () => {
+  it('returns nothing when no field changed', () => {
+    expect(salaryPatchForChanges(form, { ...form })).toBeNull();
+  });
+
+  it('sends only the amount that changed', () => {
+    expect(salaryPatchForChanges(form, { ...form, grossAmount: '1300000.00' })).toEqual({
+      grossAmount: '1300000.00',
+    });
+  });
+
+  it('resends the complete details object when the employer or tax changes', () => {
+    expect(salaryPatchForChanges(form, { ...form, employerName: 'Employer B' })).toEqual({
+      sourceName: 'Employer B',
+      details: { employerName: 'Employer B', professionalTax: '2400.00' },
+    });
+    expect(salaryPatchForChanges(form, { ...form, professionalTax: '' })).toEqual({
+      sourceName: 'Synthetic Employer Pvt Ltd',
+      details: { employerName: 'Synthetic Employer Pvt Ltd' },
+    });
+  });
+
+  it('clears the note and document with null instead of an empty string', () => {
+    expect(
+      salaryPatchForChanges(
+        { ...form, description: 'Second employer' },
+        { ...form, description: '' },
+      ),
+    ).toEqual({ description: null });
+    expect(
+      salaryPatchForChanges(
+        { ...form, sourceDocumentId: '00000000-0000-4000-8000-0000000000aa' },
+        { ...form, sourceDocumentId: '' },
+      ),
+    ).toEqual({ sourceDocumentId: null });
+  });
+
+  it('falls back to the manual-entry reference when the reference is cleared', () => {
+    expect(salaryPatchForChanges(form, { ...form, sourceReference: '' })).toEqual({
+      sourceReference: MANUAL_ENTRY_REFERENCE,
+    });
   });
 });

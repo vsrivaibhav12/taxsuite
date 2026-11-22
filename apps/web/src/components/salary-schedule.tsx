@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
@@ -9,9 +9,9 @@ import { problemText } from '../lib/workbench';
 import {
   MANUAL_ENTRY_REFERENCE,
   SALARY_EXEMPT_AMOUNT,
-  buildSalaryPatch,
   buildSalaryPayload,
   salaryItemFormSchema,
+  salaryPatchForChanges,
   salaryProvenance,
   type SalaryItemFormValues,
 } from '../lib/salary-schemas';
@@ -40,6 +40,17 @@ function defaultsFor(item: IncomeItem | null): SalaryItemFormValues {
   };
 }
 
+function normalized(values: SalaryItemFormValues): SalaryItemFormValues {
+  return {
+    employerName: values.employerName.trim(),
+    grossAmount: values.grossAmount.trim(),
+    professionalTax: values.professionalTax.trim(),
+    sourceDocumentId: values.sourceDocumentId.trim(),
+    sourceReference: values.sourceReference.trim(),
+    description: values.description.trim(),
+  };
+}
+
 function saveError(status: number, response: Response): Promise<string> {
   if (status === 412) {
     return Promise.resolve(
@@ -57,20 +68,28 @@ function SalaryItemForm({
   item,
   documents,
   onSaved,
+  onAutosaved,
   onCancel,
 }: {
   caseId: string;
   item: IncomeItem | null;
   documents: SourceDocument[];
   onSaved: (message: string) => void;
+  onAutosaved: () => void;
   onCancel: () => void;
 }) {
-  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [version, setVersion] = useState(item?.version ?? 0);
+  const [saveState, setSaveState] = useState<
+    'idle' | 'pending' | 'saving' | 'saved' | 'invalid' | 'conflict' | 'error'
+  >('idle');
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     watch,
+    getValues,
     formState: { errors },
   } = useForm<SalaryItemFormValues>({
     resolver: zodResolver(salaryItemFormSchema),
@@ -78,35 +97,178 @@ function SalaryItemForm({
   });
   const selectedDocumentId = watch('sourceDocumentId');
 
+  const itemId = item?.id ?? null;
+  const versionRef = useRef(item?.version ?? 0);
+  const snapshotRef = useRef<SalaryItemFormValues | null>(
+    item ? normalized(defaultsFor(item)) : null,
+  );
+  const exemptNeedsResetRef = useRef(
+    (item?.exemptAmount ?? SALARY_EXEMPT_AMOUNT) !== SALARY_EXEMPT_AMOUNT,
+  );
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingRef = useRef(false);
+  const pendingRef = useRef(false);
+  const scheduleRef = useRef<() => void>(() => {});
+  const onAutosavedRef = useRef(onAutosaved);
+  useEffect(() => {
+    onAutosavedRef.current = onAutosaved;
+  }, [onAutosaved]);
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (!itemId || !snapshotRef.current) return true;
+    if (savingRef.current) {
+      pendingRef.current = true;
+      return false;
+    }
+    const parsed = salaryItemFormSchema.safeParse(getValues());
+    if (!parsed.success) {
+      setSaveState('invalid');
+      setSaveMessage('Fix the highlighted fields before the change can be saved.');
+      return false;
+    }
+    const values = parsed.data;
+    let patch = salaryPatchForChanges(snapshotRef.current, values);
+    if (exemptNeedsResetRef.current) {
+      patch = { ...(patch ?? {}), exemptAmount: SALARY_EXEMPT_AMOUNT };
+    }
+    if (!patch) {
+      setSaveState('saved');
+      return true;
+    }
+    savingRef.current = true;
+    setSaveState('saving');
+    setSaveMessage(null);
+    try {
+      const response = await apiFetch(`${API}/tax-cases/${caseId}/income-items/${itemId}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/merge-patch+json',
+          'if-match': `"${versionRef.current}"`,
+        },
+        body: JSON.stringify(patch),
+      });
+      if (!response.ok) {
+        if (response.status === 412) {
+          setSaveState('conflict');
+          setSaveMessage(
+            'This salary item changed in another session, so the change was not saved.',
+          );
+        } else if (response.status === 409) {
+          setSaveState('error');
+          setSaveMessage('This case is locked; the change was not saved.');
+        } else {
+          setSaveState('error');
+          setSaveMessage(await problemText(response));
+        }
+        return false;
+      }
+      const record = (await response.json()) as IncomeItem;
+      versionRef.current = record.version;
+      setVersion(record.version);
+      snapshotRef.current = values;
+      exemptNeedsResetRef.current = false;
+      setSaveState('saved');
+      onAutosavedRef.current();
+      return true;
+    } catch (failure) {
+      setSaveState('error');
+      setSaveMessage(textOf(failure));
+      return false;
+    } finally {
+      savingRef.current = false;
+      if (pendingRef.current) {
+        pendingRef.current = false;
+        scheduleRef.current();
+      }
+    }
+  }, [caseId, getValues, itemId]);
+
+  const schedule = useCallback(() => {
+    if (!itemId) return;
+    if (savingRef.current) {
+      pendingRef.current = true;
+      return;
+    }
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setSaveState('pending');
+    setSaveMessage(null);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      void flush();
+    }, 800);
+  }, [flush, itemId]);
+  useEffect(() => {
+    scheduleRef.current = schedule;
+  }, [schedule]);
+
+  useEffect(() => {
+    if (!itemId) return;
+    const subscription = watch(() => schedule());
+    return () => {
+      subscription.unsubscribe();
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [itemId, schedule, watch]);
+
+  useEffect(() => {
+    const unsaved =
+      saveState === 'pending' ||
+      saveState === 'saving' ||
+      saveState === 'invalid' ||
+      saveState === 'error' ||
+      saveState === 'conflict';
+    if (!itemId || !unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [itemId, saveState]);
+
   async function persist(values: SalaryItemFormValues): Promise<void> {
-    if (saving) return;
-    setSaving(true);
+    if (itemId) {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      await flush();
+      return;
+    }
+    if (creating) return;
+    setCreating(true);
     setServerError(null);
     try {
-      const response = item
-        ? await apiFetch(`${API}/tax-cases/${caseId}/income-items/${item.id}`, {
-            method: 'PATCH',
-            headers: {
-              'content-type': 'application/merge-patch+json',
-              'if-match': `"${item.version}"`,
-            },
-            body: JSON.stringify(buildSalaryPatch(values)),
-          })
-        : await apiFetch(`${API}/tax-cases/${caseId}/income-items`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(buildSalaryPayload(values)),
-          });
+      const response = await apiFetch(`${API}/tax-cases/${caseId}/income-items`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(buildSalaryPayload(values)),
+      });
       if (!response.ok) {
         setServerError(await saveError(response.status, response));
         return;
       }
-      onSaved(item ? 'Salary item updated.' : 'Salary item added.');
+      onSaved('Salary item added.');
     } catch (failure) {
       setServerError(textOf(failure));
     } finally {
-      setSaving(false);
+      setCreating(false);
     }
+  }
+
+  async function cancel(): Promise<void> {
+    if (!itemId) {
+      onCancel();
+      return;
+    }
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (savingRef.current || (await flush())) onCancel();
   }
 
   return (
@@ -229,20 +391,73 @@ function SalaryItemForm({
         </label>
       </div>
       <p className="small muted">
-        Amounts are recorded as entered. The workspace does not compute a taxable salary, apply an
-        exemption or confirm a fact.
+        {item
+          ? 'Edits save automatically about a second after you stop typing, through the versioned API; Save now forces an immediate save. If you close the workspace with unsaved edits the browser asks for confirmation. The workspace does not compute a taxable salary or confirm a fact.'
+          : 'Amounts are recorded as entered. The workspace does not compute a taxable salary, apply an exemption or confirm a fact.'}
       </p>
+      {itemId ? (
+        <div className="autosave-status">
+          {saveState === 'pending' ? (
+            <p className="small muted" role="status">
+              Changes pending save…
+            </p>
+          ) : null}
+          {saveState === 'saving' ? (
+            <p className="small muted" role="status">
+              Saving…
+            </p>
+          ) : null}
+          {saveState === 'saved' ? (
+            <p className="state state-accepted" role="status">
+              All changes saved at version {version}.
+            </p>
+          ) : null}
+          {saveState === 'invalid' ? (
+            <p className="problem" role="alert">
+              {saveMessage}
+            </p>
+          ) : null}
+          {saveState === 'conflict' ? (
+            <p className="problem" role="alert">
+              {saveMessage}{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  onCancel();
+                  onAutosaved();
+                }}
+              >
+                Reload workspace
+              </button>
+            </p>
+          ) : null}
+          {saveState === 'error' ? (
+            <p className="problem" role="alert">
+              {saveMessage}{' '}
+              <button type="button" className="link" onClick={() => void flush()}>
+                Retry save
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {serverError ? (
         <p className="problem" role="alert">
           {serverError}
         </p>
       ) : null}
       <div className="wizard-inline-actions">
-        <button type="submit" className="primary" disabled={saving}>
-          {saving ? 'Saving…' : item ? 'Save salary' : 'Add salary'}
+        <button type="submit" className="primary" disabled={creating || saveState === 'saving'}>
+          {item ? 'Save now' : creating ? 'Adding…' : 'Add salary'}
         </button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={saving}>
-          Cancel
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void cancel()}
+          disabled={creating}
+        >
+          {item ? 'Close' : 'Cancel'}
         </button>
       </div>
     </form>
@@ -427,6 +642,7 @@ export function SalarySchedule({
           caseId={caseId}
           item={editor.item}
           documents={documents}
+          onAutosaved={onChanged}
           onCancel={() => setEditor(null)}
           onSaved={(message) => {
             setEditor(null);

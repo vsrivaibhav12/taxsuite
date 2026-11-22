@@ -239,6 +239,29 @@ test.describe('work dashboard', () => {
       ).toHaveCount(1);
     });
 
+    test('autosaves an edited salary item through the versioned API', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
+      await expect(row).toContainText('1200000.00');
+
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const form = income.getByRole('form', { name: 'Edit salary' });
+      await form.getByLabel('Gross salary').fill('1250000.00');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await expect(row).toContainText('1250000.00');
+      await capture(page, '25-salary-autosave.png');
+
+      await form.getByRole('button', { name: 'Close' }).click();
+      await expect(form).not.toBeVisible();
+      await page.reload();
+      await expect(
+        income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' }),
+      ).toContainText('1250000.00');
+    });
+
     test('records basic information without confirming any fact', async ({ page }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const basic = page.getByRole('region', { name: 'Basic information' });

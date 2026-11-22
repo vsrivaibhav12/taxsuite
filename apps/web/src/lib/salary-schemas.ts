@@ -94,6 +94,39 @@ export function buildSalaryPatch(values: SalaryItemFormValues): SalaryItemPatch 
   };
 }
 
+export type SalaryItemPatchBody = Partial<SalaryItemPatch>;
+
+/**
+ * Autosave only sends what the preparer changed. The employer and professional
+ * tax share one `details` object, so either change resends the complete object
+ * rather than relying on a server-side merge.
+ */
+export function salaryPatchForChanges(
+  previous: SalaryItemFormValues,
+  next: SalaryItemFormValues,
+): SalaryItemPatchBody | null {
+  const patch: SalaryItemPatchBody = {};
+  if (next.grossAmount !== previous.grossAmount) patch.grossAmount = next.grossAmount;
+  if (next.sourceReference !== previous.sourceReference) {
+    patch.sourceReference =
+      next.sourceReference === '' ? MANUAL_ENTRY_REFERENCE : next.sourceReference;
+  }
+  if (next.sourceDocumentId !== previous.sourceDocumentId) {
+    patch.sourceDocumentId = next.sourceDocumentId === '' ? null : next.sourceDocumentId;
+  }
+  if (next.description !== previous.description) {
+    patch.description = next.description === '' ? null : next.description;
+  }
+  if (
+    next.employerName !== previous.employerName ||
+    next.professionalTax !== previous.professionalTax
+  ) {
+    patch.sourceName = next.employerName;
+    patch.details = buildDetails(next);
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
 export function salaryProvenance(item: {
   sourceDocumentId?: string | null;
   sourceReference?: string | null;

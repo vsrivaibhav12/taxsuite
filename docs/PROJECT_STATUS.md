@@ -216,6 +216,25 @@ still decided only by the engine/legal layer. Twelve validator unit tests, six A
 database integration test, the browser test and the regenerated OpenAPI client cover this increment;
 `pnpm verify` passed, including 38 browser tests (one headed-only test skipped).
 
+Phase 2 increment 6 (23 November 2026, design decision D8) replaces the generic income editor for
+the salary head with a structured salary schedule. The row model is one entry per employer: employer
+name, gross salary, an optional recorded professional-tax amount, the source document and a source
+reference. Exempt salary is fixed at zero because the current model has no salary-exemption field,
+and a non-zero amount would make the preview raise a blocker instead of guessing; pay components,
+perquisites, relief under section 89, foreign-currency conversion and the standard
+deduction/professional-tax cap are not offered, and the schedule says so in a dedicated
+"Salary components not recorded in this schedule" panel rather than inventing inputs. An entry
+without a source document is labelled a manual entry. Edits autosave through the existing versioned
+`PATCH`: a change waits about 800 ms after the last keystroke, the client sends only the changed
+fields computed from the last saved values with the item's current `If-Match`, saves are serialised
+so they cannot race, and the form shows pending, saving, saved-at-version, invalid-field and
+412 stale / 409 locked states; the browser asks for confirmation if the page is left with an
+unsaved change. Creation remains an explicit `POST`. Fourteen schema/patch unit tests and two
+browser tests (structured entry with provenance, autosaved edit surviving a reload) cover this
+increment; evidence is `docs/evidence/p4/25-salary-schedule-form.png` and
+`25-salary-autosave.png`. Web typecheck and 92 unit tests passed, and the browser suite passed 39
+tests (one headed-only test skipped); the full `pnpm verify` runs at the salary milestone.
+
 ### Database identity separation (P0-01)
 
 - `DATABASE_MIGRATION_URL` is the only schema-admin credential. The API and worker read
