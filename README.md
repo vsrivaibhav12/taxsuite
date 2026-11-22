@@ -5,8 +5,7 @@ eventually). It is being built source-first: statutory sources, approved rule re
 CA-verified expected results come before any computation code.
 
 **Current status:** the engineering platform, database privilege separation and
-document-to-confirmed-data workflow are implemented and verified; **no tax provisions, tax
-computation, return adapters or approved golden cases exist yet.** See
+document-to-confirmed-data workflow are implemented and verified; **no statutory tax provisions, return adapters or approved golden cases exist yet; computation runs on synthetic engineering parameters only and is never a tax result.** See
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for the authoritative status, evidence and
 Wave 2 plan.
 
@@ -25,7 +24,7 @@ pnpm install
 pnpm db:dev:up                     # starts embedded PostgreSQL on 127.0.0.1:55432
 
 export DATABASE_MIGRATION_URL='postgresql://taxsuite:taxsuite_dev_password@127.0.0.1:55432/taxsuite'
-pnpm db:migrate                    # applies database/001..006
+pnpm db:migrate                    # applies database/001..009
 pnpm db:dev:bootstrap              # creates taxsuite_app / taxsuite_worker, prints both URLs
 export DATABASE_APP_URL='postgresql://taxsuite_app:...@127.0.0.1:55432/taxsuite'
 export DATABASE_WORKER_URL='postgresql://taxsuite_worker:...@127.0.0.1:55432/taxsuite'
@@ -100,20 +99,20 @@ Secrets belong in environment-specific configuration, never in the repository.
 
 ## Repository layout
 
-| Path                                                                                         | Contents                                                         |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `apps/web`                                                                                   | Next.js 16 review workspace (`/review/[documentId]`)             |
-| `apps/api`                                                                                   | NestJS 12 API under `/api/v1`                                    |
-| `apps/worker`                                                                                | BullMQ worker entry points (`document.extract`)                  |
-| `packages/application`                                                                       | Services: clients, cases, documents, extraction, tax inputs      |
-| `packages/security`                                                                          | OIDC, sessions, RBAC, field protection, scanners                 |
-| `packages/database`                                                                          | Pool factory, migrations, tenant helpers, role guard             |
-| `packages/document-ingestion`                                                                | Extractor registry, production factory, Form 16 PDF parser       |
-| `packages/tax-engine`                                                                        | Decimal money, trace, rule routing — no tax computation          |
-| `packages/tax-rules`, `packages/qa-fixtures`, `packages/validation`, `packages/itr-adapters` | Contracts only; intentionally empty of rules, cases and adapters |
-| `database/`                                                                                  | Migrations `001`–`006`                                           |
-| `api/openapi.yaml`                                                                           | OpenAPI 3.1 contract                                             |
-| `knowledge-base/`                                                                            | Authoritative project knowledge base                             |
+| Path                                                                                         | Contents                                                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `apps/web`                                                                                   | Next.js 16 review workspace (`/review/[documentId]`)                     |
+| `apps/api`                                                                                   | NestJS 12 API under `/api/v1`                                            |
+| `apps/worker`                                                                                | BullMQ worker entry points (`document.extract`)                          |
+| `packages/application`                                                                       | Services: clients, cases, documents, extraction, tax inputs              |
+| `packages/security`                                                                          | OIDC, sessions, RBAC, field protection, scanners                         |
+| `packages/database`                                                                          | Pool factory, migrations, tenant helpers, role guard                     |
+| `packages/document-ingestion`                                                                | Extractor registry, production factory, Form 16 PDF parser               |
+| `packages/tax-engine`                                                                        | Decimal money, trace, routing, synthetic-parameter computation (not law) |
+| `packages/tax-rules`, `packages/qa-fixtures`, `packages/validation`, `packages/itr-adapters` | Contracts only; intentionally empty of rules, cases and adapters         |
+| `database/`                                                                                  | Migrations `001`–`009`                                                   |
+| `api/openapi.yaml`                                                                           | OpenAPI 3.1 contract                                                     |
+| `knowledge-base/`                                                                            | Authoritative project knowledge base                                     |
 
 ## Ground rules
 

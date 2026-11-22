@@ -337,7 +337,7 @@ requires a COMPLETE snapshot, a READY_FOR_REVIEW/UNDER_REVIEW case and a
 statutory release. `PREVIEW` converts blockers to warnings and always carries
 `computationMode: PREVIEW`.
 
-The only resolvable release in this build is `ENGINEERING-TEST-001`
+The only resolvable release in this build is `ENGINE-TEST-NON-STATUTORY`
 (`releaseKind: ENGINEERING_TEST`). It is refused when the API's
 `allowEngineeringTestRelease` flag is false (production), and every result is
 persisted with `resultStatus: NOT_A_TAX_RESULT` and a disclaimer. A request for

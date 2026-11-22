@@ -58,7 +58,7 @@ Per-package tests: tax-engine 128, api 99, security 45, application 64, tax-rule
 (+1 skipped), document-ingestion 18, database 15, validation 14, web 51, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
-security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
+security, migrations `001_initial_schema` … `009_election_uniqueness` recorded in
 `schema_migrations`.
 
 The web review screens compile and are included in the production build. P4 Increment 1 adds a
@@ -375,7 +375,7 @@ Wave 2C application integration (verified at runtime; **not** statutory tax law)
   status, trace, warnings/blockers and `computedAt`. Identical requests return
   the stored row; `forceNewRun` inserts a new sequence, supersedes the prior run
   and invalidates its active decision atomically (migration `008`).
-- The only resolvable release is `ENGINEERING-TEST-001`; the provider refuses it
+- The only resolvable release is `ENGINE-TEST-NON-STATUTORY`; the provider refuses it
   when `NODE_ENV=production`. Every result persists as `NOT_A_TAX_RESULT` with a
   disclaimer; a statutory release code returns 404 because none exists.
 - Maker-checker decisions bind run id, snapshot/release/output hashes, approver,
@@ -410,7 +410,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | Item | Status |
 | --- | --- |
 | Monorepo, strict TypeScript, lint/format, build, tests | Verified |
-| PostgreSQL migrations and RLS | Verified (6 migrations, 40 tables, 31 forced-RLS) |
+| PostgreSQL migrations and RLS | Verified (9 migrations, 41 tables, 32 forced-RLS) |
 | Database privilege separation and role guards | Verified at runtime |
 | API authentication (OIDC + sessions + CSRF + RBAC) | Implemented and tested with a fake provider and an end-to-end local development provider over HTTP; live Keycloak realm not exercised |
 | Redis/BullMQ live queue and separate worker process | Inline queue verified; BullMQ adapter and Redis not executed |
