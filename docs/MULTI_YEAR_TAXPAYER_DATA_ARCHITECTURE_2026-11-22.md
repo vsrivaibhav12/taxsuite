@@ -12,7 +12,9 @@ which elections bind later years, and what evidence supports each carried figure
 data must also survive an amended or revised prior-year return without silently rewriting history.
 
 The current schema stores case-scoped income items, deductions, credits, elections and facts, plus
-calculation runs and snapshots. None of these carries across years.
+calculation runs and snapshots. It also stores case-scoped loss balances with an origin period, but
+they are inert: no derivation, no link to the source return and not passed to the engine (see §10).
+Nothing carries across years as a usable balance.
 
 ## 2. Principles
 
@@ -117,3 +119,72 @@ Each row is a `LEGAL_SOURCE_REQUIRED` research item; none may be encoded as a de
 No ledger implementation, no set-off computation, no MAT/AMT calculation, no depreciation engine and
 no cross-year UI in this cycle. This document exists so the schema and APIs are not designed in a way
 that forecloses these capabilities.
+
+## 10. Boundary the preparer workspace must respect (audit of 23 November 2026)
+
+The workspace design was audited against the current schema, OpenAPI and application service. These
+facts constrain Phase 2:
+
+1. **One case is one return of one period.** Income items, deductions, credits, elections, facts,
+   snapshots, runs and loss balances are all keyed by `case_id`; the case carries `periodCode` and
+   `framework`. Nothing about a single year needs a new table.
+2. **The taxpayer is the client, not a new entity.** Identity, residence and representative status
+   live on the client-level taxpayer profile (`/clients/{clientId}/taxpayer-profile`). A second
+   `taxpayer` table would duplicate identity and split RLS; the proposal therefore reuses the client.
+3. **Loss balances already exist, but are inert.** `/tax-cases/{caseId}/losses` stores
+   `lossHeadCode`, `lossTypeCode`, `originPeriodCode`, opening/utilised/closing amounts, an expiry
+   date and a `verifiedStatus`, versioned per record. `ComputationService` currently passes
+   `losses: []` to the engine, so nothing reads them; they are recorded inputs with no derivation and
+   no link to the source return.
+4. **No cross-year query exists.** Every list endpoint is case-scoped. A continuity view needs a
+   client + period query that does not exist yet.
+5. **Elections are already period-scoped.** `TaxElection` stores `caseId`, `clientId`,
+   `taxPeriodId` and optional confirmation metadata, so "an election that binds later years" is a
+   derivation over these rows, not a new election store.
+
+Consequences for Phase 2:
+
+- The workspace must not offer a "brought forward" input. A future brought-forward figure is derived
+  and confirmed separately.
+- Free-text `details` on income items and credits must not become a hiding place for carry-forward
+  claims; those belong in the ledger when it exists.
+- No client-level tax amount may be stored; the Basic information screen is identity only.
+
+## 11. Reconciling the proposal with what already exists
+
+| Proposed entity | Existing equivalent | Recommendation |
+| --- | --- | --- |
+| `taxpayer` | `client` + client taxpayer profile | Do not add. Use the client id as linkage; keep profile client-level. |
+| `tax_year_return` | `tax_case` (+ `case_setup`, period, framework) | Do not add a parallel return table. A "return" is the case; add columns only if a real gap appears. |
+| `carry_forward_entry` | `loss_balances` (case-scoped, inert) | One writable truth. Either extend `loss_balances` with source return/derivation/confirmation fields, or introduce `carry_forward_entry` and migrate `loss_balances` into it in one migration with a compatibility read path. Do not leave both writable. |
+| `carry_forward_derivation` | none | Needed: source run id, engine version, release, input/output hashes, actor, date. |
+| `depreciation_block` | none | Needed only when PGBP is in scope; blocked on law. |
+| `tax_credit_carry_forward` | `tax_credits` only (year-scoped credits, no MAT/AMT) | Defer; do not overload `tax_credits`. |
+| `election_record` | `tax_elections` (period-scoped) | Reuse; add derivation only if an election must bind later years. |
+| `return_package` | none | Needed for export; see the export design. |
+
+## 12. Data-model implications for the current phase
+
+- **Do not denormalise.** No `brought_forward_loss` column, no cached "available credit" on the
+  client or case. If a display needs a total, compute it from rows in the application layer.
+- **Origin period is already recorded** on loss balances; every future derivation must key on it so
+  a revised prior year can be traced.
+- **Decimal discipline** (R6) extends to any ledger amount: `numeric` in PostgreSQL, decimal strings
+  at API boundaries, no floats.
+- **Append-only where history matters.** If `loss_balances` gains a derivation, a correction creates a
+  new row linked to the superseded one; the approved prior return is never edited.
+- **RLS from the first migration.** Any new table carries firm/client keys and forced RLS, proven by
+  the embedded harness.
+
+## 13. Unresolved decisions
+
+| ID | Decision | Options | Recommendation |
+| --- | --- | --- | --- |
+| M1 | Storage shape for carry-forward | Extend `loss_balances`, or new `carry_forward_entry` + migration | New table with a one-way migration, because loss balances lack derivation, linkage and confirmation fields; keep the endpoint path for compatibility. |
+| M2 | When does derivation start | After first approved prior-year return, or import opening balances | Derivation from approved prior returns only; no typed opening balances except a CA-approved migration record. |
+| M3 | Amendment propagation | Auto-recompute downstream, or flag only | Flag only; a superseding return invalidates dependent derivations and queues review. |
+| M4 | Framework bridge | Block cross-framework chains, or allow with a transition rule | Block until a CA-approved transition rule exists (R3). |
+| M5 | Confirmation object | Preparer confirms entries, or reviewer approves the derivation | Preparer confirms each entry; reviewer approval stays on the return package. |
+| M6 | Identity for linkage | Client id, or PAN fingerprint | Client id only; PAN stays encrypted and is never a query key. |
+
+All six are architecture decisions, not tax rules. None authorises code in this cycle.

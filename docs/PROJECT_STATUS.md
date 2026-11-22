@@ -287,13 +287,18 @@ Wave 2C application integration (verified at runtime; **not** statutory tax law)
 - `apps/api/test/computations.integration.test.ts` (11 tests) proves the above
   through HTTP against embedded PostgreSQL.
 
-### Design proposals (22 November 2026 — not approved, not implemented)
+### Design proposals (22 November 2026, refined 23 November 2026 — not approved, not implemented)
 
 | Document | Covers | Gate |
 | --- | --- | --- |
-| `docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md` | Eight-section preparer workspace, keyboard/autosave/ETag, provenance, persistent summary, readiness, PREVIEW labelling, unverified-interest display | Owner approval; no new statutory logic required |
-| `docs/MULTI_YEAR_TAXPAYER_DATA_ARCHITECTURE_2026-11-22.md` | Year-scoped facts, derived carry-forward ledger, unabsorbed depreciation, MAT/AMT credit, rollovers, provenance, additive migration strategy | CA specification for set-off/expiry; no ledger built |
-| `docs/COMPUTATION_EXPORT_AND_FILING_DESIGN_2026-11-22.md` | Computation print, internal model → ITR-1 JSON adapter, pinned schema + business validation, approval versus export hash, manual filing tracker | Confirmed form/schema/validation/utility pairing and CA approval; adapter registry stays empty |
+| `docs/WF001A_PREPARER_WORKSPACE_DESIGN_2026-11-22.md` | Eight-section preparer workspace, keyboard/autosave/ETag, provenance, persistent summary, readiness, PREVIEW labelling, unverified-interest display; §11–14 add the verified API reuse map, dependency graph, data-model implications and decisions D1–D6 | Owner approval; no new statutory logic required |
+| `docs/MULTI_YEAR_TAXPAYER_DATA_ARCHITECTURE_2026-11-22.md` | Year-scoped facts, derived carry-forward ledger, unabsorbed depreciation, MAT/AMT credit, rollovers, provenance, additive migration strategy; §10–13 reconcile it with the inert `loss_balances` API and add decisions M1–M6 | CA specification for set-off/expiry; no ledger built |
+| `docs/COMPUTATION_EXPORT_AND_FILING_DESIGN_2026-11-22.md` | Computation print, internal model → ITR-1 JSON adapter, pinned schema + business validation, approval versus export hash, manual filing tracker; §10–13 record that the package/filing contract and tables already exist but are unimplemented, and add decisions X1–X6 | Confirmed form/schema/validation/utility pairing and CA approval; adapter registry stays empty |
+
+The 23 November audit also found: `POST /input-snapshots` refuses incomplete inputs without a
+reason+token override, so a live preview needs the override flow; no endpoint exposes rule-release
+metadata or election options, so Phase 3 needs the read-only release endpoint proposed as D1; and
+`loss_balances` is stored but passed to the engine as `[]`.
 
 ## 2. Capability status by area
 
