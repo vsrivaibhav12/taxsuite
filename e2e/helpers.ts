@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export interface E2EState {
+  generatedAt: string;
+  webUrl: string;
+  storageStateDir: string;
+  document: {
+    caseId: string;
+    documentId: string;
+    filename: string;
+    facts: Record<string, string>;
+  };
+  computation: {
+    caseId: string;
+    snapshotId: string;
+    supersededRunId: string;
+    activeRunId: string;
+  };
+  selfApproval: { caseId: string; runId: string };
+}
+
+const STATE_FILE =
+  process.env.E2E_STATE_FILE ?? path.join(process.cwd(), '.dev', 'e2e', 'state.json');
+
+export const state: E2EState = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as E2EState;
+
+export const evidenceDir =
+  process.env.E2E_EVIDENCE_DIR ?? path.join(process.cwd(), 'docs', 'evidence', 'p4');
+
+export function storageState(role: string): string {
+  return path.join(state.storageStateDir, `${role}.json`);
+}
+
+/** Drives the real authorization-code flow through the development IdP picker. */
+export async function signInThroughIdp(page: Page, accountName: string): Promise<void> {
+  await page.goto('/sign-in?returnTo=/');
+  await page.getByRole('link', { name: 'Sign in with the firm identity provider' }).click();
+  await expect(page).toHaveURL(/\/authorize\?/);
+  // Anchor the accessible name to the role suffix so "Dev Reviewer" does not
+  // also match "Dev Reviewer (no MFA)".
+  await page
+    .getByRole('button', {
+      name: new RegExp(`^Sign in as ${escapeRegExp(accountName)} [A-Z_]+$`),
+    })
+    .click();
+  await page.waitForURL(`${state.webUrl}/`);
+}
+
+/**
+ * Alert inside the page body. Next.js App Router injects its own
+ * `#__next-route-announcer__` element with role="alert", which is not a page error.
+ */
+export function pageAlert(page: Page, text: string | RegExp): Locator {
+  return page.locator('main [role="alert"]').filter({ hasText: text });
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function sessionBar(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Session' });
+}
+
+export function factRow(page: Page, factCode: string): Locator {
+  return page.locator('.fact-row').filter({ hasText: factCode });
+}
+
+export function computationUrl(runId: string, caseId: string = state.computation.caseId): string {
+  return `/cases/${caseId}/calculations/${runId}`;
+}
+
+/** Screenshot into the curated evidence directory (tracked) rather than test-results. */
+export async function capture(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: path.join(evidenceDir, name), fullPage: true });
+}
