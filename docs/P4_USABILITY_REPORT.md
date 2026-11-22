@@ -142,6 +142,50 @@ PostgreSQL with RLS:
 Limitations: profile verification (`verifiedAt`/`verifiedBy`) has no write endpoint yet, and no
 UI consumes the profile until increment 4's wizard.
 
+## 3c. WF-001A increment 4 — six-step new-case wizard
+
+`/cases/new` is a six-step wizard (Client, Taxpayer profile, Tax period, Case setup, Income sources,
+Review and create) reached from a "New tax case" action that only appears for roles allowed to
+create cases. Steps that are not permitted show an explicit "Your role cannot create cases" screen
+rather than a disabled form.
+
+Scenarios exercised in `e2e/08-wizard.spec.ts`, all over synthetic data:
+
+- Six steps forward: validation blocks an empty client and an unselected period; an existing client
+  is searchable with masked PAN/email/mobile; profile save, period selection under the 2025 Act,
+  reviewer assignment, Salary + House property categories, and an explicit create produce a Draft
+  case that redirects to its workspace (`12`–`18`).
+- Back/next keeps every selection: after skipping the profile, going Back shows the skip status and
+  Continue restores the checked period (`FY2025-26` and `TY2026-27` are distinguished by exact
+  period code, because development data can contain other open periods).
+- Field validation: a length-valid but non-letter citizenship code is rejected with
+  "Use the two-letter ISO country code, for example IN." and the step does not advance.
+- Unsaved-changes warning: Cancel asks before discarding; dismiss keeps the wizard, accept leaves
+  for the dashboard. The same guard covers the dashboard link, reload and tab close, and no wizard
+  value is written to `localStorage` or `sessionStorage`.
+- Stale profile: an external profile write invalidates the loaded ETag, Save shows the
+  "changed in another session" message, and Reload discards local edits and shows the external
+  value (`19`).
+- New client: creating a client master in step 1 selects it, and a double-submitted Create case
+  yields exactly one Draft case for that client and period.
+- Self-review: a partner cannot assign themselves as reviewer (inline alert, step blocked);
+  choosing Dev Reviewer advances. A reviewer account cannot open the wizard (`20`).
+
+The income-source step is selection intent only: checking "Salary" or "House property" records a
+category in React state and the review screen lists it, but the wizard creates no income item, no
+amount and no confirmed tax fact. Persisting category intent would require inventing Money values,
+so it waits for the income-entry screen. The wizard also never sets lifecycle status — the single
+create call produces a Draft case — and never certifies facts.
+
+Screenshots: `12-wizard-client.png`, `13-wizard-profile.png`, `14-wizard-period.png`,
+`15-wizard-setup.png`, `16-wizard-income.png`, `17-wizard-review.png`, `18-wizard-created.png`,
+`19-wizard-stale-profile.png`, `20-wizard-role-denied.png`, `21-wizard-new-client.png`.
+
+Limitations: server-side draft/resume is WF-001B, so abandoning the wizard loses the in-progress
+selection after confirmation; the income-category selection is not persisted beyond creation; and
+`GET /firm-members` exposes names and roles only, so assignment search across large firms is not
+yet paginated.
+
 ## 4. Security test observations
 
 - CSRF double-submit is enforced end-to-end: the browser helper attaches the readable cookie, and a

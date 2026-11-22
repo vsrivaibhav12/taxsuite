@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ClientsController } from './clients.controller.js';
+import { FirmMembersController } from './firm-members.controller.js';
 import { TaxpayerProfileController } from './taxpayer-profile.controller.js';
 
 @Module({
-  controllers: [ClientsController, TaxpayerProfileController],
+  controllers: [ClientsController, FirmMembersController, TaxpayerProfileController],
 })
 export class ClientsModule {}

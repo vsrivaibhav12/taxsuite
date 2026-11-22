@@ -10,10 +10,13 @@ test.describe('work dashboard', () => {
       await expect(page.getByRole('heading', { name: 'Work dashboard' })).toBeVisible();
 
       const cases = page.getByRole('region', { name: 'My assigned cases' });
-      await expect(cases.getByRole('link', { name: 'DEV-0001' })).toBeVisible();
-      await expect(cases.getByText('Synthetic Dev Client')).toBeVisible();
-      await expect(cases.getByText('Draft', { exact: true })).toBeVisible();
-      await expect(cases.getByText('Preparer', { exact: true })).toBeVisible();
+      const seeded = cases
+        .getByRole('row')
+        .filter({ has: page.getByRole('link', { name: 'DEV-0001' }) });
+      await expect(seeded.getByRole('link', { name: 'DEV-0001' })).toBeVisible();
+      await expect(seeded.getByText('Synthetic Dev Client')).toBeVisible();
+      await expect(seeded.getByText('Draft', { exact: true })).toBeVisible();
+      await expect(seeded.getByText('Preparer', { exact: true })).toBeVisible();
 
       const periods = page.getByRole('region', { name: 'Open tax periods' });
       await expect(periods.getByText('FY2025-26 · AY 2026-27')).toBeVisible();
@@ -76,8 +79,11 @@ test.describe('work dashboard', () => {
     test('separates preparer and reviewer assignment filters', async ({ page }) => {
       await page.goto('/');
       const cases = page.getByRole('region', { name: 'My assigned cases' });
-      await expect(cases.getByRole('link', { name: 'DEV-0001' })).toBeVisible();
-      await expect(cases.getByText('Reviewer', { exact: true })).toBeVisible();
+      const seeded = cases
+        .getByRole('row')
+        .filter({ has: page.getByRole('link', { name: 'DEV-0001' }) });
+      await expect(seeded.getByRole('link', { name: 'DEV-0001' })).toBeVisible();
+      await expect(seeded.getByText('Reviewer', { exact: true })).toBeVisible();
 
       await page.getByLabel('Assignment role').selectOption('preparer');
       await expect(cases.getByText('No cases are assigned to you in this role.')).toBeVisible();

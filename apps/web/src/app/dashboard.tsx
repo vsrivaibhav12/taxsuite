@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch, type ApiFetchOptions } from '../lib/api';
+import { canCreateCase } from '../lib/wizard';
 import {
   assignmentRoleLabel,
   caseLabel,
@@ -32,6 +33,7 @@ interface DashboardData {
   periods: TaxPeriod[];
   clientNames: Map<string, Client>;
   userId: string | null;
+  roles: string[];
   periodsError: string | null;
   clientsError: string | null;
 }
@@ -90,6 +92,7 @@ export function Dashboard() {
         periods: periodsResult.status === 'fulfilled' ? periodsResult.value.items : [],
         clientNames,
         userId: meResult.status === 'fulfilled' ? meResult.value.userId : null,
+        roles: meResult.status === 'fulfilled' ? meResult.value.roles : [],
         periodsError: periodsResult.status === 'rejected' ? messageOf(periodsResult.reason) : null,
         clientsError: clientsResult.status === 'rejected' ? messageOf(clientsResult.reason) : null,
       });
@@ -117,18 +120,25 @@ export function Dashboard() {
             The cases assigned to you and the tax periods currently open for new work.
           </p>
         </div>
-        <label className="page-control" htmlFor="assignment-scope">
-          Assignment role
-          <select
-            id="assignment-scope"
-            value={scope}
-            onChange={(event) => setScope(event.target.value as Scope)}
-          >
-            <option value="either">Preparer or reviewer</option>
-            <option value="preparer">Preparer</option>
-            <option value="reviewer">Reviewer</option>
-          </select>
-        </label>
+        <div className="header-actions">
+          {data && canCreateCase(data.roles) ? (
+            <a className="primary button-link" href="/cases/new">
+              New tax case
+            </a>
+          ) : null}
+          <label className="page-control" htmlFor="assignment-scope">
+            Assignment role
+            <select
+              id="assignment-scope"
+              value={scope}
+              onChange={(event) => setScope(event.target.value as Scope)}
+            >
+              <option value="either">Preparer or reviewer</option>
+              <option value="preparer">Preparer</option>
+              <option value="reviewer">Reviewer</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       {loading ? (

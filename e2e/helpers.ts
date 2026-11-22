@@ -73,6 +73,13 @@ export function computationUrl(runId: string, caseId: string = state.computation
 }
 
 /** Screenshot into the curated evidence directory (tracked) rather than test-results. */
-export async function capture(page: Page, name: string): Promise<void> {
-  await page.screenshot({ path: path.join(evidenceDir, name), fullPage: true });
+export async function capture(
+  page: Page,
+  name: string,
+  options: { fullPage?: boolean } = {},
+): Promise<void> {
+  await page.screenshot({
+    path: path.join(evidenceDir, name),
+    fullPage: options.fullPage ?? true,
+  });
 }

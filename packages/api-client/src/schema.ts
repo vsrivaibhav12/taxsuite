@@ -85,6 +85,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/firm-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active members of the authenticated firm
+         * @description Read-only directory for case assignment. Rows come from the firm's active memberships and carry a display name and firm role only: no email, credentials or identity numbers. The firm is fixed by the server session and is never accepted from the client. Permitted preparer and reviewer roles are still validated when a case is created.
+         */
+        get: operations["listFirmMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-periods": {
         parameters: {
             query?: never;
@@ -1174,6 +1194,16 @@ export interface components {
         ClientPage: {
             items: components["schemas"]["Client"][];
             nextCursor?: string | null;
+        };
+        FirmMember: {
+            /** Format: uuid */
+            userId: string;
+            displayName: string;
+            /** @enum {string} */
+            role: "ADMIN" | "PARTNER" | "TAX_PREPARER" | "REVIEWER" | "AUDITOR" | "READ_ONLY";
+        };
+        FirmMemberPage: {
+            items: components["schemas"]["FirmMember"][];
         };
         /** @description Full replacement of the client-level profile. Omitted fields reset to null, false or an empty object. profileJson is stored without field-level encryption, so PAN-, Aadhaar- or passport-style identifiers are rejected rather than persisted in the clear. */
         TaxpayerProfileInput: {
@@ -2380,6 +2410,28 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFirmMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Firm member directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmMemberPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listTaxPeriods: {

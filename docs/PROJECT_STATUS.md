@@ -14,14 +14,14 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm format:check` | passed |
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
-| `pnpm validate:openapi` | passed (81 operations) |
+| `pnpm validate:openapi` | passed (82 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
-| `pnpm test:e2e` | 23 Playwright tests: 22 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 58 test files, 429 passed, 1 skipped |
+| `pnpm test:e2e` | 30 Playwright tests: 29 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 61 test files, 448 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: tax-engine 121, api 87, security 45, application 54, tax-rules 26, qa-fixtures 21
-(+1 skipped), document-ingestion 18, database 15, validation 14, web 18, storage 7, worker 3.
+Per-package tests: tax-engine 121, api 92, security 45, application 56, tax-rules 26, qa-fixtures 21
+(+1 skipped), document-ingestion 18, database 15, validation 14, web 30, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
@@ -66,6 +66,22 @@ are read-only, and `profileJson` rejects PAN-, Aadhaar- and passport-style ident
 stored without field-level encryption. The existing case-scoped income-item CRUD already provides the
 income-source surface (list/create/get/patch/delete with `version` ETags); no statutory rule or
 schema change is involved.
+
+WF-001A increment 4 adds the six-step new-case wizard at `/cases/new`, reachable from the dashboard
+for preparer, partner and administrator roles. One new read-only operation, `GET /firm-members`
+(82 total), publishes the caller firm's active memberships as display name and role only — no email,
+credentials or identity numbers — so the wizard can offer valid preparer and reviewer assignments
+without a browser-supplied firm id. The wizard walks client (search existing masters with masked
+identifiers, or create one through the existing client API with duplicate-identity conflicts shown),
+taxpayer profile (client-level reference data, ETag/If-Match with a visible stale-edit recovery path,
+skippable, never self-certified), tax period (open periods only, grouped by Act with AY 2026-27 and
+TY 2026-27 kept distinct, no invented deadlines), case setup (purpose, server-constrained
+preparer/reviewer selects, self-review blocked inline and by the server, status never set), income
+sources (existing income categories as selection intent only — no income item, amount or fact is
+invented), and review/create (explicit confirmation, one Draft case, then navigation to its
+workspace). All state stays in React memory; `localStorage` and `sessionStorage` are untouched, and
+an unsaved-changes guard covers Cancel, the dashboard link, reload and close. Browser evidence is
+`docs/evidence/p4/12`–`21`. WF-001A stays In Progress: server-side draft/resume is WF-001B.
 
 ### Database identity separation (P0-01)
 
@@ -270,7 +286,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 ### Backlog
 
 `docs/backlog.csv` has 76 tickets (data rows counted from the `Status` column):
-**Done 7, In Progress 26, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
+**Done 7, In Progress 27, Not Started 35, Blocked 7**. The seven blocked tickets are `QA-001A`,
 `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`; the four LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
 Rule 119A interest-base rounding and 2026 Rules interest-base rounding).

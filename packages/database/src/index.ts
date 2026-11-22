@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 
 export { PgClientRepository } from './client-repository';
 export { PgComputationRepository } from './pg-computation-repository';
+export { PgFirmMemberRepository } from './firm-member-repository';
 export { PgIdentityRepository } from './identity-repository';
 export { PgSessionRepository } from './session-repository';
 export { PgTaxCaseRepository } from './tax-case-repository';

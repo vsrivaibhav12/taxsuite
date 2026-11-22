@@ -204,6 +204,24 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/ValidationFailure' }
+  /firm-members:
+    get:
+      tags: [Clients]
+      operationId: listFirmMembers
+      summary: List active members of the authenticated firm
+      description: >-
+        Read-only directory for case assignment. Rows come from the firm's active memberships and
+        carry a display name and firm role only: no email, credentials or identity numbers. The
+        firm is fixed by the server session and is never accepted from the client. Permitted
+        preparer and reviewer roles are still validated when a case is created.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Firm member directory
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmMemberPage' }
   /tax-periods:
     get:
       tags: [Tax Periods]
@@ -1975,6 +1993,20 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Client' } }
         nextCursor: { type: [string, 'null'] }
+    FirmMember:
+      type: object
+      required: [userId, displayName, role]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        role:
+          type: string
+          enum: [ADMIN, PARTNER, TAX_PREPARER, REVIEWER, AUDITOR, READ_ONLY]
+    FirmMemberPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FirmMember' } }
     TaxpayerProfileInput:
       type: object
       additionalProperties: false

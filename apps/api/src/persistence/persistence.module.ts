@@ -4,6 +4,7 @@ import {
   ComputationService,
   DocumentService,
   ExtractionService,
+  FirmMemberService,
   InlineJobQueue,
   ServiceError,
   SessionService,
@@ -22,11 +23,13 @@ import {
   type TaxInputRepository,
   type TaxpayerProfileRepository,
   type ExtractionExecutor,
+  type FirmMemberRepository,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
   PgClientRepository,
   PgComputationRepository,
+  PgFirmMemberRepository,
   PgIdentityRepository,
   PgSessionRepository,
   PgTaxCaseRepository,
@@ -147,6 +150,11 @@ function resolveStorage(): ObjectStorage {
       inject: [PG_POOL],
     },
     {
+      provide: 'FIRM_MEMBER_REPOSITORY',
+      useFactory: (pg: Pool): FirmMemberRepository => new PgFirmMemberRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: 'TAX_CASE_REPOSITORY',
       useFactory: (pg: Pool) => new PgTaxCaseRepository(pg),
       inject: [PG_POOL],
@@ -197,6 +205,11 @@ function resolveStorage(): ObjectStorage {
       useFactory: (repository: TaxpayerProfileRepository) =>
         new TaxpayerProfileService(repository),
       inject: ['TAXPAYER_PROFILE_REPOSITORY'],
+    },
+    {
+      provide: FirmMemberService,
+      useFactory: (repository: FirmMemberRepository) => new FirmMemberService(repository),
+      inject: ['FIRM_MEMBER_REPOSITORY'],
     },
     {
       provide: TaxCaseService,
@@ -285,6 +298,7 @@ function resolveStorage(): ObjectStorage {
   ],
   exports: [
     ClientService,
+    FirmMemberService,
     TaxpayerProfileService,
     TaxCaseService,
     TaxPeriodService,

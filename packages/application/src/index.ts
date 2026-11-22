@@ -5,6 +5,7 @@ export * from './document-workflow';
 export * from './documents';
 export * from './errors';
 export * from './extraction';
+export * from './firm-members';
 export * from './job-lifecycle';
 export * from './job-queue';
 export * from './problem-details';
