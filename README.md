@@ -11,7 +11,7 @@ Wave 2 plan.
 
 ## Requirements
 
-- Node.js ≥ 22.12 (verified on 24.x)
+- Node.js ≥ 22.12 (enforced: `pnpm install` and every script refuse older versions; last full verification on 26.13.0, see `docs/PROJECT_STATUS.md`)
 - pnpm 12.21.0 (`corepack enable pnpm`)
 - PostgreSQL 16. Either the embedded harness (`pnpm db:dev:*`, used in this environment) or the
   Compose stack in `infra/`.

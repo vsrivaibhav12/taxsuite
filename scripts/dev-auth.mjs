@@ -22,6 +22,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { assertSupportedNode } from './lib/node-support.mjs';
+assertSupportedNode();
 
 const ROOT = process.cwd();
 const DEV_DIR = path.join(ROOT, '.dev');

@@ -21,6 +21,8 @@ import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'no
 import path from 'node:path';
 import pg from 'pg';
 import { request } from '@playwright/test';
+import { assertSupportedNode } from './lib/node-support.mjs';
+assertSupportedNode();
 
 const ROOT = process.cwd();
 const WEB_URL = process.env.E2E_WEB_URL ?? 'http://127.0.0.1:3000';

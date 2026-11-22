@@ -13,6 +13,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import pg from 'pg';
 import { analyzeTestEvidence, reportTestEvidence } from './lib/test-evidence.mjs';
+import { assertSupportedNode } from './lib/node-support.mjs';
+assertSupportedNode();
 
 const OWNER = process.env.DATABASE_MIGRATION_URL;
 const APP =

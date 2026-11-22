@@ -4,7 +4,8 @@
   "private": true,
   "packageManager": "pnpm@12.21.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.12.0",
+    "pnpm": ">=12.21.0 <13"
   },
   "scripts": {
     "build": "turbo run build",
@@ -21,7 +22,7 @@
     "validate:openapi": "redocly lint api/openapi.yaml",
     "check:backlog": "node scripts/check-backlog-counts.mjs",
     "check:api-client": "node scripts/check-api-client.mjs",
-    "test:dev-auth": "node --test scripts/lib/dev-idp.test.mjs",
+    "test:dev-auth": "node --test scripts/lib/dev-idp.test.mjs scripts/lib/node-support.test.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "dev:auth": "node scripts/dev-auth.mjs up",
     "dev:auth:status": "node scripts/dev-auth.mjs status",
@@ -35,7 +36,8 @@
     "db:dev:url": "node scripts/dev-db.mjs url",
     "db:dev:bootstrap": "node scripts/db-bootstrap.mjs",
     "db:test": "pnpm --filter @taxsuite/database test",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "check:node": "node scripts/check-node.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

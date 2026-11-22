@@ -8,6 +8,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
+import { assertSupportedNode } from './lib/node-support.mjs';
+assertSupportedNode();
 
 const adminUrl = process.env.DATABASE_MIGRATION_URL;
 if (!adminUrl) {

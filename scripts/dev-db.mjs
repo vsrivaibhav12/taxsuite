@@ -16,6 +16,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
+import { assertSupportedNode } from './lib/node-support.mjs';
+assertSupportedNode();
 
 const DATA_DIR = path.resolve(process.cwd(), '.dev', 'pgdata');
 const PORT = Number(process.env.DEV_PG_PORT ?? 55432);
