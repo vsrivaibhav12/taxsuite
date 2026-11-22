@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/.turbo/**',
       '**/.dev/**',
       '**/coverage/**',
+      '.qoder/better-harness-runs/**',
       'packages/tax-rules/src/rule-metadata.generated.ts',
       'packages/tax-rules/src/rule-release.generated.ts',
       'packages/qa-fixtures/src/fixture-manifest.generated.ts',
