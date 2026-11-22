@@ -26,7 +26,7 @@ const MONEY = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
 const CODE = /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const LOCKED_CASE_STATUSES: ReadonlySet<CaseStatus> = new Set([
+export const LOCKED_CASE_STATUSES: ReadonlySet<CaseStatus> = new Set([
   'APPROVED',
   'RETURN_PREPARED',
   'FILED',
@@ -347,7 +347,13 @@ export interface SnapshotCreateOptions {
 
 export const SNAPSHOT_SCHEMA_VERSION = 'taxsuite.confirmed-inputs.v2';
 
-export const RESOLUTION_CODES = ['ACCEPTED', 'CORRECTED', 'WAIVED', 'ESCALATED'] as const;
+export const RESOLUTION_CODES = [
+  'ACCEPTED',
+  'CORRECTED',
+  'WAIVED',
+  'ESCALATED',
+  'REJECTED',
+] as const;
 export type ResolutionCode = (typeof RESOLUTION_CODES)[number];
 
 export interface ReconciliationItemRecord {
@@ -365,6 +371,8 @@ export interface ReconciliationItemRecord {
   reviewedBy: UUID | null;
   reviewedAt: string | null;
   version: number;
+  /** Structured detail: category, subject, linked imported facts and entered records. */
+  itemData: Record<string, unknown>;
 }
 
 export interface ReconciliationRecord {
@@ -1667,6 +1675,7 @@ function compareAmounts(
     reviewedBy: null,
     reviewedAt: null,
     version: 1,
+    itemData: {},
   };
 }
 

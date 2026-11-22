@@ -5,6 +5,7 @@ import {
   DocumentService,
   ExtractionService,
   FirmMemberService,
+  ImportReconciliationService,
   InlineJobQueue,
   ServiceError,
   SessionService,
@@ -24,6 +25,7 @@ import {
   type TaxpayerProfileRepository,
   type ExtractionExecutor,
   type FirmMemberRepository,
+  type ClientRepository,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
@@ -290,6 +292,48 @@ function resolveStorage(): ObjectStorage {
       ],
     },
     {
+      provide: ImportReconciliationService,
+      useFactory: (
+        inputs: TaxInputRepository,
+        workflow: WorkflowRepository,
+        cases: TaxCaseRepository,
+        clients: ClientRepository,
+        profiles: TaxpayerProfileRepository,
+        documents: DocumentService,
+      ) =>
+        new ImportReconciliationService(
+          inputs,
+          workflow,
+          cases,
+          {
+            async clientFor(firmId, clientId) {
+              const client = await clients.findById(firmId, clientId);
+              if (!client) return null;
+              const profile = await profiles.find(firmId, clientId);
+              return {
+                displayName: client.displayName,
+                clientKind: client.clientKind,
+                residentialStatus: profile?.residentialStatusDefault ?? null,
+                citizenship: profile?.citizenshipCountry ?? null,
+                taxpayerCategory: profile?.taxpayerCategory ?? null,
+              };
+            },
+          },
+          {
+            review: (actor, documentId, factId, decision, options) =>
+              documents.reviewExtractedFact(actor, documentId, factId, decision, options),
+          },
+        ),
+      inject: [
+        TAX_INPUT_REPOSITORY,
+        WORKFLOW_REPOSITORY,
+        'TAX_CASE_REPOSITORY',
+        'CLIENT_REPOSITORY',
+        'TAXPAYER_PROFILE_REPOSITORY',
+        DocumentService,
+      ],
+    },
+    {
       provide: ComputationService,
       useFactory: (
         computations: ComputationRepository,
@@ -318,6 +362,7 @@ function resolveStorage(): ObjectStorage {
     DocumentService,
     ExtractionService,
     TaxInputService,
+    ImportReconciliationService,
     ComputationService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,

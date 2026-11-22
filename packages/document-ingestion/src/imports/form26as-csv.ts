@@ -6,6 +6,7 @@ import {
   date,
   failed,
   isCalendarDate,
+  recordFactCode,
   reject,
   sourceFact,
   tan,
@@ -178,7 +179,9 @@ export class Form26asCsvExtractor implements DocumentExtractor {
         ...(transactionDate ? { transactionDate } : {}),
         ...(booking ? { bookingStatus: booking } : {}),
       };
-      return candidate(input, 'FORM26AS.TDS_ENTRY', value, { row: rowNumber });
+      return candidate(input, recordFactCode('FORM26AS.TDS_ENTRY', value), value, {
+        row: rowNumber,
+      });
     });
 
     const unknown = unknownColumns.map((column) => `#column/${column}`);

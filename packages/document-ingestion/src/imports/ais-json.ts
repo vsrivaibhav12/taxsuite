@@ -8,6 +8,7 @@ import {
   optionalDate,
   optionalText,
   parseJsonObject,
+  recordFactCode,
   reject,
   SPEC_STATUS,
   sourceFact,
@@ -206,7 +207,7 @@ export class AisJsonExtractor implements DocumentExtractor {
       const cleaned = Object.fromEntries(
         Object.entries(merged).filter(([, item]) => item !== undefined),
       );
-      return candidate(input, FACT_BY_TYPE[recordType], cleaned, {
+      return candidate(input, recordFactCode(FACT_BY_TYPE[recordType], cleaned), cleaned, {
         jsonPointer: `/records/${index}`,
         recordIndex: index,
         ...(recordId ? { recordId } : {}),

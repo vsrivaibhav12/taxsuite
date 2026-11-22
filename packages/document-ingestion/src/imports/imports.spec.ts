@@ -3,7 +3,7 @@ import type { ExtractionRequest } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '../factory';
 import type { ExtractionInput } from '../index';
 import { AisJsonExtractor } from './ais-json';
-import { PAN_SHAPE } from './common';
+import { PAN_SHAPE, factFamily } from './common';
 import { Form26asCsvExtractor, parseCsv } from './form26as-csv';
 import { SYNTHETIC_FORM26AS_CSV, syntheticAis, syntheticPrefill } from './fixtures';
 import { PrefillJsonExtractor } from './prefill-json';
@@ -30,7 +30,7 @@ describe('AIS JSON import', () => {
   it('proposes one fact per record plus the source fact, with provenance', async () => {
     const result = await ais.extract(input('JSON', syntheticAis()));
     expect(result.status).toBe('COMPLETED');
-    expect(result.candidates.map((fact) => fact.factCode)).toEqual([
+    expect(result.candidates.map((fact) => factFamily(fact.factCode))).toEqual([
       'IMPORT.SOURCE',
       'AIS.TDS_ENTRY',
       'AIS.SALARY_ENTRY',
@@ -65,10 +65,12 @@ describe('AIS JSON import', () => {
 
   it('keeps reported and derived amounts separate and never substitutes one for the other', async () => {
     const result = await ais.extract(input('JSON', syntheticAis()));
-    const fd = result.candidates.find((fact) => fact.factCode === 'AIS.FD_INTEREST_ENTRY');
+    const fd = result.candidates.find(
+      (fact) => factFamily(fact.factCode) === 'AIS.FD_INTEREST_ENTRY',
+    );
     expect(fd?.value).toMatchObject({ reportedAmount: '30000.00', derivedAmount: '30000.00' });
     const interest = result.candidates.find(
-      (fact) => fact.factCode === 'AIS.SAVINGS_INTEREST_ENTRY',
+      (fact) => factFamily(fact.factCode) === 'AIS.SAVINGS_INTEREST_ENTRY',
     );
     expect(interest?.value).not.toHaveProperty('derivedAmount');
   });
@@ -133,11 +135,33 @@ describe('AIS JSON import', () => {
   });
 });
 
+describe('record-unique fact codes', () => {
+  it('gives distinct records distinct codes and identical records one shared code', async () => {
+    const body = syntheticAis();
+    const records = body['records'] as Array<Record<string, unknown>>;
+    records.push({ ...records[0]! }); // the same TDS record listed twice
+    const result = await ais.extract(input('JSON', body));
+    const codes = result.candidates.map((fact) => fact.factCode);
+    const tds = result.candidates.filter((fact) => factFamily(fact.factCode) === 'AIS.TDS_ENTRY');
+    expect(tds).toHaveLength(2);
+    // Same content (apart from its position) -> same code, so confirming one cannot double-count.
+    expect(tds[0]?.factCode).toBe(tds[1]?.factCode);
+    expect(new Set(codes).size).toBe(codes.length - 1);
+    for (const code of codes) expect(code.length).toBeLessThanOrEqual(64);
+    expect(codes.every((code) => /^[A-Za-z][A-Za-z0-9_.]{1,63}$/.test(code))).toBe(true);
+  });
+
+  it('keys the source fact by the file hash', async () => {
+    const result = await ais.extract(input('JSON', syntheticAis()));
+    expect(result.candidates[0]?.factCode).toBe(`IMPORT.SOURCE.${'a'.repeat(10)}`);
+  });
+});
+
 describe('Form 26AS CSV import', () => {
   it('proposes one fact per row with the row number as provenance', async () => {
     const result = await form26as.extract(input('CSV', SYNTHETIC_FORM26AS_CSV));
     expect(result.status).toBe('COMPLETED');
-    expect(result.candidates.map((fact) => fact.factCode)).toEqual([
+    expect(result.candidates.map((fact) => factFamily(fact.factCode))).toEqual([
       'IMPORT.SOURCE',
       'FORM26AS.TDS_ENTRY',
       'FORM26AS.TDS_ENTRY',
@@ -218,7 +242,7 @@ describe('taxpayer prefill JSON import', () => {
   it('proposes only the identity-level profile fields', async () => {
     const result = await prefill.extract(input('JSON', syntheticPrefill()));
     expect(result.status).toBe('COMPLETED');
-    expect(result.candidates.map((fact) => [fact.factCode, fact.value])).toEqual([
+    expect(result.candidates.map((fact) => [factFamily(fact.factCode), fact.value])).toEqual([
       [
         'IMPORT.SOURCE',
         expect.objectContaining({ contract: 'taxsuite.prefill.v1', recordCount: 5 }),

@@ -911,14 +911,16 @@ export class PgTaxInputRepository implements TaxInputRepository {
           reviewed_by: string | null;
           reviewed_at: Date | null;
           version: number;
+          item_data: Record<string, unknown> | null;
         }>(
           `INSERT INTO reconciliation_items (
              reconciliation_run_id, match_status, source_a_reference, source_b_reference,
-             amount_a, amount_b, difference_amount, explanation
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             amount_a, amount_b, difference_amount, explanation, item_data
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
            RETURNING id, match_status, source_a_reference, source_b_reference,
                      amount_a, amount_b, difference_amount, explanation,
-                     resolution_code, resolution_note, reviewed_by, reviewed_at, version`,
+                     resolution_code, resolution_note, reviewed_by, reviewed_at, version,
+                     item_data`,
           [
             row.id,
             item.matchStatus,
@@ -928,6 +930,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
             item.amountB,
             item.differenceAmount,
             item.explanation,
+            JSON.stringify(item.itemData ?? {}),
           ],
         );
         const itemRow = inserted.rows[0];
@@ -946,6 +949,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
           reviewedBy: itemRow.reviewed_by,
           reviewedAt: itemRow.reviewed_at?.toISOString() ?? null,
           version: itemRow.version,
+          itemData: itemRow.item_data ?? {},
         });
       }
       return {
@@ -1001,10 +1005,11 @@ export class PgTaxInputRepository implements TaxInputRepository {
         reviewed_by: string | null;
         reviewed_at: Date | null;
         version: number;
+        item_data: Record<string, unknown> | null;
       }>(
         `SELECT id, match_status, source_a_reference, source_b_reference, amount_a,
                 amount_b, difference_amount, explanation, resolution_code,
-                resolution_note, reviewed_by, reviewed_at, version
+                resolution_note, reviewed_by, reviewed_at, version, item_data
            FROM reconciliation_items WHERE reconciliation_run_id = $1 ORDER BY id`,
         [runId],
       );
@@ -1032,6 +1037,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
           reviewedBy: item.reviewed_by,
           reviewedAt: item.reviewed_at?.toISOString() ?? null,
           version: item.version,
+          itemData: item.item_data ?? {},
         })),
       };
     });
@@ -1100,6 +1106,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
         reviewed_by: string | null;
         reviewed_at: Date | null;
         version: number;
+        item_data: Record<string, unknown> | null;
       }>(
         `UPDATE reconciliation_items i
             SET resolution_code = $4, resolution_note = $5, reviewed_by = $6,
@@ -1111,7 +1118,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
           RETURNING i.id, i.match_status, i.source_a_reference, i.source_b_reference,
                     i.amount_a, i.amount_b, i.difference_amount, i.explanation,
                     i.resolution_code, i.resolution_note, i.reviewed_by, i.reviewed_at,
-                    i.version`,
+                    i.version, i.item_data`,
         [
           input.itemId,
           input.runId,
@@ -1152,6 +1159,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
         reviewedBy: row.reviewed_by,
         reviewedAt: row.reviewed_at?.toISOString() ?? null,
         version: row.version,
+        itemData: row.item_data ?? {},
       };
     });
   }

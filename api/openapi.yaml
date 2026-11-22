@@ -1455,6 +1455,46 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReconciliationItemPage' }
+  /tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}/decision:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [Reconciliation]
+      operationId: decideImportReconciliationItem
+      summary: Reviewer decision on one discrepancy of an imports reconciliation
+      description: >-
+        Accept, correct, reject or escalate one discrepancy. Accept, correct and reject
+        review the imported proposals behind the item through the ordinary extracted-fact
+        review (accepting confirms them as tax facts); escalate leaves them proposed. The
+        entered income items, deductions and tax credits are never changed. A note is
+        mandatory, If-Match must carry the item's current version, a matched item needs no
+        decision and an item already accepted, corrected or rejected cannot be decided again.
+        Requires fact:confirm.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportReconciliationDecisionInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Decided reconciliation item
+          headers:
+            ETag:
+              description: Quoted new version of the item.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationItem' }
   /tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2769,11 +2809,30 @@ components:
         explanation: { type: [string, 'null'] }
         resolutionCode:
           type: [string, 'null']
-          enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED, null]
+          enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED, REJECTED, null]
         resolutionNote: { type: [string, 'null'] }
         reviewedBy: { type: [string, 'null'], format: uuid }
         reviewedAt: { type: [string, 'null'], format: date-time }
         version: { type: integer, minimum: 1 }
+        itemData:
+          type: object
+          additionalProperties: true
+          description: >-
+            Structured detail of an imports reconciliation item: category, subject,
+            the imported facts (factIds) and entered records (enteredIds) it compares,
+            and the single correctable amount field when exactly one imported record
+            carries it. Empty for the earlier Form 16 reconciliation types.
+    ImportReconciliationDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT, ESCALATE] }
+        note: { type: string, minLength: 5, maxLength: 2000 }
+        correctedValue:
+          description: Required for CORRECT; replaces the single imported amount named by itemData.correctable.
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
     ReconciliationItemPage:
       type: object
       required: [items]
@@ -2808,7 +2867,7 @@ components:
       additionalProperties: false
       required: [resolutionCode, note]
       properties:
-        resolutionCode: { type: string, enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED] }
+        resolutionCode: { type: string, enum: [ACCEPTED, CORRECTED, WAIVED, ESCALATED, REJECTED] }
         note: { type: string, minLength: 5, maxLength: 2000 }
     RuleReleaseRef:
       type: object
@@ -2931,7 +2990,7 @@ components:
       additionalProperties: false
       required: [reconciliationType, sourceA, sourceB]
       properties:
-        reconciliationType: { type: string, enum: [FORM16_TDS_VS_TAX_CREDITS, FORM16_SALARY_VS_INCOME_ITEMS] }
+        reconciliationType: { type: string, enum: [FORM16_TDS_VS_TAX_CREDITS, FORM16_SALARY_VS_INCOME_ITEMS, IMPORTS_VS_ENTERED] }
         sourceA: { type: string, minLength: 1, maxLength: 100 }
         sourceB: { type: string, minLength: 1, maxLength: 100 }
     RuleReleaseSummary:

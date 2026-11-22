@@ -843,6 +843,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reviewer decision on one discrepancy of an imports reconciliation
+         * @description Accept, correct, reject or escalate one discrepancy. Accept, correct and reject review the imported proposals behind the item through the ordinary extracted-fact review (accepting confirms them as tax facts); escalate leaves them proposed. The entered income items, deductions and tax credits are never changed. A note is mandatory, If-Match must carry the item's current version, a matched item needs no decision and an item already accepted, corrected or rejected cannot be decided again. Requires fact:confirm.
+         */
+        post: operations["decideImportReconciliationItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/reconciliations/{runId}/items/{itemId}": {
         parameters: {
             query?: never;
@@ -1922,13 +1946,24 @@ export interface components {
             differenceAmount?: components["schemas"]["DecimalString"] | null;
             explanation?: string | null;
             /** @enum {string|null} */
-            resolutionCode?: "ACCEPTED" | "CORRECTED" | "WAIVED" | "ESCALATED" | null;
+            resolutionCode?: "ACCEPTED" | "CORRECTED" | "WAIVED" | "ESCALATED" | "REJECTED" | null;
             resolutionNote?: string | null;
             /** Format: uuid */
             reviewedBy?: string | null;
             /** Format: date-time */
             reviewedAt?: string | null;
             version: number;
+            /** @description Structured detail of an imports reconciliation item: category, subject, the imported facts (factIds) and entered records (enteredIds) it compares, and the single correctable amount field when exactly one imported record carries it. Empty for the earlier Form 16 reconciliation types. */
+            itemData?: {
+                [key: string]: unknown;
+            };
+        };
+        ImportReconciliationDecisionInput: {
+            /** @enum {string} */
+            decision: "ACCEPT" | "CORRECT" | "REJECT" | "ESCALATE";
+            note: string;
+            /** @description Required for CORRECT; replaces the single imported amount named by itemData.correctable. */
+            correctedValue?: components["schemas"]["DecimalString"];
         };
         ReconciliationItemPage: {
             items: components["schemas"]["ReconciliationItem"][];
@@ -1956,7 +1991,7 @@ export interface components {
         };
         ReconciliationItemResolutionInput: {
             /** @enum {string} */
-            resolutionCode: "ACCEPTED" | "CORRECTED" | "WAIVED" | "ESCALATED";
+            resolutionCode: "ACCEPTED" | "CORRECTED" | "WAIVED" | "ESCALATED" | "REJECTED";
             note: string;
         };
         RuleReleaseRef: {
@@ -2052,7 +2087,7 @@ export interface components {
         };
         ReconciliationRequest: {
             /** @enum {string} */
-            reconciliationType: "FORM16_TDS_VS_TAX_CREDITS" | "FORM16_SALARY_VS_INCOME_ITEMS";
+            reconciliationType: "FORM16_TDS_VS_TAX_CREDITS" | "FORM16_SALARY_VS_INCOME_ITEMS" | "IMPORTS_VS_ENTERED";
             sourceA: string;
             sourceB: string;
         };
@@ -4220,6 +4255,45 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    decideImportReconciliationItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportReconciliationDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Decided reconciliation item */
+            200: {
+                headers: {
+                    /** @description Quoted new version of the item. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     resolveReconciliationItem: {

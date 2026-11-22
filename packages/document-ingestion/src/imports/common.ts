@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { CandidateFact, ExtractionInput, ExtractionResult } from '../index';
 
 /**
@@ -142,6 +143,35 @@ export function unknownPointers(
     .map((key) => `${base}/${key}`);
 }
 
+/** Key-sorted JSON, so equal records always serialise identically. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * Confirming a proposed fact supersedes any confirmed fact with the same code, so
+ * records that must coexist need distinct codes. A record's code is its family
+ * plus the first 10 hex characters of the hash of its content: different records
+ * never collide, while an identical record imported twice shares one code, so the
+ * later confirmation replaces the earlier one instead of counting it twice.
+ */
+export function recordFactCode(family: string, value: unknown): string {
+  const digest = createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex');
+  return `${family}.${digest.slice(0, 10)}`;
+}
+
+/** The family a record-unique fact code belongs to (the code without its content hash). */
+export function factFamily(code: string): string {
+  return code.replace(/\.[0-9a-f]{10}$/, '');
+}
+
 export function candidate(
   input: ExtractionInput,
   factCode: string,
@@ -165,7 +195,7 @@ export function sourceFact(
 ): CandidateFact {
   return candidate(
     input,
-    'IMPORT.SOURCE',
+    `IMPORT.SOURCE.${input.sha256.slice(0, 10)}`,
     {
       contract,
       formatVersion: contract.split('.').pop() ?? '',

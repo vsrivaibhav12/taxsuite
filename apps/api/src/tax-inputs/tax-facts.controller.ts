@@ -1,7 +1,23 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 // Nest injects TaxInputService through constructor metadata, which requires the value import.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-import { RESOLUTION_CODES, ServiceError, TaxInputService } from '@taxsuite/application';
+import {
+  ImportReconciliationService,
+  RESOLUTION_CODES,
+  ServiceError,
+  TaxInputService,
+} from '@taxsuite/application';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentSession, RequirePermission, actorOf } from '../auth/decorators.js';
@@ -28,7 +44,11 @@ const FactCreate = z
 
 const ReconciliationCreate = z
   .object({
-    reconciliationType: z.enum(['FORM16_TDS_VS_TAX_CREDITS', 'FORM16_SALARY_VS_INCOME_ITEMS']),
+    reconciliationType: z.enum([
+      'FORM16_TDS_VS_TAX_CREDITS',
+      'FORM16_SALARY_VS_INCOME_ITEMS',
+      'IMPORTS_VS_ENTERED',
+    ]),
     sourceA: z.string().trim().min(1).max(100),
     sourceB: z.string().trim().min(1).max(100),
     parameters: z.record(z.string(), z.unknown()).optional(),
@@ -62,6 +82,17 @@ const ReconciliationResolve = z
   .object({
     resolutionCode: z.enum(RESOLUTION_CODES),
     note: z.string().trim().min(5).max(2000),
+  })
+  .strict();
+
+const ImportDecision = z
+  .object({
+    decision: z.enum(['ACCEPT', 'CORRECT', 'REJECT', 'ESCALATE']),
+    note: z.string().trim().min(5).max(2000),
+    correctedValue: z
+      .string()
+      .regex(/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/)
+      .optional(),
   })
   .strict();
 
@@ -198,7 +229,10 @@ export class InputSnapshotsController {
 
 @Controller('tax-cases')
 export class ReconciliationsController {
-  constructor(private readonly inputs: TaxInputService) {}
+  constructor(
+    private readonly inputs: TaxInputService,
+    private readonly importReconciliation: ImportReconciliationService,
+  ) {}
 
   @Post(':caseId/reconciliations')
   @RequirePermission('case:write')
@@ -209,11 +243,14 @@ export class ReconciliationsController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const input = parse(ReconciliationCreate, body);
-    const record = await this.inputs.reconcile(actorOf(session), parse(Uuid, caseId), {
-      reconciliationType: input.reconciliationType,
-      sourceA: input.sourceA,
-      sourceB: input.sourceB,
-    });
+    const record =
+      input.reconciliationType === 'IMPORTS_VS_ENTERED'
+        ? await this.importReconciliation.run(actorOf(session), parse(Uuid, caseId))
+        : await this.inputs.reconcile(actorOf(session), parse(Uuid, caseId), {
+            reconciliationType: input.reconciliationType,
+            sourceA: input.sourceA,
+            sourceB: input.sourceB,
+          });
     response.status(201);
     response.setHeader('Location', `/api/v1/tax-cases/${caseId}/reconciliations/${record.id}`);
     return record;
@@ -277,6 +314,41 @@ export class ReconciliationsController {
         expectedVersion: versionOf(ifMatch),
         resolutionCode: input.resolutionCode,
         note: input.note,
+      },
+    );
+    response.setHeader('ETag', `"${item.version}"`);
+    return item;
+  }
+
+  /**
+   * Reviewer decision on one discrepancy of an imports reconciliation: accept,
+   * correct, reject or escalate. Accepting, correcting or rejecting reviews the
+   * imported proposals behind the item through the ordinary fact review; entered
+   * schedules are never changed. Requires fact:confirm, which reviewers hold.
+   */
+  @Post(':caseId/reconciliations/:runId/items/:itemId/decision')
+  @HttpCode(200)
+  @RequirePermission('fact:confirm')
+  async decide(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Param('runId') runId: string,
+    @Param('itemId') itemId: string,
+    @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const input = parse(ImportDecision, body);
+    const item = await this.importReconciliation.decide(
+      actorOf(session),
+      parse(Uuid, caseId),
+      parse(Uuid, runId),
+      parse(Uuid, itemId),
+      {
+        expectedVersion: versionOf(ifMatch),
+        decision: input.decision,
+        note: input.note,
+        ...(input.correctedValue !== undefined ? { correctedValue: input.correctedValue } : {}),
       },
     );
     response.setHeader('ETag', `"${item.version}"`);
