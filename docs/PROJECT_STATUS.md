@@ -15,6 +15,7 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (77 operations) |
+| `pnpm test:dev-auth` | 8/8 (production refusal, discovery/JWKS, token, denial, redirect allowlist, PKCE/state, replay, expiry) |
 | `pnpm test` with restricted roles, `CI=true` | 11 packages, 51 test files, 382 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
@@ -25,8 +26,9 @@ Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with fo
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
 `schema_migrations`.
 
-The web review screen compiles and is included in the production build; no browser session has been
-exercised because no authenticated provider is configured (P4).
+The web review screens compile and are included in the production build. The development
+authentication stack (P4 Increment 0) now signs in over HTTP against a loopback OIDC provider; no
+browser session has been automated yet (Increment 1 adds Playwright).
 
 ### Database identity separation (P0-01)
 
@@ -89,6 +91,25 @@ exercised because no authenticated provider is configured (P4).
 - Production content scanning requires `SCANNER_DRIVER=clamav` with `CLAMAV_HOST`; the signature
   scanner and the unconfigured scanner are rejected when `NODE_ENV=production`. The ClamAV INSTREAM
   adapter is unit-tested against a fake clamd (CLEAN, INFECTED, error, unreachable → FAILED).
+
+### Development authentication (P4 Increment 0)
+
+- `scripts/lib/dev-idp.mjs` is a loopback-only OIDC provider: production refusal, exact redirect
+  allowlist (no redirect on mismatch), PKCE S256 only, one-time 60-second codes, bounded state/code
+  stores, nonce/issuer/audience/expiry verification against an ephemeral RS256 key, and an account
+  picker with explicit deny. Eight regression tests run in `pnpm verify` and CI.
+- `scripts/dev-seed.mjs` refuses production and non-loopback databases, requires
+  `DEV_SEED_ALLOW=true`, and idempotently creates the synthetic firm, five accounts, `FY2025-26`
+  (Act 1961) and `TY2026-27` (Act 2025), one client and one draft case. No PAN or real data.
+- `scripts/dev-auth.mjs` starts embedded PostgreSQL, migrates, bootstraps, seeds, rebuilds the API
+  and starts IdP/API/web. A recorded PID is only trusted (or killed) when its command line matches
+  the service, and an occupied port is refused rather than cleared.
+- Verified over HTTP on 2026-11-22 through the web proxy: reviewer sign-in sets session/CSRF
+  cookies and `/auth/me` returns `REVIEWER` with `mfaSatisfied: true`; the no-MFA reviewer gets 403;
+  logout without `x-csrf-token` gets 403 and with it revokes the session. `docs/DEV_AUTH.md` records
+  the commands and limitations.
+- The API dev workflow now runs `tsc` output (`tsc && node dist/main.js`) because `tsx` cannot emit
+  the decorator metadata Nest DI uses. ADR-029 fresh step-up remains pending and is not implemented.
 
 ### Local version control (P0-05)
 
@@ -166,7 +187,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 | Monorepo, strict TypeScript, lint/format, build, tests | Verified |
 | PostgreSQL migrations and RLS | Verified (6 migrations, 40 tables, 31 forced-RLS) |
 | Database privilege separation and role guards | Verified at runtime |
-| API authentication (OIDC + sessions + CSRF + RBAC) | Implemented and tested with a fake provider; live Keycloak realm not exercised |
+| API authentication (OIDC + sessions + CSRF + RBAC) | Implemented and tested with a fake provider and an end-to-end local development provider over HTTP; live Keycloak realm not exercised |
 | Redis/BullMQ live queue and separate worker process | Inline queue verified; BullMQ adapter and Redis not executed |
 | MinIO/S3 object storage | Filesystem adapter verified; S3 adapter unit-tested only |
 | ClamAV engine | Adapter unit-tested; no live clamd |
@@ -210,14 +231,16 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 
 ### Backlog
 
-`docs/backlog.csv` has 75 tickets (data rows counted from the `Status` column):
-**Done 6, In Progress 26, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
+`docs/backlog.csv` has 76 tickets (data rows counted from the `Status` column):
+**Done 6, In Progress 27, Not Started 36, Blocked 7**. The seven blocked tickets are `QA-001A`,
 `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-004`; the four LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
 Rule 119A interest-base rounding and 2026 Rules interest-base rounding).
 The ticket-by-ticket evidence register is `docs/BACKLOG_RECONCILIATION.md`. "Done" requires
 acceptance criteria, tests, runtime verification, documentation and any required approval — a module
 existing is not evidence. Wave 2 moved five engine tickets to In Progress; none qualifies as Done.
+`SEC-003` records the P4 work; only Increment 0 is complete, so it stays In Progress until the
+browser suites and usability evidence exist.
 
 ## 3. Known limitations and open external dependencies
 
@@ -225,7 +248,7 @@ existing is not evidence. Wave 2 moved five engine tickets to In Progress; none 
   is the verified database runtime. No Compose service, BullMQ broker, S3 store or clamd connection
   is claimed as executed.
 - No live Keycloak realm, MFA enrollment or production OIDC run. Authentication is exercised against
-  a fake provider.
+  a fake provider and the loopback development provider; no browser session has been automated yet.
 - No OCR, no CA layout sign-off for Form 16 variants.
 - No tax rule releases, no CA-approved expected results and no approved golden cases; the engine is
   verified only against synthetic engineering parameters.

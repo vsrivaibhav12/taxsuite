@@ -115,6 +115,7 @@ async function main() {
   run('pnpm validate:rules', runtimeEnv);
   run('pnpm validate:fixtures', runtimeEnv);
   run('pnpm validate:openapi', runtimeEnv);
+  run('pnpm test:dev-auth', runtimeEnv);
   run('pnpm check:api-client', runtimeEnv);
   run('pnpm check:backlog', runtimeEnv);
   run('pnpm typecheck', runtimeEnv);

@@ -42,6 +42,7 @@ jobs:
       - run: pnpm validate:rules
       - run: pnpm validate:fixtures
       - run: pnpm validate:openapi
+      - run: pnpm test:dev-auth
       - run: pnpm check:api-client
       - run: pnpm check:backlog
       - run: pnpm typecheck

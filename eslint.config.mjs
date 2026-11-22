@@ -30,10 +30,15 @@ export default tseslint.config(
     languageOptions: {
       sourceType: 'module',
       globals: {
-        console: 'readonly',
-        process: 'readonly',
+        AbortSignal: 'readonly',
         Buffer: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        process: 'readonly',
         setTimeout: 'readonly',
+        clearTimeout: 'readonly',
       },
     },
   },
