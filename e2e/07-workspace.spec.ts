@@ -318,6 +318,34 @@ test.describe('work dashboard', () => {
       await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
     });
 
+    test('records a regime election as declared without confirming a fact', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const elections = page.getByRole('region', { name: 'Regime and elections' });
+      await expect(elections.getByText('Case-declared regime (display only)')).toBeVisible();
+
+      await elections.getByRole('button', { name: 'Add election' }).click();
+      const form = elections.getByRole('form', { name: 'Add election' });
+      await form.getByLabel('Election').selectOption('REGIME_PREFERENCE');
+      await form.getByLabel('Selected value').fill('NEW_REGIME');
+      await form.getByLabel('Effective from').fill('2025-04-01');
+      await form.getByLabel('Source reference').fill('Synthetic regime declaration');
+      await capture(page, '30-elections-editor.png');
+      await form.getByRole('button', { name: 'Record election' }).click();
+      await expect(elections.getByText('Election recorded.')).toBeVisible();
+
+      const row = elections.getByRole('row').filter({ hasText: 'Synthetic regime declaration' });
+      await expect(row).toContainText('NEW_REGIME');
+      await expect(row).toContainText('2025-04-01');
+
+      await page.reload();
+      await expect(
+        elections.getByRole('row').filter({ hasText: 'Synthetic regime declaration' }),
+      ).toHaveCount(1);
+      const facts = page.getByRole('region', { name: 'Documents and facts' });
+      await expect(facts).toContainText('0 proposed facts');
+      await expect(facts).not.toContainText('Synthetic regime declaration');
+    });
+
     test('shows an unavailable case instead of data from another firm', async ({ page }) => {
       await page.goto('/cases/00000000-0000-4000-8000-0000000000fe');
       await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();

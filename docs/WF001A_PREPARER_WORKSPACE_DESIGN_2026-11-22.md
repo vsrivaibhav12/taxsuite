@@ -58,6 +58,14 @@ phase.
 > snapshot and a `PREVIEW` run through the existing endpoints and links to the existing run view,
 > which carries the `NOT A TAX RESULT` badge and the unverified-interest note. Regime is never
 > selected by comparing tax. Evidence: `docs/evidence/p4/28`–`29`.
+>
+> **Implementation note (23 November 2026, increment 4).** Elections are editable through the
+> existing elections CRUD. The form offers the election codes and value suggestions the resolved
+> release declares (datalist; nothing is invented when the server resolves no release, in which case
+> adding is disabled) and records an optional effective-from date and source reference. The election
+> code is fixed after creation because the merge-patch contract omits it. Recording an election
+> declares it and creates no fact; the regime applied to a run is resolved by the release, and the
+> case's `selectedRegimeCode` is displayed read-only per D2. Evidence: `docs/evidence/p4/30`.
 
 ## 2. Information architecture
 
@@ -285,7 +293,7 @@ below. The adapter and multi-year work remain blocked as previously recorded.
 | ID | Decision | Options | Recommendation |
 | --- | --- | --- | --- |
 | D1 | How the workspace learns the engineering release code and the election codes/values it offers | (a) add a read-only rule-release summary endpoint; (b) pin the engineering release code and `REGIME_PREFERENCE` values in one web module | **(a)** — a single `GET /rule-releases?framework=` returning code, kind, framework, status, label, statutory flag, effective range and election definitions; it keeps R10 pinning server-side and never exposes rule parameters. (a) is implemented for release identity and election values (increment 3); (b) is rejected. |
-| D2 | Which write path records the regime choice | Election record `REGIME_PREFERENCE`, case field `selectedRegimeCode`, or both | **Election record only**; display the case field read-only to avoid `REGIME_ELECTION_CONFLICT`. The election carries source reference and evidence; the case field does not. |
+| D2 | Which write path records the regime choice | Election record `REGIME_PREFERENCE`, case field `selectedRegimeCode`, or both | **Election record only**; display the case field read-only to avoid `REGIME_ELECTION_CONFLICT`. The election carries source reference and evidence; the case field does not. Implemented in increment 4. |
 | D3 | Deduction `provisionCode` input | Free text, or a fixed list | Free text with format validation in this phase; a released list only when rule metadata exposes it. No caps or eligibility logic in the form. The API format requires a leading letter, so 80C is entered as `SEC_80C` until a canonical release list exists (observed in increment 2). |
 | D4 | Preview blockers | Require override reason, or block preview entirely when incomplete | **Override with a mandatory reason** (the API already records the token and reason). Blocking would make preview useless mid-entry; silent preview would hide incompleteness. |
 | D5 | Section readiness granularity | Per-field, per-section, per-case | Per-section with a count of unresolved items; the three readiness dimensions from §8 stay independent. |

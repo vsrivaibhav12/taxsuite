@@ -25,6 +25,7 @@ import {
   shortId,
   utcTimestamp,
 } from '../../../lib/workbench';
+import { ElectionsEditor } from '../../../components/election-editor';
 import {
   INCOME_CATEGORIES,
   memberName,
@@ -745,35 +746,19 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               elections and the released rule instructions, never chosen because its computed tax is
               lower. A conflicting election is surfaced as a blocker rather than silently resolved.
             </p>
+            <p className="small muted">
+              Case-declared regime (display only): {taxCase.selectedRegimeCode ?? 'not recorded'}.
+              The election record below is the declaration the computation reads.
+            </p>
             <SectionProblem label="Elections" error={data.elections.error} />
-            {data.elections.items && data.elections.items.length === 0 ? (
-              <Empty>No elections recorded for this case.</Empty>
-            ) : null}
-            {data.elections.items && data.elections.items.length > 0 ? (
-              <div className="table-scroll">
-                <table className="trace-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Election</th>
-                      <th scope="col">Selected value</th>
-                      <th scope="col">Effective</th>
-                      <th scope="col">Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.elections.items.map((election) => (
-                      <tr key={election.id}>
-                        <td>
-                          <code>{election.electionCode}</code>
-                        </td>
-                        <td>{factValueText(election.selectedValue)}</td>
-                        <td>{election.effectiveFrom ?? 'not stated'}</td>
-                        <td>{election.sourceReference ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {data.elections.items ? (
+              <ElectionsEditor
+                caseId={caseId}
+                framework={taxCase.framework ?? ''}
+                items={data.elections.items}
+                locked={locked}
+                onChanged={() => setReloadKey((key) => key + 1)}
+              />
             ) : null}
           </section>
 

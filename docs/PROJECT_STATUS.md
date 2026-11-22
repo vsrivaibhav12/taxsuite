@@ -182,8 +182,21 @@ regime is chosen by comparing calculated tax. Three integration tests cover rele
 empty other-framework result and the authentication requirement; four web unit tests cover the
 override-reason rule; one browser test drives prepare → reason → create → open run and evidence is
 `docs/evidence/p4/28`–`29`. `pnpm build` (15 tasks), `pnpm test:e2e` (37 passed, 1 headed-only test
-skipped) and `pnpm verify` passed. Elections editing now has a discoverable value list but stays
-read-only until the D2 write path is decided.
+skipped) and `pnpm verify` passed. Elections editing follows in increment 4.
+
+Phase 2 increment 4 (23 November 2026) makes elections editable through the existing
+`POST`/`PATCH`/`DELETE /tax-cases/{caseId}/elections` API. The form offers only the election codes
+and value suggestions the resolved release declares (a datalist, so a value is typed or picked, never
+invented), records the optional effective-from date and a source reference, and uses per-record
+If-Match with the same 412/409 messages. The election code is fixed once recorded because the
+merge-patch contract does not accept it. Recording an election declares it: it creates no fact and
+the regime applied to a run is still resolved from the release instructions, not from comparing tax;
+the case's `selectedRegimeCode` is shown read-only as display-only (D2). When the server resolves no
+release for the framework, the editor disables adding rather than guessing a value. Five web unit
+tests cover the election schema and payload/patch builders; a browser test records
+`REGIME_PREFERENCE` = `NEW_REGIME` with a synthetic reference, proves it persists and that no fact is
+created; evidence is `docs/evidence/p4/30`. `pnpm build` (15 tasks) and `pnpm verify` (38 browser
+tests passed, 1 headed-only test skipped) passed for this increment.
 
 ### Database identity separation (P0-01)
 
