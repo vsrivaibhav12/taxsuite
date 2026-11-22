@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
+import { useItemAutosave } from '../lib/use-item-autosave';
 import { RevisionHistory } from './revision-history';
 import { problemText } from '../lib/workbench';
 import {
@@ -93,11 +94,6 @@ function SalaryItemForm({
 }) {
   const [creating, setCreating] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [version, setVersion] = useState(item?.version ?? 0);
-  const [saveState, setSaveState] = useState<
-    'idle' | 'pending' | 'saving' | 'saved' | 'invalid' | 'conflict' | 'error'
-  >('idle');
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const {
     register,
     control,
@@ -113,144 +109,39 @@ function SalaryItemForm({
   const claimFields = useFieldArray({ control, name: 'exemptionClaims' });
 
   const itemId = item?.id ?? null;
-  const versionRef = useRef(item?.version ?? 0);
-  const snapshotRef = useRef<SalaryItemFormValues | null>(
-    item ? normalized(defaultsFor(item)) : null,
-  );
+  // A record saved before exemption fields were fixed at zero is reset once, with its first save.
   const exemptNeedsResetRef = useRef(
     (item?.exemptAmount ?? SALARY_EXEMPT_AMOUNT) !== SALARY_EXEMPT_AMOUNT,
   );
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savingRef = useRef(false);
-  const pendingRef = useRef(false);
-  const scheduleRef = useRef<() => void>(() => {});
-  const onAutosavedRef = useRef(onAutosaved);
-  useEffect(() => {
-    onAutosavedRef.current = onAutosaved;
-  }, [onAutosaved]);
 
-  const flush = useCallback(async (): Promise<boolean> => {
-    if (!itemId || !snapshotRef.current) return true;
-    if (savingRef.current) {
-      pendingRef.current = true;
-      return false;
-    }
-    const parsed = salaryItemFormSchema.safeParse(getValues());
-    if (!parsed.success) {
-      setSaveState('invalid');
-      setSaveMessage('Fix the highlighted fields before the change can be saved.');
-      return false;
-    }
-    const values = parsed.data;
-    let patch = salaryPatchForChanges(snapshotRef.current, values);
-    if (exemptNeedsResetRef.current) {
-      patch = { ...(patch ?? {}), exemptAmount: SALARY_EXEMPT_AMOUNT };
-    }
-    if (!patch) {
-      setSaveState('saved');
-      return true;
-    }
-    savingRef.current = true;
-    setSaveState('saving');
-    setSaveMessage(null);
-    try {
-      const response = await apiFetch(`${API}/tax-cases/${caseId}/income-items/${itemId}`, {
-        method: 'PATCH',
-        headers: {
-          'content-type': 'application/merge-patch+json',
-          'if-match': `"${versionRef.current}"`,
-        },
-        body: JSON.stringify(patch),
-      });
-      if (!response.ok) {
-        if (response.status === 412) {
-          setSaveState('conflict');
-          setSaveMessage(
-            'This salary item changed in another session, so the change was not saved.',
-          );
-        } else if (response.status === 409) {
-          setSaveState('error');
-          setSaveMessage('This case is locked; the change was not saved.');
-        } else {
-          setSaveState('error');
-          setSaveMessage(await problemText(response));
-        }
-        return false;
-      }
-      const record = (await response.json()) as IncomeItem;
-      versionRef.current = record.version;
-      setVersion(record.version);
-      snapshotRef.current = values;
+  const { saveState, saveMessage, version, flush, settle } = useItemAutosave<SalaryItemFormValues>({
+    collectionUrl: `${API}/tax-cases/${caseId}/income-items`,
+    itemId,
+    initialVersion: item?.version ?? 0,
+    initialValues: item ? normalized(defaultsFor(item)) : null,
+    getValues: () => getValues(),
+    parse: (values) => {
+      const parsed = salaryItemFormSchema.safeParse(values);
+      return parsed.success ? { success: true, data: parsed.data } : { success: false };
+    },
+    patchFor: salaryPatchForChanges,
+    forcedPatch: () =>
+      exemptNeedsResetRef.current ? { exemptAmount: SALARY_EXEMPT_AMOUNT } : null,
+    onForcedPatchSaved: () => {
       exemptNeedsResetRef.current = false;
-      setSaveState('saved');
-      onAutosavedRef.current();
-      return true;
-    } catch (failure) {
-      setSaveState('error');
-      setSaveMessage(textOf(failure));
-      return false;
-    } finally {
-      savingRef.current = false;
-      if (pendingRef.current) {
-        pendingRef.current = false;
-        scheduleRef.current();
-      }
-    }
-  }, [caseId, getValues, itemId]);
-
-  const schedule = useCallback(() => {
-    if (!itemId) return;
-    if (savingRef.current) {
-      pendingRef.current = true;
-      return;
-    }
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setSaveState('pending');
-    setSaveMessage(null);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      void flush();
-    }, 800);
-  }, [flush, itemId]);
-  useEffect(() => {
-    scheduleRef.current = schedule;
-  }, [schedule]);
-
-  useEffect(() => {
-    if (!itemId) return;
-    const subscription = watch(() => schedule());
-    return () => {
-      subscription.unsubscribe();
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, [itemId, schedule, watch]);
-
-  useEffect(() => {
-    const unsaved =
-      saveState === 'pending' ||
-      saveState === 'saving' ||
-      saveState === 'invalid' ||
-      saveState === 'error' ||
-      saveState === 'conflict';
-    if (!itemId || !unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [itemId, saveState]);
+    },
+    subscribe: (listener) => {
+      const subscription = watch(() => listener());
+      return () => subscription.unsubscribe();
+    },
+    onAutosaved,
+    conflictMessage: 'This salary item changed in another session, so the change was not saved.',
+    lockedMessage: 'This case is locked; the change was not saved.',
+  });
 
   async function persist(values: SalaryItemFormValues): Promise<void> {
     if (itemId) {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      await flush();
+      await settle();
       return;
     }
     if (creating) return;
@@ -279,11 +170,7 @@ function SalaryItemForm({
       onCancel();
       return;
     }
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (savingRef.current || (await flush())) onCancel();
+    if (await settle()) onCancel();
   }
 
   return (

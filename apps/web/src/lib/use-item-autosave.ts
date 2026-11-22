@@ -2,23 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api';
+import {
+  AutosaveController,
+  type AutosaveSnapshot,
+  type AutosaveStatus,
+} from './autosave-controller';
 import { problemText } from './workbench';
 
-export type AutosaveState =
-  'idle' | 'pending' | 'saving' | 'saved' | 'invalid' | 'conflict' | 'error';
-
-const DEBOUNCE_MS = 800;
-
-interface Versioned {
-  version: number;
-}
+export type AutosaveState = AutosaveStatus;
 
 /**
- * Debounced, serialised server autosave for one existing schedule record, as
- * used by the salary schedule: only changed fields are sent (computed against
- * the last saved values), each PATCH carries the record's current `If-Match`,
- * and a save that arrives while another is in flight is queued rather than
- * raced. Nothing is written to browser storage.
+ * React binding for `AutosaveController`, used by every schedule form. The
+ * controller owns the debounce, If-Match, serialisation, 412 and disposal rules;
+ * this hook only creates one per record, forwards form changes to it, mirrors its
+ * state for rendering and asks the browser to confirm before leaving with an
+ * unsaved change. Nothing is written to browser storage.
  */
 export function useItemAutosave<V>(args: {
   /** Absolute collection URL, for example `/api/v1/tax-cases/{id}/income-items`. */
@@ -42,130 +40,51 @@ export function useItemAutosave<V>(args: {
   lockedMessage: string;
 }) {
   const { collectionUrl, itemId } = args;
-  const [version, setVersion] = useState(args.initialVersion);
-  const [saveState, setSaveState] = useState<AutosaveState>('idle');
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
-
-  const versionRef = useRef(args.initialVersion);
-  const snapshotRef = useRef<V | null>(args.initialValues);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savingRef = useRef(false);
-  const pendingRef = useRef(false);
-  const scheduleRef = useRef<() => void>(() => {});
+  const [snapshot, setSnapshot] = useState<AutosaveSnapshot>({
+    status: 'idle',
+    message: null,
+    version: args.initialVersion,
+  });
+  const controllerRef = useRef<AutosaveController<V> | null>(null);
   const argsRef = useRef(args);
   useEffect(() => {
     argsRef.current = args;
   });
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const flush = useCallback(async (): Promise<boolean> => {
-    if (!itemId || snapshotRef.current === null) return true;
-    if (savingRef.current) {
-      pendingRef.current = true;
-      return false;
-    }
-    const current = argsRef.current;
-    const parsed = current.parse(current.getValues());
-    if (!parsed.success) {
-      setSaveState('invalid');
-      setSaveMessage('Fix the highlighted fields before the change can be saved.');
-      return false;
-    }
-    const values = parsed.data;
-    let patch = current.patchFor(snapshotRef.current, values);
-    const forced = current.forcedPatch?.() ?? null;
-    if (forced) patch = { ...(patch ?? {}), ...forced };
-    if (!patch) {
-      setSaveState('saved');
-      return true;
-    }
-    savingRef.current = true;
-    setSaveState('saving');
-    setSaveMessage(null);
-    try {
-      const response = await apiFetch(`${collectionUrl}/${itemId}`, {
-        method: 'PATCH',
-        headers: {
-          'content-type': 'application/merge-patch+json',
-          'if-match': `"${versionRef.current}"`,
-        },
-        body: JSON.stringify(patch),
-      });
-      if (!response.ok) {
-        if (response.status === 412) {
-          setSaveState('conflict');
-          setSaveMessage(current.conflictMessage);
-        } else if (response.status === 409) {
-          setSaveState('error');
-          setSaveMessage(current.lockedMessage);
-        } else {
-          setSaveState('error');
-          setSaveMessage(await problemText(response));
-        }
-        return false;
-      }
-      const record = (await response.json()) as Versioned;
-      versionRef.current = record.version;
-      setVersion(record.version);
-      snapshotRef.current = values;
-      if (forced) current.onForcedPatchSaved?.();
-      setSaveState('saved');
-      current.onAutosaved();
-      return true;
-    } catch (failure) {
-      setSaveState('error');
-      setSaveMessage(failure instanceof Error ? failure.message : String(failure));
-      return false;
-    } finally {
-      savingRef.current = false;
-      if (pendingRef.current) {
-        pendingRef.current = false;
-        scheduleRef.current();
-      }
-    }
-  }, [collectionUrl, itemId]);
-
-  const schedule = useCallback(() => {
-    if (!itemId) return;
-    if (savingRef.current) {
-      pendingRef.current = true;
-      return;
-    }
-    clearTimer();
-    setSaveState('pending');
-    setSaveMessage(null);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      void flush();
-    }, DEBOUNCE_MS);
-  }, [clearTimer, flush, itemId]);
   useEffect(() => {
-    scheduleRef.current = schedule;
-  }, [schedule]);
-
-  useEffect(() => {
-    if (!itemId) return;
-    const unsubscribe = argsRef.current.subscribe(() => schedule());
+    const initial = argsRef.current.initialValues;
+    if (!itemId || initial === null) return;
+    setSnapshot({ status: 'idle', message: null, version: argsRef.current.initialVersion });
+    const controller = new AutosaveController<V>({
+      url: `${collectionUrl}/${itemId}`,
+      version: argsRef.current.initialVersion,
+      saved: initial,
+      getValues: () => argsRef.current.getValues(),
+      parse: (values) => argsRef.current.parse(values),
+      patchFor: (previous, next) => argsRef.current.patchFor(previous, next),
+      forcedPatch: () => argsRef.current.forcedPatch?.() ?? null,
+      onForcedPatchSaved: () => argsRef.current.onForcedPatchSaved?.(),
+      request: apiFetch,
+      readProblem: problemText,
+      onChange: setSnapshot,
+      onSaved: () => argsRef.current.onAutosaved(),
+      messages: {
+        conflict: argsRef.current.conflictMessage,
+        locked: argsRef.current.lockedMessage,
+      },
+    });
+    controllerRef.current = controller;
+    const unsubscribe = argsRef.current.subscribe(() => controller.notifyChange());
     return () => {
       unsubscribe();
-      clearTimer();
+      controller.dispose();
+      controllerRef.current = null;
     };
-  }, [clearTimer, itemId, schedule]);
+  }, [collectionUrl, itemId]);
 
   // Ask for confirmation if the page is left while a change is not on the server.
+  const unsaved = ['pending', 'saving', 'invalid', 'error', 'conflict'].includes(snapshot.status);
   useEffect(() => {
-    const unsaved =
-      saveState === 'pending' ||
-      saveState === 'saving' ||
-      saveState === 'invalid' ||
-      saveState === 'error' ||
-      saveState === 'conflict';
     if (!itemId || !unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -173,14 +92,23 @@ export function useItemAutosave<V>(args: {
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [itemId, saveState]);
+  }, [itemId, unsaved]);
 
-  /** Flushes a pending change before the editor closes; resolves true when nothing is unsaved. */
-  const settle = useCallback(async (): Promise<boolean> => {
-    clearTimer();
-    if (savingRef.current) return true;
-    return flush();
-  }, [clearTimer, flush]);
+  const flush = useCallback(
+    async (): Promise<boolean> => (await controllerRef.current?.flush()) ?? true,
+    [],
+  );
+  /** Flushes before an editor closes; resolves true when it is safe to close. */
+  const settle = useCallback(
+    async (): Promise<boolean> => (await controllerRef.current?.settle()) ?? true,
+    [],
+  );
 
-  return { version, saveState, saveMessage, flush, settle, clearTimer };
+  return {
+    version: snapshot.version,
+    saveState: snapshot.status,
+    saveMessage: snapshot.message,
+    flush,
+    settle,
+  };
 }
