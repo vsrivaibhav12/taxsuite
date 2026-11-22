@@ -262,6 +262,98 @@ test.describe('work dashboard', () => {
       ).toContainText('1250000.00');
     });
 
+    test('records savings, fixed deposit and dividend entries as separate categories', async ({
+      page,
+    }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await expect(income.getByText('Other sources schedule')).toBeVisible();
+      await expect(income.getByText('No other-source income recorded yet.')).toBeVisible();
+
+      const add = async (category: string, name: string, amount: string, reference: string) => {
+        await income.getByRole('button', { name: 'Add other source' }).click();
+        const form = income.getByRole('form', { name: 'Add other source' });
+        await expect(form.getByLabel('Exempt amount')).toHaveValue('0.00');
+        await form.getByLabel('Category').selectOption({ label: category });
+        await form.getByLabel(/^(Bank or institution|Company, fund or payer)$/).fill(name);
+        await form.getByLabel('Amount received').fill(amount);
+        await form.getByLabel('Source reference').fill(reference);
+        await form.getByRole('button', { name: 'Add entry' }).click();
+        await expect(income.getByText('Other-source entry added.')).toBeVisible();
+      };
+
+      // A malformed amount and a full account number are refused before any request.
+      await income.getByRole('button', { name: 'Add other source' }).click();
+      const bad = income.getByRole('form', { name: 'Add other source' });
+      await bad.getByLabel(/^Bank or institution$/).fill('Synthetic Bank');
+      await bad.getByLabel('Amount received').fill('12,500.00');
+      await bad.getByLabel('Account reference (masked, optional)').fill('123456789012');
+      await bad.getByRole('button', { name: 'Add entry' }).click();
+      await expect(
+        bad.getByText('Enter the amount as a number with up to two decimals', { exact: false }),
+      ).toBeVisible();
+      await expect(bad.getByText('Use a masked reference such as XXXX1234')).toBeVisible();
+      await bad.getByRole('button', { name: 'Cancel' }).click();
+
+      await add(
+        'Savings account interest',
+        'Synthetic Savings Bank',
+        '12500.00',
+        'Bank certificate',
+      );
+      await add(
+        'Fixed deposit interest',
+        'Synthetic FD Bank',
+        '30000.00',
+        'FD interest certificate',
+      );
+      await add('Dividends', 'Synthetic Equity Fund', '5000.00', 'Dividend statement');
+
+      const savings = income.getByRole('row').filter({ hasText: 'Synthetic Savings Bank' });
+      await expect(savings).toContainText('Savings account interest');
+      await expect(savings).toContainText('12500.00');
+      await expect(savings).toContainText('Bank certificate');
+      await expect(income.getByRole('row').filter({ hasText: 'Synthetic FD Bank' })).toContainText(
+        'Fixed deposit interest',
+      );
+      await expect(
+        income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' }),
+      ).toContainText('Dividends');
+      await expect(income.getByLabel('Recorded totals by category')).toContainText(
+        'Fixed deposit interest: 30000.00 recorded across 1 entry',
+      );
+      await capture(page, '31-other-sources-schedule.png');
+
+      await page.reload();
+      await expect(income.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(4);
+    });
+
+    test('autosaves an edited other-source entry through the versioned API', async ({ page }) => {
+      await page.goto(`/cases/${state.readiness.caseId}`);
+      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const row = income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' });
+      await row.getByRole('button', { name: 'Edit' }).click();
+      const form = income.getByRole('form', { name: 'Edit other source' });
+      await form.getByLabel('Amount received').fill('5250.00');
+      await expect(
+        form.getByRole('status').filter({ hasText: 'All changes saved at version' }),
+      ).toBeVisible();
+      await expect(row).toContainText('5250.00');
+      await capture(page, '31-other-sources-autosave.png');
+
+      // An invalid edit is held back and reported, not sent.
+      await form.getByLabel('Amount received').fill('52x50');
+      await expect(
+        form.getByText('Fix the highlighted fields before the change can be saved.'),
+      ).toBeVisible();
+      await form.getByLabel('Amount received').fill('5250.00');
+      await form.getByRole('button', { name: 'Close' }).click();
+      await page.reload();
+      await expect(
+        income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' }),
+      ).toContainText('5250.00');
+    });
+
     test('records basic information without confirming any fact', async ({ page }) => {
       await page.goto(`/cases/${state.readiness.caseId}`);
       const basic = page.getByRole('region', { name: 'Basic information' });

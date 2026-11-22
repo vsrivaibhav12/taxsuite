@@ -38,7 +38,7 @@ import {
   WorkspaceToc,
   type WorkspaceSectionLink,
 } from '../../../components/workspace-shell';
-import { IncomeItemsEditor } from '../../../components/income-items-editor';
+import { OtherSourcesSchedule } from '../../../components/other-sources-schedule';
 import { SalarySchedule } from '../../../components/salary-schedule';
 import { DeductionClaimsEditor, TaxCreditsEditor } from '../../../components/claim-editors';
 import { PreviewPanel } from '../../../components/preview-panel';
@@ -683,12 +683,10 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                   locked={locked}
                   onChanged={() => setReloadKey((key) => key + 1)}
                 />
-                <IncomeItemsEditor
+                <OtherSourcesSchedule
                   caseId={caseId}
-                  headCode="OTHER_SOURCES"
-                  title="Other income"
-                  hint="Interest and other income offered under other sources."
                   items={data.income.items}
+                  documents={data.documents.items ?? []}
                   locked={locked}
                   onChanged={() => setReloadKey((key) => key + 1)}
                 />

@@ -236,6 +236,8 @@ increment; evidence is `docs/evidence/p4/25-salary-schedule-form.png` and
 salary milestone, including 39 browser tests (one headed-only test skipped) and every restricted-role
 gate; the usability report records the editable workspace in section 3e.
 
+Phase 2 increment 7 (23 November 2026) replaces the generic other-income editor with a structured Other Sources schedule: one entry per bank, institution or payer in three distinct categories — savings account interest, fixed deposit interest and dividends. Each category maps to the subhead the engine reads (`other-sources.ts`): savings interest is stored as `BANK_INTEREST`, the only subhead the engine adds to its bank-interest component (the 80TTA base in the synthetic release); fixed deposit interest (`FIXED_DEPOSIT_INTEREST`) and dividends (`DIVIDEND`) are passed unchanged as other-source income and are not added to that component. Whether fixed deposit interest belongs in any deduction base is recorded as a CA question; no treatment is asserted. Amounts are decimal strings, exempt amount is fixed at 0.00, the optional account reference must be masked, provenance defaults to `Manual entry`, and edits autosave through a shared `useItemAutosave` hook (800 ms debounce, changed fields only, per-record If-Match, 412/409 states). Seventeen web unit tests, three API integration tests (categories, stale 412 with revision audit, PREVIEW trace totals) and two browser tests cover the increment; evidence is `docs/evidence/p4/31-*`. `pnpm test:e2e` passed 41 tests (one headed-only test skipped). The environment ran Node 20.20.1 although the repository requires 22.12 or later.
+
 ### Database identity separation (P0-01)
 
 - `DATABASE_MIGRATION_URL` is the only schema-admin credential. The API and worker read
