@@ -340,6 +340,35 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TaxCase' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases/{caseId}/case-setup:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    put:
+      tags: [Tax Cases]
+      operationId: putTaxCaseSetup
+      summary: Record the selected income source categories for a case
+      description: >-
+        Typed case intent only: this records which income heads the preparer
+        expects to collect. It creates no income item, amount or confirmed fact.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseSetupInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Updated case with the recorded setup
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxCase' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
   /tax-cases/{caseId}/documents/upload-intents:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2036,6 +2065,33 @@ components:
         verifiedAt: { type: [string, 'null'], format: date-time }
         verifiedBy: { type: [string, 'null'], format: uuid }
         updatedAt: { type: [string, 'null'], description: Null until recorded. }
+    IncomeHead:
+      type: string
+      enum: [SALARY, HOUSE_PROPERTY, BUSINESS_PROFESSION, CAPITAL_GAINS, OTHER_SOURCES, EXEMPT, AGRICULTURAL, SPECIAL_RATE, OTHER]
+    CaseSetupInput:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, incomeSourceCategories]
+      properties:
+        schemaVersion: { type: integer, enum: [1] }
+        incomeSourceCategories:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/IncomeHead' }
+    CaseSetup:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, incomeSourceCategories, recordedAt, recordedBy]
+      properties:
+        schemaVersion: { type: integer, enum: [1] }
+        incomeSourceCategories:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/IncomeHead' }
+        recordedAt: { type: string, format: date-time }
+        recordedBy: { type: string, format: uuid }
     TaxCaseCreate:
       type: object
       required: [clientId, periodCode, purpose]
@@ -2045,6 +2101,7 @@ components:
         purpose: { type: string, enum: [ORIGINAL, BELATED, REVISED, UPDATED, RECTIFICATION, REASSESSMENT, OTHER] }
         assignedPreparerId: { type: string, format: uuid }
         assignedReviewerId: { type: string, format: uuid }
+        caseSetup: { $ref: '#/components/schemas/CaseSetupInput' }
     TaxCasePatch:
       type: object
       additionalProperties: false
@@ -2071,6 +2128,7 @@ components:
         assignedReviewerId: { type: [string, 'null'], format: uuid }
         caseReference: { type: [string, 'null'], description: Firm-assigned case reference. }
         dueDate: { type: [string, 'null'], format: date }
+        caseSetup: { oneOf: [{ $ref: '#/components/schemas/CaseSetup' }, { type: 'null' }], description: Null until the preparer records the income source categories. }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
     TaxPeriod:

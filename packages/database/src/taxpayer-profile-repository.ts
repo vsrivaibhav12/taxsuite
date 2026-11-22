@@ -117,6 +117,9 @@ export class PgTaxpayerProfileRepository implements TaxpayerProfileRepository {
     replacement: TaxpayerProfileReplacement,
     expectedUpdatedAtToken: string,
   ): Promise<TaxpayerProfileRecord | null> {
+    // An ETag that is not a timestamp can never match a recorded row; return the
+    // same "no match" result as a stale token instead of failing in the cast.
+    if (Number.isNaN(Date.parse(expectedUpdatedAtToken))) return null;
     return withTenant(this.pool, firmId, async (client) => {
       const { rows } = await client.query<TaxpayerProfileRow>(
         `UPDATE taxpayer_profiles p

@@ -5,6 +5,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export interface E2EState {
   generatedAt: string;
   webUrl: string;
+  databaseName: string;
   storageStateDir: string;
   document: {
     caseId: string;
@@ -19,6 +20,12 @@ export interface E2EState {
     activeRunId: string;
   };
   selfApproval: { caseId: string; runId: string };
+  readiness: {
+    caseId: string;
+    runId: string;
+    rejectionId: string;
+    reconciliationId: string;
+  };
 }
 
 const STATE_FILE =
@@ -70,6 +77,12 @@ export function factRow(page: Page, factCode: string): Locator {
 
 export function computationUrl(runId: string, caseId: string = state.computation.caseId): string {
   return `/cases/${caseId}/calculations/${runId}`;
+}
+
+/** CSRF token for API writes issued from the browser's own session. */
+export async function csrfToken(page: Page): Promise<string> {
+  const cookies = await page.context().cookies();
+  return cookies.find((cookie) => cookie.name === 'taxsuite_csrf')?.value ?? '';
 }
 
 /** Screenshot into the curated evidence directory (tracked) rather than test-results. */

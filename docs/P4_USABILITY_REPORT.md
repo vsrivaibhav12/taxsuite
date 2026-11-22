@@ -3,9 +3,10 @@
 **Date:** 2026-11-22
 **Scope:** Increment 1 — Playwright integration and browser testing of the P4 sign-in, document-review,
 computation-review, approval and permission scenarios — plus the follow-up polish cycle for the three
-findings recorded in section 3, the WF-001A increment 2 work dashboard and read-only case
-workspace, and the increment 3 taxpayer-profile API. Synthetic data only; no client documents, PANs,
-credentials or portal automation were involved.
+findings recorded in section 3, the WF-001A increment 2 work dashboard and read-only case workspace,
+the increment 3 taxpayer-profile API, the increment 4 new-case wizard and the increment 5 readiness
+workspace. Synthetic data only; no client documents, PANs, credentials or portal automation were
+involved.
 **Runtime:** local loopback stack — embedded PostgreSQL `127.0.0.1:55432`, development OIDC provider
 `127.0.0.1:4000`, built API `127.0.0.1:3001`, built web app `127.0.0.1:3000`.
 **Command:** `pnpm test:e2e` (full build, migration, restricted-role bootstrap, synthetic seed, six
@@ -15,10 +16,11 @@ synthetic identities, browser suite, teardown).
 
 | Item | Result |
 | --- | --- |
-| Playwright tests | 23 tests: 22 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all three document-review tests |
-| Web unit tests | 18 passed (`interest-summary`, `session-state`, `workbench`) |
+| Playwright tests | 34 tests: 33 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all three document-review tests |
+| Web unit tests | 51 passed (`interest-summary`, `session-state`, `workbench`, `readiness`, `wizard`, `wizard-schemas`) |
 | Browser | installed Chrome locally (headless and headed); Chromium in CI |
-| Evidence | 11 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
+| Evidence | 24 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
+| Test data isolation | each `pnpm test:e2e` run creates and drops its own `taxsuite_e2e_*` database; the shared development database is never written to |
 | Raw artefacts | traces and failure screenshots only under ignored `test-results/` |
 | Secrets | storage states and stack logs stay under ignored `.dev/`; nothing committed |
 | Command integration | `pnpm test:e2e` runs directly and inside `pnpm verify`; CI runs it after `pnpm build` |
@@ -185,6 +187,41 @@ Limitations: server-side draft/resume is WF-001B, so abandoning the wizard loses
 selection after confirmation; the income-category selection is not persisted beyond creation; and
 `GET /firm-members` exposes names and roles only, so assignment search across large firms is not
 yet paginated.
+
+## 3d. WF-001A increment 5 — readiness workspace and persisted case setup
+
+`/cases/{caseId}` now leads with three independent readiness cards — Preparation progress, Tax-data
+readiness and Approval readiness — each labelled Ready, Action required, Blocked or Not started. The
+dimensions are computed separately: preparation counts completed workflow steps; tax data combines
+snapshot requirements with recorded evidence, reconciliation outcomes and document processing; and
+approval reflects the latest live computation run and its recorded decision. No dimension is derived
+from document upload or case status alone, and no statutory deadline or mandatory document is
+invented. A reviewer rejection is a genuine blocker, an unresolved reconciliation difference is a
+warning, and plain missing work is "not started"; the missing-information panel lists every item
+with its class and an Open link to the panel that resolves it.
+
+Scenarios exercised in `e2e/07-workspace.spec.ts` over synthetic data:
+
+- One prepared case carries an unresolved Form 16 TDS/credit difference, a reviewer rejection and
+  unstarted preparation work. The cards separate the three dimensions (Approval blocked with the
+  rejection note, tax data action-required with one warning and one not-started item) and the
+  missing-information items carry the right class and dimension (`22`); the Open link lands on the
+  Review decision panel, which shows the rejection and its note.
+- Case setup persists typed categories: selecting Salary and House property saves with the current
+  ETag, survives a reload with the preparation count and income table unchanged, and creates no
+  income item, amount or confirmed fact (`23`).
+- A stale save is refused: an external case-setup write invalidates the loaded ETag, Save shows
+  that the setup changed since it was loaded, and Refresh workspace reloads the external selection
+  before the next save succeeds (`24`).
+- A case belonging to another firm renders the unavailable screen (no readiness, document or
+  calculation regions) instead of another firm's data.
+
+Limitations: selected categories are stored, but category-specific income entry, profile
+verification and server-side draft/resume remain open (WF-001B); the readiness model reads only
+existing APIs, so a rejected decision is surfaced from the run's approval history because the API's
+`activeApproval` field reflects approvals only.
+
+Screenshots: `22-readiness-blocked.png`, `23-case-setup-persisted.png`, `24-case-setup-stale.png`.
 
 ## 4. Security test observations
 

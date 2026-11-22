@@ -163,6 +163,28 @@ export interface paths {
         patch: operations["updateTaxCase"];
         trace?: never;
     };
+    "/tax-cases/{caseId}/case-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the selected income source categories for a case
+         * @description Typed case intent only: this records which income heads the preparer expects to collect. It creates no income item, amount or confirmed fact.
+         */
+        put: operations["putTaxCaseSetup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/documents/upload-intents": {
         parameters: {
             query?: never;
@@ -1236,6 +1258,22 @@ export interface components {
             /** @description Null until recorded. */
             updatedAt?: string | null;
         };
+        /** @enum {string} */
+        IncomeHead: "SALARY" | "HOUSE_PROPERTY" | "BUSINESS_PROFESSION" | "CAPITAL_GAINS" | "OTHER_SOURCES" | "EXEMPT" | "AGRICULTURAL" | "SPECIAL_RATE" | "OTHER";
+        CaseSetupInput: {
+            /** @enum {integer} */
+            schemaVersion: 1;
+            incomeSourceCategories: components["schemas"]["IncomeHead"][];
+        };
+        CaseSetup: {
+            /** @enum {integer} */
+            schemaVersion: 1;
+            incomeSourceCategories: components["schemas"]["IncomeHead"][];
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: uuid */
+            recordedBy: string;
+        };
         TaxCaseCreate: {
             /** Format: uuid */
             clientId: string;
@@ -1246,6 +1284,7 @@ export interface components {
             assignedPreparerId?: string;
             /** Format: uuid */
             assignedReviewerId?: string;
+            caseSetup?: components["schemas"]["CaseSetupInput"];
         };
         TaxCasePatch: {
             status?: components["schemas"]["CaseStatus"];
@@ -1278,6 +1317,8 @@ export interface components {
             caseReference?: string | null;
             /** Format: date */
             dueDate?: string | null;
+            /** @description Null until the preparer records the income source categories. */
+            caseSetup?: components["schemas"]["CaseSetup"] | null;
             version: number;
             /** Format: date-time */
             createdAt?: string;
@@ -2573,6 +2614,41 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    putTaxCaseSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseSetupInput"];
+            };
+        };
+        responses: {
+            /** @description Updated case with the recorded setup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     createDocumentUploadIntent: {

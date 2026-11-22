@@ -1,6 +1,8 @@
 import type { CasePurpose, CaseStatus, LawFramework, PeriodKind, UUID } from '@taxsuite/domain';
 import {
   ServiceError,
+  parseStoredCaseSetup,
+  type CaseSetup,
   type NewTaxCaseRecord,
   type TaxCaseListQuery,
   type TaxCasePage,
@@ -27,6 +29,7 @@ interface TaxCaseRow {
   assigned_reviewer_id: string | null;
   case_reference: string | null;
   due_date: string | null;
+  metadata_json: Record<string, unknown> | null;
   version: number;
   created_at: Date;
   updated_at: Date;
@@ -49,7 +52,7 @@ const CASE_COLUMNS = `
   c.id, c.firm_id, c.client_id, c.tax_period_id, p.period_code, p.framework,
   c.purpose, c.status, c.itr_form_code, c.selected_regime_code,
   c.assigned_preparer_id, c.assigned_reviewer_id, c.case_reference,
-  c.due_date::text AS due_date, c.version, c.created_at, c.updated_at,
+  c.due_date::text AS due_date, c.metadata_json, c.version, c.created_at, c.updated_at,
   c.opened_at::text AS opened_at_token
 `;
 
@@ -75,6 +78,7 @@ function mapCase(row: TaxCaseRow): TaxCaseRecord {
     assignedReviewerId: row.assigned_reviewer_id,
     caseReference: row.case_reference,
     dueDate: row.due_date,
+    caseSetup: parseStoredCaseSetup(row.metadata_json?.caseSetup),
     version: row.version,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -114,8 +118,8 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
         const { rows } = await client.query<{ id: string }>(
           `INSERT INTO tax_cases (
              firm_id, client_id, tax_period_id, purpose,
-             assigned_preparer_id, assigned_reviewer_id, created_by
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7)
+             assigned_preparer_id, assigned_reviewer_id, metadata_json, created_by
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)
            RETURNING id`,
           [
             input.firmId,
@@ -124,6 +128,7 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
             input.purpose,
             input.assignedPreparerId,
             input.assignedReviewerId,
+            JSON.stringify(input.caseSetup ? { caseSetup: input.caseSetup } : {}),
             input.createdBy,
           ],
         );
@@ -212,6 +217,11 @@ export class PgTaxCaseRepository implements TaxCaseRepository {
     if (patch.assignedPreparerId !== undefined) add('assigned_preparer_id', patch.assignedPreparerId);
     if (patch.assignedReviewerId !== undefined) add('assigned_reviewer_id', patch.assignedReviewerId);
     if (patch.dueDate !== undefined) add('due_date', patch.dueDate);
+    const caseSetup = patch.caseSetup as CaseSetup | undefined;
+    if (caseSetup !== undefined) {
+      values.push(JSON.stringify(caseSetup));
+      assignments.push(`metadata_json = jsonb_set(metadata_json, '{caseSetup}', $${values.length}::jsonb, true)`);
+    }
     if (assignments.length === 0) return this.findById(firmId, caseId);
 
     return withTenant(this.pool, firmId, async (client) => {

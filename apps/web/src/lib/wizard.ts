@@ -5,6 +5,7 @@ export type TaxpayerProfile = components['schemas']['TaxpayerProfile'];
 export type TaxpayerProfileInput = components['schemas']['TaxpayerProfileInput'];
 export type TaxCaseCreate = components['schemas']['TaxCaseCreate'];
 export type CasePurpose = TaxCaseCreate['purpose'];
+export type IncomeHead = components['schemas']['IncomeHead'];
 
 export interface WizardStep {
   key: string;
@@ -33,6 +34,16 @@ export const WIZARD_STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
+export const CASE_PURPOSES: readonly CasePurpose[] = Object.freeze([
+  'ORIGINAL',
+  'BELATED',
+  'REVISED',
+  'UPDATED',
+  'RECTIFICATION',
+  'REASSESSMENT',
+  'OTHER',
+]);
+
 /** Case:write is held by preparers, administrators and partners only. */
 export const PREPARER_ROLES: ReadonlySet<string> = new Set(['TAX_PREPARER', 'ADMIN', 'PARTNER']);
 export const REVIEWER_ROLES: ReadonlySet<string> = new Set(['REVIEWER', 'PARTNER']);
@@ -55,7 +66,7 @@ export function memberName(members: readonly FirmMember[], userId: string | null
 }
 
 export interface IncomeCategory {
-  code: string;
+  code: IncomeHead;
   label: string;
   hint: string;
 }
@@ -115,6 +126,7 @@ export function profileDraftFrom(profile: TaxpayerProfile | null): ProfileDraft 
 }
 
 const COUNTRY_PATTERN = /^[A-Za-z]{2}$/;
+export const COUNTRY_CODE_MESSAGE = 'Use the two-letter ISO country code, for example IN.';
 
 function clean(value: string): string | null {
   const trimmed = value.trim();
@@ -140,10 +152,10 @@ export function validateProfileDraft(draft: ProfileDraft): Record<string, string
   const citizenship = draft.citizenshipCountry.trim();
   const passport = draft.passportCountry.trim();
   if (citizenship !== '' && !COUNTRY_PATTERN.test(citizenship)) {
-    errors.citizenshipCountry = 'Use the two-letter ISO country code, for example IN.';
+    errors.citizenshipCountry = COUNTRY_CODE_MESSAGE;
   }
   if (passport !== '' && !COUNTRY_PATTERN.test(passport)) {
-    errors.passportCountry = 'Use the two-letter ISO country code, for example IN.';
+    errors.passportCountry = COUNTRY_CODE_MESSAGE;
   }
   if (draft.taxpayerCategory.trim().length > 60) {
     errors.taxpayerCategory = 'Keep the category to 60 characters or fewer.';
@@ -164,6 +176,7 @@ export interface CasePayloadSource {
   purpose: CasePurpose;
   preparerId: string | null;
   reviewerId: string | null;
+  incomeSourceCategories?: readonly IncomeHead[];
 }
 
 export function buildCasePayload(source: CasePayloadSource): TaxCaseCreate {
@@ -177,6 +190,12 @@ export function buildCasePayload(source: CasePayloadSource): TaxCaseCreate {
   };
   if (source.preparerId) payload.assignedPreparerId = source.preparerId;
   if (source.reviewerId) payload.assignedReviewerId = source.reviewerId;
+  if (source.incomeSourceCategories && source.incomeSourceCategories.length > 0) {
+    payload.caseSetup = {
+      schemaVersion: 1,
+      incomeSourceCategories: [...source.incomeSourceCategories],
+    };
+  }
   return payload;
 }
 

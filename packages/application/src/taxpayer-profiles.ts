@@ -298,6 +298,12 @@ export class TaxpayerProfileService {
         { path: '/If-Match', code: 'INVALID_VALUE', message: 'Send the exact ETag value' },
       ]);
     }
+    if (expected === TAXPAYER_PROFILE_UNRECORDED_ETAG) {
+      throw new ServiceError(
+        'PRECONDITION_FAILED',
+        'The taxpayer profile was created by another request; reload and retry',
+      );
+    }
     const updated = await this.repository.update(actor.firmId, clientId, replacement, expected);
     if (updated) return toView(updated);
     throw new ServiceError(

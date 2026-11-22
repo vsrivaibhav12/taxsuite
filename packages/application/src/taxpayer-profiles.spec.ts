@@ -229,6 +229,16 @@ describe('TaxpayerProfileService', () => {
     expect(repo.rows.get(CLIENT)?.taxpayerCategory).toBe('INDIVIDUAL');
   });
 
+  it('treats the unrecorded ETag as stale once another writer has created the profile', async () => {
+    const { service } = setup();
+    await service.put(ACTOR, CLIENT, { taxpayerCategory: 'INDIVIDUAL' }, '*');
+
+    await expectServiceError(
+      service.put(ACTOR, CLIENT, { taxpayerCategory: 'HUF' }, '"unrecorded"'),
+      'PRECONDITION_FAILED',
+    );
+  });
+
   it('rejects PAN-shaped values and identifier keys in profileJson', async () => {
     const { service } = setup();
     await expectServiceError(

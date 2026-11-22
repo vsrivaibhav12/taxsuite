@@ -16,12 +16,12 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (82 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
-| `pnpm test:e2e` | 30 Playwright tests: 29 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 12 packages, 61 test files, 448 passed, 1 skipped |
+| `pnpm test:e2e` | 34 Playwright tests: 33 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 64 test files, 484 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: tax-engine 121, api 92, security 45, application 56, tax-rules 26, qa-fixtures 21
-(+1 skipped), document-ingestion 18, database 15, validation 14, web 30, storage 7, worker 3.
+Per-package tests: tax-engine 121, api 99, security 45, application 64, tax-rules 26, qa-fixtures 21
+(+1 skipped), document-ingestion 18, database 15, validation 14, web 51, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
@@ -82,6 +82,22 @@ invented), and review/create (explicit confirmation, one Draft case, then naviga
 workspace). All state stays in React memory; `localStorage` and `sessionStorage` are untouched, and
 an unsaved-changes guard covers Cancel, the dashboard link, reload and close. Browser evidence is
 `docs/evidence/p4/12`–`21`. WF-001A stays In Progress: server-side draft/resume is WF-001B.
+
+WF-001A increment 5 turns `/cases/{caseId}` into a readiness workspace on the existing read-only
+APIs. Three dimensions are assessed independently: preparation (seven workflow steps), tax data
+(snapshot requirements plus recorded evidence, reconciliations and document processing) and approval
+(the latest live computation run and its decision). Readiness is never inferred from document upload
+or case status; a reviewer rejection is reported as a genuine blocker even for engineering output,
+and a warning (for example an unresolved reconciliation difference) is kept distinct from a genuine
+blocker and from work that has not started. A missing-information panel lists each item with its
+class and a link to the panel that resolves it, without inventing statutory deadlines or mandatory
+documents. The income-category choice is persisted as typed case setup (`PUT /tax-cases/{caseId}/case-setup`, `schemaVersion` 1, If-Match guarded) separately from amounts,
+income items and facts; the workspace and wizard both consume it. Wizard and profile forms now use
+React Hook Form with Zod resolvers, and cross-step wizard state moved to a Zustand store in memory;
+neither uses `localStorage` or `sessionStorage`. Browser evidence is `docs/evidence/p4/22`–`24`; the
+E2E orchestrator now creates and drops a disposable per-run database instead of writing to the
+shared development database. WF-001A stays In Progress: server-side draft/resume is WF-001B, and
+taxpayer-profile verification and further missing-information refinements remain.
 
 ### Database identity separation (P0-01)
 

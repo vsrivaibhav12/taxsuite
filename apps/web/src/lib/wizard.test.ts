@@ -147,6 +147,34 @@ describe('wizard helpers', () => {
     });
   });
 
+  it('records selected income source categories as versioned case setup', () => {
+    expect(
+      buildCasePayload({
+        clientId: 'c1',
+        periodCode: 'TY2026-27',
+        purpose: 'ORIGINAL',
+        preparerId: null,
+        reviewerId: null,
+        incomeSourceCategories: ['SALARY', 'HOUSE_PROPERTY'],
+      }),
+    ).toEqual({
+      clientId: 'c1',
+      periodCode: 'TY2026-27',
+      purpose: 'ORIGINAL',
+      caseSetup: { schemaVersion: 1, incomeSourceCategories: ['SALARY', 'HOUSE_PROPERTY'] },
+    });
+    expect(
+      buildCasePayload({
+        clientId: 'c1',
+        periodCode: 'TY2026-27',
+        purpose: 'ORIGINAL',
+        preparerId: null,
+        reviewerId: null,
+        incomeSourceCategories: [],
+      }),
+    ).not.toHaveProperty('caseSetup');
+  });
+
   it('refuses to build a payload before client and period exist', () => {
     expect(() =>
       buildCasePayload({

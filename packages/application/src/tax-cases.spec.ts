@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ServiceError, type ActorContext } from './errors';
 import {
+  CASE_SETUP_SCHEMA_VERSION,
   CASE_STATUS_TRANSITIONS,
   TaxCaseService,
+  parseStoredCaseSetup,
   type NewTaxCaseRecord,
   type TaxCaseListQuery,
   type TaxCasePage,
@@ -70,6 +72,7 @@ class MemoryCases implements TaxCaseRepository {
       assignedReviewerId: input.assignedReviewerId,
       caseReference: null,
       dueDate: null,
+      caseSetup: input.caseSetup,
       version: 1,
       createdAt: '2026-11-21T10:00:00.000Z',
       updatedAt: '2026-11-21T10:00:00.000Z',
@@ -116,6 +119,7 @@ class MemoryCases implements TaxCaseRepository {
         ? { assignedReviewerId: patch.assignedReviewerId }
         : {}),
       ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate } : {}),
+      ...(patch.caseSetup !== undefined ? { caseSetup: patch.caseSetup } : {}),
       version: row.version + 1,
     };
     this.rows.set(caseId, updated);
@@ -292,5 +296,157 @@ describe('TaxCaseService', () => {
     ).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
     });
+  });
+});
+
+describe('TaxCaseService case setup', () => {
+  const SETUP = {
+    schemaVersion: CASE_SETUP_SCHEMA_VERSION,
+    incomeSourceCategories: ['SALARY', 'HOUSE_PROPERTY'] as const,
+  };
+
+  it('records the setup on creation without inventing amounts or facts', async () => {
+    const { service: cases } = service();
+    const view = await cases.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+      caseSetup: { ...SETUP, incomeSourceCategories: [...SETUP.incomeSourceCategories] },
+    });
+    expect(view.caseSetup).toMatchObject({
+      schemaVersion: 1,
+      incomeSourceCategories: ['SALARY', 'HOUSE_PROPERTY'],
+      recordedBy: PREPARER,
+    });
+    expect(Number.isNaN(Date.parse(view.caseSetup?.recordedAt ?? ''))).toBe(false);
+  });
+
+  it('leaves the setup unrecorded when creation omits it', async () => {
+    const { service: cases } = service();
+    const view = await cases.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+    });
+    expect(view.caseSetup).toBeNull();
+  });
+
+  it('persists a revision and bumps the case version', async () => {
+    const { service: cases } = service();
+    const created = await cases.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+    });
+    const first = await cases.setCaseSetup(
+      ACTOR,
+      created.id,
+      { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+      '1',
+    );
+    expect(first.version).toBe(2);
+    expect(first.caseSetup?.incomeSourceCategories).toEqual(['SALARY']);
+
+    const second = await cases.setCaseSetup(
+      ACTOR,
+      created.id,
+      { schemaVersion: 1, incomeSourceCategories: ['CAPITAL_GAINS', 'OTHER_SOURCES'] },
+      '2',
+    );
+    expect(second.version).toBe(3);
+    expect(second.caseSetup?.incomeSourceCategories).toEqual(['CAPITAL_GAINS', 'OTHER_SOURCES']);
+
+    const reread = await cases.get(ACTOR, created.id);
+    expect(reread.caseSetup?.incomeSourceCategories).toEqual(['CAPITAL_GAINS', 'OTHER_SOURCES']);
+  });
+
+  it('rejects stale versions, locked cases and other firms', async () => {
+    const { service: cases, repository } = service();
+    const created = await cases.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+    });
+    await cases.setCaseSetup(
+      ACTOR,
+      created.id,
+      { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+      '1',
+    );
+    await expect(
+      cases.setCaseSetup(
+        ACTOR,
+        created.id,
+        { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+        '1',
+      ),
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+
+    await expect(
+      cases.setCaseSetup(
+        { ...ACTOR, firmId: FIRM_B },
+        created.id,
+        { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+        '2',
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    const row = repository.rows.get(created.id);
+    if (!row) throw new Error('missing case');
+    repository.rows.set(created.id, { ...row, status: 'APPROVED' });
+    await expect(
+      cases.setCaseSetup(
+        ACTOR,
+        created.id,
+        { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+        '2',
+      ),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('rejects unknown, empty, duplicated and mistyped categories', async () => {
+    const { service: cases } = service();
+    const created = await cases.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+    });
+    const invalidCases = [
+      { schemaVersion: 1 as const, incomeSourceCategories: [] },
+      { schemaVersion: 1 as const, incomeSourceCategories: ['SALARY', 'SALARY'] },
+      { schemaVersion: 1 as const, incomeSourceCategories: ['NOT_A_HEAD'] },
+      { schemaVersion: 2 as never, incomeSourceCategories: ['SALARY'] },
+    ];
+    for (const input of invalidCases) {
+      await expect(
+        cases.setCaseSetup(ACTOR, created.id, input as never, '1'),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+  });
+});
+
+describe('parseStoredCaseSetup', () => {
+  const valid = {
+    schemaVersion: 1,
+    incomeSourceCategories: ['SALARY', 'OTHER_SOURCES'],
+    recordedAt: '2026-11-22T10:00:00.000Z',
+    recordedBy: PREPARER,
+  };
+
+  it('accepts a valid version-1 setup', () => {
+    expect(parseStoredCaseSetup(valid)).toEqual(valid);
+  });
+
+  it('treats anything else as not recorded', () => {
+    expect(parseStoredCaseSetup(null)).toBeNull();
+    expect(parseStoredCaseSetup('setup')).toBeNull();
+    expect(parseStoredCaseSetup({ ...valid, schemaVersion: 2 })).toBeNull();
+    expect(parseStoredCaseSetup({ ...valid, incomeSourceCategories: [] })).toBeNull();
+    expect(
+      parseStoredCaseSetup({ ...valid, incomeSourceCategories: ['SALARY', 'SALARY'] }),
+    ).toBeNull();
+    expect(parseStoredCaseSetup({ ...valid, incomeSourceCategories: ['BOGUS'] })).toBeNull();
+    expect(parseStoredCaseSetup({ ...valid, recordedAt: 'not-a-date' })).toBeNull();
+    expect(parseStoredCaseSetup({ ...valid, recordedBy: '' })).toBeNull();
   });
 });

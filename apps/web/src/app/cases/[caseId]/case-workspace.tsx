@@ -1,8 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../lib/api';
+import {
+  READINESS_STATE_LABELS,
+  assessReadiness,
+  type IssueSeverity,
+  type ReconciliationBundle,
+  type ReadinessIssue,
+  type ReadinessState,
+} from '../../../lib/readiness';
 import {
   caseLabel,
   caseStatusClass,
@@ -17,32 +25,93 @@ import {
   shortId,
   utcTimestamp,
 } from '../../../lib/workbench';
+import {
+  INCOME_CATEGORIES,
+  incomeCategoryLabel,
+  memberName,
+  type FirmMember,
+  type IncomeHead,
+  type TaxpayerProfile,
+} from '../../../lib/wizard';
 
 type TaxCase = components['schemas']['TaxCase'];
 type TaxPeriod = components['schemas']['TaxPeriod'];
 type Client = components['schemas']['Client'];
 type SourceDocument = components['schemas']['SourceDocument'];
 type TaxFact = components['schemas']['TaxFact'];
+type IncomeItem = components['schemas']['IncomeItem'];
+type TaxCredit = components['schemas']['TaxCredit'];
+type DeductionClaim = components['schemas']['DeductionClaim'];
+type TaxElection = components['schemas']['TaxElection'];
+type SnapshotCompleteness = components['schemas']['SnapshotCompleteness'];
 type ReconciliationSummary = components['schemas']['ReconciliationSummary'];
+type ReconciliationItem = components['schemas']['ReconciliationItem'];
 type CalculationRun = components['schemas']['CalculationRun'];
 
 interface Section<T> {
-  items: T[];
+  items: T[] | null;
   error: string | null;
+}
+
+interface Single<T> {
+  value: T | null;
+  error: string | null;
+}
+
+interface ReconciliationView extends ReconciliationBundle {
+  latest: boolean;
+  itemsError: string | null;
 }
 
 interface WorkspaceData {
   taxCase: TaxCase;
+  etag: string | null;
   client: Client | null;
   clientError: string | null;
   period: TaxPeriod | null;
+  members: FirmMember[] | null;
+  membersError: string | null;
+  profile: TaxpayerProfile | null;
+  profileError: string | null;
   documents: Section<SourceDocument>;
   facts: Section<TaxFact>;
-  reconciliations: Section<ReconciliationSummary>;
+  income: Section<IncomeItem>;
+  credits: Section<TaxCredit>;
+  deductions: Section<DeductionClaim>;
+  elections: Section<TaxElection>;
+  completeness: Single<SnapshotCompleteness>;
+  reconciliations: Section<ReconciliationView>;
   runs: Section<CalculationRun>;
+  loadedAt: string;
 }
 
 const API = '/api/v1';
+const LOCKED_STATUSES: ReadonlySet<string> = new Set([
+  'APPROVED',
+  'RETURN_PREPARED',
+  'FILED',
+  'CLOSED',
+  'CANCELLED',
+]);
+
+const SEVERITY_LABELS: Readonly<Record<IssueSeverity, string>> = Object.freeze({
+  BLOCKER: 'Genuine blocker',
+  WARNING: 'Warning',
+  NOT_STARTED: 'Not started',
+});
+
+const SEVERITY_CLASSES: Readonly<Record<IssueSeverity, string>> = Object.freeze({
+  BLOCKER: 'missing-blocker',
+  WARNING: 'missing-warning',
+  NOT_STARTED: 'missing-not-started',
+});
+
+const READINESS_CLASSES: Readonly<Record<ReadinessState, string>> = Object.freeze({
+  COMPLETE: 'readiness-complete',
+  ACTION_REQUIRED: 'readiness-action',
+  BLOCKED: 'readiness-blocked',
+  NOT_STARTED: 'readiness-not-started',
+});
 
 async function loadJson<T>(url: string): Promise<T> {
   const response = await apiFetch(url);
@@ -57,7 +126,13 @@ function messageOf(error: unknown): string {
 function sectionOf<T>(result: PromiseSettledResult<{ items: T[] }>): Section<T> {
   return result.status === 'fulfilled'
     ? { items: result.value.items, error: null }
-    : { items: [], error: messageOf(result.reason) };
+    : { items: null, error: messageOf(result.reason) };
+}
+
+function singleOf<T>(result: PromiseSettledResult<T>): Single<T> {
+  return result.status === 'fulfilled'
+    ? { value: result.value, error: null }
+    : { value: null, error: messageOf(result.reason) };
 }
 
 function SectionProblem({ label, error }: { label: string; error: string | null }) {
@@ -73,76 +148,188 @@ function Empty({ children }: { children: string }) {
   return <p className="muted">{children}</p>;
 }
 
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function liveRun(runs: CalculationRun[] | null): CalculationRun | null {
+  if (!runs) return null;
+  const live = runs.filter((run) => run.supersededByRunId === null);
+  return [...live].sort((a, b) => b.runSequence - a.runSequence)[0] ?? null;
+}
+
+type RunDecision = CalculationRun['approvals'][number];
+
+/** A rejection is a recorded decision even though only an approval is "active". */
+function latestDecisionOf(run: CalculationRun): RunDecision | null {
+  const live = run.approvals.filter((approval) => approval.invalidatedAt === null);
+  return [...live].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))[0] ?? null;
+}
+
+function decisionLabel(decision: RunDecision): string {
+  return `${decision.decision} · ${
+    decision.approvalKind === 'STATUTORY_APPROVAL'
+      ? 'statutory approval'
+      : 'engineering acknowledgement'
+  }`;
+}
+
+async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
+  const caseResponse = await apiFetch(`${API}/tax-cases/${caseId}`);
+  if (!caseResponse.ok) throw new Error(await problemText(caseResponse));
+  const taxCase = (await caseResponse.json()) as TaxCase;
+  const etag = caseResponse.headers.get('etag');
+
+  const [clientResult, profileResult, periodsResult, membersResult] = await Promise.allSettled([
+    loadJson<Client>(`${API}/clients/${taxCase.clientId}`),
+    loadJson<TaxpayerProfile>(`${API}/clients/${taxCase.clientId}/taxpayer-profile`),
+    loadJson<{ items: TaxPeriod[] }>(`${API}/tax-periods`),
+    loadJson<{ items: FirmMember[] }>(`${API}/firm-members`),
+  ]);
+
+  const [
+    documentsResult,
+    factsResult,
+    incomeResult,
+    creditsResult,
+    deductionsResult,
+    electionsResult,
+    completenessResult,
+    reconciliationsResult,
+    runsResult,
+  ] = await Promise.allSettled([
+    loadJson<{ items: SourceDocument[] }>(`${API}/tax-cases/${caseId}/documents`),
+    loadJson<{ items: TaxFact[] }>(`${API}/tax-cases/${caseId}/facts`),
+    loadJson<{ items: IncomeItem[] }>(`${API}/tax-cases/${caseId}/income-items`),
+    loadJson<{ items: TaxCredit[] }>(`${API}/tax-cases/${caseId}/tax-credits`),
+    loadJson<{ items: DeductionClaim[] }>(`${API}/tax-cases/${caseId}/deductions`),
+    loadJson<{ items: TaxElection[] }>(`${API}/tax-cases/${caseId}/elections`),
+    loadJson<SnapshotCompleteness>(`${API}/tax-cases/${caseId}/input-snapshot-requirements`),
+    loadJson<{ items: ReconciliationSummary[] }>(
+      `${API}/tax-cases/${caseId}/reconciliations?limit=25`,
+    ),
+    loadJson<{ items: CalculationRun[] }>(`${API}/tax-cases/${caseId}/calculations?limit=25`),
+  ]);
+
+  const periods = periodsResult.status === 'fulfilled' ? periodsResult.value.items : [];
+  const period = periods.find((item) => item.periodCode === taxCase.periodCode) ?? null;
+
+  let reconciliations: Section<ReconciliationView>;
+  if (reconciliationsResult.status === 'rejected') {
+    reconciliations = { items: null, error: messageOf(reconciliationsResult.reason) };
+  } else {
+    const summaries = reconciliationsResult.value.items;
+    const latestByType = new Map<string, string>();
+    for (const summary of summaries) {
+      if (!latestByType.has(summary.reconciliationType)) {
+        latestByType.set(summary.reconciliationType, summary.id);
+      }
+    }
+    const views = await Promise.all(
+      summaries.map(async (summary): Promise<ReconciliationView> => {
+        if (latestByType.get(summary.reconciliationType) !== summary.id) {
+          return { summary, items: null, latest: false, itemsError: null };
+        }
+        try {
+          const page = await loadJson<{ items: ReconciliationItem[] }>(
+            `${API}/tax-cases/${caseId}/reconciliations/${summary.id}/items?limit=100`,
+          );
+          return { summary, items: page.items, latest: true, itemsError: null };
+        } catch (error) {
+          return { summary, items: null, latest: true, itemsError: messageOf(error) };
+        }
+      }),
+    );
+    reconciliations = { items: views, error: null };
+  }
+
+  return {
+    taxCase,
+    etag,
+    client: clientResult.status === 'fulfilled' ? clientResult.value : null,
+    clientError: clientResult.status === 'rejected' ? messageOf(clientResult.reason) : null,
+    period,
+    members: membersResult.status === 'fulfilled' ? membersResult.value.items : null,
+    membersError: membersResult.status === 'rejected' ? messageOf(membersResult.reason) : null,
+    profile: profileResult.status === 'fulfilled' ? profileResult.value : null,
+    profileError: profileResult.status === 'rejected' ? messageOf(profileResult.reason) : null,
+    documents: sectionOf(documentsResult),
+    facts: sectionOf(factsResult),
+    income: sectionOf(incomeResult),
+    credits: sectionOf(creditsResult),
+    deductions: sectionOf(deductionsResult),
+    elections: sectionOf(electionsResult),
+    completeness: singleOf(completenessResult),
+    reconciliations,
+    runs: sectionOf(runsResult),
+    loadedAt: new Date().toISOString(),
+  };
+}
+
 /**
- * Read-only case workspace. It assembles the existing read APIs; confirmation,
- * computation, approval and filing stay in their own audited screens.
+ * Case workspace: client/profile reference, framework and period, assignments,
+ * case setup, three independent readiness views, a missing-information panel
+ * and the recorded evidence sections. It reads existing APIs and writes only
+ * the typed case-setup selection; it never confirms facts, computes tax,
+ * approves or files.
  */
 export function CaseWorkspace({ caseId }: { caseId: string }) {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [setupNotice, setSetupNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    setRefreshError(null);
+    if (data) setRefreshing(true);
+    else setLoading(true);
 
     void (async () => {
-      const [
-        caseResult,
-        documentsResult,
-        factsResult,
-        reconciliationsResult,
-        runsResult,
-        periodsResult,
-      ] = await Promise.allSettled([
-        loadJson<TaxCase>(`${API}/tax-cases/${caseId}`),
-        loadJson<{ items: SourceDocument[] }>(`${API}/tax-cases/${caseId}/documents`),
-        loadJson<{ items: TaxFact[] }>(`${API}/tax-cases/${caseId}/facts`),
-        loadJson<{ items: ReconciliationSummary[] }>(
-          `${API}/tax-cases/${caseId}/reconciliations?limit=25`,
-        ),
-        loadJson<{ items: CalculationRun[] }>(`${API}/tax-cases/${caseId}/calculations?limit=25`),
-        loadJson<{ items: TaxPeriod[] }>(`${API}/tax-periods`),
-      ]);
-      if (cancelled) return;
-
-      if (caseResult.status === 'rejected') {
-        setError(messageOf(caseResult.reason));
-        setLoading(false);
-        return;
-      }
-
-      const taxCase = caseResult.value;
-      const periods = periodsResult.status === 'fulfilled' ? periodsResult.value.items : [];
-      const period = periods.find((item) => item.periodCode === taxCase.periodCode) ?? null;
-
-      let client: Client | null = null;
-      let clientError: string | null = null;
       try {
-        client = await loadJson<Client>(`${API}/clients/${taxCase.clientId}`);
-      } catch (clientFailure) {
-        clientError = messageOf(clientFailure);
+        const next = await loadWorkspace(caseId);
+        if (cancelled) return;
+        setData(next);
+        setError(null);
+        setLoading(false);
+        setRefreshing(false);
+      } catch (failure) {
+        if (cancelled) return;
+        if (data) {
+          setRefreshError(messageOf(failure));
+          setRefreshing(false);
+        } else {
+          setError(messageOf(failure));
+          setLoading(false);
+        }
       }
-      if (cancelled) return;
-
-      setData({
-        taxCase,
-        client,
-        clientError,
-        period,
-        documents: sectionOf(documentsResult),
-        facts: sectionOf(factsResult),
-        reconciliations: sectionOf(reconciliationsResult),
-        runs: sectionOf(runsResult),
-      });
-      setLoading(false);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [caseId]);
+    // `data` is read only to decide between the first load and a refresh.
+  }, [caseId, reloadKey]);
+
+  const readiness = useMemo(() => {
+    if (!data) return null;
+    return assessReadiness({
+      taxCase: data.taxCase,
+      profile: data.profile,
+      documents: data.documents.items,
+      facts: data.facts.items,
+      incomeItems: data.income.items,
+      credits: data.credits.items,
+      deductions: data.deductions.items,
+      elections: data.elections.items,
+      completeness: data.completeness.value,
+      reconciliations: data.reconciliations.items,
+      runs: data.runs.items,
+    });
+  }, [data]);
 
   if (loading) {
     return (
@@ -154,7 +341,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
     );
   }
 
-  if (error || !data) {
+  if (error || !data || !readiness) {
     return (
       <main className="review-shell">
         <p className="eyebrow">Case workspace</p>
@@ -169,11 +356,17 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
     );
   }
 
-  const { taxCase, client, clientError, period } = data;
-  const engineeringRuns = data.runs.items.some((run) => run.resultStatus === 'NOT_A_TAX_RESULT');
+  const { taxCase, client, period, members } = data;
+  const locked = LOCKED_STATUSES.has(taxCase.status);
+  const currentRun = liveRun(data.runs.items);
+  const currentDecision = currentRun ? latestDecisionOf(currentRun) : null;
+  const confirmed = data.facts.items?.filter((fact) => fact.status === 'CONFIRMED').length ?? 0;
+  const proposed = data.facts.items?.filter((fact) => fact.status === 'PROPOSED').length ?? 0;
+  const disputed = data.facts.items?.filter((fact) => fact.status === 'DISPUTED').length ?? 0;
+  const engineeringRuns = data.runs.items?.some((run) => run.resultStatus === 'NOT_A_TAX_RESULT');
 
   return (
-    <main className="review-shell">
+    <main className="review-shell case-workspace">
       <header className="review-header">
         <div>
           <p className="eyebrow">
@@ -189,64 +382,232 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             {period ? periodLabel(period) : taxCase.periodCode}
           </p>
         </div>
-        <a className="button-link" href="/">
-          ← Work dashboard
-        </a>
+        <div className="workspace-refresh">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setReloadKey((key) => key + 1)}
+            disabled={refreshing}
+          >
+            {refreshing ? 'Refreshing…' : 'Refresh workspace'}
+          </button>
+          <p className="small muted" role="status">
+            Loaded {utcTimestamp(data.loadedAt)}
+            {refreshing ? ' · refreshing' : ''}
+          </p>
+          <a className="link" href="/">
+            ← Work dashboard
+          </a>
+        </div>
       </header>
 
-      {clientError ? (
+      {refreshError ? (
         <p className="problem" role="alert">
-          Client details are unavailable: {clientError}
+          Refresh failed: {refreshError}. Showing the data loaded at {utcTimestamp(data.loadedAt)}.
         </p>
       ) : null}
 
       <p className="notice">
-        Read-only workspace. Fact confirmation, computation approval and filing stay in their own
-        audited screens; this view changes nothing.
+        Read-only workspace. Readiness is derived from recorded evidence only; it never assumes a
+        case is ready because a document was uploaded or a status changed, and it invents no
+        statutory deadline or mandatory document. The only write here is the typed case-setup
+        selection. Fact confirmation, computation approval and filing stay in their own audited
+        screens.
       </p>
 
-      <dl className="detail">
-        <dt>Status</dt>
-        <dd>
-          <span className={`state ${caseStatusClass(taxCase.status)}`}>
-            {caseStatusLabel(taxCase.status)}
-          </span>
-        </dd>
-        <dt>Purpose</dt>
-        <dd>{purposeLabel(taxCase.purpose)}</dd>
-        <dt>Tax period</dt>
-        <dd>{period ? periodLabel(period) : taxCase.periodCode}</dd>
-        <dt>Framework</dt>
-        <dd>{frameworkLabel(taxCase.framework)}</dd>
-        <dt>Preparer</dt>
-        <dd>
-          {taxCase.assignedPreparerId ? (
-            <span title={taxCase.assignedPreparerId}>{shortId(taxCase.assignedPreparerId)}</span>
-          ) : (
-            'Unassigned'
-          )}
-        </dd>
-        <dt>Reviewer</dt>
-        <dd>
-          {taxCase.assignedReviewerId ? (
-            <span title={taxCase.assignedReviewerId}>{shortId(taxCase.assignedReviewerId)}</span>
-          ) : (
-            'Unassigned'
-          )}
-        </dd>
-        <dt>Due date</dt>
-        <dd>{dueDateLabel(taxCase.dueDate)}</dd>
-        <dt>Case version</dt>
-        <dd>{taxCase.version}</dd>
-      </dl>
+      <section className="panel" aria-labelledby="readiness-heading">
+        <h2 id="readiness-heading">Case readiness</h2>
+        <div className="readiness-grid">
+          <ReadinessCard
+            code="preparation"
+            title="Preparation progress"
+            state={readiness.preparation.state}
+            summary={readiness.preparation.summary}
+          >
+            <ul className="readiness-steps">
+              {readiness.preparation.steps.map((step) => (
+                <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
+                  <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
+                  {step.done ? step.label : <a href={step.href}>{step.label}</a>}
+                </li>
+              ))}
+            </ul>
+          </ReadinessCard>
+          <ReadinessCard
+            code="tax-data"
+            title="Tax-data readiness"
+            state={readiness.taxData.state}
+            summary={readiness.taxData.summary}
+          >
+            <dl className="readiness-counts">
+              <dt>Genuine blockers</dt>
+              <dd>{readiness.taxData.blockerCount}</dd>
+              <dt>Warnings</dt>
+              <dd>{readiness.taxData.warningCount}</dd>
+              <dt>Work not started</dt>
+              <dd>{readiness.taxData.notStartedCount}</dd>
+            </dl>
+            <p className="small muted">
+              {readiness.taxData.requirementsAvailable
+                ? `${plural(
+                    readiness.taxData.blockerCount +
+                      readiness.taxData.warningCount +
+                      readiness.taxData.notStartedCount,
+                    'snapshot requirement',
+                  )} unmet.`
+                : 'Snapshot requirements could not be read.'}
+            </p>
+          </ReadinessCard>
+          <ReadinessCard
+            code="approval"
+            title="Approval readiness"
+            state={readiness.approval.state}
+            summary={readiness.approval.summary}
+          >
+            <p className="small muted">
+              {readiness.approval.runId
+                ? `Latest live run #${readiness.approval.runSequence ?? '?'}.`
+                : 'No live computation run.'}
+            </p>
+            <p>
+              <a
+                href={
+                  readiness.approval.runId
+                    ? `/cases/${caseId}/calculations/${readiness.approval.runId}`
+                    : `#runs-heading`
+                }
+              >
+                {readiness.approval.runId
+                  ? 'Open the computation run'
+                  : 'Go to computation history'}
+              </a>
+            </p>
+          </ReadinessCard>
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="missing-info-heading">
+        <h2 id="missing-info-heading">Missing information</h2>
+        <p className="muted">
+          Items are separated into genuine blockers, warnings and work that has not started. Every
+          item links to the place where it is recorded or reviewed.
+        </p>
+        {readiness.issues.length === 0 ? (
+          <p className="state state-accepted" role="status">
+            No outstanding items from the current evidence.
+          </p>
+        ) : (
+          <ul className="missing-list">
+            {readiness.issues.map((issue) => (
+              <MissingItem key={`${issue.dimension}:${issue.code}`} issue={issue} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="case-details-heading">
+        <h2 id="case-details-heading">Case and assignments</h2>
+        <SectionProblem label="Firm members" error={data.membersError} />
+        {data.clientError ? (
+          <p className="problem" role="alert">
+            Client details are unavailable: {data.clientError}
+          </p>
+        ) : null}
+        <dl className="detail">
+          <dt>Status</dt>
+          <dd>
+            <span className={`state ${caseStatusClass(taxCase.status)}`}>
+              {caseStatusLabel(taxCase.status)}
+            </span>
+          </dd>
+          <dt>Purpose</dt>
+          <dd>{purposeLabel(taxCase.purpose)}</dd>
+          <dt>Tax period</dt>
+          <dd>{period ? periodLabel(period) : taxCase.periodCode}</dd>
+          <dt>Framework</dt>
+          <dd>{frameworkLabel(taxCase.framework)}</dd>
+          <dt>Preparer</dt>
+          <dd>
+            {taxCase.assignedPreparerId ? (
+              <span title={taxCase.assignedPreparerId}>
+                {memberName(members ?? [], taxCase.assignedPreparerId)}
+              </span>
+            ) : (
+              'Unassigned'
+            )}
+          </dd>
+          <dt>Reviewer</dt>
+          <dd>
+            {taxCase.assignedReviewerId ? (
+              <span title={taxCase.assignedReviewerId}>
+                {memberName(members ?? [], taxCase.assignedReviewerId)}
+              </span>
+            ) : (
+              'Unassigned'
+            )}
+          </dd>
+          <dt>Due date</dt>
+          <dd>{dueDateLabel(taxCase.dueDate)}</dd>
+          <dt>Case version</dt>
+          <dd>{taxCase.version}</dd>
+          <dt>Client</dt>
+          <dd>
+            {client ? (
+              <>
+                {client.displayName} · {client.clientKind} · PAN{' '}
+                {client.panMasked ?? 'not recorded'} · Email {client.emailMasked ?? 'not recorded'}
+              </>
+            ) : (
+              <span title={taxCase.clientId}>Client {shortId(taxCase.clientId)}</span>
+            )}
+          </dd>
+          <dt>Taxpayer profile</dt>
+          <dd>
+            {data.profileError ? (
+              <span>Unavailable: {data.profileError}</span>
+            ) : data.profile?.recorded ? (
+              <>
+                Recorded · {data.profile.taxpayerCategory ?? 'category not set'} ·{' '}
+                {data.profile.residentialStatusDefault ?? 'status not set'}
+              </>
+            ) : (
+              'Not recorded yet'
+            )}{' '}
+            <a href={`/clients/${taxCase.clientId}/taxpayer-profile`}>Open taxpayer profile</a>
+          </dd>
+        </dl>
+      </section>
+
+      <section className="panel" aria-labelledby="case-setup-heading">
+        <h2 id="case-setup-heading">Case setup</h2>
+        <p className="muted">
+          The income categories this case expects to collect. This is typed case-setup information:
+          it creates no income amount, income item or confirmed fact.
+        </p>
+        {setupNotice ? (
+          <p className="state state-accepted" role="status">
+            {setupNotice}
+          </p>
+        ) : null}
+        <CaseSetupEditor
+          key={`${taxCase.id}:${taxCase.version}`}
+          taxCase={taxCase}
+          etag={data.etag}
+          locked={locked}
+          onSaved={(next, etag) => {
+            setData((current) => (current ? { ...current, taxCase: next, etag } : current));
+            setSetupNotice(`Case setup saved at version ${next.version}.`);
+          }}
+        />
+      </section>
 
       <section className="panel" aria-labelledby="documents-heading">
         <h2 id="documents-heading">Documents</h2>
         <SectionProblem label="Documents" error={data.documents.error} />
-        {data.documents.items.length === 0 && !data.documents.error ? (
+        {data.documents.items && data.documents.items.length === 0 ? (
           <Empty>No documents recorded for this case.</Empty>
         ) : null}
-        {data.documents.items.length > 0 ? (
+        {data.documents.items && data.documents.items.length > 0 ? (
           <div className="table-scroll">
             <table className="trace-table">
               <thead>
@@ -281,10 +642,16 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <section className="panel" aria-labelledby="facts-heading">
         <h2 id="facts-heading">Recorded facts</h2>
         <SectionProblem label="Recorded facts" error={data.facts.error} />
-        {data.facts.items.length === 0 && !data.facts.error ? (
+        {data.facts.items ? (
+          <p className="small muted">
+            {plural(confirmed, 'confirmed fact')} · {plural(proposed, 'proposed fact')} ·{' '}
+            {plural(disputed, 'disputed fact')}. Only confirmed facts feed a computation snapshot.
+          </p>
+        ) : null}
+        {data.facts.items && data.facts.items.length === 0 ? (
           <Empty>No tax facts are recorded for this case.</Empty>
         ) : null}
-        {data.facts.items.length > 0 ? (
+        {data.facts.items && data.facts.items.length > 0 ? (
           <div className="table-scroll">
             <table className="trace-table">
               <thead>
@@ -305,9 +672,157 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                     <td>{factValueText(fact.value)}</td>
                     <td>{fact.valueType}</td>
                     <td>
-                      <span className="state">{fact.status}</span>
+                      <span
+                        className={`state ${
+                          fact.status === 'CONFIRMED'
+                            ? 'state-accepted'
+                            : fact.status === 'DISPUTED'
+                              ? 'state-rejected'
+                              : ''
+                        }`}
+                      >
+                        {fact.status}
+                      </span>
                     </td>
                     <td>{utcTimestamp(fact.confirmedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="panel" aria-labelledby="income-heading">
+        <h2 id="income-heading">Structured income</h2>
+        <SectionProblem label="Income items" error={data.income.error} />
+        {data.income.items && data.income.items.length === 0 ? (
+          <Empty>No structured income items recorded for this case.</Empty>
+        ) : null}
+        {data.income.items && data.income.items.length > 0 ? (
+          <div className="table-scroll">
+            <table className="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Head</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Gross</th>
+                  <th scope="col">Exempt</th>
+                  <th scope="col">Taxable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.income.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>{incomeCategoryLabel(item.headCode)}</td>
+                    <td>{item.sourceName ?? item.subheadCode ?? '—'}</td>
+                    <td className="numeric">{item.grossAmount}</td>
+                    <td className="numeric">{item.exemptAmount}</td>
+                    <td className="numeric">{item.taxableAmount ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="panel" aria-labelledby="credits-heading">
+        <h2 id="credits-heading">Tax credits</h2>
+        <SectionProblem label="Tax credits" error={data.credits.error} />
+        {data.credits.items && data.credits.items.length === 0 ? (
+          <Empty>No tax credits recorded for this case.</Empty>
+        ) : null}
+        {data.credits.items && data.credits.items.length > 0 ? (
+          <div className="table-scroll">
+            <table className="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Type</th>
+                  <th scope="col">Deductor or bank</th>
+                  <th scope="col">Claimed</th>
+                  <th scope="col">Matched</th>
+                  <th scope="col">Reference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.credits.items.map((credit) => (
+                  <tr key={credit.id}>
+                    <td>{credit.creditType}</td>
+                    <td>{credit.deductorOrBank ?? '—'}</td>
+                    <td className="numeric">{credit.amountClaimed}</td>
+                    <td className="numeric">{credit.amountMatched ?? '—'}</td>
+                    <td>{credit.challanOrReference ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="panel" aria-labelledby="deductions-heading">
+        <h2 id="deductions-heading">Deduction claims</h2>
+        <SectionProblem label="Deduction claims" error={data.deductions.error} />
+        {data.deductions.items && data.deductions.items.length === 0 ? (
+          <Empty>No deduction claims recorded for this case.</Empty>
+        ) : null}
+        {data.deductions.items && data.deductions.items.length > 0 ? (
+          <div className="table-scroll">
+            <table className="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Provision</th>
+                  <th scope="col">Claimed</th>
+                  <th scope="col">Eligible</th>
+                  <th scope="col">Approved</th>
+                  <th scope="col">Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.deductions.items.map((claim) => (
+                  <tr key={claim.id}>
+                    <td>
+                      <code>{claim.provisionCode}</code>
+                    </td>
+                    <td className="numeric">{claim.claimedAmount}</td>
+                    <td className="numeric">{claim.eligibleAmount ?? '—'}</td>
+                    <td className="numeric">{claim.approvedAmount ?? '—'}</td>
+                    <td>{claim.evidenceStatus}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="panel" aria-labelledby="elections-heading">
+        <h2 id="elections-heading">Elections</h2>
+        <SectionProblem label="Elections" error={data.elections.error} />
+        {data.elections.items && data.elections.items.length === 0 ? (
+          <Empty>No elections recorded for this case.</Empty>
+        ) : null}
+        {data.elections.items && data.elections.items.length > 0 ? (
+          <div className="table-scroll">
+            <table className="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Election</th>
+                  <th scope="col">Selected value</th>
+                  <th scope="col">Effective</th>
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.elections.items.map((election) => (
+                  <tr key={election.id}>
+                    <td>
+                      <code>{election.electionCode}</code>
+                    </td>
+                    <td>{factValueText(election.selectedValue)}</td>
+                    <td>{election.effectiveFrom ?? 'not stated'}</td>
+                    <td>{election.sourceReference ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -319,36 +834,43 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <section className="panel" aria-labelledby="reconciliations-heading">
         <h2 id="reconciliations-heading">Reconciliation runs</h2>
         <SectionProblem label="Reconciliation runs" error={data.reconciliations.error} />
-        {data.reconciliations.items.length === 0 && !data.reconciliations.error ? (
+        {data.reconciliations.items && data.reconciliations.items.length === 0 ? (
           <Empty>No reconciliation runs recorded for this case.</Empty>
         ) : null}
-        {data.reconciliations.items.length > 0 ? (
-          <div className="table-scroll">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Type</th>
-                  <th scope="col">Sources</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Outcome</th>
-                  <th scope="col">Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.reconciliations.items.map((run) => (
-                  <tr key={run.id}>
-                    <td>{run.reconciliationType}</td>
-                    <td>
-                      {run.sourceA} ↔ {run.sourceB}
-                    </td>
-                    <td>{run.status}</td>
-                    <td>{reconciliationSummaryText(run.summary ?? null)}</td>
-                    <td>{utcTimestamp(run.createdAt)}</td>
+        {data.reconciliations.items && data.reconciliations.items.length > 0 ? (
+          <>
+            <div className="table-scroll">
+              <table className="trace-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Sources</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Created</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.reconciliations.items.map((view) => (
+                    <tr key={view.summary.id}>
+                      <td>{view.summary.reconciliationType}</td>
+                      <td>
+                        {view.summary.sourceA} ↔ {view.summary.sourceB}
+                      </td>
+                      <td>{view.summary.status}</td>
+                      <td>{reconciliationSummaryText(view.summary.summary ?? null)}</td>
+                      <td>{utcTimestamp(view.summary.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {data.reconciliations.items
+              .filter((view) => view.latest)
+              .map((view) => (
+                <ReconciliationItems key={view.summary.id} view={view} />
+              ))}
+          </>
         ) : null}
       </section>
 
@@ -361,10 +883,10 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
           </p>
         ) : null}
         <SectionProblem label="Calculation runs" error={data.runs.error} />
-        {data.runs.items.length === 0 && !data.runs.error ? (
+        {data.runs.items && data.runs.items.length === 0 ? (
           <Empty>No computation runs recorded for this case.</Empty>
         ) : null}
-        {data.runs.items.length > 0 ? (
+        {data.runs.items && data.runs.items.length > 0 ? (
           <div className="table-scroll">
             <table className="trace-table">
               <thead>
@@ -374,36 +896,323 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                   <th scope="col">Status</th>
                   <th scope="col">Result</th>
                   <th scope="col">Release</th>
+                  <th scope="col">Approval</th>
                   <th scope="col">Computed</th>
                   <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {data.runs.items.map((run) => (
-                  <tr key={run.id}>
-                    <td>#{run.runSequence}</td>
-                    <td>{run.computationMode}</td>
-                    <td>
-                      {run.status}
-                      {run.supersededByRunId ? ' · superseded' : ''}
-                    </td>
-                    <td>
-                      {run.resultStatus === 'NOT_A_TAX_RESULT' ? 'Not a tax result' : 'Statutory'}
-                    </td>
-                    <td>
-                      <code>{run.ruleReleaseCode}</code>
-                    </td>
-                    <td>{utcTimestamp(run.computedAt)}</td>
-                    <td>
-                      <a href={`/cases/${caseId}/calculations/${run.id}`}>Open run</a>
-                    </td>
-                  </tr>
-                ))}
+                {data.runs.items.map((run) => {
+                  const decision = latestDecisionOf(run);
+                  return (
+                    <tr key={run.id}>
+                      <td>#{run.runSequence}</td>
+                      <td>{run.computationMode}</td>
+                      <td>
+                        {run.status}
+                        {run.supersededByRunId ? ' · superseded' : ''}
+                      </td>
+                      <td>
+                        {run.resultStatus === 'NOT_A_TAX_RESULT' ? 'Not a tax result' : 'Statutory'}
+                      </td>
+                      <td>
+                        <code>{run.ruleReleaseCode}</code>
+                      </td>
+                      <td>
+                        {decision
+                          ? `${decisionLabel(decision)}${
+                              decision.decisionNote ? ` · ${decision.decisionNote}` : ''
+                            }`
+                          : run.approvals.length > 0
+                            ? 'No live decision'
+                            : 'Not decided'}
+                      </td>
+                      <td>{utcTimestamp(run.computedAt)}</td>
+                      <td>
+                        <a href={`/cases/${caseId}/calculations/${run.id}`}>Open run</a>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : null}
       </section>
+
+      <section className="panel" aria-labelledby="approval-heading">
+        <h2 id="approval-heading">Review decision</h2>
+        {currentRun ? (
+          <>
+            <dl className="detail">
+              <dt>Latest live run</dt>
+              <dd>
+                #{currentRun.runSequence} · {currentRun.status} ·{' '}
+                {currentRun.resultStatus === 'NOT_A_TAX_RESULT' ? 'Not a tax result' : 'Statutory'}
+              </dd>
+              <dt>Computed</dt>
+              <dd>{utcTimestamp(currentRun.computedAt)}</dd>
+              <dt>Decision</dt>
+              <dd>{currentDecision ? decisionLabel(currentDecision) : 'No decision recorded'}</dd>
+              {currentDecision ? (
+                <>
+                  <dt>Decided</dt>
+                  <dd>
+                    {utcTimestamp(currentDecision.decidedAt)} by{' '}
+                    {memberName(members ?? [], currentDecision.approverId)}
+                  </dd>
+                  <dt>Note</dt>
+                  <dd>{currentDecision.decisionNote || 'No note recorded'}</dd>
+                  <dt>Payload hash</dt>
+                  <dd>
+                    <code title={currentDecision.outputSha256}>
+                      {currentDecision.outputSha256.slice(0, 16)}…
+                    </code>
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+            <p>
+              <a href={`/cases/${caseId}/calculations/${currentRun.id}`}>
+                Open the latest computation run
+              </a>
+            </p>
+          </>
+        ) : (
+          <Empty>No live computation run exists, so no review decision can apply.</Empty>
+        )}
+      </section>
     </main>
+  );
+}
+
+function ReadinessCard({
+  code,
+  title,
+  state,
+  summary,
+  children,
+}: {
+  code: string;
+  title: string;
+  state: ReadinessState;
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <article
+      className="readiness-card"
+      data-readiness={code}
+      data-state={state}
+      aria-label={`${title}: ${READINESS_STATE_LABELS[state]}`}
+    >
+      <h3>{title}</h3>
+      <span className={`readiness-state ${READINESS_CLASSES[state]}`}>
+        {READINESS_STATE_LABELS[state]}
+      </span>
+      <p>{summary}</p>
+      {children}
+    </article>
+  );
+}
+
+function MissingItem({ issue }: { issue: ReadinessIssue }) {
+  return (
+    <li className={`missing-item ${SEVERITY_CLASSES[issue.severity]}`}>
+      <span className={`readiness-state ${SEVERITY_CLASSES[issue.severity]}`}>
+        {SEVERITY_LABELS[issue.severity]}
+      </span>
+      <div>
+        <strong>{issue.title}</strong>
+        <p className="small muted">{issue.detail}</p>
+        <p className="small">
+          <a href={issue.href}>Open</a>{' '}
+          <span className="muted">
+            {issue.dimension === 'preparation'
+              ? 'Preparation'
+              : issue.dimension === 'taxData'
+                ? 'Tax data'
+                : 'Approval'}
+          </span>
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function ReconciliationItems({ view }: { view: ReconciliationView }) {
+  if (view.itemsError) {
+    return (
+      <p className="problem" role="alert">
+        Items for the latest {view.summary.reconciliationType} run are unavailable:{' '}
+        {view.itemsError}
+      </p>
+    );
+  }
+  const unresolved =
+    view.items?.filter((item) => item.matchStatus !== 'MATCHED' && item.resolutionCode === null) ??
+    [];
+  if (view.summary.status === 'FAILED') {
+    return (
+      <p className="problem" role="alert">
+        The latest {view.summary.reconciliationType} run failed; no source comparison exists.
+      </p>
+    );
+  }
+  if (unresolved.length === 0) {
+    return (
+      <p className="small muted">
+        Latest {view.summary.reconciliationType} run: no unresolved differences.
+      </p>
+    );
+  }
+  return (
+    <div className="wizard-subsection">
+      <h3>
+        Unresolved differences in the latest {view.summary.reconciliationType} run (
+        {unresolved.length})
+      </h3>
+      <div className="table-scroll">
+        <table className="trace-table">
+          <thead>
+            <tr>
+              <th scope="col">Match</th>
+              <th scope="col">Source A</th>
+              <th scope="col">Source B</th>
+              <th scope="col">Difference</th>
+              <th scope="col">Explanation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {unresolved.map((item) => (
+              <tr key={item.id}>
+                <td>{item.matchStatus}</td>
+                <td>
+                  {item.sourceAReference ?? '—'} ({item.amountA ?? '—'})
+                </td>
+                <td>
+                  {item.sourceBReference ?? '—'} ({item.amountB ?? '—'})
+                </td>
+                <td className="numeric">{item.differenceAmount ?? '—'}</td>
+                <td>{item.explanation ?? 'No explanation recorded'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CaseSetupEditor({
+  taxCase,
+  etag,
+  locked,
+  onSaved,
+}: {
+  taxCase: TaxCase;
+  etag: string | null;
+  locked: boolean;
+  onSaved: (taxCase: TaxCase, etag: string | null) => void;
+}) {
+  const initial = taxCase.caseSetup?.incomeSourceCategories ?? [];
+  const [selected, setSelected] = useState<IncomeHead[]>([...initial]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dirty = [...selected].sort().join(',') !== [...initial].sort().join(',');
+  const recorded = taxCase.caseSetup;
+
+  function toggle(code: IncomeHead): void {
+    setSelected((current) =>
+      current.includes(code) ? current.filter((item) => item !== code) : [...current, code],
+    );
+  }
+
+  async function save(): Promise<void> {
+    if (locked || saving) return;
+    if (selected.length === 0) {
+      setError('Select at least one income source category.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await apiFetch(`${API}/tax-cases/${taxCase.id}/case-setup`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+          'if-match': etag ?? `"${taxCase.version}"`,
+        },
+        body: JSON.stringify({ schemaVersion: 1, incomeSourceCategories: selected }),
+      });
+      if (response.ok) {
+        const next = (await response.json()) as TaxCase;
+        onSaved(next, response.headers.get('etag') ?? etag);
+        return;
+      }
+      setError(
+        response.status === 412
+          ? 'This case changed since it was loaded. Refresh the workspace and try again.'
+          : response.status === 409
+            ? 'This case is locked; case setup cannot change.'
+            : await problemText(response),
+      );
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <fieldset className="wizard-fieldset" disabled={locked || saving}>
+      <legend>Income source categories</legend>
+      <div className="choice-list">
+        {INCOME_CATEGORIES.map((category) => (
+          <label key={category.code} className="choice-card">
+            <input
+              type="checkbox"
+              value={category.code}
+              checked={selected.includes(category.code)}
+              onChange={() => toggle(category.code)}
+            />
+            <span>
+              <strong>{category.label}</strong>
+              <span className="small muted">{category.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="small muted">
+        {recorded
+          ? `Recorded ${utcTimestamp(recorded.recordedAt)} · ${plural(
+              recorded.incomeSourceCategories.length,
+              'category',
+              'categories',
+            )}.`
+          : 'No categories recorded yet.'}
+      </p>
+      {locked ? (
+        <p className="notice notice-danger">
+          This case is {caseStatusLabel(taxCase.status)}; case setup is immutable.
+        </p>
+      ) : null}
+      {error ? (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {!locked ? (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void save()}
+          disabled={!dirty || saving || selected.length === 0}
+        >
+          {saving ? 'Saving case setup…' : 'Save case setup'}
+        </button>
+      ) : null}
+    </fieldset>
   );
 }

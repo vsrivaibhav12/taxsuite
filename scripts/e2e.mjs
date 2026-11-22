@@ -5,12 +5,14 @@
  *   pnpm test:e2e            # full run: database, seed, builds, services, browser
  *   pnpm test:e2e -- --grep auth
  *
- * Starts the embedded PostgreSQL harness, migrates and seeds the synthetic
- * development firm, builds the API and web application, starts the development
- * IdP plus the built API and built web app, creates per-role browser storage
- * states and synthetic workflow records, runs Playwright, and always tears the
- * services down. Browser traces and failure screenshots stay in the ignored
- * test-results/ directory; storage states stay in .dev/.
+ * Starts the embedded PostgreSQL harness, creates a disposable database for
+ * this run only, migrates and seeds that database, builds the API and web
+ * application, starts the development IdP plus the built API and built web app,
+ * creates per-role browser storage states and synthetic workflow records, runs
+ * Playwright, and always tears the services and the run database down. The
+ * shared development database is never written to. Browser traces and failure
+ * screenshots stay in the ignored test-results/ directory; storage states stay
+ * in .dev/.
  */
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -34,6 +36,15 @@ const APP_URL =
 const WORKER_URL =
   process.env.DATABASE_WORKER_URL ??
   'postgresql://taxsuite_worker:taxsuite_worker_dev_password@127.0.0.1:55432/taxsuite';
+
+/** Every run gets its own database; nothing outside this prefix is ever dropped. */
+const RUN_DATABASE_PREFIX = 'taxsuite_e2e_';
+const RUN_DATABASE = `${RUN_DATABASE_PREFIX}${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`;
+const RUN_PATTERN = new RegExp(`^${RUN_DATABASE_PREFIX}[a-z0-9_]+$`);
+
+let runMigrationUrl = null;
+let runAppUrl = null;
+let runWorkerUrl = null;
 
 const E2E_DIR = path.join(ROOT, '.dev', 'e2e');
 const LOG_DIR = path.join(E2E_DIR, 'logs');
@@ -75,9 +86,9 @@ function stackEnv() {
   return {
     ...process.env,
     NODE_ENV: 'development',
-    DATABASE_MIGRATION_URL: MIGRATION_URL,
-    DATABASE_APP_URL: APP_URL,
-    DATABASE_WORKER_URL: WORKER_URL,
+    DATABASE_MIGRATION_URL: runMigrationUrl ?? MIGRATION_URL,
+    DATABASE_APP_URL: runAppUrl ?? APP_URL,
+    DATABASE_WORKER_URL: runWorkerUrl ?? WORKER_URL,
     DEV_IDP_ENABLED: 'true',
     DEV_IDP_PORT: '4000',
     DEV_IDP_ISSUER: IDP_URL,
@@ -203,6 +214,52 @@ async function canConnect(connectionString) {
   }
 }
 
+function withDatabase(connectionString, database) {
+  const url = new globalThis.URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+function quoteIdentifier(name) {
+  if (!RUN_PATTERN.test(name)) fail(`refusing to use database name "${name}"`);
+  return `"${name}"`;
+}
+
+async function createRunDatabase() {
+  const client = new pg.Client({ connectionString: MIGRATION_URL });
+  await client.connect();
+  try {
+    await client.query(`CREATE DATABASE ${quoteIdentifier(RUN_DATABASE)}`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+  runMigrationUrl = withDatabase(MIGRATION_URL, RUN_DATABASE);
+  runAppUrl = withDatabase(APP_URL, RUN_DATABASE);
+  runWorkerUrl = withDatabase(WORKER_URL, RUN_DATABASE);
+  log(`created run database ${RUN_DATABASE}`);
+}
+
+/**
+ * Drops only the database this run created. A crashed earlier run leaves its
+ * database behind; that is reported, never swept up automatically.
+ */
+async function dropRunDatabase() {
+  if (!runMigrationUrl) return;
+  const client = new pg.Client({ connectionString: MIGRATION_URL });
+  try {
+    await client.connect();
+    await client.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE datname = $1 AND pid <> pg_backend_pid()`,
+      [RUN_DATABASE],
+    );
+    await client.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(RUN_DATABASE)}`);
+    log(`dropped run database ${RUN_DATABASE}`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 async function waitForDatabase(connectionString) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (await canConnect(connectionString)) return;
@@ -289,6 +346,8 @@ async function main() {
     child.unref();
   }
   await waitForDatabase(MIGRATION_URL);
+
+  await createRunDatabase();
 
   run('pnpm db:migrate');
   run('node scripts/db-bootstrap.mjs');
@@ -506,7 +565,7 @@ async function reviewFact(session, documentId, factId, body) {
   );
 }
 
-async function confirmInputs(session, caseId, documentId) {
+async function confirmInputs(session, caseId, documentId, creditAmount = '100000.00') {
   expectStatus(
     await api(session, 'POST', `/api/v1/tax-cases/${caseId}/income-items`, {
       body: {
@@ -526,7 +585,7 @@ async function confirmInputs(session, caseId, documentId) {
       body: {
         creditType: 'TDS',
         deductorOrBank: 'Example Analytics Pvt Ltd',
-        amountClaimed: '100000.00',
+        amountClaimed: creditAmount,
         sourceDocumentId: documentId,
       },
     }),
@@ -643,8 +702,61 @@ async function prepareSelfApproval(partner, pdf, label) {
   return { caseId, runId: run.id };
 }
 
+/**
+ * One case that exercises every readiness distinction the workspace renders:
+ * an unresolved reconciliation difference (warning), a reviewer rejection
+ * (genuine blocker) and preparation work that has not started. The tax credit
+ * is deliberately 500.00 short of the Form 16 TDS figure.
+ */
+async function prepareReadinessCase(preparer, reviewer, pdf, label) {
+  const caseId = await createCase(preparer, label);
+  const document = await uploadForm16(preparer, caseId, pdf);
+  await reviewFact(preparer, document.documentId, document.facts.get('TDS_DEDUCTED').id, {
+    decision: 'ACCEPT',
+    note: 'Synthetic Form 16 Part B tax deducted',
+  });
+  await reviewFact(preparer, document.documentId, document.facts.get('SALARY_TAXABLE').id, {
+    decision: 'ACCEPT',
+    note: 'Synthetic Form 16 Part B salary',
+  });
+  const snapshotId = await confirmInputs(preparer, caseId, document.documentId, '99500.00');
+  const run = expectStatus(
+    await api(preparer, 'POST', `/api/v1/tax-cases/${caseId}/calculations`, {
+      body: { ruleReleaseCode: ENGINEERING_RELEASE, snapshotId, mode: 'PREVIEW' },
+    }),
+    201,
+    'readiness preview run',
+  );
+  const reconciliation = expectStatus(
+    await api(preparer, 'POST', `/api/v1/tax-cases/${caseId}/reconciliations`, {
+      body: {
+        reconciliationType: 'FORM16_TDS_VS_TAX_CREDITS',
+        sourceA: 'FORM_16',
+        sourceB: 'TAX_CREDITS',
+      },
+    }),
+    201,
+    'readiness reconciliation',
+  );
+  if (reconciliation.items?.some((item) => item.matchStatus !== 'MATCHED') !== true) {
+    fail('readiness reconciliation produced no difference to exercise the warning path');
+  }
+  const rejection = expectStatus(
+    await api(reviewer, 'POST', `/api/v1/tax-cases/${caseId}/calculations/${run.id}/approvals`, {
+      body: {
+        decision: 'REJECTED',
+        note: 'Synthetic rejection: Form 16 TDS and the claimed credit disagree',
+      },
+    }),
+    201,
+    'readiness rejection',
+  );
+  return { caseId, runId: run.id, rejectionId: rejection.id, reconciliationId: reconciliation.id };
+}
+
 async function prepareWorkflows(sessions, pdf) {
   const preparer = sessions.get('dev-preparer');
+  const reviewer = sessions.get('dev-reviewer');
   const partner = sessions.get('dev-partner');
 
   const documentCaseId = await createCase(preparer, 'E2E Document Review Client');
@@ -652,10 +764,17 @@ async function prepareWorkflows(sessions, pdf) {
 
   const computation = await prepareFinalComputation(preparer, pdf, 'E2E Computation Review Client');
   const selfApproval = await prepareSelfApproval(partner, pdf, 'E2E Partner Run Client');
+  const readiness = await prepareReadinessCase(
+    preparer,
+    reviewer,
+    pdf,
+    'E2E Readiness Review Client',
+  );
 
   return {
     generatedAt: new Date().toISOString(),
     webUrl: WEB_URL,
+    databaseName: RUN_DATABASE,
     storageStateDir: STORAGE_DIR,
     document: {
       caseId: documentCaseId,
@@ -667,6 +786,7 @@ async function prepareWorkflows(sessions, pdf) {
     },
     computation,
     selfApproval,
+    readiness,
   };
 }
 
@@ -680,6 +800,13 @@ try {
     log('E2E_KEEP_STACK=1: leaving services running');
   } else {
     stopServices();
+  }
+  if (process.env.E2E_KEEP_DATABASE === '1') {
+    log(`E2E_KEEP_DATABASE=1: leaving ${RUN_DATABASE} in place`);
+  } else if (runMigrationUrl && process.env.E2E_KEEP_STACK !== '1') {
+    await dropRunDatabase().catch((error) => {
+      log(`run database ${RUN_DATABASE} was not dropped: ${error.message}`);
+    });
   }
   if (apiFailure) process.exitCode = 1;
 }

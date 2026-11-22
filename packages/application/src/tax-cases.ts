@@ -1,5 +1,77 @@
-import type { CasePurpose, CaseStatus, LawFramework, PeriodKind, UUID } from '@taxsuite/domain';
+import type {
+  CasePurpose,
+  CaseStatus,
+  IncomeHead,
+  LawFramework,
+  PeriodKind,
+  UUID,
+} from '@taxsuite/domain';
 import { ServiceError, type ActorContext } from './errors';
+
+/**
+ * Case setup is typed, versioned intent recorded before any income figure
+ * exists. It is not an income item, an amount or a confirmed tax fact.
+ */
+export const CASE_SETUP_SCHEMA_VERSION = 1 as const;
+
+export const INCOME_SOURCE_CATEGORIES: readonly IncomeHead[] = Object.freeze([
+  'SALARY',
+  'HOUSE_PROPERTY',
+  'BUSINESS_PROFESSION',
+  'CAPITAL_GAINS',
+  'OTHER_SOURCES',
+  'EXEMPT',
+  'AGRICULTURAL',
+  'SPECIAL_RATE',
+  'OTHER',
+]);
+
+export interface CaseSetupInput {
+  schemaVersion: 1;
+  incomeSourceCategories: IncomeHead[];
+}
+
+export interface CaseSetup {
+  schemaVersion: 1;
+  incomeSourceCategories: IncomeHead[];
+  recordedAt: string;
+  recordedBy: UUID;
+}
+
+/**
+ * Reads a persisted setup defensively: metadata_json is not constrained by the
+ * database, so anything that is not a valid version-1 setup is treated as
+ * "not recorded" rather than surfaced as a broken contract.
+ */
+export function parseStoredCaseSetup(value: unknown): CaseSetup | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.schemaVersion !== CASE_SETUP_SCHEMA_VERSION) return null;
+  if (!Array.isArray(candidate.incomeSourceCategories)) return null;
+  const categories = candidate.incomeSourceCategories;
+  if (categories.length === 0 || categories.length > INCOME_SOURCE_CATEGORIES.length) return null;
+  const seen = new Set<string>();
+  for (const category of categories) {
+    if (
+      typeof category !== 'string' ||
+      !INCOME_SOURCE_CATEGORIES.includes(category as IncomeHead)
+    ) {
+      return null;
+    }
+    if (seen.has(category)) return null;
+    seen.add(category);
+  }
+  if (typeof candidate.recordedAt !== 'string' || Number.isNaN(Date.parse(candidate.recordedAt))) {
+    return null;
+  }
+  if (typeof candidate.recordedBy !== 'string' || candidate.recordedBy === '') return null;
+  return {
+    schemaVersion: CASE_SETUP_SCHEMA_VERSION,
+    incomeSourceCategories: categories as IncomeHead[],
+    recordedAt: candidate.recordedAt,
+    recordedBy: candidate.recordedBy,
+  };
+}
 
 export interface TaxPeriodRecord {
   id: UUID;
@@ -28,6 +100,7 @@ export interface TaxCaseRecord {
   assignedReviewerId: UUID | null;
   caseReference: string | null;
   dueDate: string | null;
+  caseSetup: CaseSetup | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -42,6 +115,7 @@ export interface NewTaxCaseRecord {
   purpose: CasePurpose;
   assignedPreparerId: UUID | null;
   assignedReviewerId: UUID | null;
+  caseSetup: CaseSetup | null;
   createdBy: UUID;
 }
 
@@ -52,6 +126,7 @@ export interface TaxCasePatchRecord {
   assignedPreparerId?: UUID;
   assignedReviewerId?: UUID;
   dueDate?: string;
+  caseSetup?: CaseSetup;
 }
 
 export type CaseAssignmentRole = 'preparer' | 'reviewer' | 'either';
@@ -95,6 +170,7 @@ export interface TaxCaseCreateInput {
   purpose: CasePurpose;
   assignedPreparerId?: UUID;
   assignedReviewerId?: UUID;
+  caseSetup?: CaseSetupInput;
 }
 
 export interface TaxCasePatchInput {
@@ -119,6 +195,7 @@ export interface TaxCaseView {
   assignedReviewerId: UUID | null;
   caseReference: string | null;
   dueDate: string | null;
+  caseSetup: CaseSetup | null;
   version: number;
   createdAt: string;
   etag: string;
@@ -203,6 +280,43 @@ function invalid(path: string, message: string): never {
   ]);
 }
 
+function parseIfMatchVersion(ifMatch: string): number {
+  const expectedVersion = Number(ifMatch.trim().replace(/^W\//, '').replace(/^"|"$/g, ''));
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+    invalid('/If-Match', 'If-Match must carry the current numeric case version');
+  }
+  return expectedVersion;
+}
+
+/**
+ * Normalises a client-supplied setup. The server owns the timestamps and the
+ * recorded-by identity; callers cannot backdate a setup.
+ */
+function normaliseCaseSetup(input: CaseSetupInput, actor: ActorContext): CaseSetup {
+  if (input.schemaVersion !== CASE_SETUP_SCHEMA_VERSION) {
+    invalid('/caseSetup/schemaVersion', `schemaVersion must be ${CASE_SETUP_SCHEMA_VERSION}`);
+  }
+  if (!Array.isArray(input.incomeSourceCategories) || input.incomeSourceCategories.length === 0) {
+    invalid('/caseSetup/incomeSourceCategories', 'Select at least one income source category');
+  }
+  const selected: IncomeHead[] = [];
+  for (const category of input.incomeSourceCategories) {
+    if (!INCOME_SOURCE_CATEGORIES.includes(category)) {
+      invalid('/caseSetup/incomeSourceCategories', `Unknown income source category ${category}`);
+    }
+    if (selected.includes(category)) {
+      invalid('/caseSetup/incomeSourceCategories', `Duplicate category ${category}`);
+    }
+    selected.push(category);
+  }
+  return {
+    schemaVersion: CASE_SETUP_SCHEMA_VERSION,
+    incomeSourceCategories: selected,
+    recordedAt: new Date().toISOString(),
+    recordedBy: actor.userId,
+  };
+}
+
 function toView(record: TaxCaseRecord): TaxCaseView {
   return {
     id: record.id,
@@ -217,6 +331,7 @@ function toView(record: TaxCaseRecord): TaxCaseView {
     assignedReviewerId: record.assignedReviewerId,
     caseReference: record.caseReference,
     dueDate: record.dueDate,
+    caseSetup: record.caseSetup,
     version: record.version,
     createdAt: record.createdAt,
     etag: String(record.version),
@@ -263,6 +378,7 @@ export class TaxCaseService {
       purpose: input.purpose,
       assignedPreparerId: input.assignedPreparerId ?? null,
       assignedReviewerId: input.assignedReviewerId ?? null,
+      caseSetup: input.caseSetup ? normaliseCaseSetup(input.caseSetup, actor) : null,
       createdBy: actor.userId,
     });
     return toView(record);
@@ -300,10 +416,7 @@ export class TaxCaseService {
     if (Object.keys(patch).length === 0) {
       invalid('/body', 'At least one patch field is required');
     }
-    const expectedVersion = Number(ifMatch.trim().replace(/^W\//, '').replace(/^"|"$/g, ''));
-    if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
-      invalid('/If-Match', 'If-Match must carry the current numeric case version');
-    }
+    const expectedVersion = parseIfMatchVersion(ifMatch);
 
     const current = await this.repository.findById(actor.firmId, caseId);
     if (!current) throw new ServiceError('NOT_FOUND', `Tax case ${caseId} was not found`);
@@ -365,6 +478,40 @@ export class TaxCaseService {
     }
 
     const updated = await this.repository.update(actor.firmId, caseId, update, expectedVersion);
+    if (updated) return toView(updated);
+    throw new ServiceError(
+      'PRECONDITION_FAILED',
+      'The case changed since it was read; reload and retry with the current version',
+    );
+  }
+
+  /**
+   * Records the selected income source categories. This is case intent only:
+   * it creates no income item, amount or confirmed fact.
+   */
+  async setCaseSetup(
+    actor: ActorContext,
+    caseId: UUID,
+    input: CaseSetupInput,
+    ifMatch: string,
+  ): Promise<TaxCaseView> {
+    const expectedVersion = parseIfMatchVersion(ifMatch);
+    const current = await this.repository.findById(actor.firmId, caseId);
+    if (!current) throw new ServiceError('NOT_FOUND', `Tax case ${caseId} was not found`);
+    if (LOCKED_STATUSES.includes(current.status)) {
+      throw new ServiceError(
+        'CONFLICT',
+        `Case ${caseId} is ${current.status}; approved and filed cases are immutable`,
+      );
+    }
+
+    const caseSetup = normaliseCaseSetup(input, actor);
+    const updated = await this.repository.update(
+      actor.firmId,
+      caseId,
+      { caseSetup },
+      expectedVersion,
+    );
     if (updated) return toView(updated);
     throw new ServiceError(
       'PRECONDITION_FAILED',

@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
+import {
+  TaxpayerProfileForm,
+  type TaxpayerProfileFormHandle,
+} from '../../../components/taxpayer-profile-form';
 import { apiFetch } from '../../../lib/api';
+import { useCaseWizardStore } from '../../../lib/case-wizard-store';
 import {
   frameworkLabel,
   periodLabel,
@@ -13,7 +20,7 @@ import {
   utcTimestamp,
 } from '../../../lib/workbench';
 import {
-  EMPTY_PROFILE_DRAFT,
+  CASE_PURPOSES,
   INCOME_CATEGORIES,
   WIZARD_STEPS,
   assignmentProblem,
@@ -23,15 +30,20 @@ import {
   canReview,
   incomeCategoryLabel,
   memberName,
-  profileDraftFrom,
-  profilePayload,
-  sameProfileDraft,
-  validateProfileDraft,
-  type CasePurpose,
   type FirmMember,
-  type ProfileDraft,
+  type IncomeHead,
   type TaxpayerProfile,
 } from '../../../lib/wizard';
+import {
+  CLIENT_KIND_VALUES,
+  clientFormSchema,
+  incomeFormSchema,
+  setupFormSchema,
+  type ClientFormValues,
+  type ClientKind,
+  type IncomeFormValues,
+  type SetupFormValues,
+} from '../../../lib/wizard-schemas';
 
 type Client = components['schemas']['Client'];
 type ClientCreate = components['schemas']['ClientCreate'];
@@ -40,34 +52,21 @@ type TaxPeriod = components['schemas']['TaxPeriod'];
 type TaxCase = components['schemas']['TaxCase'];
 
 const API = '/api/v1';
-const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-const CLIENT_KINDS: ReadonlyArray<{ value: ClientCreate['clientKind']; label: string }> = [
-  { value: 'INDIVIDUAL', label: 'Individual' },
-  { value: 'HUF', label: 'HUF' },
-  { value: 'FIRM', label: 'Firm' },
-  { value: 'LLP', label: 'LLP' },
-  { value: 'COMPANY', label: 'Company' },
-  { value: 'AOP_BOI', label: 'AOP / BOI' },
-  { value: 'TRUST', label: 'Trust' },
-  { value: 'LOCAL_AUTHORITY', label: 'Local authority' },
-  { value: 'OTHER', label: 'Other' },
-];
-
-const PURPOSES: readonly CasePurpose[] = [
-  'ORIGINAL',
-  'BELATED',
-  'REVISED',
-  'UPDATED',
-  'RECTIFICATION',
-  'REASSESSMENT',
-  'OTHER',
-];
+const CLIENT_KIND_LABELS: Readonly<Record<ClientKind, string>> = Object.freeze({
+  INDIVIDUAL: 'Individual',
+  HUF: 'HUF',
+  FIRM: 'Firm',
+  LLP: 'LLP',
+  COMPANY: 'Company',
+  AOP_BOI: 'AOP / BOI',
+  TRUST: 'Trust',
+  LOCAL_AUTHORITY: 'Local authority',
+  OTHER: 'Other',
+});
 
 const PROFILE_STATUS_LABEL: Readonly<Record<string, string>> = Object.freeze({
-  unchanged: 'Unchanged from the stored profile.',
   recorded: 'Loaded from the stored profile.',
-  saving: 'Saving the taxpayer profile…',
   saved: 'Taxpayer profile saved.',
   skipped: 'Skipped for this wizard; the stored profile is unchanged.',
   error: 'The taxpayer profile is not available.',
@@ -78,16 +77,7 @@ interface SessionInfo {
   roles: string[];
 }
 
-interface NewClientForm {
-  clientKind: ClientCreate['clientKind'];
-  displayName: string;
-  legalName: string;
-  pan: string;
-  email: string;
-  mobile: string;
-}
-
-const BLANK_CLIENT: NewClientForm = {
+const BLANK_CLIENT: ClientFormValues = {
   clientKind: 'INDIVIDUAL',
   displayName: '',
   legalName: '',
@@ -95,8 +85,6 @@ const BLANK_CLIENT: NewClientForm = {
   email: '',
   mobile: '',
 };
-
-type ProfileLoadState = 'idle' | 'loading' | 'ready' | 'saving' | 'saved' | 'skipped' | 'error';
 
 async function loadJson<T>(url: string): Promise<T> {
   const response = await apiFetch(url);
@@ -108,22 +96,39 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function newProfileDraft(): ProfileDraft {
-  return { ...EMPTY_PROFILE_DRAFT, profileJson: {} };
-}
-
 /**
- * Six-step new-case wizard. It composes only the existing client, taxpayer
- * profile, tax-period and tax-case APIs; it keeps the in-progress case in React
- * memory (never localStorage/sessionStorage) and always creates a Draft case
- * under exactly one tax period and law framework.
+ * Six-step new-case wizard. Cross-step selections live in an in-memory Zustand
+ * store; forms use React Hook Form with Zod. Nothing is written to
+ * localStorage/sessionStorage. It composes only the existing client, taxpayer
+ * profile, tax-period and tax-case APIs and always creates a Draft case under
+ * exactly one tax period and law framework.
  */
 export function NewCaseWizard() {
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const creatingRef = useRef(false);
+  const profileFormRef = useRef<TaxpayerProfileFormHandle | null>(null);
 
-  const [step, setStep] = useState(0);
+  const wizard = useCaseWizardStore();
+  const {
+    step,
+    client: selectedClient,
+    profile,
+    profileEtag,
+    profileState,
+    profileError,
+    period,
+    purpose,
+    preparerId,
+    reviewerId,
+    categories,
+    reset: resetWizard,
+    beginProfileLoad,
+    profileLoaded,
+    profileFailed,
+    setSetup,
+  } = wizard;
+
   const [booting, setBooting] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -136,30 +141,38 @@ export function NewCaseWizard() {
   const [clients, setClients] = useState<Client[] | null>(null);
   const [clientsLoading, setClientsLoading] = useState(true);
   const [clientsError, setClientsError] = useState<string | null>(null);
-  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [newClientOpen, setNewClientOpen] = useState(false);
-  const [newClient, setNewClient] = useState<NewClientForm>(BLANK_CLIENT);
   const [newClientError, setNewClientError] = useState<string | null>(null);
   const [creatingClient, setCreatingClient] = useState(false);
-
-  const [profile, setProfile] = useState<TaxpayerProfile | null>(null);
-  const [profileEtag, setProfileEtag] = useState<string | null>(null);
-  const [profileDraft, setProfileDraft] = useState<ProfileDraft>(newProfileDraft);
-  const [profileBase, setProfileBase] = useState<ProfileDraft>(newProfileDraft);
-  const [profileState, setProfileState] = useState<ProfileLoadState>('idle');
-  const [profileError, setProfileError] = useState<string | null>(null);
-  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
-
-  const [period, setPeriod] = useState<TaxPeriod | null>(null);
-  const [purpose, setPurpose] = useState<CasePurpose>('ORIGINAL');
-  const [preparerId, setPreparerId] = useState('');
-  const [reviewerId, setReviewerId] = useState('');
-  const [categories, setCategories] = useState<string[]>([]);
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
 
   const [stepError, setStepError] = useState<string | null>(null);
   const [created, setCreated] = useState<TaxCase | null>(null);
   const [createState, setCreateState] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [createError, setCreateError] = useState<string | null>(null);
+
+  const clientForm = useForm<ClientFormValues>({
+    resolver: zodResolver(clientFormSchema),
+    defaultValues: BLANK_CLIENT,
+  });
+  const setupForm = useForm<SetupFormValues>({
+    resolver: zodResolver(setupFormSchema),
+    mode: 'onChange',
+    defaultValues: { purpose, preparerId, reviewerId },
+  });
+  const incomeForm = useForm<IncomeFormValues>({
+    resolver: zodResolver(incomeFormSchema),
+    defaultValues: { incomeSourceCategories: categories },
+  });
+
+  useEffect(() => {
+    resetWizard();
+    clientForm.reset(BLANK_CLIENT);
+    setupForm.reset({ purpose: 'ORIGINAL', preparerId: '', reviewerId: '' });
+    incomeForm.reset({ incomeSourceCategories: [] });
+    // Forms and store start empty once per wizard mount.
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -208,27 +221,20 @@ export function NewCaseWizard() {
     };
   }, [clientSearch]);
 
-  const loadProfile = useCallback(async (clientId: string) => {
-    setProfileState('loading');
-    setProfileError(null);
-    setProfile(null);
-    setProfileEtag(null);
-    try {
-      const response = await apiFetch(`${API}/clients/${clientId}/taxpayer-profile`);
-      if (!response.ok) throw new Error(await problemText(response));
-      const body = (await response.json()) as TaxpayerProfile;
-      const draft = profileDraftFrom(body);
-      setProfile(body);
-      setProfileEtag(response.headers.get('etag'));
-      setProfileDraft(draft);
-      setProfileBase(draft);
-      setProfileErrors({});
-      setProfileState('ready');
-    } catch (error) {
-      setProfileState('error');
-      setProfileError(messageOf(error));
-    }
-  }, []);
+  const loadProfile = useCallback(
+    async (clientId: string) => {
+      beginProfileLoad();
+      try {
+        const response = await apiFetch(`${API}/clients/${clientId}/taxpayer-profile`);
+        if (!response.ok) throw new Error(await problemText(response));
+        const body = (await response.json()) as TaxpayerProfile;
+        profileLoaded(body, response.headers.get('etag'));
+      } catch (error) {
+        profileFailed(messageOf(error));
+      }
+    },
+    [beginProfileLoad, profileLoaded, profileFailed],
+  );
 
   useEffect(() => {
     if (!selectedClient) return;
@@ -240,14 +246,16 @@ export function NewCaseWizard() {
     const self = members.find(
       (member) => member.userId === session.userId && canPrepare(member.role),
     );
-    if (self) setPreparerId(self.userId);
-  }, [session, members, preparerId]);
+    if (self) {
+      setSetup({ purpose, preparerId: self.userId, reviewerId });
+      setupForm.setValue('preparerId', self.userId);
+    }
+  }, [session, members, preparerId, purpose, reviewerId, setSetup, setupForm]);
 
   useEffect(() => {
     headingRef.current?.focus();
   }, [step]);
 
-  const profileDirty = profileState !== 'skipped' && !sameProfileDraft(profileDraft, profileBase);
   const started = !created && (selectedClient !== null || step > 0 || newClientOpen);
 
   useEffect(() => {
@@ -282,7 +290,7 @@ export function NewCaseWizard() {
     booting ||
     creatingClient ||
     createState === 'submitting' ||
-    profileState === 'saving' ||
+    profileSaving ||
     profileState === 'loading';
 
   function leaveWizard(event: MouseEvent<HTMLAnchorElement>): void {
@@ -290,91 +298,24 @@ export function NewCaseWizard() {
     if (!window.confirm('Discard this new case and leave the wizard?')) event.preventDefault();
   }
 
-  function selectClient(client: Client): void {
-    setSelectedClient(client);
+  function chooseExistingClient(client: Client): void {
     setStepError(null);
-    setProfileState('loading');
+    wizard.selectClient(client);
   }
 
-  function updateProfile(patch: Partial<ProfileDraft>): void {
-    setProfileDraft((current) => ({ ...current, ...patch }));
-    if (profileState === 'skipped' || profileState === 'saved') setProfileState('ready');
-  }
-
-  async function saveProfile(): Promise<boolean> {
-    if (!selectedClient) return false;
-    const errors = validateProfileDraft(profileDraft);
-    setProfileErrors(errors);
-    if (Object.keys(errors).length > 0) return false;
-    setProfileState('saving');
-    setProfileError(null);
-    try {
-      const response = await apiFetch(`${API}/clients/${selectedClient.id}/taxpayer-profile`, {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          'if-match': profileEtag ?? '"unrecorded"',
-        },
-        body: JSON.stringify(profilePayload(profileDraft)),
-      });
-      if (!response.ok) {
-        setProfileState('error');
-        setProfileError(
-          response.status === 412
-            ? 'This client profile changed in another session. Reload the profile before saving again.'
-            : await problemText(response),
-        );
-        return false;
-      }
-      const body = (await response.json()) as TaxpayerProfile;
-      const saved = profileDraftFrom(body);
-      setProfile(body);
-      const etag = response.headers.get('etag');
-      if (etag) setProfileEtag(etag);
-      setProfileDraft(saved);
-      setProfileBase(saved);
-      setProfileErrors({});
-      setProfileState('saved');
-      return true;
-    } catch (error) {
-      setProfileState('error');
-      setProfileError(messageOf(error));
-      return false;
-    }
-  }
-
-  async function reloadProfile(): Promise<void> {
-    if (!selectedClient) return;
-    await loadProfile(selectedClient.id);
-    setProfileError(null);
-  }
-
-  async function createClient(): Promise<void> {
+  async function createClient(values: ClientFormValues): Promise<void> {
     if (creatingClient || created) return;
-    const displayName = newClient.displayName.trim();
-    if (!displayName) {
-      setNewClientError("Enter the client's display name.");
-      return;
-    }
-    const pan = newClient.pan.trim().toUpperCase();
-    if (pan && !PAN_PATTERN.test(pan)) {
-      setNewClientError('PAN must match the format AAAAA9999A.');
-      return;
-    }
     setCreatingClient(true);
     setNewClientError(null);
     try {
       const payload: ClientCreate = {
-        clientKind: newClient.clientKind,
-        displayName,
+        clientKind: values.clientKind,
+        displayName: values.displayName.trim(),
       };
-      const legalName = newClient.legalName.trim();
-      const email = newClient.email.trim();
-      const mobile = newClient.mobile.trim();
-      if (legalName) payload.legalName = legalName;
-      if (pan) payload.pan = pan;
-      if (email) payload.email = email;
-      if (mobile) payload.mobile = mobile;
+      if (values.legalName) payload.legalName = values.legalName;
+      if (values.pan) payload.pan = values.pan.toUpperCase();
+      if (values.email) payload.email = values.email;
+      if (values.mobile) payload.mobile = values.mobile;
       const response = await apiFetch(`${API}/clients`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -382,10 +323,10 @@ export function NewCaseWizard() {
       });
       if (response.status === 201) {
         const body = (await response.json()) as Client;
-        setNewClient(BLANK_CLIENT);
+        clientForm.reset(BLANK_CLIENT);
         setNewClientOpen(false);
         setClientSearch(body.displayName);
-        selectClient(body);
+        chooseExistingClient(body);
         return;
       }
       if (response.status === 409) {
@@ -402,10 +343,13 @@ export function NewCaseWizard() {
     }
   }
 
-  function toggleCategory(code: string): void {
-    setCategories((current) =>
-      current.includes(code) ? current.filter((item) => item !== code) : [...current, code],
-    );
+  function toggleCategory(code: IncomeHead): void {
+    const current = incomeForm.getValues('incomeSourceCategories');
+    const next = current.includes(code)
+      ? current.filter((item) => item !== code)
+      : [...current, code];
+    incomeForm.setValue('incomeSourceCategories', next, { shouldDirty: true });
+    wizard.setCategories(next);
   }
 
   async function next(): Promise<void> {
@@ -418,10 +362,10 @@ export function NewCaseWizard() {
       }
     } else if (step === 1) {
       if (!selectedClient) {
-        setStep(0);
+        wizard.setStep(0);
         return;
       }
-      if (profileState === 'loading' || profileState === 'saving') {
+      if (profileState === 'loading') {
         setStepError('Wait for the taxpayer profile request to finish.');
         return;
       }
@@ -432,7 +376,7 @@ export function NewCaseWizard() {
         return;
       }
       if (profileState !== 'skipped' && profileDirty) {
-        const saved = await saveProfile();
+        const saved = await profileFormRef.current?.save();
         if (!saved) {
           setStepError(
             'The taxpayer profile was not saved. Resolve the problem above, or skip the profile.',
@@ -446,13 +390,21 @@ export function NewCaseWizard() {
         return;
       }
     } else if (step === 3) {
-      const problem = assignmentProblem(preparerId || null, reviewerId || null);
+      const valid = await setupForm.trigger();
+      if (!valid) return;
+      const values = setupForm.getValues();
+      const problem = assignmentProblem(values.preparerId || null, values.reviewerId || null);
       if (problem) {
         setStepError(problem);
         return;
       }
+      wizard.setSetup(values);
+    } else if (step === 4) {
+      const valid = await incomeForm.trigger();
+      if (!valid) return;
+      wizard.setCategories(incomeForm.getValues('incomeSourceCategories'));
     }
-    setStep(Math.min(step + 1, WIZARD_STEPS.length - 1));
+    wizard.setStep(Math.min(step + 1, WIZARD_STEPS.length - 1));
   }
 
   async function createCase(): Promise<void> {
@@ -477,6 +429,7 @@ export function NewCaseWizard() {
             purpose,
             preparerId: preparerId || null,
             reviewerId: reviewerId || null,
+            incomeSourceCategories: categories,
           }),
         ),
       });
@@ -498,14 +451,13 @@ export function NewCaseWizard() {
   function back(): void {
     if (step === 0 || created) return;
     setStepError(null);
-    setStep(step - 1);
+    wizard.setStep(step - 1);
   }
 
   function profileStatusText(): string {
     if (profileState === 'skipped') return PROFILE_STATUS_LABEL.skipped!;
-    if (profileState === 'saving') return PROFILE_STATUS_LABEL.saving!;
-    if (profileState === 'saved' && !profileDirty) return PROFILE_STATUS_LABEL.saved!;
     if (profileDirty) return 'Unsaved changes.';
+    if (profileState === 'saved') return PROFILE_STATUS_LABEL.saved!;
     if (profile?.recorded) return PROFILE_STATUS_LABEL.recorded!;
     return 'No profile recorded yet.';
   }
@@ -563,6 +515,8 @@ export function NewCaseWizard() {
   }
 
   const currentStep = WIZARD_STEPS[step]!;
+  const reviewerError = setupForm.formState.errors.reviewerId?.message;
+  const incomeError = incomeForm.formState.errors.incomeSourceCategories?.message;
 
   return (
     <main className="review-shell wizard-shell">
@@ -662,7 +616,7 @@ export function NewCaseWizard() {
                         name="client"
                         value={client.id}
                         checked={selectedClient?.id === client.id}
-                        onChange={() => selectClient(client)}
+                        onChange={() => chooseExistingClient(client)}
                       />
                       <span>
                         <strong>{client.displayName}</strong>
@@ -688,22 +642,17 @@ export function NewCaseWizard() {
                 {newClientOpen ? 'Close new client form' : 'Create a new client master'}
               </button>
               {newClientOpen ? (
-                <div className="wizard-form">
+                <form
+                  className="wizard-form"
+                  noValidate
+                  onSubmit={(event) => void clientForm.handleSubmit(createClient)(event)}
+                >
                   <label className="field" htmlFor="new-client-kind">
                     Client kind
-                    <select
-                      id="new-client-kind"
-                      value={newClient.clientKind}
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          clientKind: event.target.value as ClientCreate['clientKind'],
-                        }))
-                      }
-                    >
-                      {CLIENT_KINDS.map((kind) => (
-                        <option key={kind.value} value={kind.value}>
-                          {kind.label}
+                    <select id="new-client-kind" {...clientForm.register('clientKind')}>
+                      {CLIENT_KIND_VALUES.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {CLIENT_KIND_LABELS[kind]}
                         </option>
                       ))}
                     </select>
@@ -712,93 +661,82 @@ export function NewCaseWizard() {
                     Display name (required)
                     <input
                       id="new-client-name"
-                      value={newClient.displayName}
                       maxLength={200}
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          displayName: event.target.value,
-                        }))
-                      }
+                      aria-invalid={Boolean(clientForm.formState.errors.displayName)}
+                      {...clientForm.register('displayName')}
                     />
+                    {clientForm.formState.errors.displayName?.message ? (
+                      <span className="field-error" role="alert">
+                        {clientForm.formState.errors.displayName.message}
+                      </span>
+                    ) : null}
                   </label>
                   <label className="field" htmlFor="new-client-legal-name">
                     Legal name (optional)
                     <input
                       id="new-client-legal-name"
-                      value={newClient.legalName}
                       maxLength={250}
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          legalName: event.target.value,
-                        }))
-                      }
+                      {...clientForm.register('legalName')}
                     />
                   </label>
                   <label className="field" htmlFor="new-client-pan">
                     PAN (optional)
                     <input
                       id="new-client-pan"
-                      value={newClient.pan}
                       maxLength={10}
                       autoComplete="off"
                       aria-describedby="new-client-pan-hint"
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          pan: event.target.value.toUpperCase(),
-                        }))
-                      }
+                      aria-invalid={Boolean(clientForm.formState.errors.pan)}
+                      {...clientForm.register('pan')}
                     />
                     <span id="new-client-pan-hint" className="small muted">
                       Stored encrypted and fingerprinted, then shown masked. Never logged or kept in
                       browser storage.
                     </span>
+                    {clientForm.formState.errors.pan?.message ? (
+                      <span className="field-error" role="alert">
+                        {clientForm.formState.errors.pan.message}
+                      </span>
+                    ) : null}
                   </label>
                   <label className="field" htmlFor="new-client-email">
                     Email (optional)
                     <input
                       id="new-client-email"
                       type="email"
-                      value={newClient.email}
                       maxLength={254}
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          email: event.target.value,
-                        }))
-                      }
+                      aria-invalid={Boolean(clientForm.formState.errors.email)}
+                      {...clientForm.register('email')}
                     />
+                    {clientForm.formState.errors.email?.message ? (
+                      <span className="field-error" role="alert">
+                        {clientForm.formState.errors.email.message}
+                      </span>
+                    ) : null}
                   </label>
                   <label className="field" htmlFor="new-client-mobile">
                     Mobile (optional)
                     <input
                       id="new-client-mobile"
-                      value={newClient.mobile}
                       maxLength={30}
-                      onChange={(event) =>
-                        setNewClient((current) => ({
-                          ...current,
-                          mobile: event.target.value,
-                        }))
-                      }
+                      aria-invalid={Boolean(clientForm.formState.errors.mobile)}
+                      {...clientForm.register('mobile')}
                     />
+                    {clientForm.formState.errors.mobile?.message ? (
+                      <span className="field-error" role="alert">
+                        {clientForm.formState.errors.mobile.message}
+                      </span>
+                    ) : null}
                   </label>
                   {newClientError ? (
                     <p className="problem" role="alert">
                       {newClientError}
                     </p>
                   ) : null}
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => void createClient()}
-                    disabled={creatingClient}
-                  >
+                  <button type="submit" className="primary" disabled={creatingClient}>
                     {creatingClient ? 'Creating client…' : 'Create client master'}
                   </button>
-                </div>
+                </form>
               ) : null}
             </div>
 
@@ -822,99 +760,53 @@ export function NewCaseWizard() {
                 Loading the taxpayer profile…
               </p>
             ) : null}
-            {profileState === 'error' ? (
+            {profileState === 'error' && profileEtag === null ? (
               <div className="wizard-subsection">
                 <p className="problem" role="alert">
                   {profileError ?? PROFILE_STATUS_LABEL.error}
                 </p>
-                <button type="button" className="link" onClick={() => void reloadProfile()}>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    if (selectedClient) void loadProfile(selectedClient.id);
+                  }}
+                >
                   Retry loading the profile
                 </button>
-                <button type="button" className="link" onClick={() => setProfileState('skipped')}>
+                <button type="button" className="link" onClick={() => wizard.skipProfile()}>
                   Skip profile
                 </button>
               </div>
             ) : null}
 
-            <div className="wizard-form">
-              <label className="field" htmlFor="profile-category">
-                Taxpayer category
-                <input
-                  id="profile-category"
-                  value={profileDraft.taxpayerCategory}
-                  maxLength={60}
-                  aria-invalid={Boolean(profileErrors.taxpayerCategory)}
-                  onChange={(event) => updateProfile({ taxpayerCategory: event.target.value })}
-                />
-                {profileErrors.taxpayerCategory ? (
-                  <span className="field-error" role="alert">
-                    {profileErrors.taxpayerCategory}
-                  </span>
-                ) : null}
-              </label>
-              <label className="field" htmlFor="profile-status">
-                Default residential status
-                <input
-                  id="profile-status"
-                  value={profileDraft.residentialStatusDefault}
-                  maxLength={60}
-                  aria-invalid={Boolean(profileErrors.residentialStatusDefault)}
-                  onChange={(event) =>
-                    updateProfile({ residentialStatusDefault: event.target.value })
-                  }
-                />
-                {profileErrors.residentialStatusDefault ? (
-                  <span className="field-error" role="alert">
-                    {profileErrors.residentialStatusDefault}
-                  </span>
-                ) : null}
-              </label>
-              <label className="field" htmlFor="profile-citizenship">
-                Citizenship country (ISO alpha-2)
-                <input
-                  id="profile-citizenship"
-                  value={profileDraft.citizenshipCountry}
-                  maxLength={2}
-                  aria-invalid={Boolean(profileErrors.citizenshipCountry)}
-                  onChange={(event) =>
-                    updateProfile({ citizenshipCountry: event.target.value.toUpperCase() })
-                  }
-                />
-                {profileErrors.citizenshipCountry ? (
-                  <span className="field-error" role="alert">
-                    {profileErrors.citizenshipCountry}
-                  </span>
-                ) : null}
-              </label>
-              <label className="field" htmlFor="profile-passport">
-                Passport country (ISO alpha-2, no passport number)
-                <input
-                  id="profile-passport"
-                  value={profileDraft.passportCountry}
-                  maxLength={2}
-                  aria-invalid={Boolean(profileErrors.passportCountry)}
-                  onChange={(event) =>
-                    updateProfile({ passportCountry: event.target.value.toUpperCase() })
-                  }
-                />
-                {profileErrors.passportCountry ? (
-                  <span className="field-error" role="alert">
-                    {profileErrors.passportCountry}
-                  </span>
-                ) : null}
-              </label>
-              <label className="checkbox-field" htmlFor="profile-representative">
-                <input
-                  id="profile-representative"
-                  type="checkbox"
-                  checked={profileDraft.representativeAssessee}
-                  onChange={(event) =>
-                    updateProfile({ representativeAssessee: event.target.checked })
-                  }
-                />
-                Representative assessee
-              </label>
-            </div>
+            {selectedClient && profileState !== 'loading' && profileState !== 'error' ? (
+              <TaxpayerProfileForm
+                key={`${selectedClient.id}:${profileEtag ?? 'unrecorded'}`}
+                ref={profileFormRef}
+                clientId={selectedClient.id}
+                profile={profile}
+                etag={profileEtag}
+                onSaved={(saved, etag) => wizard.profileSaved(saved, etag)}
+                onDirtyChange={setProfileDirty}
+                onSavingChange={setProfileSaving}
+                onReload={() => {
+                  if (selectedClient) void loadProfile(selectedClient.id);
+                }}
+                actions={
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setProfileDirty(false);
+                      wizard.skipProfile();
+                    }}
+                  >
+                    Skip profile for this case
+                  </button>
+                }
+              />
+            ) : null}
 
             <dl className="detail">
               <dt>Status</dt>
@@ -929,40 +821,11 @@ export function NewCaseWizard() {
               </dd>
               <dt>Extra fields</dt>
               <dd>
-                {Object.keys(profileDraft.profileJson).length} stored field
-                {Object.keys(profileDraft.profileJson).length === 1 ? '' : 's'} preserved unchanged
+                {Object.keys(profile?.profileJson ?? {}).length} stored field
+                {Object.keys(profile?.profileJson ?? {}).length === 1 ? '' : 's'} preserved
+                unchanged
               </dd>
             </dl>
-
-            {profileError && profileState === 'error' && profileEtag !== null ? (
-              <div className="wizard-subsection">
-                <button type="button" className="link" onClick={() => void reloadProfile()}>
-                  Reload profile and discard local edits
-                </button>
-              </div>
-            ) : null}
-
-            <div className="wizard-inline-actions">
-              <button
-                type="button"
-                className="primary"
-                onClick={() => void saveProfile()}
-                disabled={profileState === 'loading' || profileState === 'saving'}
-              >
-                {profileState === 'saving' ? 'Saving profile…' : 'Save profile'}
-              </button>
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  setProfileState('skipped');
-                  setProfileErrors({});
-                  setProfileError(null);
-                }}
-              >
-                Skip profile for this case
-              </button>
-            </div>
           </div>
         ) : null}
 
@@ -1004,7 +867,7 @@ export function NewCaseWizard() {
                         value={item.periodCode}
                         checked={period?.id === item.id}
                         onChange={() => {
-                          setPeriod(item);
+                          wizard.setPeriod(item);
                           setStepError(null);
                         }}
                       />
@@ -1033,12 +896,8 @@ export function NewCaseWizard() {
           <div className="wizard-section">
             <label className="field" htmlFor="case-purpose">
               Case purpose
-              <select
-                id="case-purpose"
-                value={purpose}
-                onChange={(event) => setPurpose(event.target.value as CasePurpose)}
-              >
-                {PURPOSES.map((value) => (
+              <select id="case-purpose" {...setupForm.register('purpose')}>
+                {CASE_PURPOSES.map((value) => (
                   <option key={value} value={value}>
                     {purposeLabel(value)}
                   </option>
@@ -1060,9 +919,8 @@ export function NewCaseWizard() {
                 Preparer
                 <select
                   id="case-preparer"
-                  value={preparerId}
-                  onChange={(event) => setPreparerId(event.target.value)}
                   aria-describedby="case-preparer-hint"
+                  {...setupForm.register('preparerId')}
                 >
                   <option value="">Unassigned</option>
                   {preparerOptions.map((member) => (
@@ -1079,9 +937,9 @@ export function NewCaseWizard() {
                 Reviewer
                 <select
                   id="case-reviewer"
-                  value={reviewerId}
-                  onChange={(event) => setReviewerId(event.target.value)}
                   aria-describedby="case-reviewer-hint"
+                  aria-invalid={Boolean(reviewerError)}
+                  {...setupForm.register('reviewerId')}
                 >
                   <option value="">Unassigned</option>
                   {reviewerOptions.map((member) => (
@@ -1095,9 +953,9 @@ export function NewCaseWizard() {
                 </span>
               </label>
             </div>
-            {assignmentProblem(preparerId || null, reviewerId || null) ? (
+            {reviewerError ? (
               <p className="problem" role="alert">
-                {assignmentProblem(preparerId || null, reviewerId || null)}
+                {reviewerError}
               </p>
             ) : null}
             <p className="muted small">
@@ -1112,30 +970,40 @@ export function NewCaseWizard() {
             <fieldset className="wizard-fieldset">
               <legend>Income categories expected on this case</legend>
               <div className="choice-list">
-                {INCOME_CATEGORIES.map((category) => (
-                  <label key={category.code} className="choice-card">
-                    <input
-                      type="checkbox"
-                      value={category.code}
-                      checked={categories.includes(category.code)}
-                      onChange={() => toggleCategory(category.code)}
-                    />
-                    <span>
-                      <strong>{category.label}</strong>
-                      <span className="small muted">{category.hint}</span>
-                    </span>
-                  </label>
-                ))}
+                {INCOME_CATEGORIES.map((category) => {
+                  const selected = incomeForm
+                    .watch('incomeSourceCategories')
+                    .includes(category.code);
+                  return (
+                    <label key={category.code} className="choice-card">
+                      <input
+                        type="checkbox"
+                        value={category.code}
+                        checked={selected}
+                        onChange={() => toggleCategory(category.code)}
+                      />
+                      <span>
+                        <strong>{category.label}</strong>
+                        <span className="small muted">{category.hint}</span>
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
+            {incomeError ? (
+              <p className="problem" role="alert">
+                {incomeError}
+              </p>
+            ) : null}
             <p className="notice">
-              Selection only: this records which categories the preparer expects to see. It creates
-              no income item, no amount, no tax fact and no computation. Amounts are entered in the
-              case workspace after the case exists.
+              Selection only: this records which categories the preparer expects to see on the case.
+              It creates no income item, no amount, no tax fact and no computation. Amounts are
+              entered in the case workspace after the case exists.
             </p>
             <p className="muted small">
               {categories.length === 0
-                ? 'No categories selected; you can add income items later.'
+                ? 'No categories selected yet. Select at least one to continue.'
                 : `${categories.length} categor${categories.length === 1 ? 'y' : 'ies'} selected: ${categories
                     .map(incomeCategoryLabel)
                     .join(', ')}.`}
@@ -1189,8 +1057,9 @@ export function NewCaseWizard() {
               </dd>
             </dl>
             <p className="notice">
-              Creating records a Draft case assigned to the selected period. It does not confirm
-              facts, run a computation, order a review or mark the case ready.
+              Creating records a Draft case assigned to the selected period, with the selected
+              income categories stored as case setup. It does not confirm facts, run a computation,
+              order a review or mark the case ready.
             </p>
             {createError ? (
               <p className="problem" role="alert">

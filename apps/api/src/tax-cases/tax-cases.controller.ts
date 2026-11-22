@@ -1,11 +1,13 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 // Nest injects TaxCaseService through constructor metadata, which requires the value import.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import {
+  INCOME_SOURCE_CATEGORIES,
   ServiceError,
   TaxCaseService,
   type TaxCaseView,
 } from '@taxsuite/application';
+import type { IncomeHead } from '@taxsuite/domain';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentSession, RequirePermission, actorOf } from '../auth/decorators.js';
@@ -13,6 +15,16 @@ import type { ServerSession } from '../auth/session.js';
 import { parse } from '../common/validation.js';
 
 const Uuid = z.string().uuid();
+
+const INCOME_HEAD_VALUES = [...INCOME_SOURCE_CATEGORIES] as [IncomeHead, ...IncomeHead[]];
+
+/** Typed case intent only; no income amount, income item or confirmed fact is implied. */
+const CaseSetupInputSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    incomeSourceCategories: z.array(z.enum(INCOME_HEAD_VALUES)).min(1).max(INCOME_HEAD_VALUES.length),
+  })
+  .strict();
 
 const CASE_PURPOSES = [
   'ORIGINAL',
@@ -46,6 +58,7 @@ const TaxCaseCreateSchema = z
     purpose: z.enum(CASE_PURPOSES),
     assignedPreparerId: Uuid.optional(),
     assignedReviewerId: Uuid.optional(),
+    caseSetup: CaseSetupInputSchema.optional(),
   })
   .strict();
 
@@ -84,6 +97,7 @@ function toResponse(view: TaxCaseView): Record<string, unknown> {
     assignedReviewerId: view.assignedReviewerId,
     caseReference: view.caseReference,
     dueDate: view.dueDate,
+    caseSetup: view.caseSetup,
     version: view.version,
     createdAt: view.createdAt,
   };
@@ -157,6 +171,25 @@ export class TaxCasesController {
       actorOf(session),
       parse(Uuid, caseId),
       parse(TaxCasePatchSchema, body),
+      ifMatchOf(ifMatch),
+    );
+    response.setHeader('ETag', `"${view.etag}"`);
+    return toResponse(view);
+  }
+
+  @Put(':caseId/case-setup')
+  @RequirePermission('case:write')
+  async setCaseSetup(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const view = await this.cases.setCaseSetup(
+      actorOf(session),
+      parse(Uuid, caseId),
+      parse(CaseSetupInputSchema, body),
       ifMatchOf(ifMatch),
     );
     response.setHeader('ETag', `"${view.etag}"`);
