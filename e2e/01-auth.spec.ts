@@ -76,6 +76,9 @@ test.describe('authentication and session lifecycle', () => {
           'Multi-factor authentication is required for administrator, reviewer and partner roles',
         ),
       ).toBeVisible();
+      await expect(sessionBar(page)).toContainText('MFA required');
+      await expect(sessionBar(page)).toContainText('REVIEWER');
+      await expect(sessionBar(page)).not.toContainText('Sign in');
     } finally {
       await context.close();
     }

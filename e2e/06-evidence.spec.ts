@@ -33,6 +33,9 @@ test.describe('P4 evidence capture', () => {
     try {
       await noMfaPage.goto(`/review/${state.document.documentId}`);
       await expect(pageAlert(noMfaPage, 'Multi-factor authentication is required')).toBeVisible();
+      await expect(noMfaPage.getByRole('navigation', { name: 'Session' })).toContainText(
+        'MFA required',
+      );
       await capture(noMfaPage, '03-mfa-denied.png');
     } finally {
       await noMfa.close();

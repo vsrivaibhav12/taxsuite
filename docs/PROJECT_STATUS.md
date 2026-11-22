@@ -16,12 +16,12 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
 | `pnpm validate:openapi` | passed (77 operations) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
-| `pnpm test:e2e` | 17/17 Playwright tests against the built stack; screenshots in `docs/evidence/p4/` |
-| `pnpm test` with restricted roles, `CI=true` | 11 packages, 51 test files, 383 passed, 1 skipped |
+| `pnpm test:e2e` | 18 Playwright tests: 17 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
+| `pnpm test` with restricted roles, `CI=true` | 12 packages, 55 test files, 397 passed, 1 skipped |
 | `pnpm verify` | passed end-to-end: embedded PostgreSQL → migrations `001`–`008` as migration role → restricted role bootstrap → every gate and DB integration suite as `taxsuite_app` / `taxsuite_worker` |
 
-Per-package tests: api 73, security 45, application 42, qa-fixtures 21 (+1 skipped), tax-engine 118,
-document-ingestion 18, database 15, validation 14, tax-rules 26, storage 7, worker 3.
+Per-package tests: tax-engine 121, api 75, security 45, application 42, tax-rules 26, qa-fixtures 21
+(+1 skipped), document-ingestion 18, database 15, validation 14, web 10, storage 7, worker 3.
 
 Database facts (live PostgreSQL 16.15, `127.0.0.1:55432`): 41 tables, 32 with forced row-level
 security, migrations `001_initial_schema` … `008_calculation_run_supersede_after_insert` recorded in
@@ -30,9 +30,12 @@ security, migrations `001_initial_schema` … `008_calculation_run_supersede_aft
 The web review screens compile and are included in the production build. P4 Increment 1 adds a
 Playwright suite that drives the built web app, built API and loopback OIDC provider in a real browser
 (installed Chrome locally, Chromium in CI) over synthetic data. `docs/P4_USABILITY_REPORT.md` records
-the 17 scenarios, the screenshot index and the open usability findings; three findings (interest
-summary `[object Object]`, MFA-denied session-bar state, unverified PDF preview) are recorded, not
-silently fixed.
+the 18 scenarios, the screenshot index and the polish results. The P4 polish cycle resolved all three
+findings: interest now renders from a structured `InterestSummary` contract (with historical-value
+fallback), an MFA-pending session shows an explicit MFA-required bar while every other endpoint stays
+guarded, and the blank PDF pane was a real defect — the content endpoint sent
+`Content-Disposition: attachment`, which Chrome refuses to embed; PDFs are now served `inline` and the
+headed Chrome check renders both pages.
 
 ### Database identity separation (P0-01)
 

@@ -194,8 +194,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download stored document bytes
-         * @description Returns the exact stored bytes after re-computing their SHA-256. The response carries the hash in the ETag header (quoted) and X-Content-SHA256.
+         * Download or preview stored document bytes
+         * @description Returns the exact stored bytes after re-computing their SHA-256. PDFs are served with Content-Disposition inline so the review screen can embed them; other media stay attachments. The response carries the hash in the ETag header (quoted) and X-Content-SHA256.
          */
         get: operations["downloadDocumentContent"];
         put?: never;
@@ -1701,6 +1701,31 @@ export interface components {
             explanation: string;
             sequence: number;
         };
+        InterestComponent: {
+            code: string;
+            label: string;
+            /**
+             * @description COMPUTED_ZERO is a computed zero, distinct from a provision that was not computed.
+             * @enum {string}
+             */
+            status: "COMPUTED" | "COMPUTED_ZERO" | "MISSING_RULE" | "MISSING_FACTS" | "NOT_COMPUTED";
+            /** @description Present for COMPUTED and COMPUTED_ZERO only. An uncomputed component never reports a zero amount here. */
+            amount?: components["schemas"]["DecimalString"] | null;
+            baseAmount?: components["schemas"]["DecimalString"] | null;
+            months?: number;
+            ratePerMonth?: components["schemas"]["DecimalString"];
+            legalProvision?: string;
+            sourceId?: string;
+            explanation: string;
+        };
+        /** @description Structured interest result. A computed zero is reported as status COMPUTED with total "0.00"; an uncomputed result omits total entirely and is never rendered as zero. Detailed month counting, bases and released parameters remain in the computation trace lines. */
+        InterestSummary: {
+            /** @enum {string} */
+            status: "COMPUTED" | "MISSING_RULE" | "MISSING_FACTS" | "NOT_COMPUTED";
+            /** @description Present only when status is COMPUTED. Omitted — not null and not zero — when interest was not computed. */
+            total?: components["schemas"]["DecimalString"] | null;
+            components: components["schemas"]["InterestComponent"][];
+        };
         ComputationWarning: {
             code: string;
             message: string;
@@ -1735,9 +1760,7 @@ export interface components {
             rebate: components["schemas"]["DecimalString"];
             surcharge: components["schemas"]["DecimalString"];
             cess: components["schemas"]["DecimalString"];
-            interest: {
-                [key: string]: components["schemas"]["DecimalString"];
-            };
+            interest: components["schemas"]["InterestSummary"];
             grossTaxLiability: components["schemas"]["DecimalString"];
             taxCreditsAllowed: components["schemas"]["DecimalString"];
             netPayableOrRefund: components["schemas"]["DecimalString"];
@@ -4231,6 +4254,8 @@ export interface operations {
                         firmId: string;
                         roles: ("ADMIN" | "PARTNER" | "TAX_PREPARER" | "REVIEWER" | "AUDITOR" | "READ_ONLY")[];
                         mfaSatisfied: boolean;
+                        /** @description True when the session's roles require multi-factor authentication. The identity probe stays readable while MFA is pending so the client can show an explicit MFA-required state; every other endpoint remains refused by the server-side MFA guard until the session satisfies it. */
+                        mfaRequired: boolean;
                         /** Format: date-time */
                         expiresAt: string;
                     };

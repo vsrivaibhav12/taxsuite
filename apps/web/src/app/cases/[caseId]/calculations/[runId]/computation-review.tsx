@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
+import { describeInterest } from '../../../../../lib/interest-summary';
 import { apiFetch } from '../../../../../lib/api';
 
 type CalculationRun = components['schemas']['CalculationRun'];
@@ -101,6 +102,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
   const engineering = run.resultStatus !== 'STATUTORY';
   const superseded = run.supersededByRunId !== null;
   const output = run.output;
+  const interest = output ? describeInterest(output.interest) : null;
   const canDecide = run.status === 'SUCCEEDED' && !superseded;
 
   return (
@@ -202,11 +204,17 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
               <dd>{money(output.cess)}</dd>
               <dt>Interest</dt>
               <dd>
-                {Object.keys(output.interest).length === 0
-                  ? 'Not computed'
-                  : Object.entries(output.interest)
-                      .map(([key, value]) => `${key}: ${value}`)
-                      .join(' · ')}
+                <span>{interest?.totalLabel}</span>
+                {interest && interest.components.length > 0 && (
+                  <ul className="interest-components">
+                    {interest.components.map((component) => (
+                      <li key={component.code}>
+                        <span>{component.label}</span> <strong>{component.amount ?? '—'}</strong>{' '}
+                        <span className="interest-status">{component.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </dd>
             </dl>
           </section>

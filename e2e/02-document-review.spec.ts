@@ -1,10 +1,42 @@
 import { test, expect } from '@playwright/test';
-import { factRow, state, storageState } from './helpers';
+import path from 'node:path';
+import { evidenceDir, factRow, state, storageState } from './helpers';
 
 test.use({ storageState: storageState('dev-preparer') });
 
 test.describe('document review', () => {
   const reviewUrl = () => `/review/${state.document.documentId}`;
+
+  // Run with E2E_HEADED=1 to check the embedded PDF viewer with the installed
+  // Chrome channel; headless Chrome does not render the PDF plugin.
+  test('captures the PDF pane in headed Chrome', async ({ page }) => {
+    test.skip(process.env.E2E_HEADED !== '1', 'headed evidence capture only');
+    await page.goto(reviewUrl());
+    const pane = page.locator('.pdf-pane');
+    const frame = pane.locator('iframe');
+    await expect(frame).toHaveAttribute('src', /\/content#page=1&zoom=page-width$/);
+
+    const response = await page.request.get(
+      `/api/v1/documents/${state.document.documentId}/content`,
+    );
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/pdf');
+    expect(response.headers()['content-disposition']).toMatch(/^inline/);
+    expect((await response.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+    // Chrome's PDF viewer replaces the frame document once it accepts the
+    // inline PDF; an attachment disposition leaves an empty HTML document.
+    await expect
+      .poll(() =>
+        frame.evaluate(
+          (element) => (element as HTMLIFrameElement).contentDocument?.contentType ?? null,
+        ),
+      )
+      .toBe('application/pdf');
+
+    await pane.screenshot({ path: path.join(evidenceDir, '08-pdf-preview-headed.png') });
+    await expect(page.getByRole('heading', { name: state.document.filename })).toBeVisible();
+  });
 
   test('rejects a decision sent without the CSRF header and keeps the fact pending', async ({
     page,

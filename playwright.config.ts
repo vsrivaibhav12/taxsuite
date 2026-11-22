@@ -23,7 +23,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { outputFolder: path.join('playwright-report'), open: 'never' }]],
   use: {
     baseURL: process.env.E2E_WEB_URL ?? 'http://127.0.0.1:3000',
-    headless: true,
+    headless: process.env.E2E_HEADED !== '1',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',

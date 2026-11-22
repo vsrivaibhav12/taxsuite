@@ -11,7 +11,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { requiresMfa } from '@taxsuite/security';
 import type { Request } from 'express';
-import { IS_PUBLIC_KEY } from './decorators.js';
+import { ALLOW_PENDING_MFA_KEY, IS_PUBLIC_KEY } from './decorators.js';
 import { attachSession, type SessionResolver } from './session.js';
 
 export const SESSION_RESOLVER = 'SESSION_RESOLVER';
@@ -39,9 +39,15 @@ export class SessionGuard implements CanActivate {
       throw new UnauthorizedException('The session has expired');
     }
     if (requiresMfa(session.roles) && !session.mfaSatisfied) {
-      throw new ForbiddenException(
-        'Multi-factor authentication is required for administrator, reviewer and partner roles',
-      );
+      const allowPendingMfa = this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_MFA_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (!allowPendingMfa) {
+        throw new ForbiddenException(
+          'Multi-factor authentication is required for administrator, reviewer and partner roles',
+        );
+      }
     }
     attachSession(request, session);
     return true;

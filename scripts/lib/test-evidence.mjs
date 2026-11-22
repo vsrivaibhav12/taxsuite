@@ -16,6 +16,7 @@ export const REQUIRED_TEST_PACKAGES = [
   'tax-engine',
   'tax-rules',
   'validation',
+  'web',
   'worker',
 ];
 export const MIN_TOTAL_TESTS = 300;

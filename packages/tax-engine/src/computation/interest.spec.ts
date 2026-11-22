@@ -75,7 +75,7 @@ function datedInput(due: string, filing: string, credits = syntheticInput().cred
   });
 }
 
-function run(bundle: RuleBundle, input = datedInput('2026-07-31', '2026-10-15')) {
+function run(bundle: RuleBundle, input = datedInput('2026-07-31', '2026-10-15'), preview = false) {
   const { reader, trace, issues } = testContext(bundle);
   const result = computeInterest({
     input,
@@ -83,7 +83,7 @@ function run(bundle: RuleBundle, input = datedInput('2026-07-31', '2026-10-15'))
     reader,
     trace,
     issues,
-    preview: false,
+    preview,
   });
   return { result, issues, trace };
 }
@@ -186,6 +186,43 @@ describe('interest', () => {
     const { result, issues } = run(withProvisions([shortfall()]), input);
     expect(result.status).toBe('MISSING_FACTS');
     expect(issues.list().map((issue) => issue.code)).toContain('INTEREST_FACT_MISSING');
+  });
+
+  it('keeps a partial result without asserting a total', () => {
+    const grossLateFiling = {
+      ...lateFiling(),
+      code: 'S234F',
+      baseMethodology: 'GROSS_TAX',
+    };
+    const input = datedInput('2026-07-31', '2026-10-15', [
+      {
+        id: '00000000-0000-4000-8000-0000000000t5',
+        creditType: 'ADVANCE_TAX',
+        amountClaimed: '20000.00',
+        details: {},
+      },
+    ]);
+    const { result } = run(withProvisions([grossLateFiling, shortfall()]), input);
+
+    expect(result.status).toBe('MISSING_FACTS');
+    expect(result.total).toBeUndefined();
+    expect(result.components.map((component) => component.status)).toEqual([
+      'COMPUTED',
+      'MISSING_FACTS',
+    ]);
+    expect(result.components[0]?.amount).toBe('3000.00');
+    expect(result.components[1]?.amount).toBeUndefined();
+  });
+
+  it('records a preview-only uncomputed interest as a warning, never a zero', () => {
+    const { result, issues, trace } = run(syntheticBundle(), syntheticInput({ facts: [] }), true);
+
+    expect(result.status).toBe('MISSING_FACTS');
+    expect(result.total).toBeUndefined();
+    const recorded = issues.list();
+    expect(recorded.every((issue) => issue.severity !== 'BLOCKER')).toBe(true);
+    expect(recorded.map((issue) => issue.code)).toContain('PREVIEW_INTEREST_FACT_MISSING');
+    expect(trace.build().at(-1)?.amount).toBeUndefined();
   });
 
   it('blocks a malformed instruction instead of computing zero', () => {

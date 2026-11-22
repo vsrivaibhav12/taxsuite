@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Inject, Post, Query, Req, Res } from '@nestjs/common';
 import { ServiceError } from '@taxsuite/application';
+import { requiresMfa } from '@taxsuite/security';
 import type { Request, Response } from 'express';
 // Constructor metadata requires the runtime class; a type-only import breaks Nest DI.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
@@ -7,7 +8,7 @@ import { AuthService } from './auth.service.js';
 import { parseCookies } from './cookies.js';
 import { AUTH_SETTINGS } from './auth.tokens.js';
 import type { AuthSettings } from './auth-settings.js';
-import { CurrentSession, Public } from './decorators.js';
+import { CurrentSession, Public, AllowPendingMfa } from './decorators.js';
 import type { ServerSession } from './session.js';
 
 const LOGIN_STATE_TTL_SECONDS = 600;
@@ -104,6 +105,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @AllowPendingMfa()
   me(@CurrentSession() session: ServerSession): Record<string, unknown> {
     return {
       sessionId: session.sessionId,
@@ -111,6 +113,7 @@ export class AuthController {
       firmId: session.firmId,
       roles: session.roles,
       mfaSatisfied: session.mfaSatisfied,
+      mfaRequired: requiresMfa(session.roles),
       expiresAt: session.expiresAt,
     };
   }

@@ -94,6 +94,15 @@ code {
   color: var(--muted);
 }
 
+.session-bar-warning {
+  color: var(--danger, #b42318);
+}
+
+.session-bar-warning span {
+  max-width: 42rem;
+  text-align: right;
+}
+
 a.button-link {
   display: inline-block;
   text-decoration: none;
@@ -254,6 +263,18 @@ a.button-link {
 .detail dd {
   margin: 0;
   word-break: break-word;
+}
+
+.interest-components {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.interest-status {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .decision-group {

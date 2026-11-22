@@ -380,6 +380,14 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     expect(registered.body.job.result).toMatchObject({ status: 'PARTIAL' });
     expect(registered.body.job.result.warnings.length).toBeGreaterThan(0);
 
+    const content = await as('reviewer').get(
+      `/api/v1/documents/${intent.body.documentId}/content`,
+    );
+    expect(content.status).toBe(200);
+    expect(content.headers['content-disposition']).toMatch(
+      /^inline; filename="form16-partial\.pdf"$/,
+    );
+
     const extraction = await as('reviewer').get(
       `/api/v1/documents/${intent.body.documentId}/extraction`,
     );
@@ -593,6 +601,9 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     expect(response.status).toBe(200);
     expect(response.headers.etag).toBe(`"${FORM16_SHA}"`);
     expect(response.headers['x-content-sha256']).toBe(FORM16_SHA);
+    expect(response.headers['content-disposition']).toMatch(
+      /^attachment; filename="form16\.json"$/,
+    );
     const returned = Buffer.isBuffer(response.body)
       ? response.body
       : Buffer.from(JSON.stringify(response.body));

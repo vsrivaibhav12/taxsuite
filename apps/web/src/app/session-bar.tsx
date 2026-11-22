@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { safeReturnTo } from '../lib/return-to';
+import { sessionViewState, type SessionDescriptor } from '../lib/session-state';
 
-interface SessionInfo {
+interface SessionInfo extends SessionDescriptor {
   roles: string[];
-  mfaSatisfied: boolean;
 }
 
-type SessionState = 'checking' | 'anonymous' | 'authenticated';
+type LoadState = 'checking' | 'loaded';
 
 /**
  * Session indicator and the only sign-out control. It never renders on the
@@ -17,7 +17,7 @@ type SessionState = 'checking' | 'anonymous' | 'authenticated';
  */
 export function SessionBar() {
   const [path, setPath] = useState('');
-  const [state, setState] = useState<SessionState>('checking');
+  const [loadState, setLoadState] = useState<LoadState>('checking');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -29,20 +29,23 @@ export function SessionBar() {
         if (cancelled) return;
         if (response.ok) {
           setSession((await response.json()) as SessionInfo);
-          setState('authenticated');
         } else {
-          setState('anonymous');
+          setSession(null);
         }
+        setLoadState('loaded');
       })
       .catch(() => {
-        if (!cancelled) setState('anonymous');
+        if (!cancelled) {
+          setSession(null);
+          setLoadState('loaded');
+        }
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (!path || path.startsWith('/sign-in') || state === 'checking') return null;
+  if (!path || path.startsWith('/sign-in') || loadState === 'checking') return null;
 
   async function signOut() {
     setSigningOut(true);
@@ -57,10 +60,24 @@ export function SessionBar() {
     window.location.assign('/sign-in?loggedOut=1');
   }
 
-  if (state === 'anonymous' || !session) {
+  if (!session) {
     return (
       <nav className="session-bar" aria-label="Session">
         <a href={`/sign-in?returnTo=${encodeURIComponent(safeReturnTo(path))}`}>Sign in</a>
+      </nav>
+    );
+  }
+
+  if (sessionViewState(session) === 'mfa_required') {
+    return (
+      <nav className="session-bar session-bar-warning" aria-label="Session">
+        <span role="status">
+          MFA required — signed in as {session.roles.join(', ')}. Restricted actions stay blocked
+          until this session satisfies multi-factor authentication.
+        </span>
+        <button className="link" type="button" onClick={() => void signOut()} disabled={signingOut}>
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </button>
       </nav>
     );
   }
@@ -69,7 +86,7 @@ export function SessionBar() {
     <nav className="session-bar" aria-label="Session">
       <span>
         Signed in as {session.roles.join(', ')}
-        {session.mfaSatisfied ? ' · MFA' : ' · MFA not satisfied'}
+        {session.mfaRequired ? ' · MFA' : ''}
       </span>
       <button className="link" type="button" onClick={() => void signOut()} disabled={signingOut}>
         {signingOut ? 'Signing out…' : 'Sign out'}

@@ -48,6 +48,28 @@ describe('computeTaxCase', () => {
     expect(computeTaxCase(syntheticRequest())).toEqual(computeTaxCase(syntheticRequest()));
   });
 
+  it('serializes a structured interest summary and omits a total when uncomputed', () => {
+    const final = computeTaxCase(syntheticRequest());
+    const serialized = JSON.parse(JSON.stringify(final.interest)) as Record<string, unknown>;
+    expect(serialized).toMatchObject({ status: 'COMPUTED', total: '0.00' });
+    expect((serialized.components as Record<string, unknown>[])[0]).toMatchObject({
+      code: 'S234A',
+      status: 'COMPUTED_ZERO',
+      amount: '0.00',
+    });
+
+    const preview = computeTaxCase(
+      syntheticRequest({ input: syntheticInput({ facts: [] }), mode: 'PREVIEW' }),
+    );
+    expect(preview.interest.status).toBe('MISSING_FACTS');
+    expect('total' in preview.interest).toBe(false);
+    expect(JSON.stringify(preview.interest)).not.toContain('"total"');
+    expect(preview.disclaimer).toBe('NOT A TAX RESULT');
+    expect(preview.warnings.map((warning) => warning.code)).toContain(
+      'PREVIEW_INTEREST_FACT_MISSING',
+    );
+  });
+
   it('selects the old regime when liabilities tie under the released tie-break', () => {
     const output = computeTaxCase(
       syntheticRequest({

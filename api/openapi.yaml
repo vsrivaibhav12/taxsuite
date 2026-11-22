@@ -374,10 +374,12 @@ paths:
     get:
       tags: [Documents]
       operationId: downloadDocumentContent
-      summary: Download stored document bytes
+      summary: Download or preview stored document bytes
       description: >-
-        Returns the exact stored bytes after re-computing their SHA-256. The response
-        carries the hash in the ETag header (quoted) and X-Content-SHA256.
+        Returns the exact stored bytes after re-computing their SHA-256. PDFs are served with
+        Content-Disposition inline so the review screen can embed them; other media stay
+        attachments. The response carries the hash in the ETag header (quoted) and
+        X-Content-SHA256.
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1699,7 +1701,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [sessionId, userId, firmId, roles, mfaSatisfied, expiresAt]
+                required: [sessionId, userId, firmId, roles, mfaSatisfied, mfaRequired, expiresAt]
                 properties:
                   sessionId: { type: string, format: uuid }
                   userId: { type: string, format: uuid }
@@ -1708,6 +1710,13 @@ paths:
                     type: array
                     items: { type: string, enum: [ADMIN, PARTNER, TAX_PREPARER, REVIEWER, AUDITOR, READ_ONLY] }
                   mfaSatisfied: { type: boolean }
+                  mfaRequired:
+                    type: boolean
+                    description: >-
+                      True when the session's roles require multi-factor authentication. The
+                      identity probe stays readable while MFA is pending so the client can show an
+                      explicit MFA-required state; every other endpoint remains refused by the
+                      server-side MFA guard until the session satisfies it.
                   expiresAt: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
 components:
@@ -2429,6 +2438,50 @@ components:
         sourceFactIds: { type: array, items: { type: string, format: uuid } }
         explanation: { type: string }
         sequence: { type: integer }
+    InterestComponent:
+      type: object
+      additionalProperties: false
+      required: [code, label, status, explanation]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        status:
+          type: string
+          enum: [COMPUTED, COMPUTED_ZERO, MISSING_RULE, MISSING_FACTS, NOT_COMPUTED]
+          description: >-
+            COMPUTED_ZERO is a computed zero, distinct from a provision that was not computed.
+        amount:
+          description: >-
+            Present for COMPUTED and COMPUTED_ZERO only. An uncomputed component never reports a
+            zero amount here.
+          anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }]
+        baseAmount:
+          anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }]
+        months: { type: integer, minimum: 0 }
+        ratePerMonth: { $ref: '#/components/schemas/DecimalString' }
+        legalProvision: { type: string }
+        sourceId: { type: string }
+        explanation: { type: string }
+    InterestSummary:
+      type: object
+      additionalProperties: false
+      required: [status, components]
+      description: >-
+        Structured interest result. A computed zero is reported as status COMPUTED with total
+        "0.00"; an uncomputed result omits total entirely and is never rendered as zero. Detailed
+        month counting, bases and released parameters remain in the computation trace lines.
+      properties:
+        status:
+          type: string
+          enum: [COMPUTED, MISSING_RULE, MISSING_FACTS, NOT_COMPUTED]
+        total:
+          description: >-
+            Present only when status is COMPUTED. Omitted — not null and not zero — when interest
+            was not computed.
+          anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }]
+        components:
+          type: array
+          items: { $ref: '#/components/schemas/InterestComponent' }
     ComputationWarning:
       type: object
       required: [code, message, severity]
@@ -2463,9 +2516,7 @@ components:
         rebate: { $ref: '#/components/schemas/DecimalString' }
         surcharge: { $ref: '#/components/schemas/DecimalString' }
         cess: { $ref: '#/components/schemas/DecimalString' }
-        interest:
-          type: object
-          additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+        interest: { $ref: '#/components/schemas/InterestSummary' }
         grossTaxLiability: { $ref: '#/components/schemas/DecimalString' }
         taxCreditsAllowed: { $ref: '#/components/schemas/DecimalString' }
         netPayableOrRefund: { $ref: '#/components/schemas/DecimalString' }

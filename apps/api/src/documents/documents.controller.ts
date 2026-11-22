@@ -190,9 +190,11 @@ export class DocumentsController {
   ) {
     const file = await this.documents.download(actorOf(session), parse(Uuid, documentId));
     const safeName = file.filename.replace(/["\\\r\n]/g, '_');
+    // PDFs are reviewed inside the application; other types stay downloads.
+    const disposition = file.mimeType === 'application/pdf' ? 'inline' : 'attachment';
     response.setHeader('Content-Type', file.mimeType);
     response.setHeader('Content-Length', file.body.length);
-    response.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    response.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
     response.setHeader('ETag', `"${file.sha256}"`);
     response.setHeader('X-Content-SHA256', file.sha256);
     response.setHeader('X-Content-Verification', 'verified');

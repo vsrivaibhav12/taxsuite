@@ -148,6 +148,7 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
       firmId: FIRM,
       roles: ['TAX_PREPARER'],
       mfaSatisfied: true,
+      mfaRequired: false,
     });
 
     const withoutCsrf = await request(server)
@@ -177,8 +178,43 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
     expect(afterLogout.status).toBe(401);
   });
 
-  it('rejects a callback whose state cookie does not match', async () => {
-    const { state } = await beginLogin();
+  it('describes an MFA-pending session while still refusing other endpoints', async () => {
+    const reviewer = randomUUID();
+    const token = randomBytes(32).toString('hex');
+    await pool.query(
+      `INSERT INTO app_users (id, email, full_name, oidc_realm, oidc_subject)
+       VALUES ($1,$2,'OIDC Pending Reviewer',$3,$4)`,
+      [reviewer, `pending-reviewer-${run}@example.test`, REALM, `pending-${SUBJECT}`],
+    );
+    await withTenant(pool, FIRM, async (client) => {
+      await client.query(
+        `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'REVIEWER')`,
+        [FIRM, reviewer],
+      );
+      await client.query(
+        `INSERT INTO user_sessions
+           (user_id, firm_id, token_hash, csrf_hash, idp_subject, idp_realm, mfa_satisfied, expires_at)
+         VALUES ($1,$2,$3,$4,$5,$6,false, now() + interval '1 hour')`,
+        [reviewer, FIRM, hashToken(token), hashToken(`${token}-csrf`), `pending-${SUBJECT}`, REALM],
+      );
+    });
+
+    const cookie = `taxsuite_session=${token}`;
+    const me = await request(server).get('/api/v1/auth/me').set('Cookie', cookie);
+    expect(me.status).toBe(200);
+    expect(me.body).toMatchObject({
+      userId: reviewer,
+      roles: ['REVIEWER'],
+      mfaSatisfied: false,
+      mfaRequired: true,
+    });
+
+    const clients = await request(server).get('/api/v1/clients').set('Cookie', cookie);
+    expect(clients.status).toBe(403);
+    expect(clients.body.detail).toMatch(/multi-factor/i);
+  });
+
+  it('rejects a callback whose state cookie does not match', async () => {    const { state } = await beginLogin();
     const response = await request(server)
       .get(`/api/v1/auth/callback?code=code-1&state=${encodeURIComponent(state)}`)
       .set('Cookie', 'taxsuite_login=other-state');
