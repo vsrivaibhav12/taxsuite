@@ -604,3 +604,11 @@ Documentation and candidate-fixture changes only, under `docs/statutory/AY2026-2
 ## Phase 9A.4: remaining salary design decisions (23 November 2026)
 
 Documentation and candidate fixtures only (see `docs/statutory/AY2026-27/SALARY_DESIGN_DECISIONS_9A4.md` and `FINAL_CA_REVIEW_CHECKLIST.md`). New decision proposals Q17 to Q20 (taxpayer-level HRA across overlapping employments, Notification 133/2025 commencement and the retained pre-amendment thresholds, PSU eligibility for section 16(ii) with the ITR-1 validation rules recorded but not adopted, HRA without actual rent) with every decision field blank. Twelve new synthetic candidates (SAL-C17 to C28, 23 computed in total with the original 13 unchanged, 5 blocked) remain `UNAPPROVED_CANDIDATE` outside the QA fixture directory. Notification 133/2025 stays `IDENTIFIED_NOT_ARCHIVED`. Verified on Node 26.13.0; no code, rule, release or source changed; TAX-003A not complete; Phase 9B not started.
+
+## Salary specification baseline freeze: `CA_REVIEW_PENDING` (23 November 2026)
+
+Commit `c587e2f` is the salary candidate-specification baseline. Phase 9A.4 is complete as an engineering and documentation exercise; it is **not** a CA-approved statutory specification. Project status: `CA_REVIEW_PENDING`.
+
+Until formal CA review decisions are received: the 28 candidate fixtures and their expected amounts are not modified; nothing is promoted into `packages/qa-fixtures/cases`; no legal verification status changes; B-01 to B-09 and TAX-003A stay open until evidence meets their acceptance criteria; no statutory rule release is created or modified; the synthetic release is untouched; Phase 9B does not begin; nothing is pushed.
+
+Each formal decision is recorded individually in `docs/statutory/AY2026-27/SALARY_CA_DECISION_REGISTER.md` with reviewer identity, date, supporting source and rationale. Approval is never inferred from verbal suggestions or from completed engineering checks. Development resumes only after the Phase 9B prerequisites in `CA_REVIEW_PACK.md` are satisfied.
