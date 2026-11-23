@@ -17,7 +17,8 @@ export const SAMPLE_MANIFEST_SCHEMA = 'taxsuite.import-samples.v1';
 
 export type SampleOrigin = 'OFFICIAL_PORTAL_DOWNLOAD' | 'TAXSUITE_CONTRACT' | 'SYNTHETIC';
 export type SampleFormat = 'JSON' | 'CSV' | 'PDF' | 'XLSX' | 'TEXT' | 'HTML';
-export type SampleSourceType = 'AIS' | 'FORM_26AS' | 'TAXPAYER_PREFILL';
+export type SampleSourceType =
+  'AIS' | 'FORM_26AS' | 'TAXPAYER_PREFILL' | 'FORM_16' | 'HISTORICAL_RETURN';
 
 export interface SampleManifestEntry {
   id: string;
@@ -28,6 +29,8 @@ export interface SampleManifestEntry {
   retrievedOn: string;
   assessmentYear?: string;
   portalFormatRevision?: string;
+  /** Utility or source version shown on the file or the tool that produced it (no taxpayer values). */
+  utilityVersion?: string;
   sha256?: string;
   authorisation?: { authorisedBy: string; authorisedOn: string; reference?: string };
 }
@@ -44,6 +47,10 @@ export interface SampleReport {
   declaredFormat: string;
   detectedFormat: string;
   origin: SampleOrigin;
+  retrievedOn: string;
+  assessmentYear: string | null;
+  portalFormatRevision: string | null;
+  utilityVersion: string | null;
   sha256: string;
   sizeBytes: number;
   outcome: SampleOutcome;
@@ -108,7 +115,7 @@ interface ContractAdapter {
   make: () => DocumentExtractor;
 }
 
-const CONTRACT_ADAPTERS: Record<SampleSourceType, ContractAdapter> = {
+const CONTRACT_ADAPTERS: Partial<Record<SampleSourceType, ContractAdapter>> = {
   AIS: {
     code: 'ais.json',
     format: 'JSON',
@@ -166,6 +173,10 @@ export async function validateSample(
     declaredFormat: entry.format,
     detectedFormat: detected,
     origin: entry.origin,
+    retrievedOn: entry.retrievedOn,
+    assessmentYear: entry.assessmentYear ?? null,
+    portalFormatRevision: entry.portalFormatRevision ?? null,
+    utilityVersion: entry.utilityVersion ?? null,
     sha256,
     sizeBytes: content.length,
     officialCompatibility: 'NOT_CLAIMED' as const,
@@ -191,6 +202,15 @@ export async function validateSample(
   }
 
   const adapter = CONTRACT_ADAPTERS[entry.sourceType];
+  if (!adapter) {
+    return {
+      ...base,
+      ...none,
+      outcome: 'REJECTED_BY_CONTRACT_ADAPTER',
+      rejectionReason: `No TaxSuite contract adapter exists for ${entry.sourceType}`,
+      warnings,
+    };
+  }
   if (entry.format !== adapter.format) {
     return {
       ...base,

@@ -17,6 +17,8 @@ A real portal download is never passed to a contract adapter, and a contract fil
 | --- | --- | --- | --- |
 | Taxpayer prefill | JSON | none | `prefill.json` 1.0.0 |
 | AIS | JSON, CSV, PDF | none | `ais.json` 1.0.0 (JSON only) |
+| Form 16 | PDF | none | none |
+| Historical return | ITR JSON, PDF | none | none |
 | Form 26AS | text, Excel, PDF, HTML (CSV is not a confirmed official download; no JSON) | none | `form26as.csv` 1.0.0 (CSV only) |
 
 PDF extraction, when built, is proposal-only with page and snippet evidence (R12).
@@ -45,6 +47,7 @@ pnpm validate:import-samples -- --dir import-samples --out import-validation-rep
       "retrievedOn": "2026-11-24",
       "assessmentYear": "2026-27",
       "portalFormatRevision": "as shown on the download",
+      "utilityVersion": "tool or utility version shown on the file",
       "sha256": "optional expected hash",
       "authorisation": { "authorisedBy": "CA reviewer", "authorisedOn": "2026-11-20", "reference": "firm record id" }
     }
@@ -52,7 +55,7 @@ pnpm validate:import-samples -- --dir import-samples --out import-validation-rep
 }
 ```
 
-`origin` is `OFFICIAL_PORTAL_DOWNLOAD`, `TAXSUITE_CONTRACT` or `SYNTHETIC`. A non-synthetic file without `authorisation` is `BLOCKED`.
+`sourceType` is `AIS`, `FORM_26AS`, `TAXPAYER_PREFILL`, `FORM_16` or `HISTORICAL_RETURN`. `origin` is `OFFICIAL_PORTAL_DOWNLOAD`, `TAXSUITE_CONTRACT` or `SYNTHETIC`. A non-synthetic file without `authorisation` is `BLOCKED`.
 
 ## 4. What a report contains and never contains
 

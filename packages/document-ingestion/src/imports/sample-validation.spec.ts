@@ -26,6 +26,36 @@ describe('official source register', () => {
   });
 });
 
+describe('Form 16 and historical return samples', () => {
+  it('registers them as unverified and records source metadata without values', async () => {
+    expect(officialSourceFormat('FORM_16', 'PDF')?.status).toBe('UNVERIFIED_NO_ADAPTER');
+    expect(officialSourceFormat('HISTORICAL_RETURN', 'JSON')?.adapter).toBeNull();
+    const report = await validateSample(
+      entry({
+        sourceType: 'HISTORICAL_RETURN',
+        origin: 'OFFICIAL_PORTAL_DOWNLOAD',
+        authorisation: AUTH,
+        assessmentYear: '2025-26',
+        utilityVersion: 'utility 1.2',
+        portalFormatRevision: 'rev A',
+      }),
+      json({ section: { value: 1 } }),
+    );
+    expect(report.outcome).toBe('OFFICIAL_SOURCE_NO_ADAPTER');
+    expect(report.assessmentYear).toBe('2025-26');
+    expect(report.utilityVersion).toBe('utility 1.2');
+    expect(report.retrievedOn).toBe('2026-07-01');
+  });
+  it('has no contract adapter for a synthetic Form 16', async () => {
+    const report = await validateSample(
+      entry({ sourceType: 'FORM_16', format: 'PDF' }),
+      Buffer.from('%PDF-1.7 x'),
+    );
+    expect(report.outcome).toBe('REJECTED_BY_CONTRACT_ADAPTER');
+    expect(report.rejectionReason).toContain('No TaxSuite contract adapter');
+  });
+});
+
 describe('format detection', () => {
   it('recognises PDF, XLSX, JSON, HTML, CSV and text without parsing values', () => {
     expect(detectFormat(Buffer.from('%PDF-1.7 x'))).toBe('PDF');

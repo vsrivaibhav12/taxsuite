@@ -11,7 +11,7 @@
 export type OfficialSourceStatus = 'UNVERIFIED_NO_ADAPTER' | 'VERIFIED';
 
 export interface OfficialSourceFormat {
-  sourceType: 'AIS' | 'FORM_26AS' | 'TAXPAYER_PREFILL';
+  sourceType: 'AIS' | 'FORM_26AS' | 'TAXPAYER_PREFILL' | 'FORM_16' | 'HISTORICAL_RETURN';
   format: 'JSON' | 'CSV' | 'PDF' | 'XLSX' | 'TEXT' | 'HTML';
   /** What the portal is reported to offer; not evidence that the layout is known. */
   portalOffers: boolean;
@@ -51,6 +51,9 @@ export const OFFICIAL_SOURCE_FORMATS: readonly OfficialSourceFormat[] = Object.f
   unverified('FORM_26AS', 'XLSX', true),
   unverified('FORM_26AS', 'PDF', true),
   unverified('FORM_26AS', 'HTML', true),
+  unverified('FORM_16', 'PDF', true),
+  unverified('HISTORICAL_RETURN', 'JSON', true),
+  unverified('HISTORICAL_RETURN', 'PDF', true),
 ]);
 
 export function officialSourceFormat(

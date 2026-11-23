@@ -77,14 +77,17 @@ const lines = [
   '',
   `Generated ${summary.generatedOn} on Node ${process.version}. Values are never reported; official compatibility is NOT claimed for any file.`,
   '',
-  '| Sample | Source | Format | Origin | Outcome | Records | Unread fields | PAN-shaped | SHA-256 |',
-  '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  '| Sample | Source | Format | Origin | AY/TY | Retrieved | Utility/revision | Outcome | Records | Unread fields | PAN-shaped | SHA-256 |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ...reports.map((r) =>
     [
       r.id,
       r.sourceType ?? '',
       r.detectedFormat ?? '',
       r.origin ?? '',
+      r.assessmentYear ?? '',
+      r.retrievedOn ?? '',
+      [r.utilityVersion, r.portalFormatRevision].filter(Boolean).join(' / '),
       r.outcome + (r.blockers?.length ? ` (${r.blockers.join('; ')})` : ''),
       Object.entries(r.recordCounts ?? {})
         .map(([k, v]) => `${k}:${v}`)
