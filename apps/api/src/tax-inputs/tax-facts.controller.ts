@@ -13,6 +13,7 @@ import {
 // Nest injects TaxInputService through constructor metadata, which requires the value import.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import {
+  CaseReadinessService,
   ImportReconciliationService,
   RESOLUTION_CODES,
   ServiceError,
@@ -363,5 +364,17 @@ export class ReconciliationsController {
     const record = await this.inputs.getReconciliation(actor, caseId, runId);
     if (!record) throw new ServiceError('NOT_FOUND', 'Reconciliation run not found in this case');
     return record;
+  }
+}
+
+@Controller("tax-cases")
+export class CaseReadinessController {
+  constructor(private readonly readiness: CaseReadinessService) {}
+
+  /** Authoritative workflow readiness, derived from persisted data on every request. */
+  @Get(":caseId/readiness")
+  @RequirePermission("case:read")
+  async get(@CurrentSession() session: ServerSession, @Param("caseId") caseId: string) {
+    return this.readiness.assess(actorOf(session), parse(Uuid, caseId));
   }
 }

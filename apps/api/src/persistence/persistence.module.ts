@@ -1,5 +1,6 @@
 import { Global, Logger, Module, type OnModuleDestroy } from '@nestjs/common';
 import {
+  CaseReadinessService,
   ClientService,
   ComputationService,
   DocumentService,
@@ -186,13 +187,31 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     },
     {
       provide: TaxCaseService,
-      useFactory: (repository, inputs: { listSnapshots(firmId: string, caseId: string): Promise<unknown[]> }) =>
-        new TaxCaseService(repository, async (firmId, caseId) =>
-          (await inputs.listSnapshots(firmId, caseId)).length === 0
-            ? 'create an input snapshot from the confirmed inputs first'
-            : null,
-        ),
-      inject: ['TAX_CASE_REPOSITORY', TAX_INPUT_REPOSITORY],
+      useFactory: (repository, readiness: CaseReadinessService) =>
+        new TaxCaseService(repository, async (actor, caseId) => {
+          // The server re-derives readiness from persisted data; nothing from the browser is trusted.
+          const result = await readiness.assess(actor, caseId);
+          if (result.submission.allowed) return null;
+          return result.submission.reasons.map((reason) => reason.message).join('; ');
+        }),
+      inject: ['TAX_CASE_REPOSITORY', CaseReadinessService],
+    },
+    {
+      provide: CaseReadinessService,
+      useFactory: (
+        cases: TaxCaseRepository,
+        inputs: TaxInputService,
+        profiles: TaxpayerProfileService,
+        documents: DocumentService,
+        computations: ComputationService,
+      ) => new CaseReadinessService(cases, inputs, profiles, documents, computations),
+      inject: [
+        'TAX_CASE_REPOSITORY',
+        TaxInputService,
+        TaxpayerProfileService,
+        DocumentService,
+        ComputationService,
+      ],
     },
     {
       provide: TaxPeriodService,
@@ -340,6 +359,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     TaxInputService,
     ImportReconciliationService,
     ComputationService,
+    CaseReadinessService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,

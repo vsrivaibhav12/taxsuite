@@ -92,7 +92,7 @@ test.describe('work dashboard', () => {
       const rejection = missing
         .locator('li.missing-item')
         .filter({ hasText: 'Reviewer rejected the computation' });
-      await expect(rejection.getByText('Genuine blocker', { exact: true })).toBeVisible();
+      await expect(rejection.getByText('Blocking', { exact: true })).toBeVisible();
       await expect(rejection).toContainText('Synthetic rejection');
       await expect(rejection).toContainText('Approval');
 

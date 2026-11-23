@@ -7,6 +7,7 @@ import {
   TaxElectionsController,
 } from './tax-inputs.controller.js';
 import {
+  CaseReadinessController,
   InputSnapshotsController,
   ReconciliationsController,
   TaxFactsController,
@@ -21,6 +22,7 @@ import {
     TaxElectionsController,
     TaxFactsController,
     InputSnapshotsController,
+    CaseReadinessController,
     ReconciliationsController,
   ],
 })

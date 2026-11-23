@@ -550,6 +550,76 @@ function detailsOf(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** The six sections of a snapshot payload that carry case inputs. */
+const INPUT_STATE_KEYS = [
+  'confirmedFacts',
+  'incomeItems',
+  'deductionClaims',
+  'taxCredits',
+  'taxElections',
+  'lossBalances',
+] as const;
+
+/**
+ * The canonical confirmed-input state of a case: exactly the sections a snapshot
+ * freezes. Snapshot creation and snapshot-currency checks both build it here, so
+ * the two can never disagree about what counts as an input.
+ */
+export function buildInputState(input: {
+  facts: Array<
+    Pick<
+      TaxFactRecord,
+      | 'id'
+      | 'factCode'
+      | 'value'
+      | 'valueType'
+      | 'sourceDocumentId'
+      | 'sourceReference'
+      | 'confirmedAt'
+    >
+  >;
+  income: IncomeItemRecord[];
+  deductions: DeductionClaimRecord[];
+  credits: TaxCreditRecord[];
+  elections: TaxElectionRecord[];
+  losses: LossBalanceRecord[];
+}) {
+  return {
+    confirmedFacts: [...input.facts]
+      .sort((a, b) => a.factCode.localeCompare(b.factCode) || a.id.localeCompare(b.id))
+      .map((fact) => ({
+        id: fact.id,
+        factCode: fact.factCode,
+        value: fact.value,
+        valueType: fact.valueType,
+        sourceDocumentId: fact.sourceDocumentId,
+        sourceReference: fact.sourceReference,
+        confirmedAt: fact.confirmedAt,
+      })),
+    incomeItems: input.income.map(stripIncomeItem),
+    deductionClaims: input.deductions.map(stripDeduction),
+    taxCredits: input.credits.map(stripCredit),
+    taxElections: input.elections.map(stripElection),
+    lossBalances: [...input.losses].sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}
+
+/**
+ * Hash of the input sections of a live state or of a stored snapshot payload.
+ * The values are normalised through JSON first so a live record and its stored
+ * copy hash alike. Returns null when the payload lacks any input section (an
+ * older schema), because currency cannot then be proven.
+ */
+export function inputStateSha256(source: Record<string, unknown>): string | null {
+  const picked: Record<string, unknown> = {};
+  for (const key of INPUT_STATE_KEYS) {
+    if (!Array.isArray(source[key])) return null;
+    picked[key] = source[key];
+  }
+  const normalised = JSON.parse(JSON.stringify(picked)) as Record<string, unknown>;
+  return createHash('sha256').update(canonicalJson(normalised), 'utf8').digest('hex');
+}
+
 function stablePayload(payload: Record<string, unknown>): { text: string; sha256: string } {
   const text = canonicalJson(payload);
   return { text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') };
@@ -1449,22 +1519,7 @@ export class TaxInputService {
           token: overrideUsed ? token : null,
         },
       },
-      confirmedFacts: [...facts]
-        .sort((a, b) => a.factCode.localeCompare(b.factCode) || a.id.localeCompare(b.id))
-        .map((fact) => ({
-          id: fact.id,
-          factCode: fact.factCode,
-          value: fact.value,
-          valueType: fact.valueType,
-          sourceDocumentId: fact.sourceDocumentId,
-          sourceReference: fact.sourceReference,
-          confirmedAt: fact.confirmedAt,
-        })),
-      incomeItems: income.map(stripIncomeItem),
-      deductionClaims: deductions.map(stripDeduction),
-      taxCredits: credits.map(stripCredit),
-      taxElections: elections.map(stripElection),
-      lossBalances: [...losses].sort((a, b) => a.id.localeCompare(b.id)),
+      ...buildInputState({ facts, income, deductions, credits, elections, losses }),
     };
     const { sha256 } = stablePayload(payload);
     const snapshot = await this.inputs.createSnapshot({
@@ -1539,6 +1594,53 @@ export class TaxInputService {
     });
     await this.record(actor, caseId, 'RECONCILIATION_ITEM', record.id, 'UPDATE', previous, record);
     return record;
+  }
+
+  /**
+   * Whether the latest snapshot still describes the case's current confirmed
+   * inputs. It compares the canonical input state (see buildInputState), not
+   * timestamps, so additions, edits, deletions and any change to confirmed facts
+   * (including reconciliation decisions that confirm or supersede a fact) all
+   * make the snapshot stale. Nothing is written; earlier snapshots are untouched.
+   */
+  async snapshotCurrency(actor: ActorContext, caseId: UUID): Promise<SnapshotCurrency> {
+    await this.requireCase(actor, caseId, { editable: false });
+    const [list, income, deductions, credits, elections, facts, losses] = await Promise.all([
+      this.inputs.listSnapshots(actor.firmId, caseId),
+      this.inputs.listIncomeItems(actor.firmId, caseId),
+      this.inputs.listDeductionClaims(actor.firmId, caseId),
+      this.inputs.listTaxCredits(actor.firmId, caseId),
+      this.inputs.listTaxElections(actor.firmId, caseId),
+      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+      this.inputs.listLossBalances(actor.firmId, caseId),
+    ]);
+    const currentStateSha256 = inputStateSha256(
+      buildInputState({ facts, income, deductions, credits, elections, losses }),
+    );
+    const latest = [...list].sort((a, b) => b.snapshotVersion - a.snapshotVersion)[0] ?? null;
+    if (!latest) {
+      return {
+        latestSnapshot: null,
+        current: null,
+        currentStateSha256,
+        snapshotStateSha256: null,
+      };
+    }
+    const record = await this.inputs.findSnapshot(actor.firmId, caseId, latest.id);
+    const snapshotStateSha256 = record
+      ? inputStateSha256(record.payload as Record<string, unknown>)
+      : null;
+    return {
+      latestSnapshot: {
+        id: latest.id,
+        snapshotVersion: latest.snapshotVersion,
+        sha256: latest.sha256,
+        createdAt: latest.createdAt,
+      },
+      current: snapshotStateSha256 !== null && snapshotStateSha256 === currentStateSha256,
+      currentStateSha256,
+      snapshotStateSha256,
+    };
   }
 
   async listSnapshots(actor: ActorContext, caseId: UUID) {
@@ -1753,4 +1855,12 @@ function stripElection(item: TaxElectionRecord) {
     confirmedAt: item.confirmedAt,
     version: item.version,
   };
+}
+
+export interface SnapshotCurrency {
+  latestSnapshot: { id: UUID; snapshotVersion: number; sha256: string; createdAt: string } | null;
+  /** Null when no snapshot exists; false when it is stale or its currency cannot be proven. */
+  current: boolean | null;
+  currentStateSha256: string | null;
+  snapshotStateSha256: string | null;
 }

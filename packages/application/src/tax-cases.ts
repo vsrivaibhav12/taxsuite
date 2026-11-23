@@ -344,7 +344,7 @@ function toView(record: TaxCaseRecord): TaxCaseView {
  * a tax-law decision, and it runs on the server regardless of what the client
  * thinks the case readiness is.
  */
-export type ReviewSubmissionGuard = (firmId: UUID, caseId: UUID) => Promise<string | null>;
+export type ReviewSubmissionGuard = (actor: ActorContext, caseId: UUID) => Promise<string | null>;
 
 export class TaxCaseService {
   constructor(
@@ -451,7 +451,7 @@ export class TaxCaseService {
           );
         }
         if (patch.status === 'READY_FOR_REVIEW' && this.reviewSubmissionGuard) {
-          const reason = await this.reviewSubmissionGuard(actor.firmId, caseId);
+          const reason = await this.reviewSubmissionGuard(actor, caseId);
           if (reason) {
             throw new ServiceError('CONFLICT', `Cannot submit for review: ${reason}`);
           }

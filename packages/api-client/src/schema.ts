@@ -185,6 +185,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Authoritative engineering-workflow readiness of a case
+         * @description Derived on every request from persisted data: profile, schedules, confirmed facts, reconciliation items, snapshots and computation runs. It reports what is blocking, awaiting a reviewer, a warning, informational or resolved, whether the latest snapshot still matches the confirmed inputs (canonical input-state hash, not timestamps) and whether the case may be submitted for review. It encodes no statutory eligibility rule. The READY_FOR_REVIEW transition re-runs this assessment on the server and refuses when submission.allowed is false.
+         */
+        get: operations["getCaseReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/documents/upload-intents": {
         parameters: {
             query?: never;
@@ -1557,6 +1579,88 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        ReadinessState: "COMPLETE" | "ACTION_REQUIRED" | "BLOCKED" | "NOT_STARTED";
+        /** @enum {string} */
+        ReadinessSection: "profile" | "case-setup" | "case-details" | "documents" | "facts" | "income" | "deductions" | "credits" | "elections" | "reconciliations" | "runs" | "approval" | "readiness";
+        ReadinessItem: {
+            /** @description Stable for the same underlying condition. */
+            id: string;
+            /** @enum {string} */
+            classification: "BLOCKING" | "REVIEW_REQUIRED" | "WARNING" | "INFORMATION" | "RESOLVED";
+            /** @enum {string|null} */
+            workState: "NOT_STARTED" | null;
+            /** @enum {string} */
+            dimension: "preparation" | "taxData" | "approval";
+            title: string;
+            detail: string;
+            section: components["schemas"]["ReadinessSection"];
+            /** Format: uuid */
+            targetId?: string;
+        };
+        CaseReadiness: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            overall: components["schemas"]["ReadinessState"];
+            dimensions: {
+                preparation: {
+                    state: components["schemas"]["ReadinessState"];
+                    summary: string;
+                    steps: {
+                        code: string;
+                        label: string;
+                        done: boolean;
+                        section: components["schemas"]["ReadinessSection"];
+                    }[];
+                };
+                taxData: {
+                    state: components["schemas"]["ReadinessState"];
+                    summary: string;
+                    blockerCount: number;
+                    warningCount: number;
+                    notStartedCount: number;
+                    requirementsMet: number;
+                    requirementCount: number;
+                    requirementsAvailable: boolean;
+                };
+                approval: {
+                    state: components["schemas"]["ReadinessState"];
+                    summary: string;
+                    /** Format: uuid */
+                    runId: string | null;
+                    runSequence: number | null;
+                    hasActiveApproval: boolean;
+                };
+            };
+            counts: {
+                BLOCKING: number;
+                REVIEW_REQUIRED: number;
+                WARNING: number;
+                INFORMATION: number;
+                RESOLVED: number;
+            };
+            items: components["schemas"]["ReadinessItem"][];
+            snapshot: {
+                /** @enum {string} */
+                state: "NONE" | "CURRENT" | "STALE" | "UNVERIFIABLE";
+                /** Format: uuid */
+                latestSnapshotId: string | null;
+                snapshotVersion: number | null;
+                snapshotSha256: string | null;
+                currentStateSha256: string | null;
+                snapshotStateSha256: string | null;
+            };
+            submission: {
+                allowed: boolean;
+                reasons: {
+                    code: string;
+                    message: string;
+                    section: components["schemas"]["ReadinessSection"];
+                }[];
+            };
+        };
         SnapshotCompleteness: {
             /** @enum {string} */
             status: "COMPLETE" | "INCOMPLETE";
@@ -2788,6 +2892,31 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getCaseReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case readiness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReadiness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     createDocumentUploadIntent: {

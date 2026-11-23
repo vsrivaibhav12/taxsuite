@@ -369,6 +369,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases/{caseId}/readiness:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Cases]
+      operationId: getCaseReadiness
+      summary: Authoritative engineering-workflow readiness of a case
+      description: >-
+        Derived on every request from persisted data: profile, schedules, confirmed
+        facts, reconciliation items, snapshots and computation runs. It reports what is
+        blocking, awaiting a reviewer, a warning, informational or resolved, whether the
+        latest snapshot still matches the confirmed inputs (canonical input-state hash,
+        not timestamps) and whether the case may be submitted for review. It encodes no
+        statutory eligibility rule. The READY_FOR_REVIEW transition re-runs this
+        assessment on the server and refuses when submission.allowed is false.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Case readiness
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaseReadiness' }
   /tax-cases/{caseId}/documents/upload-intents:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2417,6 +2441,106 @@ components:
         severity: { type: string, enum: [BLOCKER, WARNING] }
         message: { type: string }
         evidence: { type: object, additionalProperties: true }
+    ReadinessState:
+      type: string
+      enum: [COMPLETE, ACTION_REQUIRED, BLOCKED, NOT_STARTED]
+    ReadinessSection:
+      type: string
+      enum: [profile, case-setup, case-details, documents, facts, income, deductions, credits, elections, reconciliations, runs, approval, readiness]
+    ReadinessItem:
+      type: object
+      required: [id, classification, workState, dimension, title, detail, section]
+      properties:
+        id: { type: string, description: Stable for the same underlying condition. }
+        classification: { type: string, enum: [BLOCKING, REVIEW_REQUIRED, WARNING, INFORMATION, RESOLVED] }
+        workState: { type: [string, 'null'], enum: [NOT_STARTED, null] }
+        dimension: { type: string, enum: [preparation, taxData, approval] }
+        title: { type: string }
+        detail: { type: string }
+        section: { $ref: '#/components/schemas/ReadinessSection' }
+        targetId: { type: string, format: uuid }
+    CaseReadiness:
+      type: object
+      required: [caseId, generatedAt, overall, dimensions, counts, items, snapshot, submission]
+      properties:
+        caseId: { type: string, format: uuid }
+        generatedAt: { type: string, format: date-time }
+        overall: { $ref: '#/components/schemas/ReadinessState' }
+        dimensions:
+          type: object
+          required: [preparation, taxData, approval]
+          properties:
+            preparation:
+              type: object
+              required: [state, summary, steps]
+              properties:
+                state: { $ref: '#/components/schemas/ReadinessState' }
+                summary: { type: string }
+                steps:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label, done, section]
+                    properties:
+                      code: { type: string }
+                      label: { type: string }
+                      done: { type: boolean }
+                      section: { $ref: '#/components/schemas/ReadinessSection' }
+            taxData:
+              type: object
+              required: [state, summary, blockerCount, warningCount, notStartedCount, requirementsMet, requirementCount, requirementsAvailable]
+              properties:
+                state: { $ref: '#/components/schemas/ReadinessState' }
+                summary: { type: string }
+                blockerCount: { type: integer }
+                warningCount: { type: integer }
+                notStartedCount: { type: integer }
+                requirementsMet: { type: integer }
+                requirementCount: { type: integer }
+                requirementsAvailable: { type: boolean }
+            approval:
+              type: object
+              required: [state, summary, runId, runSequence, hasActiveApproval]
+              properties:
+                state: { $ref: '#/components/schemas/ReadinessState' }
+                summary: { type: string }
+                runId: { type: [string, 'null'], format: uuid }
+                runSequence: { type: [integer, 'null'] }
+                hasActiveApproval: { type: boolean }
+        counts:
+          type: object
+          required: [BLOCKING, REVIEW_REQUIRED, WARNING, INFORMATION, RESOLVED]
+          properties:
+            BLOCKING: { type: integer }
+            REVIEW_REQUIRED: { type: integer }
+            WARNING: { type: integer }
+            INFORMATION: { type: integer }
+            RESOLVED: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/ReadinessItem' } }
+        snapshot:
+          type: object
+          required: [state, latestSnapshotId, snapshotVersion, snapshotSha256, currentStateSha256, snapshotStateSha256]
+          properties:
+            state: { type: string, enum: [NONE, CURRENT, STALE, UNVERIFIABLE] }
+            latestSnapshotId: { type: [string, 'null'], format: uuid }
+            snapshotVersion: { type: [integer, 'null'] }
+            snapshotSha256: { type: [string, 'null'] }
+            currentStateSha256: { type: [string, 'null'] }
+            snapshotStateSha256: { type: [string, 'null'] }
+        submission:
+          type: object
+          required: [allowed, reasons]
+          properties:
+            allowed: { type: boolean }
+            reasons:
+              type: array
+              items:
+                type: object
+                required: [code, message, section]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  section: { $ref: '#/components/schemas/ReadinessSection' }
     SnapshotCompleteness:
       type: object
       required: [status, requirements, blockers, warnings, override]

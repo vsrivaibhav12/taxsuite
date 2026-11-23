@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../lib/api';
 import {
+  CLASSIFICATION_LABELS,
   READINESS_STATE_LABELS,
-  assessReadiness,
-  type IssueSeverity,
-  type ReconciliationBundle,
-  type ReadinessIssue,
+  sectionHref,
+  snapshotStateLabel,
+  type CaseReadiness,
+  type ReadinessClassification,
+  type ReadinessItem,
   type ReadinessState,
 } from '../../../lib/readiness';
 import {
@@ -72,7 +74,9 @@ interface Single<T> {
   error: string | null;
 }
 
-interface ReconciliationView extends ReconciliationBundle {
+interface ReconciliationView {
+  summary: ReconciliationSummary;
+  items: ReconciliationItem[] | null;
   latest: boolean;
   itemsError: string | null;
 }
@@ -98,6 +102,7 @@ interface WorkspaceData {
   reconciliations: Section<ReconciliationView>;
   runs: Section<CalculationRun>;
   snapshots: Section<InputSnapshotSummary>;
+  readiness: Single<CaseReadiness>;
   loadedAt: string;
 }
 
@@ -125,20 +130,12 @@ const LOCKED_STATUSES: ReadonlySet<string> = new Set([
   'CANCELLED',
 ]);
 
-const SEVERITY_LABELS: Readonly<Record<IssueSeverity, string>> = Object.freeze({
-  BLOCKER: 'Genuine blocker',
-  REVIEWER_DECISION: 'Reviewer decision',
-  WARNING: 'Warning',
-  NOT_STARTED: 'Not started',
-  INFO: 'Information',
-});
-
-const SEVERITY_CLASSES: Readonly<Record<IssueSeverity, string>> = Object.freeze({
-  BLOCKER: 'missing-blocker',
-  REVIEWER_DECISION: 'missing-warning',
+const SEVERITY_CLASSES: Readonly<Record<ReadinessClassification, string>> = Object.freeze({
+  BLOCKING: 'missing-blocker',
+  REVIEW_REQUIRED: 'missing-warning',
   WARNING: 'missing-warning',
-  NOT_STARTED: 'missing-not-started',
-  INFO: 'missing-not-started',
+  INFORMATION: 'missing-not-started',
+  RESOLVED: 'missing-not-started',
 });
 
 const READINESS_CLASSES: Readonly<Record<ReadinessState, string>> = Object.freeze({
@@ -244,6 +241,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     reconciliationsResult,
     runsResult,
     snapshotsResult,
+    readinessResult,
   ] = await Promise.allSettled([
     loadJson<{ items: SourceDocument[] }>(`${API}/tax-cases/${caseId}/documents`),
     loadJson<{ items: TaxFact[] }>(`${API}/tax-cases/${caseId}/facts`),
@@ -257,6 +255,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     ),
     loadJson<{ items: CalculationRun[] }>(`${API}/tax-cases/${caseId}/calculations?limit=25`),
     loadJson<{ items: InputSnapshotSummary[] }>(`${API}/tax-cases/${caseId}/input-snapshots`),
+    loadJson<CaseReadiness>(`${API}/tax-cases/${caseId}/readiness`),
   ]);
 
   const periods = periodsResult.status === 'fulfilled' ? periodsResult.value.items : [];
@@ -312,6 +311,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     reconciliations,
     runs: sectionOf(runsResult),
     snapshots: sectionOf(snapshotsResult),
+    readiness: singleOf(readinessResult),
     loadedAt: new Date().toISOString(),
   };
 }
@@ -364,23 +364,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
     // `data` is read only to decide between the first load and a refresh.
   }, [caseId, reloadKey]);
 
-  const readiness = useMemo(() => {
-    if (!data) return null;
-    return assessReadiness({
-      taxCase: data.taxCase,
-      profile: data.profile,
-      documents: data.documents.items,
-      facts: data.facts.items,
-      incomeItems: data.income.items,
-      credits: data.credits.items,
-      deductions: data.deductions.items,
-      elections: data.elections.items,
-      completeness: data.completeness.value,
-      reconciliations: data.reconciliations.items,
-      runs: data.runs.items,
-      snapshots: data.snapshots.items,
-    });
-  }, [data]);
+  const readiness = data?.readiness.value ?? null;
 
   if (loading) {
     return (
@@ -392,7 +376,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
     );
   }
 
-  if (error || !data || !readiness) {
+  if (error || !data) {
     return (
       <main className="review-shell">
         <p className="eyebrow">Case workspace</p>
@@ -471,79 +455,103 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
         <div className="workspace-sections">
           <section className="panel" aria-labelledby="readiness-heading">
             <h2 id="readiness-heading">Case readiness</h2>
-            <div className="readiness-grid">
-              <ReadinessCard
-                code="preparation"
-                title="Preparation progress"
-                state={readiness.preparation.state}
-                summary={readiness.preparation.summary}
-              >
-                <ul className="readiness-steps">
-                  {readiness.preparation.steps.map((step) => (
-                    <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
-                      <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
-                      {step.done ? step.label : <a href={step.href}>{step.label}</a>}
-                    </li>
-                  ))}
-                </ul>
-              </ReadinessCard>
-              <ReadinessCard
-                code="tax-data"
-                title="Tax-data readiness"
-                state={readiness.taxData.state}
-                summary={readiness.taxData.summary}
-              >
-                <dl className="readiness-counts">
-                  <dt>Genuine blockers</dt>
-                  <dd>{readiness.taxData.blockerCount}</dd>
-                  <dt>Warnings</dt>
-                  <dd>{readiness.taxData.warningCount}</dd>
-                  <dt>Work not started</dt>
-                  <dd>{readiness.taxData.notStartedCount}</dd>
-                </dl>
-                <p className="small muted">
-                  {readiness.taxData.requirementsAvailable
-                    ? `${plural(
-                        readiness.taxData.blockerCount +
-                          readiness.taxData.warningCount +
-                          readiness.taxData.notStartedCount,
-                        'snapshot requirement',
-                      )} unmet.`
-                    : 'Snapshot requirements could not be read.'}
+            {!readiness ? (
+              <p className="problem" role="alert">
+                Readiness could not be read from the server:{' '}
+                {data.readiness.error ?? 'unknown error'}
+              </p>
+            ) : (
+              <>
+                <p className="small" data-testid="overall-readiness" data-state={readiness.overall}>
+                  Overall: <strong>{READINESS_STATE_LABELS[readiness.overall]}</strong> ·{' '}
+                  {plural(readiness.counts.BLOCKING, 'blocking item')} ·{' '}
+                  {plural(readiness.counts.REVIEW_REQUIRED, 'reviewer decision')} ·{' '}
+                  {plural(readiness.counts.WARNING, 'warning')} ·{' '}
+                  {snapshotStateLabel(readiness.snapshot)}
                 </p>
-              </ReadinessCard>
-              <ReadinessCard
-                code="approval"
-                title="Approval readiness"
-                state={readiness.approval.state}
-                summary={readiness.approval.summary}
-              >
-                <p className="small muted">
-                  {readiness.approval.runId
-                    ? `Latest live run #${readiness.approval.runSequence ?? '?'}.`
-                    : 'No live computation run.'}
-                </p>
-                <p>
-                  <a
-                    href={
-                      readiness.approval.runId
-                        ? `/cases/${caseId}/calculations/${readiness.approval.runId}`
-                        : `#runs-heading`
-                    }
+                <div className="readiness-grid">
+                  <ReadinessCard
+                    code="preparation"
+                    title="Preparation progress"
+                    state={readiness.dimensions.preparation.state}
+                    summary={readiness.dimensions.preparation.summary}
                   >
-                    {readiness.approval.runId
-                      ? 'Open the computation run'
-                      : 'Go to computation history'}
-                  </a>
-                </p>
-              </ReadinessCard>
-            </div>
+                    <ul className="readiness-steps">
+                      {readiness.dimensions.preparation.steps.map((step) => (
+                        <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
+                          <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
+                          {step.done ? (
+                            step.label
+                          ) : (
+                            <a href={sectionHref(caseId, taxCase.clientId, step.section)}>
+                              {step.label}
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </ReadinessCard>
+                  <ReadinessCard
+                    code="tax-data"
+                    title="Tax-data readiness"
+                    state={readiness.dimensions.taxData.state}
+                    summary={readiness.dimensions.taxData.summary}
+                  >
+                    <dl className="readiness-counts">
+                      <dt>Genuine blockers</dt>
+                      <dd>{readiness.dimensions.taxData.blockerCount}</dd>
+                      <dt>Warnings</dt>
+                      <dd>{readiness.dimensions.taxData.warningCount}</dd>
+                      <dt>Work not started</dt>
+                      <dd>{readiness.dimensions.taxData.notStartedCount}</dd>
+                    </dl>
+                    <p className="small muted">
+                      {readiness.dimensions.taxData.requirementsAvailable
+                        ? `${plural(
+                            readiness.dimensions.taxData.blockerCount +
+                              readiness.dimensions.taxData.warningCount +
+                              readiness.dimensions.taxData.notStartedCount,
+                            'snapshot requirement',
+                          )} unmet.`
+                        : 'Snapshot requirements could not be read.'}
+                    </p>
+                  </ReadinessCard>
+                  <ReadinessCard
+                    code="approval"
+                    title="Approval readiness"
+                    state={readiness.dimensions.approval.state}
+                    summary={readiness.dimensions.approval.summary}
+                  >
+                    <p className="small muted">
+                      {readiness.dimensions.approval.runId
+                        ? `Latest live run #${readiness.dimensions.approval.runSequence ?? '?'}.`
+                        : 'No live computation run.'}
+                    </p>
+                    <p>
+                      <a
+                        href={
+                          readiness.dimensions.approval.runId
+                            ? `/cases/${caseId}/calculations/${readiness.dimensions.approval.runId}`
+                            : `#runs-heading`
+                        }
+                      >
+                        {readiness.dimensions.approval.runId
+                          ? 'Open the computation run'
+                          : 'Go to computation history'}
+                      </a>
+                    </p>
+                  </ReadinessCard>
+                </div>
+              </>
+            )}
           </section>
 
           <CaseProgress
             caseId={caseId}
             status={taxCase.status}
             etag={data.etag}
+            submission={readiness?.submission ?? null}
+            sectionLink={(section) => sectionHref(caseId, taxCase.clientId, section)}
             onChanged={() => setReloadKey((key) => key + 1)}
           />
 
@@ -553,15 +561,23 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               Items are separated into genuine blockers, warnings and work that has not started.
               Every item links to the place where it is recorded or reviewed.
             </p>
-            {readiness.issues.length === 0 ? (
+            {!readiness ? null : readiness.items.filter(
+                (item) => item.classification !== 'RESOLVED',
+              ).length === 0 ? (
               <p className="state state-accepted" role="status">
                 No outstanding items from the current evidence.
               </p>
             ) : (
               <ul className="missing-list">
-                {readiness.issues.map((issue) => (
-                  <MissingItem key={`${issue.dimension}:${issue.code}`} issue={issue} />
-                ))}
+                {readiness?.items
+                  .filter((item) => item.classification !== 'RESOLVED')
+                  .map((item) => (
+                    <MissingItem
+                      key={item.id}
+                      item={item}
+                      href={sectionHref(caseId, taxCase.clientId, item.section, item.targetId)}
+                    />
+                  ))}
               </ul>
             )}
           </section>
@@ -1103,17 +1119,21 @@ function ReadinessCard({
   );
 }
 
-function MissingItem({ issue }: { issue: ReadinessIssue }) {
+function MissingItem({ item: issue, href }: { item: ReadinessItem; href: string }) {
   return (
-    <li className={`missing-item ${SEVERITY_CLASSES[issue.severity]}`}>
-      <span className={`readiness-state ${SEVERITY_CLASSES[issue.severity]}`}>
-        {SEVERITY_LABELS[issue.severity]}
+    <li className={`missing-item ${SEVERITY_CLASSES[issue.classification]}`}>
+      <span className={`readiness-state ${SEVERITY_CLASSES[issue.classification]}`}>
+        {issue.workState === 'NOT_STARTED' && issue.classification !== 'BLOCKING'
+          ? 'Not started'
+          : issue.workState === 'NOT_STARTED'
+            ? 'Not started · blocks submission'
+            : CLASSIFICATION_LABELS[issue.classification]}
       </span>
       <div>
         <strong>{issue.title}</strong>
         <p className="small muted">{issue.detail}</p>
         <p className="small">
-          <a href={issue.href}>Open</a>{' '}
+          <a href={href}>Open</a>{' '}
           <span className="muted">
             {issue.dimension === 'preparation'
               ? 'Preparation'

@@ -28,6 +28,8 @@ const journey = {
   snapshotB: { id: '', sha256: '' },
   runA: '',
   runB: '',
+  /** Sequence number of the run that is submitted for review. */
+  seqB: 0,
 };
 
 const caseUrl = () => `/cases/${journey.caseId}`;
@@ -458,6 +460,9 @@ test.describe('preparer: snapshot, computation and submission', () => {
         .getByText('Reviewer decision', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('Escalated differences await a reviewer decision')).toBeVisible();
+    const overall = page.getByTestId('overall-readiness');
+    await expect(overall).toContainText('No snapshot yet');
+    await capture(page, '48-readiness-review-required.png');
   });
 
   test('creates an immutable snapshot and an engineering run from confirmed inputs', async ({
@@ -506,6 +511,8 @@ test.describe('preparer: snapshot, computation and submission', () => {
 
     await page.reload();
     await expect(page.getByText('Inputs changed after the latest snapshot')).toBeVisible();
+    await expect(page.getByTestId('overall-readiness')).toContainText('is stale');
+    await capture(page, '49-readiness-stale-snapshot.png');
 
     const unchanged = await snapshotPayload(page, journey.snapshotA.id);
     expect(unchanged.sha256).toBe(journey.snapshotA.sha256);
@@ -544,17 +551,103 @@ test.describe('preparer: snapshot, computation and submission', () => {
     await expect(page.getByText('Inputs changed after the latest snapshot')).toHaveCount(0);
   });
 
-  test('walks the case to ready for review and the server enforces each step', async ({ page }) => {
+  test('an open escalation blocks submission in the page and on the server', async ({ page }) => {
+    const all = await runs(page);
+    journey.seqB = Math.max(...all.map((run) => run.runSequence));
+
     await page.goto(caseUrl());
     const status = page.getByRole('region', { name: 'Case status' });
     for (const [action, label] of [
       ['Start collecting information', 'Collecting'],
       ['Mark information collected', 'Processing'],
-      ['Submit for review', 'Ready for review'],
     ] as const) {
       await status.getByRole('button', { name: action }).click();
       await expect(status).toContainText(label);
     }
+    const submit = status.getByRole('button', { name: 'Submit for review' });
+    await expect(submit).toBeDisabled();
+    const reasons = page.getByTestId('submission-blocked');
+    await expect(reasons).toContainText('Escalated differences await a reviewer decision');
+    await capture(page, '50-readiness-submission-blocked.png');
+
+    // The button is a convenience: the server refuses the same transition sent directly.
+    const current = await page.request.get(`/api/v1/tax-cases/${journey.caseId}`);
+    const direct = await write(page, 'PATCH', `/api/v1/tax-cases/${journey.caseId}`, {
+      body: { status: 'READY_FOR_REVIEW' },
+      headers: {
+        'content-type': 'application/merge-patch+json',
+        'if-match': current.headers()['etag'] as string,
+      },
+    });
+    expect(direct.status()).toBe(409);
+    expect(await direct.text()).toContain('Escalated differences');
+  });
+});
+
+test.describe('reviewer: resolves the escalation', () => {
+  test.use({ storageState: storageState('dev-reviewer') });
+
+  test('records the decision the escalation was waiting for', async ({ page }) => {
+    await page.goto(caseUrl());
+    const form = await openDecision(page, 'Residential status: prefill vs client and case');
+    await form.getByLabel('Accept').check();
+    await form
+      .getByLabel('Reason (recorded with the decision)')
+      .fill('Residency proof received and checked');
+    await recordDecision(form);
+  });
+});
+
+test.describe('preparer: a changed fact makes the snapshot stale, then submission', () => {
+  test.use({ storageState: storageState('dev-preparer') });
+
+  test('the reviewer decision changed the confirmed facts, so the snapshot is stale', async ({
+    page,
+  }) => {
+    await page.goto(caseUrl());
+    await expect(page.getByTestId('overall-readiness')).toContainText('is stale');
+    await expect(page.getByTestId('submission-blocked')).toContainText('no longer matches');
+    await expect(
+      page.getByRole('region', { name: 'Case status' }).getByRole('button', {
+        name: 'Submit for review',
+      }),
+    ).toBeDisabled();
+    const stale = await write(page, 'PATCH', `/api/v1/tax-cases/${journey.caseId}`, {
+      body: { status: 'READY_FOR_REVIEW' },
+      headers: {
+        'content-type': 'application/merge-patch+json',
+        'if-match': (await page.request.get(`/api/v1/tax-cases/${journey.caseId}`)).headers()[
+          'etag'
+        ] as string,
+      },
+    });
+    expect(stale.status()).toBe(409);
+  });
+
+  test('a fresh snapshot and run make the case submittable; submission then succeeds', async ({
+    page,
+  }) => {
+    await page.goto(caseUrl());
+    const sha = await createPreview(page);
+    const list = (await (await page.request.get(api('/input-snapshots'))).json()) as {
+      items: Array<{ id: string; sha256: string }>;
+    };
+    const fresh = list.items.find((entry) => entry.sha256 === sha);
+    expect(list.items).toHaveLength(3);
+    journey.snapshotB = { id: fresh?.id as string, sha256: sha };
+    const all = await runs(page);
+    const newest = all.find((run) => run.runSequence === journey.seqB + 1) as RunView;
+    journey.runB = newest.id;
+    journey.seqB = newest.runSequence;
+
+    await page.reload();
+    const status = page.getByRole('region', { name: 'Case status' });
+    await expect(page.getByTestId('overall-readiness')).toContainText('is current');
+    await expect(page.getByTestId('submission-blocked')).toHaveCount(0);
+    await capture(page, '51-readiness-ready.png');
+
+    await status.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(status).toContainText('Ready for review');
     await expect(status.getByRole('button')).toHaveCount(0);
     await expect(status).toContainText('Waiting for the reviewer');
     await capture(page, '44-journey-submitted.png');
@@ -584,7 +677,10 @@ test.describe('reviewer: independent review', () => {
     await page.waitForURL(caseUrl());
 
     const area = page.getByRole('region', { name: 'Calculation runs' });
-    const latest = area.locator('table.trace-table').getByRole('row').filter({ hasText: '#2' });
+    const latest = area
+      .locator('table.trace-table')
+      .getByRole('row')
+      .filter({ hasText: `#${journey.seqB}` });
     await latest.getByRole('link', { name: 'Open run' }).click();
     await page.waitForURL(new RegExp(`/calculations/${journey.runB}$`));
     await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
@@ -686,7 +782,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     await createPreview(page);
     const all = await runs(page);
     const approved = all.find((run) => run.id === journey.runB) as RunView;
-    const newest = all.find((run) => run.runSequence === 3) as RunView;
+    const newest = all.find((run) => run.runSequence === journey.seqB + 1) as RunView;
     expect(approved.supersededByRunId).toBe(newest.id);
     // The approval record is kept as history but can no longer be relied on for this run.
     expect(approved.approvals).toHaveLength(1);
@@ -724,7 +820,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     await expect(area.getByText('Inputs used by this run')).toBeVisible();
 
     const all = await runs(page);
-    const failed = all.find((run) => run.runSequence === 4) as RunView;
+    const failed = all.find((run) => run.runSequence === journey.seqB + 2) as RunView;
     expect(failed.status).toBe('FAILED');
     expect(failed.blockers.map((blocker) => blocker.code).join(' ')).toContain(
       'MULTIPLE_EMPLOYERS',
@@ -746,7 +842,7 @@ test.describe('reviewer: failed run', () => {
     page,
   }) => {
     const all = await runs(page);
-    const failed = all.find((run) => run.runSequence === 4) as RunView;
+    const failed = all.find((run) => run.runSequence === journey.seqB + 2) as RunView;
     await page.goto(`${caseUrl()}/calculations/${failed.id}`);
     await expect(page.getByText('Computation did not produce a result')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Record / })).toHaveCount(0);
