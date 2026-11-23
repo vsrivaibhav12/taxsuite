@@ -1,5 +1,6 @@
 {
   "candidate_id": "SAL-C04",
+  "fixture_format_version": "candidate-2",
   "status": "UNAPPROVED_CANDIDATE",
   "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
   "framework": "ACT_1961",
@@ -23,7 +24,9 @@
       "employer_reported": {
         "section_16_deductions": "50000.00",
         "taxable_salary": "370000.00"
-      }
+      },
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     },
     {
       "employer_ref": "E2",
@@ -35,35 +38,49 @@
       "employer_reported": {
         "section_16_deductions": "50000.00",
         "taxable_salary": "460000.00"
-      }
+      },
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     }
   ],
   "legal_provisions": [
     {
       "provision": "s.15",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.15",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.17(1)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.17(1)",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.16(ia)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ia)",
+      "blocked_by": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ]
     }
   ],
   "parameters_used": {
-    "SALARY.STANDARD_DEDUCTION.OLD": {
+    "SAL.STANDARD_DEDUCTION.OLD": {
       "value": "50000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.STANDARD_DEDUCTION.NEW": {
-      "value": "75000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
-      "value": "5000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+      "legal_provision": "s.16(ia)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01",
+        "B-03"
+      ]
     }
   },
   "computation_steps": [
@@ -72,35 +89,67 @@
       "description": "Gross salary, employer E1",
       "formula": "basic",
       "operands": "420000.00",
-      "result": "420000.00"
+      "result": "420000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 2,
       "description": "Gross salary, employer E2",
       "formula": "basic",
       "operands": "510000.00",
-      "result": "510000.00"
+      "result": "510000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 3,
       "description": "Aggregate gross salary",
       "formula": "E1 + E2",
       "operands": "420000.00 + 510000.00",
-      "result": "930000.00"
+      "result": "930000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 4,
       "description": "Standard deduction, applied once to the aggregate",
       "formula": "min(aggregate salary, 50000.00)",
       "operands": "min(930000.00, 50000.00)",
-      "result": "50000.00"
+      "result": "50000.00",
+      "provisions": [
+        "s.16(ia)"
+      ],
+      "parameter_ids": [
+        "SAL.STANDARD_DEDUCTION.OLD"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 5,
       "description": "Income from salary",
       "formula": "aggregate - standard deduction",
       "operands": "930000.00 - 50000.00",
-      "result": "880000.00"
+      "result": "880000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)",
+        "s.16(ia)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     }
   ],
   "expected_output": {
@@ -144,7 +193,7 @@
   ],
   "edge_conditions": [
     "Each Form 16 shows its own standard deduction; claiming both over-deducts by 50000.00.",
-    "Overlapping (concurrent) employment periods are a separate case and are not covered here."
+    "Overlapping (concurrent) employment periods are supported by the revised scope (S-06) but no candidate case covers them yet; this case uses sequential periods."
   ],
   "review": {
     "ca_reviewer": null,
@@ -152,5 +201,16 @@
     "reviewer_comments": null,
     "approval_status": "NOT_REVIEWED",
     "independent_recomputation_by_ca": null
-  }
+  },
+  "candidate_2_changes": [
+    "D2",
+    "D3",
+    "D4",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6"
+  ]
 }

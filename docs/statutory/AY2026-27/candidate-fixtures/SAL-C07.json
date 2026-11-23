@@ -1,5 +1,6 @@
 {
   "candidate_id": "SAL-C07",
+  "fixture_format_version": "candidate-2",
   "status": "UNAPPROVED_CANDIDATE",
   "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
   "framework": "ACT_1961",
@@ -14,8 +15,21 @@
   "selected_regime": "NEW_REGIME",
   "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
   "taxpayer_hra_facts": {
-    "rent_paid_total": "210000.00",
-    "note": "Supplied but not used under the new regime."
+    "occupancy_periods": [
+      {
+        "employer_ref": "E1",
+        "occupancy_from": "2025-04-01",
+        "occupancy_to": "2026-03-31",
+        "occupancy_basis": "EQUALS_EMPLOYMENT_PERIOD",
+        "months_derived": 12,
+        "rent_paid_for_period": "210000.00",
+        "residence_city_class": null,
+        "owns_residence_claimed_as_rented": null,
+        "rent_paid_to_related_party": null,
+        "landlord_pan_provided": null,
+        "note": "Supplied but not used under the new regime."
+      }
+    ]
   },
   "employers": [
     {
@@ -42,51 +56,85 @@
         "section_16_deductions": "50000.00",
         "taxable_salary": "800000.00",
         "tds_regime_used": "OLD_REGIME"
-      }
+      },
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     }
   ],
   "legal_provisions": [
     {
       "provision": "s.15",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.15",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.17(1)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.17(1)",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.10(13A)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-01",
+        "B-05",
+        "B-06"
+      ]
     },
     {
       "provision": "rule 2A",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ]
     },
     {
       "provision": "s.16(ia)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ia)",
+      "blocked_by": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ]
     },
     {
       "provision": "s.115BAC(2)(ii)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.115BAC(1A), (2)",
+      "blocked_by": [
+        "B-01",
+        "Q2"
+      ]
     },
     {
       "provision": "s.115BAC(1A)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.115BAC(1A), (2)",
+      "blocked_by": [
+        "B-01",
+        "B-02"
+      ]
     }
   ],
   "parameters_used": {
-    "SALARY.STANDARD_DEDUCTION.OLD": {
-      "value": "50000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.STANDARD_DEDUCTION.NEW": {
+    "SAL.STANDARD_DEDUCTION.NEW": {
       "value": "75000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
-      "value": "5000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+      "legal_provision": "s.16(ia) read with s.115BAC(1A)",
+      "source_id": "FA-NO2-2024",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-02"
+      ]
     }
   },
   "computation_steps": [
@@ -95,35 +143,71 @@
       "description": "Gross salary under s.17(1)",
       "formula": "basic + HRA + taxable allowances",
       "operands": "600000.00 + 240000.00 + 160000.00",
-      "result": "1000000.00"
+      "result": "1000000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 2,
       "description": "Exempt HRA under s.10(13A)",
       "formula": "not admissible: s.115BAC(2)(ii) excludes s.10(13A)",
       "operands": "regime = NEW_REGIME",
-      "result": "0.00"
+      "result": "0.00",
+      "provisions": [
+        "s.10(13A)",
+        "s.115BAC(2)(ii)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 3,
       "description": "Salary after exemptions",
       "formula": "gross - exempt HRA",
       "operands": "1000000.00 - 0.00",
-      "result": "1000000.00"
+      "result": "1000000.00",
+      "provisions": [
+        "s.10(13A)",
+        "s.115BAC(2)(ii)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 4,
       "description": "Standard deduction s.16(ia), new regime",
       "formula": "min(salary after exemptions, 75000.00)",
       "operands": "min(1000000.00, 75000.00)",
-      "result": "75000.00"
+      "result": "75000.00",
+      "provisions": [
+        "s.16(ia)",
+        "s.115BAC(1A)"
+      ],
+      "parameter_ids": [
+        "SAL.STANDARD_DEDUCTION.NEW"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 5,
       "description": "Income from salary",
       "formula": "salary after exemptions - standard deduction",
       "operands": "1000000.00 - 75000.00",
-      "result": "925000.00"
+      "result": "925000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)",
+        "s.10(13A)",
+        "s.115BAC(2)(ii)",
+        "s.16(ia)",
+        "s.115BAC(1A)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     }
   ],
   "expected_output": {
@@ -178,5 +262,17 @@
     "reviewer_comments": null,
     "approval_status": "NOT_REVIEWED",
     "independent_recomputation_by_ca": null
-  }
+  },
+  "candidate_2_changes": [
+    "D2",
+    "D3",
+    "D4",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "S-05 period-based HRA facts"
+  ]
 }

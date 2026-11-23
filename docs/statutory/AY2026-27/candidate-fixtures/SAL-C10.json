@@ -1,5 +1,6 @@
 {
   "candidate_id": "SAL-C10",
+  "fixture_format_version": "candidate-2",
   "status": "UNAPPROVED_CANDIDATE",
   "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
   "framework": "ACT_1961",
@@ -12,9 +13,6 @@
   ],
   "selected_regime": "OLD_REGIME",
   "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
-  "taxpayer_facts": {
-    "employer_is_central_or_state_government": true
-  },
   "employers": [
     {
       "employer_ref": "E1",
@@ -28,39 +26,88 @@
           "amount": "300000.00"
         }
       ],
-      "entertainment_allowance_received": "40000.00"
+      "entertainment_allowance_received": "40000.00",
+      "employer_category": "CENTRAL_GOVERNMENT",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     }
   ],
   "legal_provisions": [
     {
       "provision": "s.15",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.15",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.17(1)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.17(1)",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.16(ii)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ii)",
+      "blocked_by": [
+        "B-01",
+        "B-03",
+        "Q6"
+      ]
     },
     {
       "provision": "s.16(ia)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ia)",
+      "blocked_by": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ]
     }
   ],
   "parameters_used": {
-    "SALARY.STANDARD_DEDUCTION.OLD": {
+    "SAL.STANDARD_DEDUCTION.OLD": {
       "value": "50000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+      "legal_provision": "s.16(ia)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01",
+        "B-03"
+      ]
     },
-    "SALARY.STANDARD_DEDUCTION.NEW": {
-      "value": "75000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
+    "SAL.EA.CAP": {
       "value": "5000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+      "legal_provision": "s.16(ii)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01"
+      ]
+    },
+    "SAL.EA.BASIC_PERCENT": {
+      "value": "20",
+      "legal_provision": "s.16(ii)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01",
+        "Q6"
+      ]
+    },
+    "SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES": {
+      "value": "CENTRAL_GOVERNMENT,STATE_GOVERNMENT",
+      "legal_provision": "s.16(ii)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01",
+        "Q6"
+      ]
     }
   },
   "computation_steps": [
@@ -69,49 +116,98 @@
       "description": "Gross salary (entertainment allowance is part of salary)",
       "formula": "basic + allowances + entertainment allowance",
       "operands": "500000.00 + 300000.00 + 40000.00",
-      "result": "840000.00"
+      "result": "840000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 2,
       "description": "EA limb: fixed amount",
       "formula": "cap",
       "operands": "5000.00",
-      "result": "5000.00"
+      "result": "5000.00",
+      "provisions": [
+        "s.16(ii)"
+      ],
+      "parameter_ids": [
+        "SAL.EA.CAP"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 3,
       "description": "EA limb: 20% of salary exclusive of allowances and perquisites",
       "formula": "20% x basic",
       "operands": "20% x 500000.00",
-      "result": "100000.00"
+      "result": "100000.00",
+      "provisions": [
+        "s.16(ii)"
+      ],
+      "parameter_ids": [
+        "SAL.EA.BASIC_PERCENT"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 4,
       "description": "EA limb: allowance actually received",
       "formula": "received",
       "operands": "40000.00",
-      "result": "40000.00"
+      "result": "40000.00",
+      "provisions": [
+        "s.16(ii)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 5,
       "description": "Deduction s.16(ii)",
       "formula": "least of the three limbs",
       "operands": "min(5000.00, 100000.00, 40000.00)",
-      "result": "5000.00"
+      "result": "5000.00",
+      "provisions": [
+        "s.16(ii)"
+      ],
+      "parameter_ids": [
+        "SAL.EA.CAP",
+        "SAL.EA.BASIC_PERCENT",
+        "SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 6,
       "description": "Standard deduction s.16(ia)",
       "formula": "min(gross salary, 50000.00)",
       "operands": "min(840000.00, 50000.00)",
-      "result": "50000.00"
+      "result": "50000.00",
+      "provisions": [
+        "s.16(ia)"
+      ],
+      "parameter_ids": [
+        "SAL.STANDARD_DEDUCTION.OLD"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 7,
       "description": "Income from salary",
       "formula": "gross - EA deduction - standard deduction",
       "operands": "840000.00 - 5000.00 - 50000.00",
-      "result": "785000.00"
+      "result": "785000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)",
+        "s.16(ii)",
+        "s.16(ia)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     }
   ],
   "expected_output": {
@@ -152,7 +248,8 @@
   ],
   "edge_conditions": [
     "A non-government employee receives no s.16(ii) deduction whatever the allowance.",
-    "Under the new regime s.16(ii) is not admissible (not computed in this case)."
+    "Under the new regime s.16(ii) is not admissible (not computed in this case).",
+    "Eligibility is derived from employer_category through SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES (CENTRAL_GOVERNMENT and STATE_GOVERNMENT). PSU, PRIVATE and OTHER would leave the allowance taxable with no deduction; UNKNOWN would block under the old regime. Mapping is a working design pending CA approval."
   ],
   "review": {
     "ca_reviewer": null,
@@ -160,5 +257,28 @@
     "reviewer_comments": null,
     "approval_status": "NOT_REVIEWED",
     "independent_recomputation_by_ca": null
-  }
+  },
+  "derived_facts": [
+    {
+      "check": "s.16(ii) entertainment allowance eligibility",
+      "employer_ref": "E1",
+      "employer_category": "CENTRAL_GOVERNMENT",
+      "mapping_parameter": "SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES",
+      "regime": "OLD_REGIME",
+      "result": "ELIGIBLE",
+      "verification": "DRAFTER_UNVERIFIED",
+      "note": "Synthetic category chosen so the case exercises the eligible path; STATE_GOVERNMENT would give the same result."
+    }
+  ],
+  "candidate_2_changes": [
+    "D2",
+    "D3",
+    "D4",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6"
+  ]
 }

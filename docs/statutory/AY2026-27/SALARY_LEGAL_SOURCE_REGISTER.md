@@ -55,9 +55,12 @@ Consequences recorded in this package:
 
 1. The 4/8/12/16/20/24 lakh slab table belongs to the **regime** milestone, not to salary income, but it confirms that
    AY 2026-27 is the first year of this table.
-2. The two monetary limits in section 17(2) became "such amount as may be prescribed" from AY 2026-27. The prescribed
-   amounts are not in any archived source. **Any perquisite whose taxability depends on either limit is a hard blocker**
-   for the initial release (blocker `B-04`).
+2. The two monetary limits in section 17(2) become "such amount as may be prescribed" from 1 April 2026 (Finance Act 2025, clause 9,
+   `VERIFIED_ARCHIVED`). That date is the first day of the AY 2026-27 assessment year but the day after the end of its previous year
+   (FY 2025-26), so the limits are tracked for the following tax year and are **not an AY 2026-27 blocker** (working design,
+   scope D-02; CA approval pending). The prescribing instrument has now been identified from the owner's brief (section 4.1,
+   `NOTIF-133-2025`) but is not archived, and its amounts are not applied to AY 2026-27. Perquisites that depend on a limit stay
+   outside the release through scope D-01.
 3. Finance Act 2025 changes nothing for section 16, section 10(13A) or section 17(1)/(3). The standard-deduction,
    HRA, entertainment-allowance and professional-tax positions therefore rest entirely on the not-archived 1961 Act text
    and on earlier Finance Acts (`B-01`, `B-02`, `B-03`).
@@ -71,12 +74,44 @@ Each blocker is a `LEGAL_SOURCE_REQUIRED` ticket in the sense of R2. Status `NOT
 | `B-01` | Income-tax Act, 1961 consolidated text as applicable to AY 2026-27 (official, with retrieval metadata and hash). The recorded URL (`LAW-1961-ACT-CONSOLIDATED-FA2026`) is an edition indexed to Finance Act 2026 and is **not** confirmed as the AY 2026-27 text. | ss.10(5), 10(10), 10(10AA), 10(13A), 10(14), 15, 16(ii), 16(ia), 16(iii), 17(1), 17(2), 17(3), 115BAC, 288A | `NOT_ARCHIVED` — official host returned HTTP 403 on 2026-11-15 and again on retry 2026-11-21 (`retrieval_retry_2026-11-21.json`) | Primary law. No mirror or commentary may substitute (R4, SOURCE_HIERARCHY). |
 | `B-02` | Finance (No. 2) Act, 2024 — amendments to s.16(ia) and s.115BAC(1A) (standard deduction under the new regime) and any related amendments. | The amount of the new-regime standard deduction and how s.16(ia) is made to differ by regime | `NOT_ARCHIVED` — never collected | The ₹75,000 figure used in the draft cases rests on it. Without the enacted text the figure is `DRAFTER_UNVERIFIED`. |
 | `B-03` | The earlier Finance Acts that introduced and revised the old-regime standard deduction (the drafter recalls ₹50,000 but holds no source) and the entertainment-allowance and tax-on-employment wording of s.16. Alternatively the consolidated Act at B-01 reproduces them. | s.16(ia), s.16(ii), s.16(iii) | `NOT_ARCHIVED` | Needed unless B-01 is obtained and reconciled. |
-| `B-04` | CBDT notification(s) prescribing the "such amount as may be prescribed" limits in s.17(2) from 1 April 2026, and the corresponding amendment to rule 3 of the 1962 Rules. | s.17(2)(iii)(c) and proviso limb (B) thresholds; rule 3 | `NOT_ARCHIVED` — instrument not identified | Perquisite taxability thresholds. Hard blocker for any perquisite near those limits. |
+| `B-04` | CBDT notification(s) prescribing the "such amount as may be prescribed" limits in s.17(2) from 1 April 2026, and the corresponding amendment to rule 3 of the 1962 Rules. | s.17(2)(iii)(c) and proviso limb (B) thresholds; rule 3 (rules 3C and 3D per the identified notification) | `NOT_ARCHIVED` — instrument **identified** as Notification No. 133/2025 (section 4.1) from the owner's brief; no bytes, hash, identity check or CA source confirmation exist | Needed to track the following tax year; **not** an AY 2026-27 blocker (scope D-02). Not to be applied to AY 2026-27 without a documented CA interpretation. |
 | `B-05` | Income-tax Rules, 1962 principal text and amendment chain to 31 March 2026, in particular rule 2A (HRA), rule 2B (leave travel concession), rule 2BB (prescribed allowances) and rule 3 (valuation of perquisites). The user brief names rules 2A, 2BB and 3; rule 2B is added because section 10(5) depends on it. | s.10(13A), s.10(5), s.10(14), s.17(2) | `NOT_ARCHIVED` (`KB-001`, `02_Rules/1962_Rules/README.txt`: `NOT_COLLECTED`) | Subordinate law that supplies every percentage, city list and allowance amount. |
 | `B-06` | CBDT circulars / instructions on HRA (landlord PAN where annual rent exceeds ₹1,00,000), on TDS on salary and Form 12BA, and any circular on the new-regime default and the employee's regime declaration (Form 12BAA). | Evidence requirements, employer TDS regime | `NOT_ARCHIVED` — circular numbers not identified (`KB-003`) | Evidence rules and Form 16 interpretation. |
 | `B-07` | Notification fixing the monetary limit for exemption of leave encashment on retirement (s.10(10AA)) and any other notified s.10 salary limits. | s.10(10AA) | `NOT_ARCHIVED` | Deferred component only; listed so it is not forgotten. |
 | `B-08` | Section 288A rounding text (total income) and the stage at which rounding applies (`KB-011`). | rounding | `NOT_ARCHIVED` (`LEGAL_SOURCE_REQUIRED`) | Rounding must come from law (R6, R8). |
 | `B-09` | Genuine authorised Form 16 samples for the layouts the parser must read, and the official Form 16 prescribed format (rule 31 and the annexures). | Form 16 Part B structure | `NOT_COLLECTED` (`SAMPLE_SUBMISSION_CHECKLIST.md`) | The parser is validated only against synthetic layouts. |
+
+### 4.1 Identified source, not archived: `NOTIF-133-2025` (blocker `B-04`)
+
+Status: **`IDENTIFIED_NOT_ARCHIVED`.** The identification below was supplied in the Phase 9A.3 brief; the drafter has not seen the
+notification, did not retrieve it and has not checked it against any official copy. Every field is therefore a claim to be
+checked against the bytes. It must not be marked archived, and no parameter may cite it as `VERIFIED_ARCHIVED`, until the actual bytes,
+SHA-256, retrieval record, identity check by a named person and the CA's source confirmation are recorded (`SOURCE_ACQUISITION_RECORDS.md`).
+
+| Field | Value (as supplied; unverified) |
+| --- | --- |
+| Source ID | `NOTIF-133-2025` |
+| Instrument | Notification No. 133/2025, G.S.R. 555(E) |
+| Date | 18 August 2025 |
+| Provisions identified | Rule 3C and Rule 3D of the Income-tax Rules, 1962 (what each rule prescribes is **to be read from the bytes**; the drafter does not assert it) |
+| Statutory link | Finance Act 2025, section 9 (archived and `VERIFIED_ARCHIVED`): the amendments to section 17(2) have effect from **1 April 2026** |
+| Amounts mentioned in the brief | ₹4 lakh and ₹8 lakh (what each amount limits is **not recorded** until the bytes are read) |
+| Archive status | `NOT_ARCHIVED`: bytes, SHA-256, retrieval timestamp (UTC and Asia/Kolkata), identity check and CA confirmation are all blank |
+| Hash | `null` |
+| Route | By the CA's Q1 decision: Gazette of India (e-Gazette) or the CBDT notifications page, never a mirror |
+
+How it relates to AY 2026-27 (working design, not approved):
+
+1. **Future-year relevance, kept distinct.** AY 2026-27 assesses income of FY 2025-26, which ends on 31 March 2026. The provisions take
+   effect on 1 April 2026, so the identified notification governs the following tax year, which is under the Income-tax Act, 2025
+   framework unless a savings provision carries the 1961 Act forward (R3; section 536 savings are outside this package).
+2. **The ₹4 lakh and ₹8 lakh amounts are not AY 2026-27 thresholds.** They are not entered as parameters of the proposed
+   AY 2026-27 release, are not used by any candidate fixture, and are not applied to any perquisite for AY 2026-27 without a
+   documented CA interpretation (decision to be added by the CA; revision log N-2).
+3. **No release dependency.** The proposed release manifest lists the notification as an identified, not archived, tracking source
+   with no hash; the release cannot cite it as authority.
+4. **Open check for the CA.** Whether any part of Notification 133/2025 or rules 3C/3D has effect for FY 2025-26 is read from the
+   bytes and decided by the CA, not assumed either way.
 
 ## 5. Retrieval policy followed in this increment
 

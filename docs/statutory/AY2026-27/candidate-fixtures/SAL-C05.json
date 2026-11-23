@@ -1,5 +1,6 @@
 {
   "candidate_id": "SAL-C05",
+  "fixture_format_version": "candidate-2",
   "status": "UNAPPROVED_CANDIDATE",
   "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
   "framework": "ACT_1961",
@@ -13,10 +14,20 @@
   "selected_regime": "OLD_REGIME",
   "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
   "taxpayer_hra_facts": {
-    "rent_paid_for_months": "12",
-    "rent_paid_total": "210000.00",
-    "residence_city_class": "NON_METRO",
-    "owns_residence_claimed_as_rented": false
+    "occupancy_periods": [
+      {
+        "employer_ref": "E1",
+        "occupancy_from": "2025-04-01",
+        "occupancy_to": "2026-03-31",
+        "occupancy_basis": "EQUALS_EMPLOYMENT_PERIOD",
+        "months_derived": 12,
+        "rent_paid_for_period": "210000.00",
+        "residence_city_class": "NON_METRO",
+        "owns_residence_claimed_as_rented": false,
+        "rent_paid_to_related_party": null,
+        "landlord_pan_provided": null
+      }
+    ]
   },
   "employers": [
     {
@@ -32,43 +43,99 @@
           "label": "Special allowance",
           "amount": "160000.00"
         }
-      ]
+      ],
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     }
   ],
   "legal_provisions": [
     {
       "provision": "s.15",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.15",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.17(1)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.17(1)",
+      "blocked_by": [
+        "B-01"
+      ]
     },
     {
       "provision": "s.10(13A)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-01",
+        "B-05",
+        "B-06"
+      ]
     },
     {
       "provision": "rule 2A",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ]
     },
     {
       "provision": "s.16(ia)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ia)",
+      "blocked_by": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ]
     }
   ],
   "parameters_used": {
-    "SALARY.STANDARD_DEDUCTION.OLD": {
+    "SAL.STANDARD_DEDUCTION.OLD": {
       "value": "50000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+      "legal_provision": "s.16(ia)",
+      "source_id": "LAW-1961-ACT-CONSOLIDATED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-01",
+        "B-03"
+      ]
     },
-    "SALARY.STANDARD_DEDUCTION.NEW": {
-      "value": "75000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+    "SAL.HRA.NON_METRO_PERCENT": {
+      "value": "40",
+      "legal_provision": "s.10(13A); rule 2A",
+      "source_id": "RULES-1962-AMENDED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ]
     },
-    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
-      "value": "5000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+    "SAL.HRA.RENT_EXCESS_PERCENT": {
+      "value": "10",
+      "legal_provision": "s.10(13A); rule 2A",
+      "source_id": "RULES-1962-AMENDED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ]
+    },
+    "SAL.HRA.METRO_CITIES": {
+      "value": null,
+      "legal_provision": "rule 2A",
+      "source_id": "RULES-1962-AMENDED",
+      "verification": "NOT_ARCHIVED_BLOCKED",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ],
+      "note": "No value is proposed; the city class is an input in this candidate."
     }
   },
   "computation_steps": [
@@ -77,56 +144,116 @@
       "description": "Gross salary under s.17(1)",
       "formula": "basic + HRA + taxable allowances",
       "operands": "600000.00 + 240000.00 + 160000.00",
-      "result": "1000000.00"
+      "result": "1000000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 2,
       "description": "HRA limb (a): HRA actually received",
       "formula": "HRA received",
       "operands": "240000.00",
-      "result": "240000.00"
+      "result": "240000.00",
+      "provisions": [
+        "s.10(13A)",
+        "rule 2A"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 3,
       "description": "HRA limb (b): 40% of salary (basic)",
       "formula": "40% x basic",
       "operands": "40% x 600000.00",
-      "result": "240000.00"
+      "result": "240000.00",
+      "provisions": [
+        "s.10(13A)",
+        "rule 2A"
+      ],
+      "parameter_ids": [
+        "SAL.HRA.NON_METRO_PERCENT",
+        "SAL.HRA.METRO_CITIES"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 4,
       "description": "HRA limb (c): rent paid in excess of 10% of salary",
       "formula": "rent - 10% x basic",
       "operands": "210000.00 - 60000.00",
-      "result": "150000.00"
+      "result": "150000.00",
+      "provisions": [
+        "s.10(13A)",
+        "rule 2A"
+      ],
+      "parameter_ids": [
+        "SAL.HRA.RENT_EXCESS_PERCENT"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 5,
       "description": "Exempt HRA, s.10(13A) read with rule 2A",
       "formula": "least of (a), (b), (c), not below zero",
       "operands": "min(240000.00, 240000.00, 150000.00)",
-      "result": "150000.00"
+      "result": "150000.00",
+      "provisions": [
+        "s.10(13A)",
+        "rule 2A"
+      ],
+      "parameter_ids": [
+        "SAL.HRA.NON_METRO_PERCENT",
+        "SAL.HRA.RENT_EXCESS_PERCENT",
+        "SAL.HRA.METRO_CITIES"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 6,
       "description": "Salary after exemptions",
       "formula": "gross - exempt HRA",
       "operands": "1000000.00 - 150000.00",
-      "result": "850000.00"
+      "result": "850000.00",
+      "provisions": [
+        "s.10(13A)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 7,
       "description": "Standard deduction s.16(ia), old regime",
       "formula": "min(salary after exemptions, 50000.00)",
       "operands": "min(850000.00, 50000.00)",
-      "result": "50000.00"
+      "result": "50000.00",
+      "provisions": [
+        "s.16(ia)"
+      ],
+      "parameter_ids": [
+        "SAL.STANDARD_DEDUCTION.OLD"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
     },
     {
       "step": 8,
       "description": "Income from salary",
       "formula": "salary after exemptions - standard deduction",
       "operands": "850000.00 - 50000.00",
-      "result": "800000.00"
+      "result": "800000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)",
+        "s.10(13A)",
+        "rule 2A",
+        "s.16(ia)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     }
   ],
   "expected_output": {
@@ -175,5 +302,17 @@
     "reviewer_comments": null,
     "approval_status": "NOT_REVIEWED",
     "independent_recomputation_by_ca": null
-  }
+  },
+  "candidate_2_changes": [
+    "D2",
+    "D3",
+    "D4",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "S-05 period-based HRA facts"
+  ]
 }

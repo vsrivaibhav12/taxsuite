@@ -1,6 +1,6 @@
 # Candidate fixture and specification correction plan — defects D2 and D3 (and D4)
 
-Status: **PLAN ONLY. No fixture, specification, register or manifest file was edited by this document.** Prepared 23 November 2026.
+Status: **APPLIED IN PHASE 9A.3 (see `SALARY_REVISION_LOG_9A3.md`).** Originally a plan only (Phase 9A.2, 23 November 2026); the sections below are kept as the approved-for-review design. Differences between the plan and what was done are listed in the revision log.
 All 16 candidates (`candidate-fixtures/SAL-C01.json` to `SAL-C16.json`) remain `UNAPPROVED_CANDIDATE`; none is promoted; no
 CA decision is filled in; no legal interpretation changes. This plan describes edits for a **later increment that is explicitly
 authorised to touch the fixtures**. It does not authorise them.

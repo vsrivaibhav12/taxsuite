@@ -1,52 +1,93 @@
 # Salary — supported scope of the first statutory release (AY 2026-27)
 
-Status: **PROPOSED FOR CA APPROVAL.** The first release is deliberately narrow. A taxpayer case must never receive an
-apparently complete salary computation when an unsupported material component is present.
+Status: **PROPOSED FOR CA APPROVAL (revised in Phase 9A.3).** Working design: the reviewed Q16 scope recommendations. No CA approval
+is recorded; the approval fields in `SALARY_CA_DECISION_REGISTER.md` stay blank. Nothing here is law, and every provision statement is
+`DRAFTER_UNVERIFIED` unless `SALARY_LEGAL_SOURCE_REGISTER.md` says `VERIFIED_ARCHIVED`.
 
-Classification vocabulary:
+The first release is deliberately narrow, but it blocks only where an unsupported item **could change the salary figure**. A case must
+never receive an apparently complete salary figure when such an item is present; equally, a figure that is computable must not be
+withheld because of something that does not alter it.
+
+## Vocabulary
+
+Classification:
+
 - **IN** — included in the initial release.
-- **RESTRICTED** — included with the stated restrictions; outside them the case blocks.
-- **DEFERRED** — not in the initial release; a later release may add it. Encountering it blocks.
-- **UNSUPPORTED** — not planned; encountering it blocks permanently until a specification exists.
+- **RESTRICTED** — included with the stated restrictions; outside them the effect in the last column applies.
+- **DEFERRED** — product scope: a later release may add it. This is a statement about what the product implements, **not** a statement
+  that the item is legally unavailable.
+- **UNSUPPORTED** — not planned; needs a specification first.
+- **TRACKED** — not an AY 2026-27 salary item; recorded so that it is not lost for a later year.
 
-"Encountering" means: the component is entered by the preparer, appears in the employer-reported evidence, or is flagged by an
-import. A blocker stops the salary figure for the case (`SALARY_COMPONENT_UNSUPPORTED` or `SALARY_EXEMPTION_UNSUPPORTED`).
+Effect when the item is encountered ("encountering" means: entered by the preparer, present in employer-reported evidence, or flagged
+by an import):
 
-| ID | Component | Class | Restriction / reason | Blocking code when outside | Candidate case |
-| --- | --- | --- | --- | --- | --- |
-| S-01 | Basic salary, dearness allowance forming part of salary, bonus, commission, fully taxable allowances (s.17(1)) | IN | Explicit amounts per employer; absent components recorded as absent | `MISSING_REQUIRED_FACT` | SAL-C01, C02 |
-| S-02 | Standard deduction s.16(ia), both regimes | IN | Applied once to aggregate salary; amounts from the release | — | SAL-C01–C04 |
-| S-03 | Tax on employment s.16(iii) | IN | Old regime only; amount paid; art. 276 ceiling by CA decision | — | SAL-C08, C09 |
-| S-04 | Entertainment allowance s.16(ii) | RESTRICTED | Old regime; government employer only | `ENTERTAINMENT_ALLOWANCE_NOT_ALLOWED` (warning, no deduction) | SAL-C10 |
-| S-05 | HRA exemption s.10(13A), rule 2A | RESTRICTED | Old regime; one residence; 12 months; city class from release parameter; not owner-occupied | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | SAL-C05, C06, C07, C16 |
-| S-06 | Multiple employers, sequential periods | RESTRICTED | Non-overlapping periods; one standard deduction on the aggregate | `EMPLOYMENT_PERIODS_OVERLAP` | SAL-C04 |
-| S-07 | Perquisite s.17(2)(iv): employer-paid obligation of the employee | RESTRICTED | Evidenced amount; no valuation rule | `SALARY_COMPONENT_UNSUPPORTED` | SAL-C11 |
-| S-08 | Profits in lieu s.17(3)(i): compensation on termination | RESTRICTED | No exemption claimed; no relief | `SALARY_COMPONENT_UNSUPPORTED` | SAL-C12 |
-| S-09 | Form 16 as evidence and reconciliation | IN | Evidence only; never the computed value | — | SAL-C04, C07, C13 |
-| S-10 | Other income reported to the employer for TDS | IN (excluded from salary) | Never added to salary; warning | — | SAL-C13 |
-| D-01 | Perquisites valued under rule 3 (rent-free accommodation, motor car, concessional loans, meals, gifts, etc.) | DEFERRED | Needs rule 3 text and value tables (`B-05`) | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| D-02 | Perquisites subject to the two monetary limits that became "as may be prescribed" from 1 April 2026 | DEFERRED | Prescribed amounts not archived (`B-04`) | `PERQUISITE_THRESHOLD_UNRESOLVED` | — |
-| D-03 | Specified securities, sweat equity, ESOP perquisite s.17(2)(vi) | DEFERRED | Valuation and deferral rules; rule 3 | `SALARY_COMPONENT_UNSUPPORTED` | SAL-C14 |
-| D-04 | Employer contributions to recognised provident fund, NPS and superannuation above limits (s.17(2)(vii), 17(1)(viii)) and the matching Chapter VI-A deduction | DEFERRED | Interacts with deductions milestone | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| D-05 | Leave travel concession s.10(5), rule 2B | DEFERRED | Block-year history | `SALARY_EXEMPTION_UNSUPPORTED` | — |
-| D-06 | Allowances under s.10(14), rule 2BB | DEFERRED | Prescribed list and amounts | `SALARY_EXEMPTION_UNSUPPORTED` | — |
-| D-07 | Gratuity s.10(10) | DEFERRED | Limit and coverage conditions | `SALARY_EXEMPTION_UNSUPPORTED` | — |
-| D-08 | Leave encashment s.10(10AA) | DEFERRED | Notified limit (`B-07`) | `SALARY_EXEMPTION_UNSUPPORTED` | SAL-C15 |
-| D-09 | HRA with part-year rent, more than one residence, or rent paid to a related party | DEFERRED | Needs rule 2A period logic | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | — |
-| D-10 | VRS s.10(10C), commuted pension s.10(10A), retrenchment compensation s.10(10B) and other retirement payments | DEFERRED | Conditions and limits | `SALARY_EXEMPTION_UNSUPPORTED` | — |
-| D-11 | Pension (employee's own) and annuity beyond recording as taxable salary | DEFERRED | Commutation interaction | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| D-12 | Arrears, advance salary and relief under s.89 | DEFERRED | Form 10E | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| D-13 | Overlapping (concurrent) employments | DEFERRED | CA decision (Q3) | `EMPLOYMENT_PERIODS_OVERLAP` | — |
-| D-14 | Profits in lieu other than 17(3)(i) (for example modification of terms, payments from non-recognised funds) | DEFERRED | Interpretation needed | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| U-01 | Salary of a non-resident or foreign-source salary, tax-equalisation arrangements, salary paid in foreign currency | UNSUPPORTED | Outside ITR-1 initial scope | `SALARY_COMPONENT_UNSUPPORTED` | — |
-| U-02 | Salary of a person with income from business or profession, or any head the initial ITR-1 slice excludes | UNSUPPORTED | Outside the slice | handled by ITR-1 eligibility blockers | — |
-| U-03 | Family pension | UNSUPPORTED here | Income from other sources, not salary | routed to the other-sources schedule | — |
+- **BLOCKS** — the salary figure is not produced; the case reports `BLOCKED` with the item. Used only when the item could change the
+  salary figure and the release cannot compute it.
+- **WARNS** — the figure is produced and a warning code is reported.
+- **ROUTED** — the item belongs to another head, a case-level eligibility check or a later tax-computation feature; it is reported
+  and routed, and the salary figure is produced.
+- **NONE** — no effect.
+
+## Revised blocking rule
+
+An item blocks the salary computation **only if** all three hold: (1) it is outside what the release can compute; (2) its presence
+could change the salary figure (increase or reduce income from salary); (3) the release has no safe default that is stated in this
+table. The following never block a computable figure: an allowance that is taxable because the related deduction is unavailable;
+income that belongs to another head; and downstream tax relief (for example section 89). Missing mandatory facts still block
+(`MISSING_REQUIRED_FACT`); a missing fact is never treated as zero.
+
+## Table
+
+| ID | Component | Class | Restriction / reason | Effect | Code | Candidate case |
+| --- | --- | --- | --- | --- | --- | --- |
+| S-01 | Basic salary, dearness allowance forming part of salary, bonus, commission, fully taxable allowances (s.17(1)) | IN | Explicit amounts per employer; absent components recorded as absent | BLOCKS when a mandatory fact is missing | `MISSING_REQUIRED_FACT` | SAL-C01, C02 |
+| S-02 | Standard deduction s.16(ia), both regimes | IN | Applied once to aggregate salary; amounts from the release | NONE | — | SAL-C01–C04 |
+| S-03 | Tax on employment s.16(iii) | IN | Old regime only; amount paid; art. 276 ceiling by CA decision (Q10) | NONE; new regime: not deductible | `PROFESSIONAL_TAX_NOT_DEDUCTIBLE_NEW_REGIME` (W) | SAL-C08, C09 |
+| S-04 | Entertainment allowance s.16(ii) | RESTRICTED | Old regime only. The deduction is available only when the employer's category is `CENTRAL_GOVERNMENT` or `STATE_GOVERNMENT`. `PSU`, `PRIVATE` and `OTHER` are not eligible under the working mapping (P2; CA approval pending). The allowance received is part of gross salary in every case; when the deduction is unavailable (new regime, or an ineligible category) the allowance **stays taxable**, the deduction is nil, and the salary figure is produced. | WARNS (deduction unavailable). BLOCKS only when the regime is old, an allowance is received and the category is `UNKNOWN` (eligibility cannot be settled and would change the figure) | `ENTERTAINMENT_ALLOWANCE_NOT_ALLOWED` (W); `EMPLOYER_CATEGORY_UNKNOWN` (B) | SAL-C10 |
+| S-05 | HRA exemption s.10(13A), rule 2A | RESTRICTED | Old regime only. **Period-based:** per employment, one residence whose occupancy period equals the employment period; the number of months is derived from the dates (any length from 1 to 12), not required to be 12. City class is a release parameter; the occupant must not own the residence claimed as rented. If the taxpayer owns the residence, or no rent was paid, the exemption is nil, the HRA stays taxable and the figure is produced. | BLOCKS only on a missing mandatory fact; otherwise WARNS | `MISSING_REQUIRED_FACT` (B); `HRA_EXEMPTION_NOT_ADMISSIBLE` (W) | SAL-C05, C06, C07, C16 |
+| S-06 | Multiple employers, including overlapping periods | RESTRICTED | Each employer is a separate record (own period, components, HRA facts, Form 16 evidence). One standard deduction on the aggregate. Overlap is allowed. Where two employments with HRA overlap on one residence, the rent allocated to each must be evidenced and the allocations may not exceed the rent paid for that residence. | WARNS on overlap. BLOCKS only when the rent for a shared residence is unallocated or over-allocated | `EMPLOYMENT_PERIODS_OVERLAP` (W); `HRA_RENT_ALLOCATION_UNRESOLVED` (B) | SAL-C04 (sequential); no candidate yet for overlap |
+| S-07 | Perquisite s.17(2)(iv): employer-paid obligation of the employee | RESTRICTED | Evidenced amount required; no valuation rule; no exemption or limit is applied. Missing evidence blocks; the item never reduces salary | BLOCKS on missing evidence or any claimed exemption | `MISSING_REQUIRED_FACT`, `SALARY_EXEMPTION_UNSUPPORTED` | SAL-C11 |
+| S-08 | Profits in lieu s.17(3)(i): compensation on termination | RESTRICTED | No exemption claimed (claimed amount must be `0.00`); no relief. A claimed exemption would change the figure | BLOCKS if an exemption or relief is claimed | `SALARY_EXEMPTION_UNSUPPORTED` | SAL-C12 |
+| S-09 | Form 16 as evidence and reconciliation | IN | Evidence only; never the computed value | NONE | — | SAL-C04, C07, C13 |
+| S-10 | Other income reported to the employer for TDS | IN (excluded from salary) | Never added to salary; routed to its own head | ROUTED | `OTHER_INCOME_REPORTED_TO_EMPLOYER_EXCLUDED_FROM_SALARY` (W) | SAL-C13 |
+| S-11 | Ordinary periodic pension from an employer or former employer (s.17(1)) | IN | Recorded as an amount per employer and taxed as salary; no commutation. Complex treatment stays in D-11 | NONE | — | — (no candidate yet) |
+| S-12 | Salary arrears and advance salary received in the year (s.15, s.17(1)) | IN | Amount received in the year, evidenced; the year in which it relates is recorded. **Relief under section 89 is not part of this item** (see D-15) | NONE | — | — (no candidate yet) |
+| D-01 | Perquisites valued under rule 3 (rent-free accommodation, motor car, concessional loans, meals, gifts, etc.) | DEFERRED | Needs rule 3 text and value tables (`B-05`). Includes every perquisite whose taxability depends on a limit | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| D-02 | The two perquisite monetary limits that become "as may be prescribed" from 1 April 2026 (Finance Act 2025 s.9; Notification 133/2025, rules 3C and 3D) | TRACKED | **Not an AY 2026-27 blocker.** The previous year for AY 2026-27 ends before 1 April 2026; applicability is tracked for the following tax year (Q5). The notification's amounts are not applied to AY 2026-27 without a documented CA interpretation. Any perquisite that depends on a limit is already outside the release through D-01 | NONE (AY 2026-27) | — (code `PERQUISITE_THRESHOLD_UNRESOLVED` withdrawn for this AY) | — |
+| D-03 | Specified securities, sweat equity, ESOP perquisite s.17(2)(vi) | DEFERRED | Valuation and deferral rules; rule 3 | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | SAL-C14 |
+| D-04 | Employer contributions to recognised provident fund, NPS and superannuation above limits (s.17(2)(vii), 17(1)(viii)) and the matching Chapter VI-A deduction | DEFERRED | Interacts with the deductions milestone; could change the figure | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| D-05 | Leave travel concession s.10(5), rule 2B | DEFERRED | Block-year history | BLOCKS when claimed or reported | `SALARY_EXEMPTION_UNSUPPORTED` | — |
+| D-06 | Allowances under s.10(14), rule 2BB | DEFERRED | **Product scope only.** This is not a statement that every s.10(14) allowance is legally disallowed; under s.115BAC(2) some may survive (Q2). Until the CA fixes the list, a claimed or employer-reported s.10(14) exemption could change the figure and is not applied | BLOCKS when claimed or reported, in either regime | `SALARY_EXEMPTION_UNSUPPORTED` | — |
+| D-07 | Gratuity s.10(10) | DEFERRED | Limit and coverage conditions | BLOCKS when claimed or reported | `SALARY_EXEMPTION_UNSUPPORTED` | — |
+| D-08 | Leave encashment s.10(10AA) | DEFERRED | Notified limit (`B-07`) | BLOCKS | `SALARY_EXEMPTION_UNSUPPORTED` | SAL-C15 |
+| D-09a | HRA where the occupancy period differs from the employment period (part-year rent within a longer employment) | DEFERRED | Needs a separately evidenced salary for the occupancy period (rule 2A) | BLOCKS | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | — |
+| D-09b | HRA with sequential residences in one employment | DEFERRED | Needs per-residence period logic | BLOCKS | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | — |
+| D-09c | HRA with concurrent residences in one employment | DEFERRED | Needs allocation rules | BLOCKS | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | — |
+| D-09d | Rent paid to a related party (evidence handling) | DEFERRED | Evidence workflow only; it does not change the arithmetic when rent was actually paid | WARNS | `HRA_RELATED_PARTY_EVIDENCE_REQUIRED` (W) | — |
+| D-10 | VRS s.10(10C), commuted pension s.10(10A), retrenchment compensation s.10(10B) and other retirement payments | DEFERRED | Conditions and limits | BLOCKS when claimed or reported | `SALARY_EXEMPTION_UNSUPPORTED` | — |
+| D-11 | Commutation of pension, annuity conversion and other complex pension treatment (ordinary periodic pension is S-11) | DEFERRED | Commutation interaction | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| D-14 | Profits in lieu other than 17(3)(i) (for example modification of terms, payments from non-recognised funds) | DEFERRED | Interpretation needed | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| D-15 | Relief under section 89 for arrears and advance salary (Form 10E) | DEFERRED | A separate tax-computation feature: it reduces tax, not salary income | ROUTED (figure produced) | `SECTION_89_RELIEF_NOT_COMPUTED` (W) | — |
+| U-01a | Foreign-source salary; non-resident or not-ordinarily-resident status as it affects salary | UNSUPPORTED | Outside ITR-1 initial scope. Residency status is also checked at case level (U-02); where foreign-source salary is present the figure could change | BLOCKS when foreign-source salary is present | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| U-01b | Salary paid in foreign currency (currency conversion) and tax-equalisation arrangements | UNSUPPORTED | Conversion rules and tax borne by the employer need a specification | BLOCKS | `SALARY_COMPONENT_UNSUPPORTED` | — |
+| U-02 | Salary of a person with business or profession income, or any head or condition that excludes ITR-1 | UNSUPPORTED here | **Case-level ITR-1 eligibility condition.** It does not alter the salary arithmetic, so it does not block the salary figure; the case's eligibility and readiness checks decide whether ITR-1 may be used | ROUTED | ITR-1 eligibility blockers (case level) | — |
+| U-03 | Family pension | UNSUPPORTED here | Income from other sources, not salary. Routed to the other-sources schedule | ROUTED (figure produced) | `FAMILY_PENSION_ROUTED_TO_OTHER_SOURCES` (W) | — |
+
+Retired identifier: **D-13** (overlapping concurrent employments) duplicated the classification now in S-06 and is withdrawn. Its
+CA question (Q3) is answered in the S-06 working design, pending approval.
 
 ## Rules that follow from this table
 
-1. **No omission.** If any D- or U- item is present, the case yields `BLOCKED` with the list of items and no salary figure,
-   even when the other components are fully supported.
-2. **No automatic admission.** Employer-reported exemptions for a section not marked RESTRICTED or IN never reduce salary.
+1. **No silent omission.** If any item whose effect is BLOCKS is present, the case yields `BLOCKED` with the list of items and no
+   salary figure, even when the other components are fully supported. Items whose effect is WARNS, ROUTED, TRACKED or NONE never
+   block.
+2. **No automatic admission.** An employer-reported exemption for a section that is not IN or RESTRICTED never reduces salary.
 3. **Evidence is not truth.** Form 16 values appear as reconciliation lines.
-4. **Promotion.** A deferred item moves to IN or RESTRICTED only through a new specification, archived sources, CA approval,
+4. **Taxable by default.** An allowance or HRA for which the deduction or exemption is unavailable stays in gross salary and is
+   taxed; the preparer is told through a warning.
+5. **Promotion.** A deferred item moves to IN or RESTRICTED only through a new specification, archived sources, CA approval,
    golden cases and a new release; the supported scope is part of the release and is hash-locked with it.
+6. **Candidate coverage gaps** (no fixture created in this increment; proposed for a later approved one): overlapping employers (S-06),
+   ordinary periodic pension (S-11), arrears and advance salary (S-12), entertainment allowance with a `STATE_GOVERNMENT`, `PSU`,
+   `PRIVATE` and `UNKNOWN` employer (S-04), HRA for part of a year (S-05), HRA owner-occupied (S-05).

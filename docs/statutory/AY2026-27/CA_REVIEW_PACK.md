@@ -65,7 +65,7 @@ Decide in this order; a later group depends on the earlier ones.
 - **Question.** Is `17(2)(iv)` the clause for an obligation of the employee discharged by the employer, and `17(2)(vi)` for specified securities? Which notification prescribes the two amounts that became "as may be prescribed" from 1 April 2026, and what changed in rule 3?
 - **Archived now.** FA 2025 clause 9: two monetary limits in s.17(2) replaced by "such amount as may be prescribed", with effect from 1 April 2026 (`VERIFIED_ARCHIVED`).
 - **Missing.** B-01, B-04, B-05.
-- **Current draft interpretation.** Only 17(2)(iv) with an evidenced amount is supported (SAL-C11); all other perquisites are deferred and block; any perquisite that depends on the two limits blocks (`PERQUISITE_THRESHOLD_UNRESOLVED`).
+- **Current draft interpretation.** Only 17(2)(iv) with an evidenced amount is supported (SAL-C11); all other perquisites are deferred and block (scope D-01). The two limits that become "as may be prescribed" from 1 April 2026 are tracked for the following tax year and are not an AY 2026-27 blocker (scope D-02; `PERQUISITE_THRESHOLD_UNRESOLVED` withdrawn for this AY). Notification 133/2025 is identified in the register, not archived (N-2)
 - **Proposed (unapproved).** Keep that boundary until B-04 is identified and archived.
 - **Possible consequence.** Fixture SAL-C11 and SAL-C14 depend on the clause letters; a wrong letter changes citations, not amounts.
 - **CA decision:** ________________________________________
@@ -84,12 +84,12 @@ Decide in this order; a later group depends on the earlier ones.
 - **Approved by / Date:** ________________  __________
 
 ### Q7 — HRA restriction for the first release
-- **Question.** Is "12 months, one residence, tenant not owner" acceptable, with part-year rent and multiple residences deferred?
+- **Question.** Is period-based HRA acceptable: one residence per employment, occupancy period equal to the employment period, months derived from dates (no mandatory 12), tenant not owner; with part-year within a longer employment, sequential and concurrent residences deferred?
 - **Archived now.** None.
 - **Missing.** B-05.
-- **Current draft interpretation.** Restricted release (scope S-05, D-09).
+- **Current draft interpretation.** Restricted release (scope S-05; D-09a to D-09d). Owner-occupied or no rent paid: exemption nil, HRA taxed, warning.
 - **Proposed (unapproved).** Accept.
-- **Possible consequence.** Other HRA patterns block (`HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED`).
+- **Possible consequence.** Part-year, sequential and concurrent patterns block (`HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED`); related-party rent only warns.
 - **CA decision:** ________________________________________
 - **Approved by / Date:** ________________  __________
 
@@ -151,9 +151,9 @@ Decide in this order; a later group depends on the earlier ones.
 - **Question.** Is one standard deduction applied to the aggregate of the year's salary across employers? How are overlapping (concurrent) employments treated?
 - **Archived now.** None.
 - **Missing.** B-01.
-- **Current draft interpretation.** One deduction on the aggregate; sequential periods supported (SAL-C04); overlap blocks.
+- **Current draft interpretation.** One deduction on the aggregate; sequential (SAL-C04) and overlapping periods supported as separate employer records, overlap reported as a warning (working design, Phase 9A.3; no overlap candidate yet).
 - **Proposed (unapproved).** As drafted; warn when the employers' Form 16 deductions sum above the maximum.
-- **Possible consequence.** Prevents over-deduction of 50,000 in SAL-C04; concurrent employment stays unsupported until decided.
+- **Possible consequence.** Prevents over-deduction of 50,000 in SAL-C04. If the CA rejects overlap support, `EMPLOYMENT_PERIODS_OVERLAP` returns as a blocker. Shared-residence rent allocation is a new point (N-1).
 - **CA decision:** ________________________________________
 - **Approved by / Date:** ________________  __________
 
@@ -192,11 +192,11 @@ Decide in this order; a later group depends on the earlier ones.
 - **Approved by / Date:** ________________  __________
 
 ### Q16 — Supported scope
-- **Question.** Is the classification of every component (IN, RESTRICTED, DEFERRED, UNSUPPORTED) approved, with every deferred or unsupported item blocking the whole salary figure?
+- **Question.** Is the revised classification of every component approved (IN, RESTRICTED, DEFERRED, UNSUPPORTED, TRACKED), with only items that could change the salary figure blocking it?
 - **Archived now.** FA 2025 (limits in s.17(2)).
 - **Missing.** Sources behind each deferred item (B-04, B-05, B-07).
 - **Current draft interpretation.** `SALARY_SUPPORTED_SCOPE.md`.
-- **Proposed (unapproved).** Approve as drafted.
+- **Proposed (unapproved).** Approve the revised `SALARY_SUPPORTED_SCOPE.md` (Phase 9A.3: S-04 to S-12, D-02, D-06, D-09a to D-09d, D-11, D-15, U-01a/b, U-02, U-03; D-13 withdrawn).
 - **Possible consequence.** Defines what Phase 9B implements and what it must refuse.
 - **CA decision:** ________________________________________
 - **Approved by / Date:** ________________  __________
@@ -213,8 +213,8 @@ Inspection of `candidate-fixtures/SAL-C01.json … SAL-C16.json` (read-only; the
 | All `UNAPPROVED_CANDIDATE` | Yes, 16 of 16; reviewer fields are `null` and approval status is `NOT_REVIEWED` |
 | Inputs and outputs reproducible | Yes. A separate recomputation from each fixture's own inputs (different code path, integer paise) reproduces the expected salary income for all 13 computed cases; all 16 fixtures parse; the three blocked cases correctly have no figure |
 | Visible calculation breakdown | Yes: every case has numbered steps with description, formula, operands and result, in the fixture and in the register |
-| Each formula points to a provision | **Partly.** Each case lists its provisions and each expected *trace line* names a provision, but the individual *steps* do not carry their own provision field (defect D3 below) |
-| Unverified assumptions visible | **Partly.** Each fixture states that parameters are `UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA` and the register header says so, but `parameters_used` lists only the standard-deduction and entertainment-allowance cap values and omits the HRA percentages and the 20% entertainment limb, and each provision shows only a pointer `SEE_SALARY_LEGAL_SOURCE_REGISTER` (defect D3) |
+| Each formula points to a provision | **Yes (candidate-2, Phase 9A.3).** Every step carries `provisions[]` (several where needed), `parameter_ids[]` and a verification label; every cited provision is listed in `legal_provisions` |
+| Unverified assumptions visible | **Yes (candidate-2).** Every parameter used appears under `SAL.*` ids with value, provision, source id, label and blockers; every provision carries `DRAFTER_UNVERIFIED` (none upgraded) and its register row; unused parameters are no longer listed |
 
 Recalculation column. "Yes" means the CA must recompute the figure independently from the inputs before the case can move beyond `UNAPPROVED_CANDIDATE`. "Confirm behaviour" means there is no amount: the CA confirms that the case must block and why.
 The last column lists the unverified items a different CA answer would change.
@@ -238,13 +238,14 @@ The last column lists the unverified items a different CA answer would change.
 | SAL-C15 | Confirm behaviour (no amount) | BLOCKED | deferral of s.10(10AA) (Q16) | whether the case computes |
 | SAL-C16 | Confirm behaviour (no amount) | BLOCKED | HRA facts required, never defaulted (Q7) | whether the case computes |
 
-## Documentation defects found (not corrected, except D1)
+## Documentation defects found (D1 to D4; all corrected by Phase 9A.3)
 
 | ID | Defect | Treatment |
 | --- | --- | --- |
 | D1 | `SALARY_LEGAL_SOURCE_REGISTER.md` section 3.1 listed the section 10 clauses amended by Finance Act 2025 incompletely ((4D), (4E), (4F), (4H), (10D), (12BA)); the archived text also amends (23FE), (34B) and (50). The conclusion (no salary exemption clause is amended) is unchanged. | **Corrected** in the register (list completed). No legal interpretation changed. |
-| D2 | The specification puts the government-employer flag at case level (`employerIsGovernment`, section 3.1) and per employer (`employerType`, section 3.2), while fixture SAL-C10 stores `taxpayer_facts.employer_is_central_or_state_government`. | **Not corrected.** Record only; to be reconciled together with D3 when edits are allowed. |
-| D3 | Fixtures: `parameters_used` omits `SAL.HRA.*` and `SAL.EA.BASIC_PERCENT`; `legal_provisions[].source_status` is a pointer rather than `VERIFIED_ARCHIVED` / `DRAFTER_UNVERIFIED` per provision; steps carry no per-step provision. | **Not corrected**: editing candidate fixtures is outside this increment. Propose a fixture revision for the next approved increment. |
+| D2 | The government-employer flag was held at case level and per employer in the specification and at case level in SAL-C10. | **Corrected in Phase 9A.3:** one authoritative per-employer `employerCategory` (`CENTRAL_GOVERNMENT`, `STATE_GOVERNMENT`, `PSU`, `PRIVATE`, `OTHER`, `UNKNOWN`); no case-level flag; eligibility derived from `SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES`. No legal interpretation was changed beyond the reviewed P2 mapping, which awaits CA approval. |
+| D3 | `parameters_used` omitted parameters, per-provision status was a pointer and steps carried no provisions. | **Corrected in Phase 9A.3** (fixtures `candidate-2`): all parameters used are listed, per-provision labels copied from the register without upgrade, per-step provisions and parameter ids. |
+| D4 | Parameter ids in fixtures (`SALARY.*`) differed from the specification and manifest (`SAL.*`). | **Corrected in Phase 9A.3:** all fixtures use `SAL.*`. |
 
 ## Remaining dependencies before Phase 9B may start
 
@@ -252,7 +253,7 @@ The last column lists the unverified items a different CA answer would change.
 2. **Bytes, hashes and manifest entries** for each, entered per `SALARY_LEGAL_SOURCE_REGISTER.md` section 7; only then may statements change from `DRAFTER_UNVERIFIED` to `VERIFIED_ARCHIVED`.
 3. **CA decisions Q2 to Q16** recorded in `SALARY_CA_DECISION_REGISTER.md`, in the dependency order above.
 4. **Independent recalculation** of the 13 computed candidates by the CA, with differences resolved by correcting the case or the specification, never by editing the CA's figure.
-5. **Fixture revision (D2, D3)** approved and applied, so that every parameter, provision and step carries its verification label.
+5. **Fixture revision (D2, D3, D4)** applied in Phase 9A.3 as `candidate-2`; the CA still approves P1 to P6 and re-confirms the fixtures during recalculation
 6. **Approved golden fixtures** moved into `packages/qa-fixtures/cases` through the existing status ladder (`DRAFT → ANONYMISED → CA_VERIFIED → APPROVED`).
 7. **Release gate** satisfied in `SALARY_CA_DECISION_REGISTER.md` section 5: every source closed, every decision decided, the specification approved, the golden cases approved, and a `CA_REVIEWER` approval with scope `RELEASE`.
 8. **Not yet scheduled, but required later:** a snapshot payload addition for per-employer salary components (new schema version; old snapshots stay readable), and authorised genuine Form 16 samples gated by OPS-001 before the parser is claimed to support any official layout.

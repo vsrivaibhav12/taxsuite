@@ -43,7 +43,7 @@ It is admitted only when this table marks the section included, the regime allow
 | Deduction | Old regime | New regime | Basis |
 | --- | --- | --- | --- |
 | s.16(ia) standard deduction | lower of salary and ₹50,000 | lower of salary and ₹75,000 | `DRAFTER_UNVERIFIED` (`B-02`, `B-03`) |
-| s.16(ii) entertainment allowance | government employees; lower of ₹5,000, 20% of salary excluding allowances and perquisites, and the allowance received | **not allowed** | `DRAFTER_UNVERIFIED` |
+| s.16(ii) entertainment allowance | central or state government employer category only (working design P2); lower of ₹5,000, 20% of salary excluding allowances and perquisites, and the allowance received | **not allowed** | `DRAFTER_UNVERIFIED` |
 | s.16(iii) tax on employment | the tax paid in the year (art. 276 ceiling to be confirmed) | **not allowed** | `DRAFTER_UNVERIFIED` |
 
 Per the brief, the new regime must reflect the restriction on s.16(ii) and s.16(iii): both are shown as not allowed above and

@@ -34,6 +34,7 @@ dependencies:
     - 'APPROVED golden fixtures in packages/qa-fixtures/cases'
     - 'CA_REVIEWER approval with scope RELEASE'
   later_milestones_that_would_consume_it:
+    - 'perquisite limits for the tax year following AY 2026-27 (NOTIF-133-2025, once archived and CA-confirmed)'
     - 'regime comparison and tax computation (slabs from FA 2025 clause 25 are VERIFIED_ARCHIVED; rebate s.87A clause 20)'
     - 'deductions (Chapter VI-A, including employer NPS under s.80CCD(2))'
 rule_ids:
@@ -90,17 +91,19 @@ legal_sources:
     source_sha256: null
     verification: NOT_ARCHIVED
     blocked_by: 'B-05'
-  - source_id: 'CBDT-NOTIFICATION-17-2-LIMITS'
-    instrument: 'Notification'
-    provision: 'amounts prescribed for the two section 17(2) limits from 1 April 2026'
-    rule_reference: null
-    publication_date: null
-    effective_from: '2026-04-01'
+  - source_id: 'NOTIF-133-2025'
+    instrument: 'Notification No. 133/2025, G.S.R. 555(E)'
+    provision: 'rules 3C and 3D of the Income-tax Rules, 1962 (subject matter to be read from the bytes); read with Finance Act 2025 section 9'
+    rule_reference: 'rule 3C; rule 3D'
+    publication_date: '2025-08-18' # as supplied in the Phase 9A.3 brief; unverified
+    effective_from: '2026-04-01' # section 9 Finance Act 2025 commencement (VERIFIED_ARCHIVED in the register); the notification's own date is unverified
     effective_to: null
     source_url: null
     source_sha256: null
-    verification: NOT_IDENTIFIED
+    verification: IDENTIFIED_NOT_ARCHIVED
     blocked_by: 'B-04'
+    applicability: 'FOLLOWING_TAX_YEAR_TRACKING_ONLY' # not an AY 2026-27 parameter source; amounts of 4 lakh and 8 lakh are NOT operative AY 2026-27 thresholds without a documented CA interpretation
+    used_by_parameters: [] # intentionally empty
 parameters:
   'SAL.STANDARD_DEDUCTION.OLD':
     kind: DECIMAL
@@ -138,6 +141,15 @@ parameters:
     effective_from: '2026-04-01'
     effective_to: null
     description: 'Percentage of salary exclusive of allowances and perquisites. DRAFTER_UNVERIFIED (B-01, Q6).'
+  'SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES':
+    kind: STRING
+    value: 'CENTRAL_GOVERNMENT,STATE_GOVERNMENT'
+    legal_provision: 's.16(ii)'
+    rule_reference: null
+    source_id: 'LAW-1961-ACT-CONSOLIDATED'
+    effective_from: '2026-04-01'
+    effective_to: null
+    description: 'Employer categories eligible for the entertainment allowance deduction (working design P2; PSU, PRIVATE, OTHER not eligible; UNKNOWN blocks when it matters). DRAFTER_UNVERIFIED (B-01, Q6); CA approval pending.'
   'SAL.HRA.METRO_PERCENT':
     kind: DECIMAL
     value: '50'

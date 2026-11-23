@@ -14,6 +14,7 @@ Machine-readable candidates: `docs/statutory/AY2026-27/candidate-fixtures/SAL-C0
   `pnpm validate:fixtures` with a status ladder `DRAFT → ANONYMISED → CA_VERIFIED → APPROVED`. A candidate here may only be promoted into that
   structure by the CA (QA-001A/B/C), after an independent recomputation.
 - The reviewer fields of every fixture are `null`/`NOT_REVIEWED`. Nothing is approved automatically (R9).
+- **Fixture format `candidate-2` (Phase 9A.3).** Every candidate carries `fixture_format_version: candidate-2`; an authoritative per-employer `employer_category`; `SAL.*` parameter ids listing every parameter used; per-provision verification labels (`DRAFTER_UNVERIFIED`, none upgraded); per-step `provisions[]`, `parameter_ids[]` and verification; and period-based HRA facts (`occupancy_periods[]`). Every expected amount and trace line is byte-identical to the previous version; the step tables below show formula and operands and do not repeat the per-step provisions, which are in the fixture files. Parameters listed in the bullet above are the values the fixtures carry; the entertainment-allowance eligibility mapping is `SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES` (central and state government; working design P2, CA approval pending).
 
 ## Review protocol
 
@@ -134,7 +135,7 @@ Expected warnings: `EMPLOYER_STANDARD_DEDUCTION_AGGREGATE_EXCEEDS_CAP`, `EMPLOYE
 
 Edge conditions:
 - Each Form 16 shows its own standard deduction; claiming both over-deducts by 50000.00.
-- Overlapping (concurrent) employment periods are a separate case and are not covered here.
+- Overlapping (concurrent) employment periods are supported by the revised scope (S-06) but no candidate case covers them yet; this case uses sequential periods.
 
 Reviewer comments: _none yet_. Approval status: **NOT REVIEWED**.
 
@@ -260,7 +261,7 @@ Regime: **OLD_REGIME**. Provisions: s.15; s.17(1); s.16(ii); s.16(ia). Status: *
 Expected salary income: **785000.00**. Expected trace lines: `SALARY.GROSS`, `SALARY.ENTERTAINMENT_ALLOWANCE`, `SALARY.STANDARD_DEDUCTION`, `SALARY.INCOME`.
 
 Edge conditions:
-- A non-government employee receives no s.16(ii) deduction whatever the allowance.
+- Eligibility is derived from `employer_category` (here the synthetic `CENTRAL_GOVERNMENT`; `STATE_GOVERNMENT` gives the same result). `PSU`, `PRIVATE` and `OTHER` leave the allowance taxable with no s.16(ii) deduction and a warning, and do not block; `UNKNOWN` blocks under the old regime.
 - Under the new regime s.16(ii) is not admissible (not computed in this case).
 
 Reviewer comments: _none yet_. Approval status: **NOT REVIEWED**.
@@ -361,7 +362,7 @@ Regime: **OLD_REGIME**. Provisions: s.10(13A); rule 2A. Status: **UNAPPROVED_CAN
 
 | Step | Description | Formula | Operands | Result |
 | --- | --- | --- | --- | --- |
-| 1 | Check required HRA facts | rent paid and city class are mandatory when HRA is received and the old regime is selected | rent_paid_total = null | 0.00 |
+| 1 | Check required HRA facts | rent paid and city class are mandatory when HRA is received and the old regime is selected | rent_paid_for_period = null | 0.00 |
 
 Expected outcome: **BLOCKED** — `MISSING_REQUIRED_FACT`; no salary income is reported.
 

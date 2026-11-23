@@ -1,5 +1,6 @@
 {
   "candidate_id": "SAL-C16",
+  "fixture_format_version": "candidate-2",
   "status": "UNAPPROVED_CANDIDATE",
   "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
   "framework": "ACT_1961",
@@ -13,8 +14,20 @@
   "selected_regime": "OLD_REGIME",
   "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
   "taxpayer_hra_facts": {
-    "rent_paid_total": null,
-    "residence_city_class": null
+    "occupancy_periods": [
+      {
+        "employer_ref": "E1",
+        "occupancy_from": "2025-04-01",
+        "occupancy_to": "2026-03-31",
+        "occupancy_basis": "EQUALS_EMPLOYMENT_PERIOD",
+        "months_derived": 12,
+        "rent_paid_for_period": null,
+        "residence_city_class": null,
+        "owns_residence_claimed_as_rented": null,
+        "rent_paid_to_related_party": null,
+        "landlord_pan_provided": null
+      }
+    ]
   },
   "employers": [
     {
@@ -29,40 +42,46 @@
           "label": "Special allowance",
           "amount": "160000.00"
         }
-      ]
+      ],
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
     }
   ],
   "legal_provisions": [
     {
       "provision": "s.10(13A)",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-01",
+        "B-05",
+        "B-06"
+      ]
     },
     {
       "provision": "rule 2A",
-      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.10(13A), rule 2A",
+      "blocked_by": [
+        "B-05",
+        "Q8"
+      ]
     }
   ],
-  "parameters_used": {
-    "SALARY.STANDARD_DEDUCTION.OLD": {
-      "value": "50000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.STANDARD_DEDUCTION.NEW": {
-      "value": "75000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    },
-    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
-      "value": "5000.00",
-      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
-    }
-  },
+  "parameters_used": {},
   "computation_steps": [
     {
       "step": 1,
       "description": "Check required HRA facts",
       "formula": "rent paid and city class are mandatory when HRA is received and the old regime is selected",
       "operands": "rent_paid_total = null",
-      "result": "0.00"
+      "result": "0.00",
+      "provisions": [
+        "s.10(13A)",
+        "rule 2A"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
     }
   ],
   "expected_output": {
@@ -87,5 +106,18 @@
     "reviewer_comments": null,
     "approval_status": "NOT_REVIEWED",
     "independent_recomputation_by_ca": null
-  }
+  },
+  "parameters_note": "Blocked case: no formula is evaluated, so no parameter is used.",
+  "candidate_2_changes": [
+    "D2",
+    "D3",
+    "D4",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "S-05 period-based HRA facts"
+  ]
 }
