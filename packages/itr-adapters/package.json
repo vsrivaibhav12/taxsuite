@@ -16,9 +16,16 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@taxsuite/tax-engine": "workspace:*"
+    "@taxsuite/tax-engine": "workspace:*",
+    "@taxsuite/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "vitest": "^5.1.0",
+    "@taxsuite/validation": "workspace:*"
   }
 }

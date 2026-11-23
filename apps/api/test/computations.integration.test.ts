@@ -323,6 +323,49 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     expect(again.body.outputSha256).toBe(firstOutputSha);
   });
 
+  it('builds a read-only ITR-1 review draft that can never be exported', async () => {
+    const url = `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/return-draft`;
+    const response = await as('preparer-a').get(url);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      caseId,
+      runId: firstRunId,
+      formCode: 'ITR-1',
+      assessmentYear: '2026-27',
+      exportable: false,
+      schemaRelease: { approvalStatus: 'CANDIDATE', schemaVersion: 'V1.1' },
+    });
+    expect(response.body.disclaimer).toMatch(/NOT FOR FILING/);
+    expect(response.body.payloadSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(response.body.payload.ITR.ITR1.Form_ITR1.FormName).toBe('ITR-1');
+    // Identity data is not supplied, so the pinned schema must reject the draft.
+    expect(response.body.validation.passed).toBe(false);
+    expect(response.body.validation.issueCount).toBeGreaterThan(0);
+    expect(
+      response.body.gates.filter((gate: { status: string }) => gate.status === 'PASSED'),
+    ).toEqual([]);
+    expect(
+      response.body.mapping.some((entry: { status: string }) => entry.status === 'NO_SOURCE'),
+    ).toBe(true);
+
+    // Deterministic and read-only: a second read returns the identical payload.
+    const again = await as('preparer-a').get(url);
+    expect(again.body.payloadSha256).toBe(response.body.payloadSha256);
+
+    // Readable by a read-only user, hidden from another firm and anonymous callers.
+    expect((await as('readonly-a').get(url)).status).toBe(200);
+    expect((await as('partner-b').get(url)).status).toBe(404);
+    expect((await request(server).get(url)).status).toBe(401);
+    expect(
+      (
+        await as('preparer-a').get(
+          `/api/v1/tax-cases/${caseId}/calculations/${randomUUID()}/return-draft`,
+        )
+      ).status,
+    ).toBe(404);
+  });
+
   it('lists runs newest first and hides them from another firm', async () => {
     const listed = await as('reviewer-a').get(`/api/v1/tax-cases/${caseId}/calculations?limit=10`);
     expect(listed.status).toBe(200);

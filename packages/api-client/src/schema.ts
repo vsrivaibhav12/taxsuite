@@ -982,6 +982,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/calculations/{runId}/return-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Build a read-only ITR-1 review draft from a saved calculation run
+         * @description Maps the frozen run input and output with the candidate ITR-1 AY 2026-27 adapter and validates the result structurally against the pinned candidate schema. Nothing is persisted. The draft is never exportable while Gates A, B and C are open.
+         */
+        get: operations["getReturnDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/calculations/{runId}/approvals": {
         parameters: {
             query?: never;
@@ -2272,6 +2295,56 @@ export interface components {
         };
         CalculationRunList: {
             items: components["schemas"]["CalculationRun"][];
+        };
+        ReturnDraft: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            /** @enum {string} */
+            formCode: "ITR-1";
+            /** @enum {string} */
+            assessmentYear: "2026-27";
+            adapterVersion: string;
+            schemaRelease: {
+                schemaReleaseId: string;
+                schemaFileName: string;
+                schemaVersion: string;
+                schemaSha256: string;
+                /** @enum {string} */
+                approvalStatus: "CANDIDATE" | "APPROVED";
+            };
+            disclaimer: string;
+            payload: {
+                [key: string]: unknown;
+            };
+            payloadSha256: string;
+            mapping: {
+                path: string;
+                /** @enum {string} */
+                status: "MAPPED_DIRECT" | "MAPPED_DERIVED" | "ROUNDING_POLICY_REQUIRED" | "SOURCE_NOT_ASSERTED" | "NO_SOURCE";
+                source: string;
+                note?: string;
+            }[];
+            validation: {
+                passed: boolean;
+                issueCount: number;
+                issues: {
+                    code: string;
+                    path: string;
+                    message: string;
+                }[];
+            };
+            gates: {
+                /** @enum {string} */
+                id: "RUN" | "GATE_A" | "GATE_B" | "GATE_C";
+                label: string;
+                /** @enum {string} */
+                status: "OPEN" | "PASSED";
+                detail: string;
+            }[];
+            /** @enum {boolean} */
+            exportable: false;
         };
         CalculationRun: {
             /** Format: uuid */
@@ -4605,6 +4678,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getReturnDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     decideCalculationApproval: {

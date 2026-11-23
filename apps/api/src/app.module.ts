@@ -5,6 +5,7 @@ import { ComputationsModule } from './computations/computations.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PersistenceModule } from './persistence/persistence.module.js';
+import { ReturnsModule } from './returns/returns.module.js';
 import { TaxCasesModule } from './tax-cases/tax-cases.module.js';
 import { TaxInputsModule } from './tax-inputs/tax-inputs.module.js';
 import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
@@ -20,6 +21,7 @@ import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
     DocumentsModule,
     TaxInputsModule,
     ComputationsModule,
+    ReturnsModule,
   ],
 })
 export class AppModule {}

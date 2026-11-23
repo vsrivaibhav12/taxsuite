@@ -465,6 +465,18 @@ export class ComputationService {
     return this.view(record, approvals);
   }
 
+  /**
+   * The exact engine input frozen with a run. Used to derive downstream artefacts
+   * (return drafts) from what was actually computed, never from live case data.
+   */
+  async getRunInput(actor: ActorContext, caseId: UUID, runId: UUID): Promise<TaxCaseInput> {
+    const record = await this.requireRun(actor, caseId, runId);
+    if (sha256Canonical(record.inputSnapshot) !== record.inputSha256) {
+      throw new ServiceError('CONFLICT', 'The stored run input does not match its recorded hash');
+    }
+    return record.inputSnapshot as TaxCaseInput;
+  }
+
   async listRuns(actor: ActorContext, caseId: UUID, limit: number): Promise<CalculationRunView[]> {
     await this.requireCase(actor, caseId);
     const runs = await this.computations.listRuns(actor.firmId, caseId, limit);

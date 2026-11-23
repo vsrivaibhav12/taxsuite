@@ -217,6 +217,15 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
         </dl>
       </section>
 
+      {run.status === 'SUCCEEDED' && (
+        <p>
+          <a href={`/cases/${caseId}/calculations/${runId}/return-draft`}>
+            View the ITR-1 review draft
+          </a>{' '}
+          <span className="muted small">(read-only, not for filing)</span>
+        </p>
+      )}
+
       <section className="panel" aria-label="Submitted inputs">
         <h2>Submitted inputs</h2>
         <p className="lede">

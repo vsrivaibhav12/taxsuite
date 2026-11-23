@@ -8,3 +8,5 @@ import type { ReturnAdapter } from '@taxsuite/tax-engine';
 export const APPROVED_RETURN_ADAPTERS: readonly ReturnAdapter[] = [];
 
 export type { ReturnAdapter };
+
+export * from './itr1-ay2026-27';

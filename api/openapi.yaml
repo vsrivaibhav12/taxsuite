@@ -1675,6 +1675,28 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CalculationRun' }
+  /tax-cases/{caseId}/calculations/{runId}/return-draft:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Returns]
+      operationId: getReturnDraft
+      summary: Build a read-only ITR-1 review draft from a saved calculation run
+      description: >
+        Maps the frozen run input and output with the candidate ITR-1 AY 2026-27 adapter and
+        validates the result structurally against the pinned candidate schema. Nothing is
+        persisted. The draft is never exportable while Gates A, B and C are open.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Review draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnDraft' }
   /tax-cases/{caseId}/calculations/{runId}/approvals:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -3210,6 +3232,65 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/CalculationRun' } }
+    ReturnDraft:
+      type: object
+      required: [caseId, runId, formCode, assessmentYear, adapterVersion, schemaRelease, disclaimer, payload, payloadSha256, mapping, validation, gates, exportable]
+      properties:
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        formCode: { type: string, enum: ['ITR-1'] }
+        assessmentYear: { type: string, enum: ['2026-27'] }
+        adapterVersion: { type: string }
+        schemaRelease:
+          type: object
+          required: [schemaReleaseId, schemaFileName, schemaVersion, schemaSha256, approvalStatus]
+          properties:
+            schemaReleaseId: { type: string }
+            schemaFileName: { type: string }
+            schemaVersion: { type: string }
+            schemaSha256: { type: string }
+            approvalStatus: { type: string, enum: [CANDIDATE, APPROVED] }
+        disclaimer: { type: string }
+        payload: { type: object, additionalProperties: true }
+        payloadSha256: { type: string }
+        mapping:
+          type: array
+          items:
+            type: object
+            required: [path, status, source]
+            properties:
+              path: { type: string }
+              status:
+                type: string
+                enum: [MAPPED_DIRECT, MAPPED_DERIVED, ROUNDING_POLICY_REQUIRED, SOURCE_NOT_ASSERTED, NO_SOURCE]
+              source: { type: string }
+              note: { type: string }
+        validation:
+          type: object
+          required: [passed, issueCount, issues]
+          properties:
+            passed: { type: boolean }
+            issueCount: { type: integer }
+            issues:
+              type: array
+              items:
+                type: object
+                required: [code, path, message]
+                properties:
+                  code: { type: string }
+                  path: { type: string }
+                  message: { type: string }
+        gates:
+          type: array
+          items:
+            type: object
+            required: [id, label, status, detail]
+            properties:
+              id: { type: string, enum: [RUN, GATE_A, GATE_B, GATE_C] }
+              label: { type: string }
+              status: { type: string, enum: [OPEN, PASSED] }
+              detail: { type: string }
+        exportable: { type: boolean, enum: [false] }
     CalculationRun:
       type: object
       required: [id, caseId, runSequence, ruleReleaseCode, releaseSha256, releaseKind, resultStatus, engineVersion, computationMode, snapshotId, snapshotSha256, status, output, blockers, error, warnings, inputSha256, outputSha256, computedAt, createdAt, supersededByRunId, approvals, activeApproval]
