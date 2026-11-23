@@ -45,7 +45,7 @@ Findings, which a CA must re-read in the PDF:
 | s.15, s.16 | **No amendment** found. | — |
 | s.17(1), s.17(3) | **No amendment** found. | — |
 | s.17(2) | Clause 9: in sub-clause (iii), paragraph (c), "fifty thousand rupees" is replaced by "such amount as may be prescribed"; in the proviso after sub-clause (viii), clause (vi), long line, item (B), "two lakh rupees" is replaced by "such amount as may be prescribed". | With effect from 1 April 2026 (that is, AY 2026-27 onward). |
-| s.10(13A), s.10(5), s.10(10), s.10(10AA), s.10(14) | **No amendment** found. Clause 6 amends only other clauses of section 10 ((4D), (4E), (4F), (4H), (10D) and inserts (12BA)); none is a salary exemption in scope. | various |
+| s.10(13A), s.10(5), s.10(10), s.10(10AA), s.10(14) | **No amendment** found. Clause 6 amends only other clauses of section 10 ((4D), (4E), (4F), (4H), (10D), (23FE), (34B) and (50), and inserts (12BA)); none is a salary exemption in scope. | various |
 | s.57 / s.57A | **No amendment** found (family pension is income from other sources and out of scope). | — |
 | s.115BAC(1A) | Clause 25 (with effect from 1 April 2026): clause (iii) added — for any previous year relevant to an assessment year beginning on or after 1 April 2026, tax on total income at: up to ₹4,00,000 nil; ₹4,00,001–8,00,000 5%; ₹8,00,001–12,00,000 10%; ₹12,00,001–16,00,000 15%; ₹16,00,001–20,00,000 20%; ₹20,00,001–24,00,000 25%; above ₹24,00,000 30%. | 1 April 2026 |
 | s.87A | Clause 20 (with effect from 1 April 2026): rebate limits for the new regime raised (total income up to ₹12,00,000; rebate up to ₹60,000). Out of scope for the salary head. | 1 April 2026 |

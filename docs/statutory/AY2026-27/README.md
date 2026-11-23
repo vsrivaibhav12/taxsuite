@@ -10,7 +10,9 @@ Phase 9A review package. **Specification only: no statutory computation code exi
 | 4 | `SALARY_SUPPORTED_SCOPE.md` | IN / RESTRICTED / DEFERRED / UNSUPPORTED classification of every component |
 | 5 | `SALARY_GOLDEN_CASE_REGISTER.md` and `candidate-fixtures/` | 16 candidate cases, all `UNAPPROVED_CANDIDATE` |
 | 6 | `SALARY_CA_DECISION_REGISTER.md` | Questions Q1–Q16, source closure, specification and golden-case sign-off (all blank) |
-| 7 | `PROPOSED_SALARY_RELEASE_MANIFEST.yml` | Proposed release envelope (not a live release; not under `packages/tax-rules/releases/`) |
+| 7 | `SOURCE_ACQUISITION_READINESS.md` | Read-only assessment of `fetch_official_sources.py` and the B-01…B-09 acquisition checklist |
+| 8 | `CA_REVIEW_PACK.md` | One-page review entries Q1–Q16 grouped by dependency, golden-case recalculation checklist, documentation defects, Phase 9B dependencies |
+| 9 | `PROPOSED_SALARY_RELEASE_MANIFEST.yml` | Proposed release envelope (not a live release; not under `packages/tax-rules/releases/`) |
 
 Basis labels used throughout: `VERIFIED_ARCHIVED` (read in held source bytes) and `DRAFTER_UNVERIFIED` (drafter's recollection; unusable until sourced and CA-confirmed).
 Related existing records: `knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR-1_LEGAL_SOURCE_MATRIX.md`, `knowledge-base/10_Source_Register/KNOWN_GAPS_AND_RESEARCH_BACKLOG.md`, `docs/WAVE2_RULE_RELEASES.md`, `docs/CA_GOLDEN_CASE_SUBMISSION_PACK.md`.
