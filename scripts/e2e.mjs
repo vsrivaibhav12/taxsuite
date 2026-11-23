@@ -398,7 +398,11 @@ async function main() {
     }
 
     const pdf = await buildForm16Pdf();
+    // The journey spec uploads this same synthetic Form 16 through the API as part of its case.
+    const form16Path = path.join(E2E_DIR, 'synthetic-form16.pdf');
+    writeFileSync(form16Path, pdf);
     const state = await prepareWorkflows(sessions, pdf);
+    state.fixtures = { form16Path };
     writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
     log(`wrote ${STATE_FILE}`);
   } finally {

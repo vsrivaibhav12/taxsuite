@@ -256,6 +256,43 @@ describe('TaxCaseService', () => {
     expect(CASE_STATUS_TRANSITIONS.FILED).toEqual([]);
   });
 
+  it('refuses READY_FOR_REVIEW while the server-side guard reports a reason', async () => {
+    const repository = new MemoryCases();
+    let reason: string | null = 'create an input snapshot from the confirmed inputs first';
+    const guarded = new TaxCaseService(repository, async () => reason);
+    const created = await guarded.create(ACTOR, {
+      clientId: CLIENT,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+    });
+    const collecting = await guarded.update(ACTOR, created.id, { status: 'COLLECTING' }, '1');
+    const processing = await guarded.update(
+      ACTOR,
+      created.id,
+      { status: 'PROCESSING' },
+      collecting.etag,
+    );
+
+    await expect(
+      guarded.update(ACTOR, created.id, { status: 'READY_FOR_REVIEW' }, processing.etag),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('Cannot submit for review'),
+    });
+    // The refused attempt changed nothing.
+    expect((await guarded.get(ACTOR, created.id)).status).toBe('PROCESSING');
+    expect((await guarded.get(ACTOR, created.id)).version).toBe(processing.version);
+
+    reason = null;
+    const ready = await guarded.update(
+      ACTOR,
+      created.id,
+      { status: 'READY_FOR_REVIEW' },
+      processing.etag,
+    );
+    expect(ready.status).toBe('READY_FOR_REVIEW');
+  });
+
   it('rejects edits after approval and stale versions', async () => {
     const { service: cases, repository } = service();
     const created = await cases.create(ACTOR, {

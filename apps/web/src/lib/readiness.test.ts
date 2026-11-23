@@ -508,4 +508,96 @@ describe('assessReadiness', () => {
       severity: 'NOT_STARTED',
     });
   });
+
+  describe('reviewer decisions and snapshot currency', () => {
+    const snapshot = (createdAt: string, snapshotVersion = 1) => ({
+      id: `snap-${snapshotVersion}`,
+      caseId: 'case-1',
+      snapshotVersion,
+      sha256: 'e'.repeat(64),
+      createdBy: 'preparer-1',
+      createdAt,
+    });
+    const bundleWith = (resolutionCode: string | null): ReconciliationBundle =>
+      ({
+        summary: {
+          id: 'rec-1',
+          caseId: 'case-1',
+          reconciliationType: 'IMPORTS_VS_ENTERED',
+          status: 'COMPLETED',
+        },
+        items: [{ id: 'item-1', matchStatus: 'MISMATCHED', resolutionCode }],
+      }) as unknown as ReconciliationBundle;
+    const recorded = () => ({
+      documents: [document({})],
+      facts: [fact({})],
+      incomeItems: [incomeItem()],
+    });
+
+    it('treats an escalated difference as an open reviewer decision, not a resolved one', () => {
+      const readiness = assessReadiness(
+        input({ ...recorded(), reconciliations: [bundleWith('ESCALATED')] }),
+      );
+      expect(readiness.taxData.state).toBe('ACTION_REQUIRED');
+      const issue = readiness.issues.find((entry) =>
+        entry.code.startsWith('RECONCILIATION_ESCALATED_'),
+      );
+      expect(issue).toMatchObject({ severity: 'REVIEWER_DECISION', dimension: 'taxData' });
+      expect(issue?.href).toContain('#reconciliations-heading');
+      expect(
+        readiness.issues.some((entry) => entry.code.startsWith('RECONCILIATION_UNRESOLVED_')),
+      ).toBe(false);
+    });
+
+    it('does not raise a reviewer decision once the item is decided', () => {
+      const readiness = assessReadiness(
+        input({ ...recorded(), reconciliations: [bundleWith('ACCEPTED')] }),
+      );
+      expect(readiness.issues.some((entry) => entry.severity === 'REVIEWER_DECISION')).toBe(false);
+    });
+
+    it('warns when an input changed after the latest snapshot', () => {
+      const readiness = assessReadiness(
+        input({
+          ...recorded(),
+          incomeItems: [{ ...incomeItem(), updatedAt: '2026-11-22T12:00:00.000Z' }],
+          snapshots: [snapshot('2026-11-22T10:30:00.000Z')],
+        }),
+      );
+      expect(
+        readiness.issues.find((entry) => entry.code === 'INPUTS_CHANGED_AFTER_SNAPSHOT'),
+      ).toMatchObject({ severity: 'WARNING' });
+      expect(readiness.issues.some((entry) => entry.code === 'SNAPSHOT_CURRENT')).toBe(false);
+    });
+
+    it('reports an unchanged snapshot as information that needs no action', () => {
+      const readiness = assessReadiness(
+        input({
+          ...recorded(),
+          snapshots: [
+            snapshot('2026-11-22T10:30:00.000Z', 1),
+            snapshot('2026-11-22T10:40:00.000Z', 2),
+          ],
+        }),
+      );
+      const info = readiness.issues.find((entry) => entry.code === 'SNAPSHOT_CURRENT');
+      expect(info).toMatchObject({ severity: 'INFO' });
+      expect(info?.title).toContain('v2');
+      expect(readiness.taxData.state).toBe('COMPLETE');
+    });
+
+    it('says nothing about snapshots when none exist or they could not be read', () => {
+      for (const snapshots of [[], null, undefined]) {
+        const readiness = assessReadiness(
+          input({ ...recorded(), ...(snapshots === undefined ? {} : { snapshots }) }),
+        );
+        expect(
+          readiness.issues.some(
+            (entry) =>
+              entry.code.startsWith('SNAPSHOT_') || entry.code === 'INPUTS_CHANGED_AFTER_SNAPSHOT',
+          ),
+        ).toBe(false);
+      }
+    });
+  });
 });

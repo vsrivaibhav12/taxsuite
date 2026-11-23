@@ -12,9 +12,15 @@ type SnapshotCompleteness = components['schemas']['SnapshotCompleteness'];
 type ReconciliationSummary = components['schemas']['ReconciliationSummary'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
 type CalculationRun = components['schemas']['CalculationRun'];
+type InputSnapshotSummary = components['schemas']['InputSnapshotSummary'];
 
 export type ReadinessState = 'COMPLETE' | 'ACTION_REQUIRED' | 'BLOCKED' | 'NOT_STARTED';
-export type IssueSeverity = 'BLOCKER' | 'WARNING' | 'NOT_STARTED';
+/**
+ * BLOCKER stops progression; REVIEWER_DECISION is an escalation waiting on a
+ * reviewer; WARNING needs attention; NOT_STARTED is work not yet done; INFO is
+ * a status note that needs no action.
+ */
+export type IssueSeverity = 'BLOCKER' | 'REVIEWER_DECISION' | 'WARNING' | 'NOT_STARTED' | 'INFO';
 export type ReadinessDimensionKey = 'preparation' | 'taxData' | 'approval';
 
 export const READINESS_STATE_LABELS: Readonly<Record<ReadinessState, string>> = Object.freeze({
@@ -95,6 +101,8 @@ export interface ReadinessInput {
   completeness: SnapshotCompleteness | null;
   reconciliations: ReconciliationBundle[] | null;
   runs: CalculationRun[] | null;
+  /** Optional so callers that do not load snapshots keep working; null means unreadable. */
+  snapshots?: InputSnapshotSummary[] | null;
 }
 
 /**
@@ -141,9 +149,23 @@ const BLOCKING_SCAN_STATUSES: ReadonlySet<string> = new Set(['INFECTED', 'FAILED
 
 const SEVERITY_ORDER: Record<IssueSeverity, number> = {
   BLOCKER: 0,
-  WARNING: 1,
-  NOT_STARTED: 2,
+  REVIEWER_DECISION: 1,
+  WARNING: 2,
+  NOT_STARTED: 3,
+  INFO: 4,
 };
+
+/** Latest time any recorded input changed, from server-held timestamps only. */
+function latestInputChange(input: ReadinessInput): string | null {
+  const stamps: string[] = [];
+  for (const list of [input.incomeItems, input.credits, input.deductions, input.elections]) {
+    for (const item of list ?? []) stamps.push(item.updatedAt);
+  }
+  for (const fact of input.facts ?? []) {
+    if (fact.confirmedAt) stamps.push(fact.confirmedAt);
+  }
+  return stamps.length === 0 ? null : stamps.reduce((a, b) => (a > b ? a : b));
+}
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
@@ -391,6 +413,19 @@ export function assessReadiness(input: ReadinessInput): WorkspaceReadiness {
         continue;
       }
       if (bundle.items === null) continue;
+      const escalated = bundle.items.filter(
+        (item) => item.matchStatus !== 'MATCHED' && item.resolutionCode === 'ESCALATED',
+      );
+      if (escalated.length > 0) {
+        taxDataIssues.push({
+          code: `RECONCILIATION_ESCALATED_${bundle.summary.reconciliationType}`,
+          dimension: 'taxData',
+          severity: 'REVIEWER_DECISION',
+          title: 'Escalated differences await a reviewer decision',
+          detail: `${plural(escalated.length, 'difference')} in the ${bundle.summary.reconciliationType} run ${escalated.length === 1 ? 'was' : 'were'} escalated and still need a reviewer to accept, correct or reject.`,
+          href: panel('reconciliations'),
+        });
+      }
       const unresolved = bundle.items.filter(
         (item) => item.matchStatus !== 'MATCHED' && item.resolutionCode === null,
       );
@@ -407,8 +442,36 @@ export function assessReadiness(input: ReadinessInput): WorkspaceReadiness {
     }
   }
 
+  if (input.snapshots) {
+    const latest = [...input.snapshots].sort((a, b) => b.snapshotVersion - a.snapshotVersion)[0];
+    const changedAt = latestInputChange(input);
+    if (latest && changedAt && changedAt > latest.createdAt) {
+      taxDataIssues.push({
+        code: 'INPUTS_CHANGED_AFTER_SNAPSHOT',
+        dimension: 'taxData',
+        severity: 'WARNING',
+        title: 'Inputs changed after the latest snapshot',
+        detail: `Snapshot v${latest.snapshotVersion} no longer matches the recorded inputs. Create a new snapshot before computing again; the earlier snapshot and its runs stay unchanged.`,
+        href: panel('runs'),
+      });
+    } else if (latest) {
+      taxDataIssues.push({
+        code: 'SNAPSHOT_CURRENT',
+        dimension: 'taxData',
+        severity: 'INFO',
+        title: `Snapshot v${latest.snapshotVersion} matches the recorded inputs`,
+        detail: 'No schedule or fact has changed since this snapshot was frozen.',
+        href: panel('runs'),
+      });
+    }
+  }
+
   const taxDataBlockers = taxDataIssues.filter((issue) => issue.severity === 'BLOCKER').length;
-  const taxDataWarnings = taxDataIssues.filter((issue) => issue.severity === 'WARNING').length;
+  const taxDataReviewerDecisions = taxDataIssues.filter(
+    (issue) => issue.severity === 'REVIEWER_DECISION',
+  ).length;
+  const taxDataWarnings =
+    taxDataIssues.filter((issue) => issue.severity === 'WARNING').length + taxDataReviewerDecisions;
   const taxDataNotStarted = taxDataIssues.filter(
     (issue) => issue.severity === 'NOT_STARTED',
   ).length;

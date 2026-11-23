@@ -165,3 +165,48 @@ export function summariseInputs(payload: InputsPayload): SectionSummary[] {
     },
   ];
 }
+
+export interface ProvenanceRow {
+  section: string;
+  label: string;
+  /** Where the value came from; manual means recorded by a preparer with no document. */
+  origin: 'DOCUMENT' | 'MANUAL';
+  sourceDocumentId: string | null;
+  sourceReference: string | null;
+}
+
+/**
+ * One row per frozen entry saying which source document, if any, supports it.
+ * It reads the snapshot payload only, so a reviewer sees what the run used and
+ * never a later edit.
+ */
+export function provenanceRows(payload: InputsPayload): ProvenanceRow[] {
+  const row = (section: string, label: string, item: Record<string, unknown>): ProvenanceRow => {
+    const sourceDocumentId = text(item['sourceDocumentId']) || null;
+    return {
+      section,
+      label: label || 'Unlabelled entry',
+      origin: sourceDocumentId ? 'DOCUMENT' : 'MANUAL',
+      sourceDocumentId,
+      sourceReference: text(item['sourceReference']) || null,
+    };
+  };
+  return [
+    ...(payload.confirmedFacts ?? []).map((item) =>
+      row('Confirmed fact', text(item['factCode']), item),
+    ),
+    ...(payload.incomeItems ?? []).map((item) =>
+      row(
+        'Income',
+        [text(item['headCode']), text(item['subheadCode']), text(item['sourceName'])]
+          .filter(Boolean)
+          .join(' · '),
+        item,
+      ),
+    ),
+    ...(payload.deductionClaims ?? []).map((item) =>
+      row('Deduction', text(item['provisionCode']), item),
+    ),
+    ...(payload.taxCredits ?? []).map((item) => row('Tax credit', text(item['creditType']), item)),
+  ];
+}

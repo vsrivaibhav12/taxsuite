@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { describeInterest } from '../../../../../lib/interest-summary';
 import { apiFetch } from '../../../../../lib/api';
+import { InputsTable } from '../../../../../components/preview-panel';
+import { loadSnapshotInputs } from '../../../../../lib/preview';
+import { provenanceRows, type InputsPayload } from '../../../../../lib/preview-summary';
 
 type CalculationRun = components['schemas']['CalculationRun'];
 type CalculationIssue = components['schemas']['CalculationIssue'];
@@ -36,6 +39,42 @@ function money(value: string | null | undefined): string {
   return value === null || value === undefined ? '—' : value;
 }
 
+function SourceProvenance({ payload }: { payload: InputsPayload }) {
+  const rows = provenanceRows(payload);
+  if (rows.length === 0) return <p className="muted">The snapshot holds no entries.</p>;
+  return (
+    <div className="table-scroll">
+      <table className="trace-table" aria-label="Source provenance of submitted entries">
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">Kind</th>
+            <th scope="col">Origin</th>
+            <th scope="col">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={`${row.section}-${index}`}>
+              <th scope="row">{row.label}</th>
+              <td>{row.section}</td>
+              <td>{row.origin === 'DOCUMENT' ? 'Source document' : 'Entered manually'}</td>
+              <td className="small">
+                {row.sourceDocumentId ? (
+                  <a href={`/review/${row.sourceDocumentId}`}>Open document</a>
+                ) : (
+                  '—'
+                )}
+                {row.sourceReference ? ` · ${row.sourceReference}` : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ComputationReview({ caseId, runId }: { caseId: string; runId: string }) {
   const [run, setRun] = useState<CalculationRun | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +82,8 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<InputsPayload | null>(null);
+  const [submittedError, setSubmittedError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const response = await apiFetch(`${API}/tax-cases/${caseId}/calculations/${runId}`);
@@ -56,6 +97,23 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
   useEffect(() => {
     void load();
   }, [load]);
+
+  const snapshotId = run?.snapshotId ?? null;
+  useEffect(() => {
+    if (!snapshotId) return;
+    let cancelled = false;
+    loadSnapshotInputs(caseId, snapshotId)
+      .then((payload) => {
+        if (!cancelled) setSubmitted(payload);
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled)
+          setSubmittedError(failure instanceof Error ? failure.message : String(failure));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, snapshotId]);
 
   async function submit() {
     setBusy(true);
@@ -157,6 +215,30 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
           <dt>Result</dt>
           <dd>sha256 {run.outputSha256}</dd>
         </dl>
+      </section>
+
+      <section className="panel" aria-label="Submitted inputs">
+        <h2>Submitted inputs</h2>
+        <p className="lede">
+          Read from the immutable snapshot this run used, not from the live case. Later edits do not
+          change what is shown here. <a href={`/cases/${caseId}`}>Open the case workspace</a>
+        </p>
+        {submittedError ? (
+          <p className="problem" role="alert">
+            The submitted snapshot could not be read: {submittedError}
+          </p>
+        ) : !submitted ? (
+          <p className="muted">Loading the submitted snapshot…</p>
+        ) : (
+          <>
+            <InputsTable
+              title="Inputs in the submitted snapshot"
+              payload={submitted}
+              caseId={caseId}
+            />
+            <SourceProvenance payload={submitted} />
+          </>
+        )}
       </section>
 
       {output ? (

@@ -40,7 +40,16 @@ function textOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function InputsTable({ title, payload }: { title: string; payload: InputsPayload }) {
+/** `caseId` makes the section links absolute so the table also works outside the workspace. */
+export function InputsTable({
+  title,
+  payload,
+  caseId,
+}: {
+  title: string;
+  payload: InputsPayload;
+  caseId?: string;
+}) {
   const sections = summariseInputs(payload);
   return (
     <div className="preview-inputs">
@@ -61,7 +70,9 @@ function InputsTable({ title, payload }: { title: string; payload: InputsPayload
               <tr key={section.id}>
                 <th scope="row">
                   {section.link ? (
-                    <a href={`#${section.link.anchor}`}>{section.title}</a>
+                    <a href={`${caseId ? `/cases/${caseId}` : ''}#${section.link.anchor}`}>
+                      {section.title}
+                    </a>
                   ) : (
                     section.title
                   )}

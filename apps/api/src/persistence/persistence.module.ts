@@ -186,8 +186,13 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     },
     {
       provide: TaxCaseService,
-      useFactory: (repository) => new TaxCaseService(repository),
-      inject: ['TAX_CASE_REPOSITORY'],
+      useFactory: (repository, inputs: { listSnapshots(firmId: string, caseId: string): Promise<unknown[]> }) =>
+        new TaxCaseService(repository, async (firmId, caseId) =>
+          (await inputs.listSnapshots(firmId, caseId)).length === 0
+            ? 'create an input snapshot from the confirmed inputs first'
+            : null,
+        ),
+      inject: ['TAX_CASE_REPOSITORY', TAX_INPUT_REPOSITORY],
     },
     {
       provide: TaxPeriodService,

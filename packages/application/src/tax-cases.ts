@@ -338,8 +338,19 @@ function toView(record: TaxCaseRecord): TaxCaseView {
   };
 }
 
+/**
+ * Returns the reason a case may not be submitted for review, or null when it
+ * may. It is a structural check (for example "an input snapshot exists"), never
+ * a tax-law decision, and it runs on the server regardless of what the client
+ * thinks the case readiness is.
+ */
+export type ReviewSubmissionGuard = (firmId: UUID, caseId: UUID) => Promise<string | null>;
+
 export class TaxCaseService {
-  constructor(private readonly repository: TaxCaseRepository) {}
+  constructor(
+    private readonly repository: TaxCaseRepository,
+    private readonly reviewSubmissionGuard?: ReviewSubmissionGuard,
+  ) {}
 
   async create(actor: ActorContext, input: TaxCaseCreateInput): Promise<TaxCaseView> {
     if (!CASE_PURPOSES.includes(input.purpose)) invalid('/purpose', 'Unknown case purpose');
@@ -438,6 +449,12 @@ export class TaxCaseService {
             'CONFLICT',
             `Case cannot move from ${current.status} to ${patch.status}`,
           );
+        }
+        if (patch.status === 'READY_FOR_REVIEW' && this.reviewSubmissionGuard) {
+          const reason = await this.reviewSubmissionGuard(actor.firmId, caseId);
+          if (reason) {
+            throw new ServiceError('CONFLICT', `Cannot submit for review: ${reason}`);
+          }
         }
         update.status = patch.status;
       }

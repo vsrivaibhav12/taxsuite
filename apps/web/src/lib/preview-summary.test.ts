@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatPaise, summariseInputs, type InputsPayload } from './preview-summary';
+import {
+  formatPaise,
+  provenanceRows,
+  summariseInputs,
+  type InputsPayload,
+} from './preview-summary';
 
 const payload: InputsPayload = {
   confirmedFacts: [{ factCode: 'SALARY_TAXABLE' }, { factCode: 'TDS_DEDUCTED' }],
@@ -82,5 +87,30 @@ describe('summariseInputs', () => {
   it('formats paise without floating point', () => {
     expect(formatPaise(5n)).toBe('0.05');
     expect(formatPaise(123456789012345678901n)).toBe('1234567890123456789.01');
+  });
+});
+
+describe('provenanceRows', () => {
+  it('marks entries with a source document as document-backed and the rest as manual', () => {
+    const rows = provenanceRows({
+      confirmedFacts: [
+        { factCode: 'SALARY_TAXABLE', sourceDocumentId: 'doc-1', sourceReference: 'p1' },
+      ],
+      incomeItems: [{ headCode: 'SALARY', sourceName: 'Employer', grossAmount: '1.00' }],
+      deductionClaims: [{ provisionCode: 'SEC_80C', sourceDocumentId: 'doc-2' }],
+      taxCredits: [{ creditType: 'TDS' }],
+    });
+    expect(rows.map((r) => [r.section, r.origin])).toEqual([
+      ['Confirmed fact', 'DOCUMENT'],
+      ['Income', 'MANUAL'],
+      ['Deduction', 'DOCUMENT'],
+      ['Tax credit', 'MANUAL'],
+    ]);
+    expect(rows[0]).toMatchObject({ sourceDocumentId: 'doc-1', sourceReference: 'p1' });
+    expect(rows[1]?.label).toBe('SALARY · Employer');
+  });
+
+  it('returns nothing for an empty payload', () => {
+    expect(provenanceRows({})).toEqual([]);
   });
 });

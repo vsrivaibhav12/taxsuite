@@ -22,6 +22,7 @@ export interface E2EState {
   selfApproval: { caseId: string; runId: string };
   imports: { caseId: string; fixedDepositItemId: string };
   pipeline: { caseId: string; fixedDepositItemId: string };
+  fixtures: { form16Path: string };
   readiness: {
     caseId: string;
     runId: string;

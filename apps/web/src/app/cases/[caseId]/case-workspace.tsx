@@ -44,6 +44,7 @@ import { DeductionSchedule } from '../../../components/deduction-schedule';
 import { CreditSchedule } from '../../../components/credit-schedule';
 import { ImportsReconciliation } from '../../../components/imports-reconciliation';
 import { PreviewPanel } from '../../../components/preview-panel';
+import { CaseProgress } from '../../../components/case-progress';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
 
 type TaxCase = components['schemas']['TaxCase'];
@@ -59,6 +60,7 @@ type SnapshotCompleteness = components['schemas']['SnapshotCompleteness'];
 type ReconciliationSummary = components['schemas']['ReconciliationSummary'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
 type CalculationRun = components['schemas']['CalculationRun'];
+type InputSnapshotSummary = components['schemas']['InputSnapshotSummary'];
 
 interface Section<T> {
   items: T[] | null;
@@ -95,6 +97,7 @@ interface WorkspaceData {
   completeness: Single<SnapshotCompleteness>;
   reconciliations: Section<ReconciliationView>;
   runs: Section<CalculationRun>;
+  snapshots: Section<InputSnapshotSummary>;
   loadedAt: string;
 }
 
@@ -102,6 +105,7 @@ const API = '/api/v1';
 
 const WORKSPACE_SECTIONS: WorkspaceSectionLink[] = [
   { id: 'readiness-heading', label: 'Preparation' },
+  { id: 'progress-heading', label: 'Case status' },
   { id: 'profile-heading', label: 'Basic information' },
   { id: 'income-heading', label: 'Salary and other sources' },
   { id: 'deductions-heading', label: 'Deductions' },
@@ -123,14 +127,18 @@ const LOCKED_STATUSES: ReadonlySet<string> = new Set([
 
 const SEVERITY_LABELS: Readonly<Record<IssueSeverity, string>> = Object.freeze({
   BLOCKER: 'Genuine blocker',
+  REVIEWER_DECISION: 'Reviewer decision',
   WARNING: 'Warning',
   NOT_STARTED: 'Not started',
+  INFO: 'Information',
 });
 
 const SEVERITY_CLASSES: Readonly<Record<IssueSeverity, string>> = Object.freeze({
   BLOCKER: 'missing-blocker',
+  REVIEWER_DECISION: 'missing-warning',
   WARNING: 'missing-warning',
   NOT_STARTED: 'missing-not-started',
+  INFO: 'missing-not-started',
 });
 
 const READINESS_CLASSES: Readonly<Record<ReadinessState, string>> = Object.freeze({
@@ -235,6 +243,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     completenessResult,
     reconciliationsResult,
     runsResult,
+    snapshotsResult,
   ] = await Promise.allSettled([
     loadJson<{ items: SourceDocument[] }>(`${API}/tax-cases/${caseId}/documents`),
     loadJson<{ items: TaxFact[] }>(`${API}/tax-cases/${caseId}/facts`),
@@ -247,6 +256,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
       `${API}/tax-cases/${caseId}/reconciliations?limit=25`,
     ),
     loadJson<{ items: CalculationRun[] }>(`${API}/tax-cases/${caseId}/calculations?limit=25`),
+    loadJson<{ items: InputSnapshotSummary[] }>(`${API}/tax-cases/${caseId}/input-snapshots`),
   ]);
 
   const periods = periodsResult.status === 'fulfilled' ? periodsResult.value.items : [];
@@ -301,6 +311,7 @@ async function loadWorkspace(caseId: string): Promise<WorkspaceData> {
     completeness: singleOf(completenessResult),
     reconciliations,
     runs: sectionOf(runsResult),
+    snapshots: sectionOf(snapshotsResult),
     loadedAt: new Date().toISOString(),
   };
 }
@@ -367,6 +378,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       completeness: data.completeness.value,
       reconciliations: data.reconciliations.items,
       runs: data.runs.items,
+      snapshots: data.snapshots.items,
     });
   }, [data]);
 
@@ -527,6 +539,13 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               </ReadinessCard>
             </div>
           </section>
+
+          <CaseProgress
+            caseId={caseId}
+            status={taxCase.status}
+            etag={data.etag}
+            onChanged={() => setReloadKey((key) => key + 1)}
+          />
 
           <section className="panel" aria-labelledby="missing-info-heading">
             <h2 id="missing-info-heading">Missing information</h2>
