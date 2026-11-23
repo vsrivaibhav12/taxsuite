@@ -37,7 +37,6 @@
     "@types/supertest": "^6.0.3",
     "pdfkit": "^0.15.2",
     "supertest": "^7.1.4",
-    "tsx": "^4.23.15",
     "vitest": "^5.1.0"
   }
 }

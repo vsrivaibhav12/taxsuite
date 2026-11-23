@@ -2,14 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api';
-import {
-  AutosaveController,
-  type AutosaveSnapshot,
-  type AutosaveStatus,
-} from './autosave-controller';
+import { AutosaveController, type AutosaveSnapshot } from './autosave-controller';
 import { problemText } from './workbench';
-
-export type AutosaveState = AutosaveStatus;
 
 /**
  * React binding for `AutosaveController`, used by every schedule form. The

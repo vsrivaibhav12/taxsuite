@@ -544,7 +544,6 @@ pipeline under synthetic parameters. Extracted facts remain proposals until a pr
 
 | Document | Date | Purpose |
 | --- | --- | --- |
-| `STATUS_REPORT.md` (root) | 2026-11-15 | Earlier overall build report; superseded by this file for current status |
 | `docs/WAVE0_WAVE1_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Foundation checkpoint evidence |
 | `docs/WAVE1_DOCUMENT_WORKFLOW_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Document-workflow checkpoint evidence |
 | `docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md` | 2026-11-21 | Document-intelligence checkpoint evidence |

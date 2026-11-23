@@ -187,7 +187,3 @@ export function truncateDecimal(value: Decimal, places = 0): Decimal {
 export function compareMoney(left: DecimalString, right: DecimalString): -1 | 0 | 1 {
   return parseMoney(left, 'left').comparedTo(parseMoney(right, 'right')) as -1 | 0 | 1;
 }
-
-export function isZeroMoney(value: DecimalString): boolean {
-  return parseMoney(value).isZero();
-}

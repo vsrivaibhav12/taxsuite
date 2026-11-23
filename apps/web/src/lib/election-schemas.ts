@@ -54,6 +54,4 @@ export function buildElectionPatch(values: ElectionFormValues): ElectionPayload 
   };
 }
 
-export type ElectionValueOption = ElectionDefinition['values'][number];
-
 export type ElectionDefinition = components['schemas']['RuleReleaseSummary']['elections'][number];

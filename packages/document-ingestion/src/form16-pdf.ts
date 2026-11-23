@@ -387,11 +387,3 @@ export class Form16PdfExtractor implements DocumentExtractor {
     }
   }
 }
-
-/** Exported for tests that need to assert the parser's geometry helpers. */
-export const form16PdfInternals = {
-  normalise,
-  toAmount,
-  amountAtEnd,
-  groupLines,
-};

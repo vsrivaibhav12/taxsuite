@@ -822,11 +822,6 @@ function sameFactValue(actual: unknown, expected: unknown): boolean {
   return JSON.stringify(actual) === JSON.stringify(expected);
 }
 
-/** Re-exported so callers can compare a selected snapshot without recomputing. */
-export function isConfirmedSnapshot(input: TaxCaseInput): boolean {
-  return !UNCONFIRMED_CASE_STATUSES.has(input.case.status);
-}
-
 /**
  * A stored result is approvable only when it was computed in FINAL mode and
  * carries no preview disclaimer. Approval must also check the persisted run

@@ -13,7 +13,6 @@ interface SyntheticForm16 {
 
 export const SYNTHETIC_FORM16_CODE = 'form16.synthetic';
 export const SYNTHETIC_FORM16_VERSION = '1.0.0';
-export const SYNTHETIC_FORM16_JOB = 'document.extract';
 
 function invalid(message: string): never {
   throw new Error(`Synthetic Form 16 rejected: ${message}`);

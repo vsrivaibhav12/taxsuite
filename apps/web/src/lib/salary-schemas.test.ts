@@ -6,7 +6,6 @@ import {
   exemptionClaimsFromDetails,
   MANUAL_ENTRY_REFERENCE,
   SALARY_EXEMPT_AMOUNT,
-  buildSalaryPatch,
   buildSalaryPayload,
   salaryItemFormSchema,
   salaryPatchForChanges,
@@ -94,17 +93,6 @@ describe('salary item payloads', () => {
     expect(payload.sourceDocumentId).toBe('00000000-0000-4000-8000-0000000000aa');
     expect(payload.description).toBe('Includes perquisite valued by the employer');
     expect(payload.details).toEqual({ employerName: 'Synthetic Employer Pvt Ltd' });
-  });
-
-  it('omits the head from an update and always sends a clearable note', () => {
-    const patch = buildSalaryPatch(form);
-    expect('headCode' in patch).toBe(false);
-    expect(patch.description).toBeNull();
-    expect(patch.exemptAmount).toBe(SALARY_EXEMPT_AMOUNT);
-    expect(patch.details).toEqual({
-      employerName: 'Synthetic Employer Pvt Ltd',
-      professionalTax: '2400.00',
-    });
   });
 
   it('reports provenance as the document, the reference, or manual entry', () => {

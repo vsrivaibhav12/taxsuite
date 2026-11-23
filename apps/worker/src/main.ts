@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   console.log(
     `Worker connected to Redis; listening on ${env.WORKER_QUEUES.join(', ')} ` +
-      '(processors: document.extract, system.echo).',
+      '(processors: document.extract).',
   );
 }
 

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import path from 'node:path';
 import type { UUID } from '@taxsuite/domain';
 import { ServiceError } from './errors';
 import type { WorkflowRepository } from './document-workflow';
@@ -38,19 +37,6 @@ export interface ExtractionRequest {
  */
 export interface ExtractionExecutor {
   execute(request: ExtractionRequest): Promise<ExtractionOutcome>;
-}
-
-const MIME_FORMATS: Readonly<Record<string, string>> = Object.freeze({
-  'application/json': 'JSON',
-  'text/csv': 'CSV',
-  'application/pdf': 'PDF',
-  'image/png': 'IMAGE',
-  'image/jpeg': 'IMAGE',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
-});
-
-export function sourceFormatOf(mimeType: string): string | null {
-  return MIME_FORMATS[mimeType] ?? null;
 }
 
 export class ExtractionTimeoutError extends Error {
@@ -188,9 +174,4 @@ export class ExtractionService {
       content: object.body,
     });
   }
-}
-
-/** Filesystem-safe audit label for logs; the object key itself stays server-side. */
-export function objectBasename(key: string): string {
-  return path.posix.basename(key);
 }

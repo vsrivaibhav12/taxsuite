@@ -147,20 +147,6 @@ export function buildSalaryPayload(values: SalaryItemFormValues): SalaryItemPayl
   };
 }
 
-/** Updates never resend the head, which the merge-patch contract does not accept. */
-export function buildSalaryPatch(values: SalaryItemFormValues): SalaryItemPatch {
-  const payload = buildSalaryPayload(values);
-  return {
-    sourceName: payload.sourceName,
-    grossAmount: payload.grossAmount,
-    exemptAmount: payload.exemptAmount,
-    description: payload.description ?? null,
-    sourceDocumentId: payload.sourceDocumentId,
-    sourceReference: payload.sourceReference,
-    details: payload.details,
-  };
-}
-
 export type SalaryItemPatchBody = Partial<SalaryItemPatch>;
 
 /**

@@ -125,7 +125,6 @@ export function profileDraftFrom(profile: TaxpayerProfile | null): ProfileDraft 
   };
 }
 
-const COUNTRY_PATTERN = /^[A-Za-z]{2}$/;
 export const COUNTRY_CODE_MESSAGE = 'Use the two-letter ISO country code, for example IN.';
 
 function clean(value: string): string | null {
@@ -145,29 +144,6 @@ export function profilePayload(draft: ProfileDraft): TaxpayerProfileInput {
     representativeAssessee: draft.representativeAssessee,
     profileJson: { ...draft.profileJson },
   };
-}
-
-export function validateProfileDraft(draft: ProfileDraft): Record<string, string> {
-  const errors: Record<string, string> = {};
-  const citizenship = draft.citizenshipCountry.trim();
-  const passport = draft.passportCountry.trim();
-  if (citizenship !== '' && !COUNTRY_PATTERN.test(citizenship)) {
-    errors.citizenshipCountry = COUNTRY_CODE_MESSAGE;
-  }
-  if (passport !== '' && !COUNTRY_PATTERN.test(passport)) {
-    errors.passportCountry = COUNTRY_CODE_MESSAGE;
-  }
-  if (draft.taxpayerCategory.trim().length > 60) {
-    errors.taxpayerCategory = 'Keep the category to 60 characters or fewer.';
-  }
-  if (draft.residentialStatusDefault.trim().length > 60) {
-    errors.residentialStatusDefault = 'Keep the default status to 60 characters or fewer.';
-  }
-  return errors;
-}
-
-export function sameProfileDraft(a: ProfileDraft, b: ProfileDraft): boolean {
-  return JSON.stringify(profilePayload(a)) === JSON.stringify(profilePayload(b));
 }
 
 export interface CasePayloadSource {

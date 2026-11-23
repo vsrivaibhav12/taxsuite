@@ -120,18 +120,6 @@ export interface IncomeItem {
   updatedAt?: ISODateTime;
 }
 
-export interface ReconciliationRun {
-  id: UUID;
-  caseId: UUID;
-  reconciliationType: string;
-  sourceA: string;
-  sourceB: string;
-  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
-  summary: Record<string, unknown>;
-  createdAt: ISODateTime;
-  completedAt?: ISODateTime;
-}
-
 export interface ReconciliationItem {
   id: UUID;
   runId: UUID;
@@ -313,30 +301,4 @@ export interface TaxComputationOutput {
     factCodes?: string[];
   }>;
   computedAt: ISODateTime;
-}
-
-export interface ReturnPackageRef {
-  id: UUID;
-  caseId: UUID;
-  formCode: string;
-  schemaReleaseId: UUID;
-  adapterReleaseId: UUID;
-  packageVersion: number;
-  payloadSha256: string;
-  validationStatus: 'NOT_RUN' | 'PASSED' | 'PASSED_WITH_WARNINGS' | 'FAILED';
-  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
-  isLocked: boolean;
-}
-
-export interface BackgroundJobRef {
-  id: UUID;
-  jobType: string;
-  status: JobStatus;
-  progressPercent: number;
-  correlationId: UUID;
-  queuedAt: ISODateTime;
-  startedAt?: ISODateTime;
-  completedAt?: ISODateTime;
-  errorCode?: string;
-  errorMessage?: string;
 }

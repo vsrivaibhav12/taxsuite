@@ -3,13 +3,7 @@ import type { RuleBundle, TaxEngineRequest } from '../interfaces';
 import { CalculationTraceBuilder } from '../trace';
 import { IssueCollector } from './blockers';
 import { RuleParameterReader } from './parameters';
-import {
-  ENGINEERING_TEST_RELEASE_CODE,
-  createEngineeringTestBundle,
-} from '../engineering-test-release';
-
-/** Alias retained for test readability; the data is engineering-only. */
-export const SYNTHETIC_RELEASE_CODE = ENGINEERING_TEST_RELEASE_CODE;
+import { createEngineeringTestBundle } from '../engineering-test-release';
 
 export function syntheticBundle(overrides: Record<string, unknown> = {}): RuleBundle {
   return createEngineeringTestBundle(overrides);

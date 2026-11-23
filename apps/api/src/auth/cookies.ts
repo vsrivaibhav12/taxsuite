@@ -15,11 +15,3 @@ export function parseCookies(header: string | undefined): Record<string, string>
   }
   return cookies;
 }
-
-export function encodeCookieValue(value: string): string {
-  return Buffer.from(value, 'utf8').toString('base64url');
-}
-
-export function decodeCookieValue(value: string): string {
-  return Buffer.from(value, 'base64url').toString('utf8');
-}

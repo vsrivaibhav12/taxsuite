@@ -5,5 +5,4 @@ export * from './oidc';
 export * from './principal';
 export * from './rbac';
 export * from './session-token';
-export * from './tenant-context';
 export * from './maker-checker';

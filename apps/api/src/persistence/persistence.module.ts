@@ -41,7 +41,7 @@ import {
   PgWorkflowRepository,
   createPool,
 } from '@taxsuite/database';
-import { FilesystemStorageAdapter, S3StorageAdapter } from '@taxsuite/storage';
+import { objectStorageFromEnv } from '@taxsuite/storage';
 import {
   UnconfiguredFieldProtector,
   createFieldProtector,
@@ -98,41 +98,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
   return createFieldProtector({ encryptionKey, fingerprintKey });
 }
 
-function resolveStorage(): ObjectStorage {
-  const driver = process.env.STORAGE_DRIVER ?? 'filesystem';
-  if (driver === 's3') {
-    const endpoint = process.env.S3_ENDPOINT;
-    const bucket = process.env.S3_BUCKET;
-    const accessKeyId = process.env.S3_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
-    if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
-      throw new ServiceError(
-        'SERVICE_UNAVAILABLE',
-        'S3 storage requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY',
-      );
-    }
-    return new S3StorageAdapter({
-      endpoint,
-      bucket,
-      accessKeyId,
-      secretAccessKey,
-      region: process.env.S3_REGION ?? 'us-east-1',
-      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== 'false',
-      ...(process.env.S3_SESSION_TOKEN ? { sessionToken: process.env.S3_SESSION_TOKEN } : {}),
-    });
-  }
-  if (driver !== 'filesystem') {
-    throw new ServiceError('SERVICE_UNAVAILABLE', `Unsupported STORAGE_DRIVER "${driver}"`);
-  }
-  return new FilesystemStorageAdapter(process.env.STORAGE_ROOT ?? './var/document-store');
-}
-
 @Global()
 @Module({
   providers: [
     { provide: PG_POOL, useFactory: resolvePool },
     { provide: SENSITIVE_FIELD_PROTECTOR, useFactory: protectorFromRuntime },
-    { provide: OBJECT_STORAGE, useFactory: resolveStorage },
+    { provide: OBJECT_STORAGE, useFactory: (): ObjectStorage => objectStorageFromEnv() },
     {
       provide: EXTRACTION_EXECUTOR,
       useFactory: () => apiRuntime().extractionExecutor ?? createProductionExtractionExecutor(),

@@ -11,8 +11,6 @@ import {
   memberName,
   profileDraftFrom,
   profilePayload,
-  sameProfileDraft,
-  validateProfileDraft,
   type ProfileDraft,
 } from './wizard';
 
@@ -101,23 +99,6 @@ describe('wizard helpers', () => {
       representativeAssessee: false,
       profileJson: { nativeState: 'KA' },
     });
-  });
-
-  it('rejects non-ISO country codes and over-long labels', () => {
-    expect(validateProfileDraft(draft({ citizenshipCountry: 'IND' }))).toEqual({
-      citizenshipCountry: 'Use the two-letter ISO country code, for example IN.',
-    });
-    const long = 'x'.repeat(61);
-    expect(validateProfileDraft(draft({ taxpayerCategory: long }))).toHaveProperty(
-      'taxpayerCategory',
-    );
-    expect(validateProfileDraft(draft({ passportCountry: '' }))).toEqual({});
-  });
-
-  it('detects real profile changes only', () => {
-    const base = draft();
-    expect(sameProfileDraft(base, draft({ citizenshipCountry: 'IN' }))).toBe(true);
-    expect(sameProfileDraft(base, draft({ taxpayerCategory: 'HUF' }))).toBe(false);
   });
 
   it('omits unassigned preparer and reviewer from the create payload', () => {
