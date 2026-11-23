@@ -107,6 +107,57 @@ export function maskPayloadForDisplay(payload: Json): Json {
   return copy;
 }
 
+/**
+ * Gates that must all pass before a draft can become a filing package. The
+ * same list is shown on the draft and on every frozen package.
+ */
+export function releaseGates(basis: {
+  engineeringRelease: boolean;
+  finalRun: boolean;
+  schemaApprovalStatus: 'CANDIDATE' | 'APPROVED';
+  schemaVersion: string;
+}): ReturnDraftGate[] {
+  return [
+    {
+      id: 'RUN',
+      label: 'Computation basis',
+      status: !basis.engineeringRelease && basis.finalRun ? 'PASSED' : 'OPEN',
+      detail: basis.engineeringRelease
+        ? 'The run used the non-statutory engineering release; it is not a tax result.'
+        : basis.finalRun
+          ? 'FINAL run on a statutory release.'
+          : 'The run is a PREVIEW.',
+    },
+    {
+      id: 'GATE_A',
+      label: 'Gate A - CA approval of the ITR-1 field subset and mapping',
+      status: 'OPEN',
+      detail: 'The mapping in this draft is a candidate and has not been reviewed by the CA.',
+    },
+    {
+      id: 'GATE_B',
+      label: 'Gate B - approved form, schema, validation and utility pairing',
+      status: basis.schemaApprovalStatus === 'APPROVED' ? 'PASSED' : 'OPEN',
+      detail: `Schema ${basis.schemaVersion} is ${basis.schemaApprovalStatus}; activation needs the CA reviewer.`,
+    },
+    {
+      id: 'GATE_C',
+      label: 'Gate C - CA-approved golden case with independently derived expected JSON',
+      status: 'OPEN',
+      detail: 'No CA-approved golden fixture exists.',
+    },
+  ];
+}
+
+/** Everything a draft or a frozen package needs, including the unmasked payload. */
+export interface AssembledDraft {
+  view: ReturnDraftView;
+  /** Unmasked. Never return this to a browser; it is hashed and encrypted only. */
+  rawPayload: Record<string, unknown>;
+  run: { outputSha256: string; resultStatus: 'STATUTORY' | 'NOT_A_TAX_RESULT' };
+  validationIssueCount: number;
+}
+
 export interface ReturnDraftView {
   caseId: UUID;
   clientId: UUID;
@@ -161,6 +212,10 @@ export class ReturnDraftService {
   }
 
   async build(actor: DraftActor, caseId: UUID, runId: UUID): Promise<ReturnDraftView> {
+    return (await this.assemble(actor, caseId, runId)).view;
+  }
+
+  async assemble(actor: DraftActor, caseId: UUID, runId: UUID): Promise<AssembledDraft> {
     const run = await this.computations.getRun(actor, caseId, runId);
     if (run.status !== 'SUCCEEDED' || !run.output) {
       throw new ServiceError(
@@ -199,38 +254,14 @@ export class ReturnDraftService {
     const result = this.structuralValidator().validate(draft.payload);
     const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
 
-    const gates: ReturnDraftGate[] = [
-      {
-        id: 'RUN',
-        label: 'Computation basis',
-        status: !engineeringRelease && run.computationMode === 'FINAL' ? 'PASSED' : 'OPEN',
-        detail: engineeringRelease
-          ? 'The run used the non-statutory engineering release; it is not a tax result.'
-          : run.computationMode === 'FINAL'
-            ? 'FINAL run on a statutory release.'
-            : 'The run is a PREVIEW.',
-      },
-      {
-        id: 'GATE_A',
-        label: 'Gate A - CA approval of the ITR-1 field subset and mapping',
-        status: 'OPEN',
-        detail: 'The mapping in this draft is a candidate and has not been reviewed by the CA.',
-      },
-      {
-        id: 'GATE_B',
-        label: 'Gate B - approved form, schema, validation and utility pairing',
-        status: pin.approvalStatus === 'APPROVED' ? 'PASSED' : 'OPEN',
-        detail: `Schema ${pin.schemaVersion} is ${pin.approvalStatus}; activation needs the CA reviewer.`,
-      },
-      {
-        id: 'GATE_C',
-        label: 'Gate C - CA-approved golden case with independently derived expected JSON',
-        status: 'OPEN',
-        detail: 'No CA-approved golden fixture exists.',
-      },
-    ];
+    const gates = releaseGates({
+      engineeringRelease,
+      finalRun: run.computationMode === 'FINAL',
+      schemaApprovalStatus: pin.approvalStatus,
+      schemaVersion: pin.schemaVersion,
+    });
 
-    return {
+    const view: ReturnDraftView = {
       caseId,
       clientId: input.case.clientId,
       runId,
@@ -262,6 +293,12 @@ export class ReturnDraftService {
       identityIncluded,
       payloadMasked: true,
       exportable: false,
+    };
+    return {
+      view,
+      rawPayload: draft.payload,
+      run: { outputSha256: run.outputSha256, resultStatus: run.resultStatus },
+      validationIssueCount: result.issues.length,
     };
   }
 }

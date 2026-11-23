@@ -130,6 +130,8 @@ suite('database schema and tenant isolation', () => {
       '008_calculation_run_supersede_after_insert',
       '009_election_uniqueness',
       '010_reconciliation_rejected_resolution',
+      '011_taxpayer_identities',
+      '012_return_package_reviews',
     ]);
   });
 

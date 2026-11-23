@@ -39,11 +39,13 @@ function request(input: {
   } as unknown as Request;
 }
 
-function harness(resolution: unknown = {
-  status: 'active',
-  session: SESSION_RECORD,
-  membership: { firmId: SESSION_RECORD.firmId, roleCode: 'TAX_PREPARER' },
-}) {
+function harness(
+  resolution: unknown = {
+    status: 'active',
+    session: SESSION_RECORD,
+    membership: { firmId: SESSION_RECORD.firmId, roleCode: 'TAX_PREPARER' },
+  },
+) {
   const sessions = { resolve: vi.fn(async () => resolution) } as unknown as SessionService;
   const resolver = new CookieSessionResolver(sessions, {
     sessionCookieName: 'taxsuite_session',
@@ -102,8 +104,8 @@ describe('CookieSessionResolver', () => {
       session: SESSION_RECORD,
       membership: { firmId: SESSION_RECORD.firmId, roleCode: 'SUPERUSER' },
     });
-    await expect(resolver.resolve(request({ cookie: 'taxsuite_session=opaque-token' }))).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      resolver.resolve(request({ cookie: 'taxsuite_session=opaque-token' })),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

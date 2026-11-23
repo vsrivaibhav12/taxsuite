@@ -1816,6 +1816,28 @@ paths:
   /tax-cases/{caseId}/return-packages:
     parameters:
       - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Returns]
+      operationId: listReturnReviewPackages
+      summary: List frozen ITR review packages for a case, newest first
+      description: >-
+        Review drafts only; payloads are never included in the list. Only the newest version is
+        current; earlier versions are superseded and their reviews no longer count.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Frozen review packages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReturnReviewPackage' }
     post:
       tags: [Returns]
       operationId: createReturnPackage
@@ -1845,6 +1867,115 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ReturnPackage' }
         '422': { $ref: '#/components/responses/ValidationFailure' }
+  /tax-cases/{caseId}/calculations/{runId}/return-packages:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [Returns]
+      operationId: freezeReturnDraft
+      summary: Freeze the current ITR draft of a run as an immutable review package
+      description: >-
+        Stores the exact draft payload encrypted, with its SHA-256, so a reviewer reviews a fixed
+        artefact. Freezing the same payload from the same run again returns the existing package
+        (200). A changed payload is a new, higher version that supersedes the earlier one. Needs a
+        role that may read identity data. The package is never exportable while any release gate is
+        open.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: The same payload was already frozen from this run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReviewPackage' }
+        '201':
+          description: A new review package version
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReviewPackage' }
+  /tax-cases/{caseId}/return-packages/{packageId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Returns]
+      operationId: getReturnReviewPackage
+      summary: Read a frozen review package, its reviews and its open gates
+      description: >-
+        The payload is returned masked and only to roles that may read identity data. The hash
+        always covers the unmasked payload.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Review package
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReviewPackage' }
+  /tax-cases/{caseId}/return-packages/{packageId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: reviewReturnPackage
+      summary: Record a review acknowledgement of one exact payload hash
+      description: >-
+        Requires approval authority and cannot be made by the preparer. The reviewer sends the
+        payload hash they read; a mismatch, or a superseded version, is refused with 409. A review
+        acknowledgement is not a filing approval and unlocks nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, note, payloadSha256]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+                note: { type: string, minLength: 5, maxLength: 2000 }
+                payloadSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: The package with the recorded review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReviewPackage' }
+  /tax-cases/{caseId}/return-packages/{packageId}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: approveReturnReviewPackage
+      summary: Request a filing approval (refused while any release gate is open)
+      description: >-
+        A filing approval needs an approved schema release, a statutory FINAL run, CA approval of
+        the mapping and a CA-approved golden case. Until then this is always refused with 409 and
+        the open gates are named; nothing is recorded.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '201':
+          description: Reserved. A filing approval is recorded only after every release gate passes; not reachable today.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReviewPackage' }
   /return-packages/{packageId}:
     parameters:
       - $ref: '#/components/parameters/PackageId'
@@ -3336,6 +3467,72 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/CalculationRun' } }
+    ReturnReviewPackage:
+      type: object
+      required: [id, caseId, runId, version, kind, formCode, adapterVersion, schemaRelease, resultStatus, payloadSha256, validationIssueCount, identityIncluded, createdAt, current, superseded, reviews, activeReview, gates, disclaimer, payload, payloadMasked, exportable]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        version: { type: integer }
+        kind: { type: string, enum: [REVIEW_DRAFT, FILING_PACKAGE] }
+        formCode: { type: string }
+        adapterVersion: { type: string }
+        schemaRelease:
+          type: object
+          required: [schemaReleaseId, schemaVersion, schemaSha256, approvalStatus]
+          properties:
+            schemaReleaseId: { type: string }
+            schemaVersion: { type: string }
+            schemaSha256: { type: string }
+            approvalStatus: { type: string, enum: [CANDIDATE, APPROVED] }
+        resultStatus: { type: string, enum: [STATUTORY, NOT_A_TAX_RESULT] }
+        payloadSha256: { type: string }
+        validationIssueCount: { type: integer }
+        identityIncluded: { type: boolean }
+        createdBy:
+          oneOf:
+            - { type: string, format: uuid }
+            - { type: 'null' }
+        createdAt: { type: string, format: date-time }
+        current: { type: boolean }
+        superseded: { type: boolean }
+        reviews:
+          type: array
+          items: { $ref: '#/components/schemas/ReturnPackageReview' }
+        activeReview:
+          oneOf:
+            - $ref: '#/components/schemas/ReturnPackageReview'
+            - { type: 'null' }
+        gates:
+          type: array
+          items:
+            type: object
+            required: [id, label, status, detail]
+            properties:
+              id: { type: string, enum: [RUN, GATE_A, GATE_B, GATE_C] }
+              label: { type: string }
+              status: { type: string, enum: [OPEN, PASSED] }
+              detail: { type: string }
+        disclaimer: { type: string }
+        payload:
+          oneOf:
+            - { type: object, additionalProperties: true }
+            - { type: 'null' }
+        payloadMasked: { type: boolean, enum: [true] }
+        exportable: { type: boolean, enum: [false] }
+    ReturnPackageReview:
+      type: object
+      required: [id, reviewerId, decision, kind, label, note, payloadSha256, decidedAt]
+      properties:
+        id: { type: string, format: uuid }
+        reviewerId: { type: string, format: uuid }
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        kind: { type: string, enum: [REVIEW_ACKNOWLEDGEMENT, FILING_APPROVAL] }
+        label: { type: string }
+        note: { type: string }
+        payloadSha256: { type: string }
+        decidedAt: { type: string, format: date-time }
     ReturnDraft:
       type: object
       required: [caseId, clientId, runId, formCode, assessmentYear, adapterVersion, schemaRelease, disclaimer, payload, payloadSha256, mapping, validation, gates, identityIncluded, payloadMasked, exportable]

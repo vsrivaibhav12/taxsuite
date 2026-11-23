@@ -612,3 +612,19 @@ Commit `c587e2f` is the salary candidate-specification baseline. Phase 9A.4 is c
 Until formal CA review decisions are received: the 28 candidate fixtures and their expected amounts are not modified; nothing is promoted into `packages/qa-fixtures/cases`; no legal verification status changes; B-01 to B-09 and TAX-003A stay open until evidence meets their acceptance criteria; no statutory rule release is created or modified; the synthetic release is untouched; Phase 9B does not begin; nothing is pushed.
 
 Each formal decision is recorded individually in `docs/statutory/AY2026-27/SALARY_CA_DECISION_REGISTER.md` with reviewer identity, date, supporting source and rationale. Approval is never inferred from verbal suggestions or from completed engineering checks. Development resumes only after the Phase 9B prerequisites in `CA_REVIEW_PACK.md` are satisfied.
+
+## Phase 10: ITR-1 review draft, return identity and frozen review packages (23 November 2026)
+
+Two parallel tracks were set: the owner obtains the official sources B-01 to B-09 and the CA sitting for Q1–Q20 (the
+critical path to a statutory rule release), while engineering builds the second half of the ITR-1 slice against the
+archived candidate schema. Detail, gates, protections and limits: `docs/ITR1_REVIEW_DRAFT_2026-11-23.md`.
+
+Built (review aid only, not filing-capable): a pure candidate ITR-1 AY 2026-27 adapter (no rounding, no invented fields);
+a read-only draft endpoint validated against the pinned `ITR-1_2026_Main_V1.1.json`; encrypted return identity
+(migration `011`); frozen, immutable, encrypted review packages with hash-bound review acknowledgements and a filing
+approval that is always refused while Gates A, B and C are open (migration `012`). The ITR-001 and ITR-003 tickets keep
+their statuses: the schema release stays `CANDIDATE`, and no statutory rule release or CA-approved golden case exists.
+Identity data is masked in every browser response; the package hash covers the unmasked payload.
+
+Not done and not claimed: export, download, submission, ERI, the department's business-rule validation, rounding policy,
+return-filing section code, verification block and software ID, representative assessees, any real client data.

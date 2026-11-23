@@ -112,7 +112,10 @@ suite('other sources schedule through the API and the engine preview', () => {
     );
 
     await withTenant(pool, FIRM_A, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm A','Firm A')`, [FIRM_A]);
+      await client.query(
+        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm A','Firm A')`,
+        [FIRM_A],
+      );
       for (const [userId, roleCode] of [
         [PREPARER, 'TAX_PREPARER'],
         [REVIEWER, 'REVIEWER'],
@@ -126,7 +129,10 @@ suite('other sources schedule through the API and the engine preview', () => {
       }
     });
     await withTenant(pool, FIRM_B, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm B','Firm B')`, [FIRM_B]);
+      await client.query(
+        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm B','Firm B')`,
+        [FIRM_B],
+      );
       await client.query(
         `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'PARTNER')`,
         [FIRM_B, OUTSIDER],
@@ -207,10 +213,7 @@ suite('other sources schedule through the API and the engine preview', () => {
 
   const items: Record<string, { id: string; etag: string }> = {};
 
-  async function addItem(
-    key: string,
-    body: Record<string, unknown>,
-  ): Promise<void> {
+  async function addItem(key: string, body: Record<string, unknown>): Promise<void> {
     const response = await as('preparer-a')
       .post(`/api/v1/tax-cases/${caseId}/income-items`)
       .send({ headCode: 'OTHER_SOURCES', exemptAmount: '0.00', ...body });
@@ -271,15 +274,13 @@ suite('other sources schedule through the API and the engine preview', () => {
   });
 
   it('rejects a non-decimal amount and a stale write, and audits the edit', async () => {
-    const bad = await as('preparer-a')
-      .post(`/api/v1/tax-cases/${caseId}/income-items`)
-      .send({
-        headCode: 'OTHER_SOURCES',
-        subheadCode: 'DIVIDEND',
-        sourceName: 'X',
-        grossAmount: '1,000',
-        exemptAmount: '0.00',
-      });
+    const bad = await as('preparer-a').post(`/api/v1/tax-cases/${caseId}/income-items`).send({
+      headCode: 'OTHER_SOURCES',
+      subheadCode: 'DIVIDEND',
+      sourceName: 'X',
+      grossAmount: '1,000',
+      exemptAmount: '0.00',
+    });
     expect(bad.status).toBe(422);
 
     const patched = await as('preparer-a')

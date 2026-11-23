@@ -157,10 +157,10 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
     members: Array<[string, string]>,
   ): Promise<void> {
     await withTenant(pool, firmId, async (client) => {
-      await client.query(
-        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,$2,$2)`,
-        [firmId, name],
-      );
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,$2,$2)`, [
+        firmId,
+        name,
+      ]);
       for (const [userId, roleCode] of members) {
         await client.query(
           `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,$3)`,
@@ -362,8 +362,9 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
     expect(first.body.items).toHaveLength(1);
     expect(first.body.nextCursor).toBeTruthy();
 
-    const second = await as('preparer-a')
-      .get(`/api/v1/tax-cases?limit=1&cursor=${encodeURIComponent(first.body.nextCursor)}`);
+    const second = await as('preparer-a').get(
+      `/api/v1/tax-cases?limit=1&cursor=${encodeURIComponent(first.body.nextCursor)}`,
+    );
     expect(second.status).toBe(200);
     expect(second.body.items).toHaveLength(1);
     expect(second.body.items[0].id).not.toBe(first.body.items[0].id);
@@ -409,9 +410,7 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
       act2025.body.items.some((item: { periodCode: string }) => item.periodCode === PERIOD_CODE),
     ).toBe(false);
     expect(
-      act2025.body.items.every(
-        (item: { framework: string }) => item.framework === 'ACT_2025',
-      ),
+      act2025.body.items.every((item: { framework: string }) => item.framework === 'ACT_2025'),
     ).toBe(true);
 
     const unknownFramework = await as('readonly-a').get('/api/v1/tax-periods?framework=ACT_1999');
@@ -461,9 +460,7 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
     expect(created.status).toBe(201);
     expect(created.body.summary).toMatchObject({ itemCount: 1, matched: 1, mismatches: 0 });
 
-    const listed = await as('readonly-a').get(
-      `/api/v1/tax-cases/${secondCaseId}/reconciliations`,
-    );
+    const listed = await as('readonly-a').get(`/api/v1/tax-cases/${secondCaseId}/reconciliations`);
     expect(listed.status).toBe(200);
     expect(listed.body.items).toHaveLength(1);
     expect(listed.body.items[0]).toMatchObject({
@@ -480,9 +477,7 @@ suite('client and case workflow against PostgreSQL with RLS', () => {
     });
     expect(listed.body.items[0].items).toBeUndefined();
 
-    const otherFirm = await as('admin-b').get(
-      `/api/v1/tax-cases/${secondCaseId}/reconciliations`,
-    );
+    const otherFirm = await as('admin-b').get(`/api/v1/tax-cases/${secondCaseId}/reconciliations`);
     expect(otherFirm.status).toBe(404);
   });
 });

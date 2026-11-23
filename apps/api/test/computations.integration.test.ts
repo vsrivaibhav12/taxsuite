@@ -141,7 +141,10 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     );
 
     await withTenant(pool, FIRM_A, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm A','Firm A')`, [FIRM_A]);
+      await client.query(
+        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm A','Firm A')`,
+        [FIRM_A],
+      );
       for (const [userId, roleCode] of [
         [PREPARER, 'TAX_PREPARER'],
         [REVIEWER, 'REVIEWER'],
@@ -155,7 +158,10 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       }
     });
     await withTenant(pool, FIRM_B, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm B','Firm B')`, [FIRM_B]);
+      await client.query(
+        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm B','Firm B')`,
+        [FIRM_B],
+      );
       await client.query(
         `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'PARTNER')`,
         [FIRM_B, OUTSIDER],
@@ -265,13 +271,11 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       });
     expect(income.status).toBe(201);
 
-    const credit = await as('preparer-a')
-      .post(`/api/v1/tax-cases/${caseId}/tax-credits`)
-      .send({
-        creditType: 'TDS',
-        deductorOrBank: 'Example Analytics Pvt Ltd',
-        amountClaimed: '100000.00',
-      });
+    const credit = await as('preparer-a').post(`/api/v1/tax-cases/${caseId}/tax-credits`).send({
+      creditType: 'TDS',
+      deductorOrBank: 'Example Analytics Pvt Ltd',
+      amountClaimed: '100000.00',
+    });
     expect(credit.status).toBe(201);
 
     const election = await as('preparer-a')
@@ -445,6 +449,201 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     expect(readOnly.body.payloadSha256).not.toBe(withIdentity.body.payloadSha256);
   });
 
+  describe('frozen review packages', () => {
+    let packageId = '';
+    let packageHash = '';
+    let identityEtag = '';
+
+    const freezeUrl = () =>
+      `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/return-packages`;
+    const packageUrl = (id = packageId) => `/api/v1/tax-cases/${caseId}/return-packages/${id}`;
+
+    it('freezes the draft as an immutable review package with the draft hash', async () => {
+      const draft = await as('preparer-a').get(
+        `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/return-draft`,
+      );
+      const response = await as('preparer-a').post(freezeUrl()).send({});
+      expect(response.status).toBe(201);
+      expect(response.body).toMatchObject({
+        caseId,
+        runId: firstRunId,
+        version: 1,
+        kind: 'REVIEW_DRAFT',
+        current: true,
+        superseded: false,
+        exportable: false,
+        payloadMasked: true,
+        identityIncluded: true,
+        reviews: [],
+        activeReview: null,
+      });
+      expect(response.body.payloadSha256).toBe(draft.body.payloadSha256);
+      expect(response.body.gates.filter((g: { status: string }) => g.status === 'PASSED')).toEqual(
+        [],
+      );
+      expect(JSON.stringify(response.body)).not.toContain(DRAFT_PAN);
+      packageId = response.body.id;
+      packageHash = response.body.payloadSha256;
+    });
+
+    it('returns the same package when the same payload is frozen again', async () => {
+      const again = await as('preparer-a').post(freezeUrl()).send({});
+      expect(again.status).toBe(200);
+      expect(again.body.id).toBe(packageId);
+    });
+
+    it('stores the payload only as ciphertext and refuses any later change', async () => {
+      const stored = await withTenant(pool, FIRM_A, async (client) =>
+        client.query<{ payload_json: unknown; payload_ciphertext: string }>(
+          `SELECT payload_json, payload_ciphertext FROM return_packages WHERE id = $1`,
+          [packageId],
+        ),
+      );
+      const row = stored.rows[0];
+      expect(row?.payload_json).toBeNull();
+      for (const secret of [DRAFT_PAN, '1985-04-12', '123456789012', 'HDFC0001234']) {
+        expect(row?.payload_ciphertext).not.toContain(secret);
+      }
+      await expect(
+        withTenant(pool, FIRM_A, async (client) =>
+          client.query(
+            `UPDATE return_packages SET payload_sha256 = repeat('0', 64) WHERE id = $1`,
+            [packageId],
+          ),
+        ),
+      ).rejects.toThrow(/immutable/);
+      await expect(
+        withTenant(pool, FIRM_A, async (client) =>
+          client.query(`DELETE FROM return_packages WHERE id = $1`, [packageId]),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it('shows a masked payload to identity roles and withholds it from read-only users', async () => {
+      const reviewer = await as('reviewer-a').get(packageUrl());
+      expect(reviewer.status).toBe(200);
+      expect(reviewer.body.payload.ITR.ITR1.PersonalInfo.PAN).toBe(`XXXXXX${DRAFT_PAN.slice(-4)}`);
+      expect(JSON.stringify(reviewer.body)).not.toContain(DRAFT_PAN);
+
+      const readOnly = await as('readonly-a').get(packageUrl());
+      expect(readOnly.status).toBe(200);
+      expect(readOnly.body.payload).toBeNull();
+
+      const list = await as('readonly-a').get(`/api/v1/tax-cases/${caseId}/return-packages`);
+      expect(list.status).toBe(200);
+      expect(list.body.items[0].id).toBe(packageId);
+      expect(list.body.items[0].payload).toBeNull();
+    });
+
+    it('lets a read-only user freeze nothing and hides packages from another firm', async () => {
+      expect((await as('readonly-a').post(freezeUrl()).send({})).status).toBe(403);
+      expect((await as('reviewer-a').post(freezeUrl()).send({})).status).toBe(403);
+      expect((await as('partner-b').get(packageUrl())).status).toBe(404);
+      expect((await request(server).get(packageUrl())).status).toBe(401);
+    });
+
+    it('needs approval authority, the exact hash and a note to record a review', async () => {
+      const body = { decision: 'APPROVED', note: 'Read the payload', payloadSha256: packageHash };
+      expect((await as('preparer-a').post(`${packageUrl()}/reviews`).send(body)).status).toBe(403);
+      expect(
+        (
+          await as('reviewer-a')
+            .post(`${packageUrl()}/reviews`)
+            .send({ ...body, payloadSha256: 'a'.repeat(64) })
+        ).status,
+      ).toBe(409);
+      expect(
+        (
+          await as('reviewer-a')
+            .post(`${packageUrl()}/reviews`)
+            .send({ ...body, note: 'ok' })
+        ).status,
+      ).toBe(422);
+    });
+
+    it('records a hash-bound review acknowledgement that is not a filing approval', async () => {
+      const response = await as('reviewer-a')
+        .post(`${packageUrl()}/reviews`)
+        .send({ decision: 'APPROVED', note: 'Read the exact payload', payloadSha256: packageHash });
+      expect(response.status).toBe(201);
+      expect(response.body.activeReview).toMatchObject({
+        kind: 'REVIEW_ACKNOWLEDGEMENT',
+        decision: 'APPROVED',
+        payloadSha256: packageHash,
+      });
+      expect(response.body.activeReview.label).toMatch(/not a filing approval/);
+      expect(response.body.exportable).toBe(false);
+
+      const second = await as('reviewer-a')
+        .post(`${packageUrl()}/reviews`)
+        .send({ decision: 'APPROVED', note: 'Again, to be sure', payloadSha256: packageHash });
+      expect(second.status).toBe(409);
+    });
+
+    it('refuses a filing approval and names the open gates, recording nothing', async () => {
+      const before = await as('reviewer-a').get(packageUrl());
+      const refused = await as('reviewer-a').post(`${packageUrl()}/approvals`).send({});
+      expect(refused.status).toBe(409);
+      expect(JSON.stringify(refused.body)).toMatch(/Gate A/);
+      const after = await as('reviewer-a').get(packageUrl());
+      expect(after.body.reviews).toHaveLength(before.body.reviews.length);
+    });
+
+    it('rejects a database-level filing approval of a draft and any review edit', async () => {
+      await expect(
+        withTenant(pool, FIRM_A, async (client) =>
+          client.query(
+            `INSERT INTO return_approvals (return_package_id, reviewer_id, approval_status,
+                                           approval_kind, decision_note, payload_sha256)
+             VALUES ($1, $2, 'REJECTED', 'FILING_APPROVAL', 'forced filing approval', $3)`,
+            [packageId, REVIEWER, packageHash],
+          ),
+        ),
+      ).rejects.toThrow(/accepts only a review acknowledgement/);
+      await expect(
+        withTenant(pool, FIRM_A, async (client) =>
+          client.query(
+            `UPDATE return_approvals SET decision_note = 'edited' WHERE return_package_id = $1`,
+            [packageId],
+          ),
+        ),
+      ).rejects.toThrow(/append-only/);
+    });
+
+    it('supersedes the package when the payload changes, dropping the earlier review', async () => {
+      const taxCase = await as('preparer-a').get(`/api/v1/tax-cases/${caseId}`);
+      const identityUrl = `/api/v1/clients/${taxCase.body.clientId}/taxpayer-identity`;
+      const current = await as('preparer-a').get(identityUrl);
+      identityEtag = current.headers.etag;
+      const changed = await as('preparer-a')
+        .put(identityUrl)
+        .set('If-Match', identityEtag)
+        .send({
+          ...DRAFT_IDENTITY,
+          address: { ...DRAFT_IDENTITY.address, localityOrArea: 'Brigade Road' },
+        });
+      expect(changed.status).toBe(200);
+
+      const next = await as('preparer-a').post(freezeUrl()).send({});
+      expect(next.status).toBe(201);
+      expect(next.body.version).toBe(2);
+      expect(next.body.payloadSha256).not.toBe(packageHash);
+      expect(next.body.reviews).toEqual([]);
+
+      const earlier = await as('reviewer-a').get(packageUrl());
+      expect(earlier.body).toMatchObject({ current: false, superseded: true, activeReview: null });
+      expect(earlier.body.reviews).toHaveLength(1);
+
+      const stale = await as('reviewer-a')
+        .post(`${packageUrl()}/reviews`)
+        .send({ decision: 'REJECTED', note: 'Too late for v1', payloadSha256: packageHash });
+      expect(stale.status).toBe(409);
+
+      const list = await as('reviewer-a').get(`/api/v1/tax-cases/${caseId}/return-packages`);
+      expect(list.body.items.map((item: { version: number }) => item.version)).toEqual([2, 1]);
+    });
+  });
+
   it('lists runs newest first and hides them from another firm', async () => {
     const listed = await as('reviewer-a').get(`/api/v1/tax-cases/${caseId}/calculations?limit=10`);
     expect(listed.status).toBe(200);
@@ -584,9 +783,7 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     expect(previous.body.supersededByRunId).toBe(rerun.body.id);
     expect(previous.body.activeApproval).toBeNull();
     expect(previous.body.approvals[0].invalidatedAt).toBeTruthy();
-    expect(previous.body.approvals[0].invalidationReason).toBe(
-      'SUPERSEDED_BY_NEW_CALCULATION_RUN',
-    );
+    expect(previous.body.approvals[0].invalidationReason).toBe('SUPERSEDED_BY_NEW_CALCULATION_RUN');
 
     const approval = await as('reviewer-a')
       .post(`/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/approvals`)
@@ -687,26 +884,22 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
 
   it('rejects effective dates outside the case period or out of order', async () => {
     const target = await openCase('Election bad dates');
-    const outside = await as('preparer-a')
-      .post(`/api/v1/tax-cases/${target}/elections`)
-      .send({
-        electionCode: 'REGIME_PREFERENCE',
-        selectedValue: 'OLD_REGIME',
-        effectiveFrom: '2024-04-01',
-      });
+    const outside = await as('preparer-a').post(`/api/v1/tax-cases/${target}/elections`).send({
+      electionCode: 'REGIME_PREFERENCE',
+      selectedValue: 'OLD_REGIME',
+      effectiveFrom: '2024-04-01',
+    });
     expect(outside.status).toBe(422);
     expect(outside.body.fieldErrors).toEqual([
       expect.objectContaining({ path: '/effectiveFrom', code: 'OUTSIDE_EFFECTIVE_PERIOD' }),
     ]);
 
-    const reversed = await as('preparer-a')
-      .post(`/api/v1/tax-cases/${target}/elections`)
-      .send({
-        electionCode: 'REGIME_PREFERENCE',
-        selectedValue: 'OLD_REGIME',
-        effectiveFrom: '2026-03-01',
-        effectiveTo: '2025-04-01',
-      });
+    const reversed = await as('preparer-a').post(`/api/v1/tax-cases/${target}/elections`).send({
+      electionCode: 'REGIME_PREFERENCE',
+      selectedValue: 'OLD_REGIME',
+      effectiveFrom: '2026-03-01',
+      effectiveTo: '2025-04-01',
+    });
     expect(reversed.status).toBe(422);
     expect(reversed.body.fieldErrors).toEqual([
       expect.objectContaining({ path: '/effectiveTo', code: 'INVALID_DATE_RANGE' }),
@@ -726,14 +919,12 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
 
   it('keeps If-Match and revision history when a validated election changes', async () => {
     const target = await openCase('Election revision');
-    const created = await as('preparer-a')
-      .post(`/api/v1/tax-cases/${target}/elections`)
-      .send({
-        electionCode: 'REGIME_PREFERENCE',
-        selectedValue: 'OLD_REGIME',
-        effectiveFrom: '2025-04-01',
-        sourceReference: 'Synthetic regime declaration',
-      });
+    const created = await as('preparer-a').post(`/api/v1/tax-cases/${target}/elections`).send({
+      electionCode: 'REGIME_PREFERENCE',
+      selectedValue: 'OLD_REGIME',
+      effectiveFrom: '2025-04-01',
+      sourceReference: 'Synthetic regime declaration',
+    });
     expect(created.status).toBe(201);
     expect(created.headers.etag).toBe('"1"');
 
@@ -803,7 +994,11 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
 
     const freeText = await as('preparer-a')
       .post(`/api/v1/tax-cases/${target}/deductions`)
-      .send({ provisionCode: 'MADE_UP_CODE', claimedAmount: '1000.00', evidenceStatus: 'SUPPORTED' });
+      .send({
+        provisionCode: 'MADE_UP_CODE',
+        claimedAmount: '1000.00',
+        evidenceStatus: 'SUPPORTED',
+      });
     expect(freeText.status).toBe(422);
     expect(freeText.body.fieldErrors).toEqual([
       expect.objectContaining({ path: '/provisionCode', code: 'UNKNOWN_PROVISION_CODE' }),
@@ -979,7 +1174,11 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       }
       await as('preparer-a')
         .post(`/api/v1/tax-cases/${target}/tax-credits`)
-        .send({ creditType: 'TDS', deductorOrBank: 'Synthetic Employer', amountClaimed: '100000.00' })
+        .send({
+          creditType: 'TDS',
+          deductorOrBank: 'Synthetic Employer',
+          amountClaimed: '100000.00',
+        })
         .expect(201);
       await as('preparer-a')
         .post(`/api/v1/tax-cases/${target}/elections`)
@@ -1138,7 +1337,11 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
 
       const deduction = await as('preparer-a')
         .post(`/api/v1/tax-cases/${target}/deductions`)
-        .send({ provisionCode: 'SEC_80C', claimedAmount: '100000.00', evidenceStatus: 'NOT_REVIEWED' });
+        .send({
+          provisionCode: 'SEC_80C',
+          claimedAmount: '100000.00',
+          evidenceStatus: 'NOT_REVIEWED',
+        });
       deductionId = deduction.body.id;
       await as('preparer-a')
         .patch(`/api/v1/tax-cases/${target}/deductions/${deductionId}`)
@@ -1147,14 +1350,12 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
         .send({ evidenceStatus: 'SUPPORTED' })
         .expect(200);
 
-      const credit = await as('preparer-a')
-        .post(`/api/v1/tax-cases/${target}/tax-credits`)
-        .send({
-          creditType: 'TDS',
-          amountClaimed: '40000.00',
-          deductorOrBank: 'Synthetic Payer',
-          identifierFingerprint: 'secret-fingerprint-value',
-        });
+      const credit = await as('preparer-a').post(`/api/v1/tax-cases/${target}/tax-credits`).send({
+        creditType: 'TDS',
+        amountClaimed: '40000.00',
+        deductorOrBank: 'Synthetic Payer',
+        identifierFingerprint: 'secret-fingerprint-value',
+      });
       creditId = credit.body.id;
       await as('preparer-a')
         .patch(`/api/v1/tax-cases/${target}/tax-credits/${creditId}`)
@@ -1234,7 +1435,8 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       expect(unknown.body.items).toEqual([]);
       for (const method of ['post', 'patch', 'delete'] as const) {
         const url = `/api/v1/tax-cases/${target}/input-revisions`;
-        const response = await request(server)[method](url).set('x-test-session', 'preparer-a').send({});
+        const call = request(server)[method](url);
+        const response = await call.set('x-test-session', 'preparer-a').send({});
         expect([404, 405]).toContain(response.status);
       }
     });
@@ -1242,9 +1444,10 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     it('cannot be altered by the application role', async () => {
       await expect(
         withTenant(pool, FIRM_A, (client) =>
-          client.query(`UPDATE tax_input_revisions SET action_code = 'CREATE' WHERE entity_id = $1`, [
-            incomeId,
-          ]),
+          client.query(
+            `UPDATE tax_input_revisions SET action_code = 'CREATE' WHERE entity_id = $1`,
+            [incomeId],
+          ),
         ),
       ).rejects.toThrow(/permission denied/i);
       await expect(

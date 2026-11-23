@@ -4,8 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 
-type HealthResponse =
-  paths['/health']['get']['responses'][200]['content']['application/json'];
+type HealthResponse = paths['/health']['get']['responses'][200]['content']['application/json'];
 type ApiError = components['schemas']['ApiError'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -119,9 +118,7 @@ describe('HTTP contract', () => {
   });
 
   it('does not expose retained document bytes without authentication', async () => {
-    const response = await request(app.getHttpServer()).get(
-      `/api/v1/documents/${ID}/content`,
-    );
+    const response = await request(app.getHttpServer()).get(`/api/v1/documents/${ID}/content`);
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('UNAUTHENTICATED');
   });

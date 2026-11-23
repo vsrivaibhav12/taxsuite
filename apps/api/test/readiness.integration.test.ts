@@ -181,27 +181,34 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
     });
   }
 
-  async function completeInputs(preparer: string, caseId: string): Promise<{ extraItemId: string }> {
+  async function completeInputs(
+    preparer: string,
+    caseId: string,
+  ): Promise<{ extraItemId: string }> {
     const base = `${caseUrl(caseId)}`;
     expect(
       (
-        await as(preparer).post(`${base}/income-items`).send({
-          headCode: 'SALARY',
-          sourceName: 'Synthetic Employer',
-          grossAmount: '1500000.00',
-          exemptAmount: '0.00',
-          details: { employerName: 'Synthetic Employer' },
-        })
+        await as(preparer)
+          .post(`${base}/income-items`)
+          .send({
+            headCode: 'SALARY',
+            sourceName: 'Synthetic Employer',
+            grossAmount: '1500000.00',
+            exemptAmount: '0.00',
+            details: { employerName: 'Synthetic Employer' },
+          })
       ).status,
     ).toBe(201);
-    const extra = await as(preparer).post(`${base}/income-items`).send({
-      headCode: 'OTHER_SOURCES',
-      subheadCode: 'BANK_INTEREST',
-      sourceName: 'Synthetic Savings Bank',
-      grossAmount: '12500.00',
-      exemptAmount: '0.00',
-      details: { sourceCategory: 'SAVINGS_ACCOUNT_INTEREST' },
-    });
+    const extra = await as(preparer)
+      .post(`${base}/income-items`)
+      .send({
+        headCode: 'OTHER_SOURCES',
+        subheadCode: 'BANK_INTEREST',
+        sourceName: 'Synthetic Savings Bank',
+        grossAmount: '12500.00',
+        exemptAmount: '0.00',
+        details: { sourceCategory: 'SAVINGS_ACCOUNT_INTEREST' },
+      });
     expect(extra.status).toBe(201);
     expect(
       (
@@ -229,7 +236,9 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
   }
 
   async function snapshot(roleKey: string, caseId: string) {
-    const response = await as(roleKey).post(`${caseUrl(caseId)}/input-snapshots`).send({});
+    const response = await as(roleKey)
+      .post(`${caseUrl(caseId)}/input-snapshots`)
+      .send({});
     expect(response.status).toBe(201);
     return response.body as { id: string; sha256: string };
   }
@@ -316,14 +325,16 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
   });
 
   it('flags an entry added after the snapshot and refuses submission until a new snapshot', async () => {
-    const added = await as('preparer-a').post(`${caseUrl(caseA)}/income-items`).send({
-      headCode: 'OTHER_SOURCES',
-      subheadCode: 'FIXED_DEPOSIT_INTEREST',
-      sourceName: 'Synthetic FD Bank',
-      grossAmount: '30000.00',
-      exemptAmount: '0.00',
-      details: { sourceCategory: 'FIXED_DEPOSIT_INTEREST' },
-    });
+    const added = await as('preparer-a')
+      .post(`${caseUrl(caseA)}/income-items`)
+      .send({
+        headCode: 'OTHER_SOURCES',
+        subheadCode: 'FIXED_DEPOSIT_INTEREST',
+        sourceName: 'Synthetic FD Bank',
+        grossAmount: '30000.00',
+        exemptAmount: '0.00',
+        details: { sourceCategory: 'FIXED_DEPOSIT_INTEREST' },
+      });
     expect(added.status).toBe(201);
 
     const stale = await readiness('preparer-a', caseA);
@@ -482,22 +493,32 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
     it('tenant B cannot modify tenant A and nothing changes', async () => {
       const before = await readiness('preparer-a', caseA);
       const attempts = [
-        as('preparer-b').post(`${caseUrl(caseA)}/income-items`).send({
-          headCode: 'SALARY',
-          sourceName: 'Injected',
-          grossAmount: '1.00',
-          exemptAmount: '0.00',
-        }),
+        as('preparer-b')
+          .post(`${caseUrl(caseA)}/income-items`)
+          .send({
+            headCode: 'SALARY',
+            sourceName: 'Injected',
+            grossAmount: '1.00',
+            exemptAmount: '0.00',
+          }),
         as('preparer-b')
           .patch(`${caseUrl(caseA)}/income-items/${itemA}`)
           .set('if-match', '"1"')
           .send({ grossAmount: '1.00' }),
-        as('preparer-b').delete(`${caseUrl(caseA)}/income-items/${itemA}`).set('if-match', '"1"'),
-        as('preparer-b').post(`${caseUrl(caseA)}/input-snapshots`).send({}),
+        as('preparer-b')
+          .delete(`${caseUrl(caseA)}/income-items/${itemA}`)
+          .set('if-match', '"1"'),
+        as('preparer-b')
+          .post(`${caseUrl(caseA)}/input-snapshots`)
+          .send({}),
         as('preparer-b').patch(caseUrl(caseA)).set('if-match', '"1"').send({ status: 'CANCELLED' }),
         as('reviewer-b')
           .post(`${caseUrl(caseA)}/calculations`)
-          .send({ ruleReleaseCode: 'ENGINE-TEST-NON-STATUTORY', snapshotId: snapshotA, mode: 'PREVIEW' }),
+          .send({
+            ruleReleaseCode: 'ENGINE-TEST-NON-STATUTORY',
+            snapshotId: snapshotA,
+            mode: 'PREVIEW',
+          }),
       ];
       for (const attempt of await Promise.all(attempts)) {
         expect([403, 404, 412]).toContain(attempt.status);
@@ -512,12 +533,12 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
     it('guessing identifiers does not cross the boundary in either direction', async () => {
       expect((await as('preparer-b').get(`${caseUrl(randomUUID())}/readiness`)).status).toBe(404);
       // A's item id under B's case is not found, and B's item id under A's case is not found.
-      expect(
-        (await as('preparer-b').get(`${caseUrl(caseB)}/income-items/${itemA}`)).status,
-      ).toBe(404);
-      expect(
-        (await as('preparer-a').get(`${caseUrl(caseA)}/income-items/${itemB}`)).status,
-      ).toBe(404);
+      expect((await as('preparer-b').get(`${caseUrl(caseB)}/income-items/${itemA}`)).status).toBe(
+        404,
+      );
+      expect((await as('preparer-a').get(`${caseUrl(caseA)}/income-items/${itemB}`)).status).toBe(
+        404,
+      );
       expect(
         (await as('preparer-a').get(`${caseUrl(caseA)}/input-snapshots/${randomUUID()}`)).status,
       ).toBe(404);

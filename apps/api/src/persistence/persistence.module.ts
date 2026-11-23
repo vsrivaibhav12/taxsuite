@@ -16,6 +16,7 @@ import {
   TaxpayerIdentityService,
   TaxpayerProfileService,
   type ComputationRepository,
+  type ReturnPackageRepository,
   type TaxpayerIdentityRepository,
   type JobQueue,
   type ObjectStorage,
@@ -36,6 +37,7 @@ import {
   PgComputationRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
+  PgReturnPackageRepository,
   PgSessionRepository,
   PgTaxCaseRepository,
   PgTaxInputRepository,
@@ -119,6 +121,11 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     {
       provide: 'CLIENT_REPOSITORY',
       useFactory: (pg: Pool) => new PgClientRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: 'RETURN_PACKAGE_REPOSITORY',
+      useFactory: (pg: Pool): ReturnPackageRepository => new PgReturnPackageRepository(pg),
       inject: [PG_POOL],
     },
     {
@@ -381,6 +388,8 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,
+    'RETURN_PACKAGE_REPOSITORY',
+    SENSITIVE_FIELD_PROTECTOR,
     OBJECT_STORAGE,
     JOB_QUEUE,
     PG_POOL,

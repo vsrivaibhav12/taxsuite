@@ -4,6 +4,7 @@ export { PgClientRepository } from './client-repository';
 export { PgComputationRepository } from './pg-computation-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';
 export { PgIdentityRepository } from './identity-repository';
+export { PgReturnPackageRepository } from './return-package-repository';
 export { PgSessionRepository } from './session-repository';
 export { PgTaxCaseRepository } from './tax-case-repository';
 export { PgTaxInputRepository } from './pg-tax-input-repository';

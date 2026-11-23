@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { ReturnPackagePanel } from '../../../../../../components/return-package-panel';
 import { apiFetch } from '../../../../../../lib/api';
 import {
   MAPPING_STATUS_LABEL,
@@ -224,6 +225,8 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
           <pre className="json-view">{JSON.stringify(draft.payload, null, 2)}</pre>
         </details>
       </section>
+
+      <ReturnPackagePanel caseId={caseId} runId={runId} canFreeze={draft.identityIncluded} />
 
       <p>
         <a href={`/cases/${caseId}/calculations/${runId}`}>Back to the computation run</a>

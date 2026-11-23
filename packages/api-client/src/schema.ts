@@ -1083,10 +1083,106 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List frozen ITR review packages for a case, newest first
+         * @description Review drafts only; payloads are never included in the list. Only the newest version is current; earlier versions are superseded and their reviews no longer count.
+         */
+        get: operations["listReturnReviewPackages"];
         put?: never;
         /** Generate ITR payload using an approved schema and adapter release */
         post: operations["createReturnPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/calculations/{runId}/return-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze the current ITR draft of a run as an immutable review package
+         * @description Stores the exact draft payload encrypted, with its SHA-256, so a reviewer reviews a fixed artefact. Freezing the same payload from the same run again returns the existing package (200). A changed payload is a new, higher version that supersedes the earlier one. Needs a role that may read identity data. The package is never exportable while any release gate is open.
+         */
+        post: operations["freezeReturnDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/return-packages/{packageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a frozen review package, its reviews and its open gates
+         * @description The payload is returned masked and only to roles that may read identity data. The hash always covers the unmasked payload.
+         */
+        get: operations["getReturnReviewPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/return-packages/{packageId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a review acknowledgement of one exact payload hash
+         * @description Requires approval authority and cannot be made by the preparer. The reviewer sends the payload hash they read; a mismatch, or a superseded version, is refused with 409. A review acknowledgement is not a filing approval and unlocks nothing.
+         */
+        post: operations["reviewReturnPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/return-packages/{packageId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a filing approval (refused while any release gate is open)
+         * @description A filing approval needs an approved schema release, a statutory FINAL run, CA approval of the mapping and a CA-approved golden case. Until then this is always refused with 409 and the open gates are named; nothing is recorded.
+         */
+        post: operations["approveReturnReviewPackage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2356,6 +2452,69 @@ export interface components {
         };
         CalculationRunList: {
             items: components["schemas"]["CalculationRun"][];
+        };
+        ReturnReviewPackage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            version: number;
+            /** @enum {string} */
+            kind: "REVIEW_DRAFT" | "FILING_PACKAGE";
+            formCode: string;
+            adapterVersion: string;
+            schemaRelease: {
+                schemaReleaseId: string;
+                schemaVersion: string;
+                schemaSha256: string;
+                /** @enum {string} */
+                approvalStatus: "CANDIDATE" | "APPROVED";
+            };
+            /** @enum {string} */
+            resultStatus: "STATUTORY" | "NOT_A_TAX_RESULT";
+            payloadSha256: string;
+            validationIssueCount: number;
+            identityIncluded: boolean;
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            current: boolean;
+            superseded: boolean;
+            reviews: components["schemas"]["ReturnPackageReview"][];
+            activeReview: components["schemas"]["ReturnPackageReview"] | null;
+            gates: {
+                /** @enum {string} */
+                id: "RUN" | "GATE_A" | "GATE_B" | "GATE_C";
+                label: string;
+                /** @enum {string} */
+                status: "OPEN" | "PASSED";
+                detail: string;
+            }[];
+            disclaimer: string;
+            payload: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {boolean} */
+            payloadMasked: true;
+            /** @enum {boolean} */
+            exportable: false;
+        };
+        ReturnPackageReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            reviewerId: string;
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            /** @enum {string} */
+            kind: "REVIEW_ACKNOWLEDGEMENT" | "FILING_APPROVAL";
+            label: string;
+            note: string;
+            payloadSha256: string;
+            /** Format: date-time */
+            decidedAt: string;
         };
         ReturnDraft: {
             /** Format: uuid */
@@ -4895,6 +5054,33 @@ export interface operations {
             422: components["responses"]["ValidationFailure"];
         };
     };
+    listReturnReviewPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Frozen review packages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReturnReviewPackage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     createReturnPackage: {
         parameters: {
             query?: never;
@@ -4931,6 +5117,133 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailure"];
+        };
+    };
+    freezeReturnDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same payload was already frozen from this run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnReviewPackage"];
+                };
+            };
+            /** @description A new review package version */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnReviewPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getReturnReviewPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnReviewPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reviewReturnPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "APPROVED" | "REJECTED";
+                    note: string;
+                    payloadSha256: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package with the recorded review */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnReviewPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    approveReturnReviewPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reserved. A filing approval is recorded only after every release gate passes; not reachable today. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnReviewPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getReturnPackage: {

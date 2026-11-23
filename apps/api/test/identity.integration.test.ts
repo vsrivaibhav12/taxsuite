@@ -180,16 +180,12 @@ suite('taxpayer identity against PostgreSQL', () => {
 
   it('rejects a stale or missing If-Match and refuses to overwrite blindly', async () => {
     expect((await as('preparer-a').put(url()).send(IDENTITY)).status).toBe(422);
+    expect((await as('preparer-a').put(url()).set('If-Match', '*').send(IDENTITY)).status).toBe(
+      409,
+    );
     expect(
-      (await as('preparer-a').put(url()).set('If-Match', '*').send(IDENTITY)).status,
-    ).toBe(409);
-    expect(
-      (
-        await as('preparer-a')
-          .put(url())
-          .set('If-Match', '"2000-01-01 00:00:00+00"')
-          .send(IDENTITY)
-      ).status,
+      (await as('preparer-a').put(url()).set('If-Match', '"2000-01-01 00:00:00+00"').send(IDENTITY))
+        .status,
     ).toBe(412);
     const next = await as('preparer-a')
       .put(url())
@@ -197,9 +193,9 @@ suite('taxpayer identity against PostgreSQL', () => {
       .send({ ...IDENTITY, fatherName: 'Ravi K Sharma' });
     expect(next.status).toBe(200);
     expect(next.headers.etag).not.toBe(etag);
-    expect(
-      (await as('preparer-a').put(url()).set('If-Match', etag).send(IDENTITY)).status,
-    ).toBe(412);
+    expect((await as('preparer-a').put(url()).set('If-Match', etag).send(IDENTITY)).status).toBe(
+      412,
+    );
     etag = next.headers.etag;
   });
 
@@ -227,16 +223,14 @@ suite('taxpayer identity against PostgreSQL', () => {
   it('is limited to roles that can write client data', async () => {
     expect((await as('readonly-a').get(url())).status).toBe(403);
     expect((await as('reviewer-a').get(url())).status).toBe(403);
-    expect(
-      (await as('readonly-a').put(url()).set('If-Match', etag).send(IDENTITY)).status,
-    ).toBe(403);
+    expect((await as('readonly-a').put(url()).set('If-Match', etag).send(IDENTITY)).status).toBe(
+      403,
+    );
     expect((await request(server).get(url())).status).toBe(401);
   });
 
   it('is invisible to another firm', async () => {
     expect((await as('partner-b').get(url())).status).toBe(404);
-    expect(
-      (await as('partner-b').put(url()).set('If-Match', '*').send(IDENTITY)).status,
-    ).toBe(404);
+    expect((await as('partner-b').put(url()).set('If-Match', '*').send(IDENTITY)).status).toBe(404);
   });
 });

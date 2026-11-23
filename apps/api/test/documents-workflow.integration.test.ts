@@ -45,9 +45,7 @@ const EICAR_PAYLOAD = Buffer.from(
   'utf8',
 );
 
-const INCOMPLETE_FORM16 = Buffer.from(
-  JSON.stringify({ synthetic: true, documentType: 'FORM_16' }),
-);
+const INCOMPLETE_FORM16 = Buffer.from(JSON.stringify({ synthetic: true, documentType: 'FORM_16' }));
 
 /** Text-based Part A/Part B layout with the employer TAN deliberately absent. */
 async function buildPartialForm16Pdf(): Promise<Buffer> {
@@ -222,10 +220,10 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     members: Array<[string, string]>,
   ): Promise<void> {
     await withTenant(pool, firmId, async (client) => {
-      await client.query(
-        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,$2,$2)`,
-        [firmId, name],
-      );
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,$2,$2)`, [
+        firmId,
+        name,
+      ]);
       for (const [userId, roleCode] of members) {
         await client.query(
           `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,$3)`,
@@ -336,9 +334,7 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     );
     expect(download.status).toBe(409);
 
-    const rescan = await as('preparer').post(
-      `/api/v1/documents/${intent.body.documentId}/scan`,
-    );
+    const rescan = await as('preparer').post(`/api/v1/documents/${intent.body.documentId}/scan`);
     expect(rescan.status).toBe(409);
   });
 
@@ -380,9 +376,7 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     expect(registered.body.job.result).toMatchObject({ status: 'PARTIAL' });
     expect(registered.body.job.result.warnings.length).toBeGreaterThan(0);
 
-    const content = await as('reviewer').get(
-      `/api/v1/documents/${intent.body.documentId}/content`,
-    );
+    const content = await as('reviewer').get(`/api/v1/documents/${intent.body.documentId}/content`);
     expect(content.status).toBe(200);
     expect(content.headers['content-disposition']).toMatch(
       /^inline; filename="form16-partial\.pdf"$/,
@@ -527,9 +521,7 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     };
 
     const accepted = await as('reviewer')
-      .post(
-        `/api/v1/documents/${documentId}/extracted-facts/${find('TDS_DEDUCTED').id}/review`,
-      )
+      .post(`/api/v1/documents/${documentId}/extracted-facts/${find('TDS_DEDUCTED').id}/review`)
       .send({ decision: 'ACCEPT', note: 'Matches Form 16 Part B' });
     expect(accepted.status).toBe(201);
     expect(accepted.body.fact.status).toBe('CONFIRMED');
@@ -537,18 +529,14 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     expect(accepted.body.fact.sourceReference).toMatch(/^Form 16 /);
 
     const corrected = await as('reviewer')
-      .post(
-        `/api/v1/documents/${documentId}/extracted-facts/${find('SALARY_TAXABLE').id}/review`,
-      )
+      .post(`/api/v1/documents/${documentId}/extracted-facts/${find('SALARY_TAXABLE').id}/review`)
       .send({ decision: 'CORRECT', correctedValue: '1500000.00', note: 'Rounded check' });
     expect(corrected.status).toBe(201);
     expect(corrected.body.fact.status).toBe('CONFIRMED');
     expect(corrected.body.extracted.reviewState).toBe('CORRECTED');
 
     const rejected = await as('reviewer')
-      .post(
-        `/api/v1/documents/${documentId}/extracted-facts/${find('EMPLOYER_TAN').id}/review`,
-      )
+      .post(`/api/v1/documents/${documentId}/extracted-facts/${find('EMPLOYER_TAN').id}/review`)
       .send({ decision: 'REJECT', note: 'Not needed for ITR-1' });
     expect(rejected.status).toBe(201);
     expect(rejected.body.fact).toBeNull();
@@ -576,10 +564,12 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     });
 
     const reReviewed = await as('reviewer')
-      .post(
-        `/api/v1/documents/${documentId}/extracted-facts/${find('TDS_DEDUCTED').id}/review`,
-      )
-      .send({ decision: 'CORRECT', correctedValue: '125000.00', note: 'Second pass on same field' });
+      .post(`/api/v1/documents/${documentId}/extracted-facts/${find('TDS_DEDUCTED').id}/review`)
+      .send({
+        decision: 'CORRECT',
+        correctedValue: '125000.00',
+        note: 'Second pass on same field',
+      });
     expect(reReviewed.status).toBe(201);
     expect(reReviewed.body.extracted.reviewState).toBe('CORRECTED');
 
@@ -611,28 +601,24 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
   });
 
   it('records structured inputs, reconciles them and freezes a snapshot', async () => {
-    const income = await as('preparer')
-      .post(`/api/v1/tax-cases/${caseId}/income-items`)
-      .send({
-        headCode: 'SALARY',
-        sourceName: 'Example Analytics Pvt Ltd',
-        grossAmount: '1800000.00',
-        exemptAmount: '300000.00',
-        taxableAmount: '1500000.00',
-        sourceDocumentId: documentId,
-        sourceReference: 'Form 16 Part B',
-      });
+    const income = await as('preparer').post(`/api/v1/tax-cases/${caseId}/income-items`).send({
+      headCode: 'SALARY',
+      sourceName: 'Example Analytics Pvt Ltd',
+      grossAmount: '1800000.00',
+      exemptAmount: '300000.00',
+      taxableAmount: '1500000.00',
+      sourceDocumentId: documentId,
+      sourceReference: 'Form 16 Part B',
+    });
     expect(income.status).toBe(201);
     expect(income.headers.etag).toBe('"1"');
 
-    const credit = await as('preparer')
-      .post(`/api/v1/tax-cases/${caseId}/tax-credits`)
-      .send({
-        creditType: 'TDS',
-        deductorOrBank: 'Example Analytics Pvt Ltd',
-        amountClaimed: '125000.00',
-        sourceDocumentId: documentId,
-      });
+    const credit = await as('preparer').post(`/api/v1/tax-cases/${caseId}/tax-credits`).send({
+      creditType: 'TDS',
+      deductorOrBank: 'Example Analytics Pvt Ltd',
+      amountClaimed: '125000.00',
+      sourceDocumentId: documentId,
+    });
     expect(credit.status).toBe(201);
 
     const election = await as('preparer')
@@ -772,9 +758,7 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
     const token: string = requirements.body.overrideToken;
     expect(token).toMatch(/^[0-9a-f]{64}$/);
 
-    const blocked = await as('preparer').post(
-      `/api/v1/tax-cases/${emptyCaseId}/input-snapshots`,
-    );
+    const blocked = await as('preparer').post(`/api/v1/tax-cases/${emptyCaseId}/input-snapshots`);
     expect(blocked.status).toBe(422);
     expect(blocked.body.code).toBe('VALIDATION_FAILED');
     expect(
@@ -783,12 +767,17 @@ suite('document-to-confirmed-tax-data workflow against PostgreSQL', () => {
 
     const stale = await as('preparer')
       .post(`/api/v1/tax-cases/${emptyCaseId}/input-snapshots`)
-      .send({ override: { reason: 'Case is intentionally empty for the override test', token: 'a'.repeat(64) } });
+      .send({
+        override: {
+          reason: 'Case is intentionally empty for the override test',
+          token: 'a'.repeat(64),
+        },
+      });
     expect(stale.status).toBe(422);
     expect(stale.body.code).toBe('VALIDATION_FAILED');
-    expect(
-      stale.body.fieldErrors.map((fieldError: { code: string }) => fieldError.code),
-    ).toContain('STALE_TOKEN');
+    expect(stale.body.fieldErrors.map((fieldError: { code: string }) => fieldError.code)).toContain(
+      'STALE_TOKEN',
+    );
 
     const overridden = await as('preparer')
       .post(`/api/v1/tax-cases/${emptyCaseId}/input-snapshots`)

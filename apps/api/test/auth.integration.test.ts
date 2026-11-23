@@ -71,9 +71,10 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
       [USER, `oidc-${run}@example.test`, REALM, SUBJECT],
     );
     await withTenant(pool, FIRM, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm OIDC','Firm OIDC')`, [
-        FIRM,
-      ]);
+      await client.query(
+        `INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'Firm OIDC','Firm OIDC')`,
+        [FIRM],
+      );
       await client.query(
         `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'TAX_PREPARER')`,
         [FIRM, USER],
@@ -99,7 +100,9 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
   });
 
   async function beginLogin(returnTo?: string) {
-    const path = returnTo ? `/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/api/v1/auth/login';
+    const path = returnTo
+      ? `/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}`
+      : '/api/v1/auth/login';
     const response = await request(server).get(path);
     expect(response.status).toBe(302);
     const authorize = new URL(response.headers.location as string);
@@ -214,7 +217,8 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
     expect(clients.body.detail).toMatch(/multi-factor/i);
   });
 
-  it('rejects a callback whose state cookie does not match', async () => {    const { state } = await beginLogin();
+  it('rejects a callback whose state cookie does not match', async () => {
+    const { state } = await beginLogin();
     const response = await request(server)
       .get(`/api/v1/auth/callback?code=code-1&state=${encodeURIComponent(state)}`)
       .set('Cookie', 'taxsuite_login=other-state');
@@ -250,7 +254,8 @@ suite('OIDC cookie session flow against PostgreSQL with RLS', () => {
     }
   });
 
-  it('does not provision an unknown subject', async () => {    const outsider = {
+  it('does not provision an unknown subject', async () => {
+    const outsider = {
       ...fakeOidc,
       verifyIdToken: async () => ({
         issuer: REALM,
