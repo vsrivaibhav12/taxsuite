@@ -12,6 +12,10 @@ Phase 9A review package. **Specification only: no statutory computation code exi
 | 6 | `SALARY_CA_DECISION_REGISTER.md` | Questions Q1–Q16, source closure, specification and golden-case sign-off (all blank) |
 | 7 | `SOURCE_ACQUISITION_READINESS.md` | Read-only assessment of `fetch_official_sources.py` and the B-01…B-09 acquisition checklist |
 | 8 | `CA_REVIEW_PACK.md` | One-page review entries Q1–Q16 grouped by dependency, golden-case recalculation checklist, documentation defects, Phase 9B dependencies |
+| 9 | `SOURCE_RETRIEVAL_REMEDIATION_SPEC.md` | Proposed (unimplemented) requirements for a safer retrieval tool: id selection, host allow-list, no 403 retries, metadata, append-only records |
+| 10 | `SOURCE_ACQUISITION_RECORDS.md` | Prepared acquisition records for B-01, B-02, B-04, B-05, B-06 with the B-01 amendment cut-off; nothing retrieved |
+| 11 | `Q1_RETRIEVAL_DECISION_DRAFT.md` | Q1 decision draft for CA signature (options, risks, proposed controlled approach); undecided, unsigned |
+| 12 | `FIXTURE_CORRECTION_PLAN.md` | Change plan for defects D2, D3 and the newly found D4; no fixture edited |
 | 9 | `PROPOSED_SALARY_RELEASE_MANIFEST.yml` | Proposed release envelope (not a live release; not under `packages/tax-rules/releases/`) |
 
 Basis labels used throughout: `VERIFIED_ARCHIVED` (read in held source bytes) and `DRAFTER_UNVERIFIED` (drafter's recollection; unusable until sourced and CA-confirmed).
