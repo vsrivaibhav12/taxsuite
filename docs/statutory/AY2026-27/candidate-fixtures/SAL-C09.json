@@ -1,0 +1,153 @@
+{
+  "candidate_id": "SAL-C09",
+  "status": "UNAPPROVED_CANDIDATE",
+  "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
+  "framework": "ACT_1961",
+  "assessment_year": "AY2026-27",
+  "previous_year": "FY2025-26",
+  "title": "Professional tax, new regime",
+  "categories": [
+    "PROFESSIONAL_TAX",
+    "NEW_REGIME_STANDARD_DEDUCTION"
+  ],
+  "selected_regime": "NEW_REGIME",
+  "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
+  "employers": [
+    {
+      "employer_ref": "E1",
+      "employer_name": "Synthetic Employer One Pvt Ltd",
+      "period_from": "2025-04-01",
+      "period_to": "2026-03-31",
+      "basic_salary": "400000.00",
+      "taxable_allowances": [
+        {
+          "label": "Special allowance",
+          "amount": "300000.00"
+        }
+      ],
+      "professional_tax_paid": "2400.00"
+    }
+  ],
+  "legal_provisions": [
+    {
+      "provision": "s.15",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    },
+    {
+      "provision": "s.17(1)",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    },
+    {
+      "provision": "s.16(ia)",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    },
+    {
+      "provision": "s.16(iii)",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    },
+    {
+      "provision": "s.115BAC(2)(ii)",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    },
+    {
+      "provision": "s.115BAC(1A)",
+      "source_status": "SEE_SALARY_LEGAL_SOURCE_REGISTER"
+    }
+  ],
+  "parameters_used": {
+    "SALARY.STANDARD_DEDUCTION.OLD": {
+      "value": "50000.00",
+      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+    },
+    "SALARY.STANDARD_DEDUCTION.NEW": {
+      "value": "75000.00",
+      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+    },
+    "SALARY.ENTERTAINMENT_ALLOWANCE.CAP": {
+      "value": "5000.00",
+      "verification": "UNVERIFIED_PENDING_ARCHIVED_SOURCE_AND_CA"
+    }
+  },
+  "computation_steps": [
+    {
+      "step": 1,
+      "description": "Gross salary",
+      "formula": "basic + taxable allowances",
+      "operands": "400000.00 + 300000.00",
+      "result": "700000.00"
+    },
+    {
+      "step": 2,
+      "description": "Standard deduction s.16(ia)",
+      "formula": "min(gross salary, 75000.00)",
+      "operands": "min(700000.00, 75000.00)",
+      "result": "75000.00"
+    },
+    {
+      "step": 3,
+      "description": "Tax on employment s.16(iii)",
+      "formula": "not admissible: s.115BAC(2)(ii) excludes s.16 other than s.16(ia)",
+      "operands": "regime = NEW_REGIME",
+      "result": "0.00"
+    },
+    {
+      "step": 4,
+      "description": "Income from salary",
+      "formula": "gross - standard deduction - tax on employment",
+      "operands": "700000.00 - 75000.00 - 0.00",
+      "result": "625000.00"
+    }
+  ],
+  "expected_output": {
+    "outcome": "COMPUTED",
+    "lines": [
+      {
+        "line_code": "SALARY.GROSS",
+        "amount": "700000.00",
+        "method": "sum of salary components",
+        "legal_provision": "ss.15, 17(1)"
+      },
+      {
+        "line_code": "SALARY.STANDARD_DEDUCTION",
+        "amount": "75000.00",
+        "method": "min(gross, regime cap)",
+        "legal_provision": "s.16(ia) read with s.115BAC(1A)"
+      },
+      {
+        "line_code": "SALARY.PROFESSIONAL_TAX",
+        "amount": "0.00",
+        "method": "not admissible",
+        "legal_provision": "s.16(iii); s.115BAC(2)(ii)"
+      },
+      {
+        "line_code": "SALARY.INCOME",
+        "amount": "625000.00",
+        "method": "gross - deductions",
+        "legal_provision": "ss.15-17"
+      }
+    ],
+    "salary_income": "625000.00",
+    "warnings": [
+      {
+        "code": "PROFESSIONAL_TAX_NOT_DEDUCTIBLE_NEW_REGIME",
+        "message": "Professional tax of 2400.00 was recorded but is not deductible under the new regime."
+      }
+    ]
+  },
+  "expected_trace_line_codes": [
+    "SALARY.GROSS",
+    "SALARY.STANDARD_DEDUCTION",
+    "SALARY.PROFESSIONAL_TAX",
+    "SALARY.INCOME"
+  ],
+  "edge_conditions": [
+    "Employers sometimes still print professional tax in Form 16 under the new regime; it is evidence only."
+  ],
+  "review": {
+    "ca_reviewer": null,
+    "reviewed_at": null,
+    "reviewer_comments": null,
+    "approval_status": "NOT_REVIEWED",
+    "independent_recomputation_by_ca": null
+  }
+}

@@ -1,0 +1,118 @@
+# Salary — legal source register (AY 2026-27, Income-tax Act, 1961)
+
+Status: **DRAFT FOR CA REVIEW — NO PROVISION IN THIS PACKAGE IS CA-APPROVED.**
+Prepared 23 November 2026. Rules R1–R4 and R7 of AGENTS.md apply; this register extends
+`knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR-1_LEGAL_SOURCE_MATRIX.md` (LSR-ITR1-01…08)
+and does not replace it.
+
+## 1. Framework
+
+| Item | Value |
+| --- | --- |
+| Previous year | FY 2025-26 (1 April 2025 – 31 March 2026) |
+| Assessment year | AY 2026-27 |
+| Statute | Income-tax Act, 1961, as it stood for AY 2026-27 |
+| Subordinate law | Income-tax Rules, 1962, as amended and applicable to AY 2026-27 |
+| Amending enactment held | Finance Act, 2025 (Act No. 7 of 2025) |
+| Excluded | Income-tax Act, 2025, Income-tax Rules, 2026 and Finance Act, 2026 (Tax Year 2026-27 onward). They are not cited anywhere in this package as a source for AY 2026-27. |
+
+## 2. How to read the statements in this package
+
+Every legal statement in the other documents carries one of these bases:
+
+| Basis | Meaning |
+| --- | --- |
+| `VERIFIED_ARCHIVED` | Read directly in source bytes held in this repository, with the file hash given below. Still needs CA confirmation of interpretation. |
+| `DRAFTER_UNVERIFIED` | Written from the drafter's general knowledge of the 1961 Act because the source bytes are **not** held. It may be wrong or out of date. It must not be implemented, released or used as an expected result until the matching source is archived and a CA confirms it (R2: `LEGAL_SOURCE_REQUIRED`). |
+
+Nothing was inferred from a mirror, a commentary or a web page. No access restriction was bypassed and
+no new download was attempted in this increment (see section 5).
+
+## 3. Sources held (archived bytes)
+
+| Source ID | Instrument | File | SHA-256 | Retrieved | Applicability to AY 2026-27 salary |
+| --- | --- | --- | --- | --- | --- |
+| `FA-2025-ENACTED` | Finance Act, 2025 — Act No. 7 of 2025, assented 29 March 2025; Gazette of India Extraordinary, Part II, Sec. 1; e-Gazette `CG-DL-E-29032025-262125`; URL `https://egazette.gov.in/WriteReadData/2025/262125.pdf` | `knowledge-base/03_Finance_Acts/Finance_Act_2025.pdf` | `6eb45d58a1859b5a25ab3d4ce9a56726121662d76b2ce3ee3b87b66274d42dd6` | 2026-11-21 | Amendments to the 1961 Act; provision-specific commencement (section 1) |
+| `NOTIF-ITR-AY2026-27-NO45` | Notification No. 45/2026, G.S.R. 226(E), 30 March 2026 — Income-tax (Second Amendment) Rules, 2026; in force 31 March 2026, applies to returns for AY 2026-27 | `knowledge-base/06_Circulars_Notifications/Notification_No_45_2026_1962_Rules.pdf` | `b7ca15d6ca15c16ac8ad8c62cce86bc4b50b9208bcc07370298bff8515911964` | recorded in `source_manifest.json` | Amends rule 12 and substitutes Form ITR-1 (filing form). Not a salary-valuation source. |
+
+### 3.1 What the Finance Act 2025 bytes were read for (`VERIFIED_ARCHIVED`)
+
+Text was extracted from the archived PDF and searched for every amendment to the provisions in scope.
+Findings, which a CA must re-read in the PDF:
+
+| Provision | Finding in Finance Act 2025 | Commencement stated in the Act |
+| --- | --- | --- |
+| s.15, s.16 | **No amendment** found. | — |
+| s.17(1), s.17(3) | **No amendment** found. | — |
+| s.17(2) | Clause 9: in sub-clause (iii), paragraph (c), "fifty thousand rupees" is replaced by "such amount as may be prescribed"; in the proviso after sub-clause (viii), clause (vi), long line, item (B), "two lakh rupees" is replaced by "such amount as may be prescribed". | With effect from 1 April 2026 (that is, AY 2026-27 onward). |
+| s.10(13A), s.10(5), s.10(10), s.10(10AA), s.10(14) | **No amendment** found. Clause 6 amends only other clauses of section 10 ((4D), (4E), (4F), (4H), (10D) and inserts (12BA)); none is a salary exemption in scope. | various |
+| s.57 / s.57A | **No amendment** found (family pension is income from other sources and out of scope). | — |
+| s.115BAC(1A) | Clause 25 (with effect from 1 April 2026): clause (iii) added — for any previous year relevant to an assessment year beginning on or after 1 April 2026, tax on total income at: up to ₹4,00,000 nil; ₹4,00,001–8,00,000 5%; ₹8,00,001–12,00,000 10%; ₹12,00,001–16,00,000 15%; ₹16,00,001–20,00,000 20%; ₹20,00,001–24,00,000 25%; above ₹24,00,000 30%. | 1 April 2026 |
+| s.87A | Clause 20 (with effect from 1 April 2026): rebate limits for the new regime raised (total income up to ₹12,00,000; rebate up to ₹60,000). Out of scope for the salary head. | 1 April 2026 |
+| s.115BAC(2) and s.115BAC(1A) conditions | **No amendment** to the conditions on exemptions and deductions found. | — |
+
+Consequences recorded in this package:
+
+1. The 4/8/12/16/20/24 lakh slab table belongs to the **regime** milestone, not to salary income, but it confirms that
+   AY 2026-27 is the first year of this table.
+2. The two monetary limits in section 17(2) became "such amount as may be prescribed" from AY 2026-27. The prescribed
+   amounts are not in any archived source. **Any perquisite whose taxability depends on either limit is a hard blocker**
+   for the initial release (blocker `B-04`).
+3. Finance Act 2025 changes nothing for section 16, section 10(13A) or section 17(1)/(3). The standard-deduction,
+   HRA, entertainment-allowance and professional-tax positions therefore rest entirely on the not-archived 1961 Act text
+   and on earlier Finance Acts (`B-01`, `B-02`, `B-03`).
+
+## 4. Sources required and not held (blockers)
+
+Each blocker is a `LEGAL_SOURCE_REQUIRED` ticket in the sense of R2. Status `NOT_ARCHIVED` means no bytes are held.
+
+| ID | Source needed | Provisions it supplies | Status | Why it cannot be bypassed |
+| --- | --- | --- | --- | --- |
+| `B-01` | Income-tax Act, 1961 consolidated text as applicable to AY 2026-27 (official, with retrieval metadata and hash). The recorded URL (`LAW-1961-ACT-CONSOLIDATED-FA2026`) is an edition indexed to Finance Act 2026 and is **not** confirmed as the AY 2026-27 text. | ss.10(5), 10(10), 10(10AA), 10(13A), 10(14), 15, 16(ii), 16(ia), 16(iii), 17(1), 17(2), 17(3), 115BAC, 288A | `NOT_ARCHIVED` — official host returned HTTP 403 on 2026-11-15 and again on retry 2026-11-21 (`retrieval_retry_2026-11-21.json`) | Primary law. No mirror or commentary may substitute (R4, SOURCE_HIERARCHY). |
+| `B-02` | Finance (No. 2) Act, 2024 — amendments to s.16(ia) and s.115BAC(1A) (standard deduction under the new regime) and any related amendments. | The amount of the new-regime standard deduction and how s.16(ia) is made to differ by regime | `NOT_ARCHIVED` — never collected | The ₹75,000 figure used in the draft cases rests on it. Without the enacted text the figure is `DRAFTER_UNVERIFIED`. |
+| `B-03` | The earlier Finance Acts that introduced and revised the old-regime standard deduction (the drafter recalls ₹50,000 but holds no source) and the entertainment-allowance and tax-on-employment wording of s.16. Alternatively the consolidated Act at B-01 reproduces them. | s.16(ia), s.16(ii), s.16(iii) | `NOT_ARCHIVED` | Needed unless B-01 is obtained and reconciled. |
+| `B-04` | CBDT notification(s) prescribing the "such amount as may be prescribed" limits in s.17(2) from 1 April 2026, and the corresponding amendment to rule 3 of the 1962 Rules. | s.17(2)(iii)(c) and proviso limb (B) thresholds; rule 3 | `NOT_ARCHIVED` — instrument not identified | Perquisite taxability thresholds. Hard blocker for any perquisite near those limits. |
+| `B-05` | Income-tax Rules, 1962 principal text and amendment chain to 31 March 2026, in particular rule 2A (HRA), rule 2B (leave travel concession), rule 2BB (prescribed allowances) and rule 3 (valuation of perquisites). The user brief names rules 2A, 2BB and 3; rule 2B is added because section 10(5) depends on it. | s.10(13A), s.10(5), s.10(14), s.17(2) | `NOT_ARCHIVED` (`KB-001`, `02_Rules/1962_Rules/README.txt`: `NOT_COLLECTED`) | Subordinate law that supplies every percentage, city list and allowance amount. |
+| `B-06` | CBDT circulars / instructions on HRA (landlord PAN where annual rent exceeds ₹1,00,000), on TDS on salary and Form 12BA, and any circular on the new-regime default and the employee's regime declaration (Form 12BAA). | Evidence requirements, employer TDS regime | `NOT_ARCHIVED` — circular numbers not identified (`KB-003`) | Evidence rules and Form 16 interpretation. |
+| `B-07` | Notification fixing the monetary limit for exemption of leave encashment on retirement (s.10(10AA)) and any other notified s.10 salary limits. | s.10(10AA) | `NOT_ARCHIVED` | Deferred component only; listed so it is not forgotten. |
+| `B-08` | Section 288A rounding text (total income) and the stage at which rounding applies (`KB-011`). | rounding | `NOT_ARCHIVED` (`LEGAL_SOURCE_REQUIRED`) | Rounding must come from law (R6, R8). |
+| `B-09` | Genuine authorised Form 16 samples for the layouts the parser must read, and the official Form 16 prescribed format (rule 31 and the annexures). | Form 16 Part B structure | `NOT_COLLECTED` (`SAMPLE_SUBMISSION_CHECKLIST.md`) | The parser is validated only against synthetic layouts. |
+
+## 5. Retrieval policy followed in this increment
+
+- No new download was attempted. The knowledge base already records HTTP 403 for the official Act and Rules hosts
+  on two dates, and AGENTS.md and the source hierarchy forbid bypassing access controls or substituting a secondary copy.
+- To close `B-01`…`B-09` the owner can run `knowledge-base/tools/fetch_official_sources.py` on an internet-connected
+  workstation where retrieval is allowed, or supply the official bytes. Each result must be stored immutably, hashed,
+  and entered in `source_manifest.json` (id, URL, title, instrument number, publication date, effective dates,
+  retrieval timestamp, size, SHA-256, reviewer status).
+- Decision requested (CA question Q1): approve a permitted retrieval route for B-01, B-02, B-04 and B-05, or supply the bytes.
+
+## 6. Provision register
+
+For each provision: the basis of the statement, the source it needs, and what the release may do with it.
+"Draft content" is the drafter's reading and is **not** an authority.
+
+| Provision | Subject | Draft content (`DRAFTER_UNVERIFIED` unless stated) | Source needed | Release use |
+| --- | --- | --- | --- | --- |
+| s.15 | Chargeability of salary | Salary is chargeable on due or receipt basis, whichever is earlier, and arrears only once. | B-01 | Defines the head; arrears are deferred (D-12 in supported scope). |
+| s.17(1) | Salary | Wages, annuity or pension, gratuity, fees, commission, perquisites or profits in lieu, advance of salary, leave encashment, annual accretion to a provident fund balance above the limit, contributions by employer above limits and specified items. | B-01 | Included with restrictions (see scope). |
+| s.17(2) | Perquisites | Enumerated sub-clauses (i)–(viii) including rent-free accommodation, concessions, benefits under (iii), employer-paid obligations (iv), employer-paid assurances (v), specified securities and sweat equity (vi), excess employer contributions (vii), other fringe benefits or amenities (viii). Clause letters for (iv) and (vi) are used by the draft cases and must be confirmed. `VERIFIED_ARCHIVED`: two monetary limits became "as may be prescribed" from 1 April 2026 (section 3.1). | B-01, B-04, B-05 | Only 17(2)(iv) with an evidenced amount is included; the rest is deferred or blocking. |
+| s.17(3) | Profits in lieu of salary | Compensation due or received on termination or modification of employment, amounts due or received other than a provident fund and similar exclusions, and certain pre-employment payments. | B-01 | Only compensation on termination under 17(3)(i) with no exemption claimed. |
+| s.16(ia) | Standard deduction | Lower of salary and a fixed amount: ₹50,000 under the old regime; ₹75,000 under s.115BAC(1A) from the Finance (No. 2) Act 2024 changes. | B-01, B-02, B-03 | Included. Figures held as rule parameters pending B-02/B-03. |
+| s.16(ii) | Entertainment allowance | Government employees only; lower of ₹5,000, 20% of salary exclusive of allowances and perquisites, and the allowance received. | B-01, B-03 | Included with restrictions (old regime, government employer). |
+| s.16(iii) | Tax on employment | Deduction of tax on employment within the meaning of article 276 of the Constitution paid by the assessee in the year. | B-01 | Included (old regime); ceiling under art. 276 is a CA question (Q10). |
+| s.10(13A), rule 2A | House rent allowance | Least of HRA received, 50% (metro) or 40% of salary, and rent paid less 10% of salary. City list and the meaning of "salary" in rule 2A are rule text. | B-01, B-05, B-06 | Included with restrictions (old regime, 12 months, one residence). |
+| s.10(5), rule 2B | Leave travel concession | Exemption for travel within India for two journeys in a block of four calendar years, limited to economy air / rail fare. | B-01, B-05 | Deferred. |
+| s.10(14), rule 2BB | Prescribed allowances | Allowances in the nature of expense reimbursement and specified fixed-amount allowances. | B-01, B-05 | Deferred; any claim blocks. |
+| s.10(10), s.10(10AA), s.10(10C), s.10(10A) | Gratuity, leave encashment, VRS, commuted pension | Retirement-benefit exemptions with limits. | B-01, B-07 | Deferred; any claim blocks. |
+| s.115BAC(1A), (2) | New regime | Conditions list exemptions and deductions that are not allowed under the regime, which include s.10(5), s.10(13A), most of s.10(14), and s.16 other than s.16(ia). The exact list and its exceptions must be read from the Act. | B-01 | Drives regime availability (see `SALARY_REGIME_COMPARISON.md`). |
+| s.288A | Rounding of total income | Rounding to the nearest ten rupees applies to total income, not to the salary head. | B-08 | No rounding inside the salary head. |
+
+## 7. Preservation requirements for the future archive
+
+When any source in section 4 is obtained: save the bytes unchanged under `knowledge-base/` in the folder named by its
+category; never overwrite an earlier version; record the SHA-256 and retrieval timestamp (Asia/Kolkata); add the
+manifest entry; update `ITR-1_LEGAL_SOURCE_MATRIX.md`; and only then change the basis of the related statements in this
+package from `DRAFTER_UNVERIFIED` to `VERIFIED_ARCHIVED`, with the CA's confirmation recorded in
+`SALARY_CA_DECISION_REGISTER.md`.
