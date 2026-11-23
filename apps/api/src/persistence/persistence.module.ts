@@ -15,6 +15,7 @@ import {
   TaxPeriodService,
   TaxpayerIdentityService,
   TaxpayerProfileService,
+  type AuditLog,
   type ComputationRepository,
   type ReturnPackageRepository,
   type TaxpayerIdentityRepository,
@@ -37,6 +38,7 @@ import {
   PgComputationRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
+  PgAuditLog,
   PgReturnPackageRepository,
   PgSessionRepository,
   PgTaxCaseRepository,
@@ -51,6 +53,7 @@ import { objectStorageFromEnv } from '@taxsuite/storage';
 import {
   UnconfiguredFieldProtector,
   createFieldProtector,
+  parseRetiredKeyList,
   type ContentScanner,
   type SensitiveFieldProtector,
 } from '@taxsuite/security';
@@ -101,7 +104,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
   const encryptionKey = process.env.FIELD_ENCRYPTION_KEY;
   const fingerprintKey = process.env.FIELD_FINGERPRINT_KEY;
   if (!encryptionKey || !fingerprintKey) return new UnconfiguredFieldProtector();
-  return createFieldProtector({ encryptionKey, fingerprintKey });
+  return createFieldProtector({
+    encryptionKey,
+    fingerprintKey,
+    ...(process.env.FIELD_ENCRYPTION_KEY_ID ? { keyId: process.env.FIELD_ENCRYPTION_KEY_ID } : {}),
+    retiredEncryptionKeys: parseRetiredKeyList(process.env.FIELD_ENCRYPTION_KEYS_RETIRED),
+  });
 }
 
 @Global()
@@ -121,6 +129,11 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     {
       provide: 'CLIENT_REPOSITORY',
       useFactory: (pg: Pool) => new PgClientRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: 'AUDIT_LOG',
+      useFactory: (pg: Pool): AuditLog => new PgAuditLog(pg),
       inject: [PG_POOL],
     },
     {
@@ -201,8 +214,14 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         repository: TaxpayerIdentityRepository,
         clients: ClientRepository,
         protector: SensitiveFieldProtector,
-      ) => new TaxpayerIdentityService(repository, clients, protector),
-      inject: ['TAXPAYER_IDENTITY_REPOSITORY', 'CLIENT_REPOSITORY', SENSITIVE_FIELD_PROTECTOR],
+        audit: AuditLog,
+      ) => new TaxpayerIdentityService(repository, clients, protector, audit),
+      inject: [
+        'TAXPAYER_IDENTITY_REPOSITORY',
+        'CLIENT_REPOSITORY',
+        SENSITIVE_FIELD_PROTECTOR,
+        'AUDIT_LOG',
+      ],
     },
     {
       provide: FirmMemberService,
@@ -389,6 +408,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,
     'RETURN_PACKAGE_REPOSITORY',
+    'AUDIT_LOG',
     SENSITIVE_FIELD_PROTECTOR,
     OBJECT_STORAGE,
     JOB_QUEUE,

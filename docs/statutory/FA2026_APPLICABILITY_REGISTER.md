@@ -67,5 +67,6 @@ It also amends the 1961 Act in clauses 4–34 and the 2025 Act in clauses 35–1
 | FA2026 clauses 35–129 | Confirm Track B applicability, clause-specific commencement and transition treatment. |
 | FA2026 clauses 130–144 | Confirm whether/when the disclosure scheme commenced and keep it outside return computation unless separately approved. |
 | FA2026 clause 161 | Confirm the historical Finance Act 2025 correction and whether it affects any tracked provision. |
+| FA2026 clauses 5 and 6 (sections 139 and 140B, effective 1 March 2026) against the candidate ITR-1 adapter | These clauses change the AY 2026-27 return due-date and revised/updated-return workflow. The candidate adapter deliberately leaves `FilingStatus/ReturnFileSec` empty and takes `ItrFilingDueDate` only from a confirmed `ITR_DUE_DATE` fact, while the pinned schema fixes that field's pattern to `2026-07-31`. Confirm the due date and the filing-section code list that apply, and whether the schema constant and the Act agree (R4: raise any difference, do not reconcile silently). |
 
 No statutory computation may be enabled from this register alone.

@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 
+export { PgAuditLog, insertAuditEvent } from './audit';
 export { PgClientRepository } from './client-repository';
 export { PgComputationRepository } from './pg-computation-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';

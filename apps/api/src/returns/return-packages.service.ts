@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AUDIT_ACTIONS,
   ServiceError,
   sha256Canonical,
+  type AuditLog,
   type ReturnPackageRecord,
   type ReturnPackageRepository,
   type ReturnReviewDecision,
@@ -85,6 +87,7 @@ export class ReturnPackagesService {
     private readonly drafts: ReturnDraftService,
     @Inject(RETURN_PACKAGE_REPOSITORY) private readonly repository: ReturnPackageRepository,
     @Inject(SENSITIVE_FIELD_PROTECTOR) private readonly protector: SensitiveFieldProtector,
+    @Inject('AUDIT_LOG') private readonly audit: AuditLog,
   ) {}
 
   private reviewView(review: ReturnReviewRecord): ReturnPackageReviewView {
@@ -100,21 +103,22 @@ export class ReturnPackagesService {
     };
   }
 
+  /** Decrypts and masks the stored payload. Every call is audited by the caller. */
+  private maskedPayloadOf(record: ReturnPackageRecord): Record<string, unknown> {
+    const raw = JSON.parse(this.protector.reveal(record.payloadCiphertext)) as Record<
+      string,
+      unknown
+    >;
+    return maskPayloadForDisplay(raw);
+  }
+
   private view(
-    actor: DraftActor,
     record: ReturnPackageRecord,
     reviews: ReturnReviewRecord[],
+    payload: Record<string, unknown> | null,
   ): ReturnPackageView {
     const current = record.latestVersion === record.packageVersion;
     const views = reviews.map((review) => this.reviewView(review));
-    let payload: Record<string, unknown> | null = null;
-    if (mayViewIdentity(actor.roles)) {
-      const raw = JSON.parse(this.protector.reveal(record.payloadCiphertext)) as Record<
-        string,
-        unknown
-      >;
-      payload = maskPayloadForDisplay(raw);
-    }
     return {
       id: record.id,
       caseId: record.caseId,
@@ -164,7 +168,7 @@ export class ReturnPackagesService {
         'Freezing a return draft needs a role that may read identity data',
       );
     }
-    const assembled = await this.drafts.assemble(actor, caseId, runId);
+    const assembled = await this.drafts.assemble(actor, caseId, runId, 'RETURN_FREEZE');
     if (!assembled.view.identityIncluded) {
       throw new ServiceError('CONFLICT', 'The draft was built without identity data');
     }
@@ -193,7 +197,11 @@ export class ReturnPackagesService {
     });
     return {
       created: stored.created,
-      package: this.view(actor, stored.record, await this.reviewsOf(actor, caseId, stored.record.id)),
+      package: this.view(
+        stored.record,
+        await this.reviewsOf(actor, caseId, stored.record.id),
+        assembled.view.payload,
+      ),
     };
   }
 
@@ -204,16 +212,29 @@ export class ReturnPackagesService {
   async get(actor: DraftActor, caseId: UUID, packageId: UUID): Promise<ReturnPackageView> {
     const record = await this.repository.find(actor.firmId, caseId, packageId);
     if (!record) throw new ServiceError('NOT_FOUND', 'Return package not found in this case');
-    return this.view(actor, record, await this.reviewsOf(actor, caseId, packageId));
+    let payload: Record<string, unknown> | null = null;
+    if (mayViewIdentity(actor.roles)) {
+      await this.audit.record({
+        firmId: actor.firmId,
+        actorId: actor.userId,
+        caseId,
+        entityType: 'return_package',
+        entityId: packageId,
+        actionCode: AUDIT_ACTIONS.PACKAGE_PAYLOAD_REVEALED,
+        reason: 'PACKAGE_VIEW',
+        after: { version: record.packageVersion, keyId: record.keyId },
+      });
+      payload = this.maskedPayloadOf(record);
+    }
+    return this.view(record, await this.reviewsOf(actor, caseId, packageId), payload);
   }
 
   async list(actor: DraftActor, caseId: UUID): Promise<ReturnPackageView[]> {
     const records = await this.repository.list(actor.firmId, caseId);
     return Promise.all(
-      records.map(async (record) => ({
-        ...this.view(actor, record, await this.reviewsOf(actor, caseId, record.id)),
-        payload: null,
-      })),
+      records.map(async (record) =>
+        this.view(record, await this.reviewsOf(actor, caseId, record.id), null),
+      ),
     );
   }
 
@@ -271,9 +292,18 @@ export class ReturnPackagesService {
     }
     const record = await this.repository.find(actor.firmId, caseId, packageId);
     if (!record) throw new ServiceError('NOT_FOUND', 'Return package not found in this case');
-    const open = this.view(actor, record, []).gates
-      .filter((gate) => gate.status === 'OPEN')
+    const open = this.view(record, [], null)
+      .gates.filter((gate) => gate.status === 'OPEN')
       .map((gate) => gate.label);
+    await this.audit.record({
+      firmId: actor.firmId,
+      actorId: actor.userId,
+      caseId,
+      entityType: 'return_package',
+      entityId: packageId,
+      actionCode: AUDIT_ACTIONS.PACKAGE_FILING_APPROVAL_REFUSED,
+      after: { version: record.packageVersion, openGateCount: open.length },
+    });
     throw new ServiceError(
       'CONFLICT',
       `A filing approval is not available. Open gates: ${open.join('; ') || 'package kind is a review draft'}`,

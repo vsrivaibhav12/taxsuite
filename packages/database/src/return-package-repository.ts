@@ -1,5 +1,6 @@
 import type { UUID } from '@taxsuite/domain';
 import {
+  AUDIT_ACTIONS,
   ServiceError,
   type NewReturnPackage,
   type NewReturnReview,
@@ -8,6 +9,7 @@ import {
   type ReturnReviewRecord,
 } from '@taxsuite/application';
 import type { Pool, PoolClient } from 'pg';
+import { insertAuditEvent } from './audit';
 import { withTenant } from './tenant';
 
 interface PackageRow {
@@ -131,9 +133,14 @@ export class PgReturnPackageRepository implements ReturnPackageRepository {
       // Serialise version numbering per case.
       await client.query('SELECT 1 FROM tax_cases WHERE id = $1 FOR UPDATE', [input.caseId]);
 
+      // Reuse a match only while it is the newest version. An older match is
+      // superseded and cannot be reviewed, so the current draft needs a new version.
       const existing = await client.query<PackageRow>(
         `SELECT ${COLUMNS} FROM return_packages p
-          WHERE p.calculation_run_id = $1 AND p.payload_sha256 = $2 AND p.tax_case_id = $3`,
+          WHERE p.calculation_run_id = $1 AND p.payload_sha256 = $2 AND p.tax_case_id = $3
+            AND p.package_version = (
+              SELECT max(n.package_version) FROM return_packages n WHERE n.tax_case_id = $3
+            )`,
         [input.calculationRunId, input.payloadSha256, input.caseId],
       );
       if (existing.rows[0]) return { record: map(existing.rows[0]), created: false };
@@ -186,7 +193,24 @@ export class PgReturnPackageRepository implements ReturnPackageRepository {
         `SELECT ${COLUMNS} FROM return_packages p WHERE p.id = $1`,
         [id],
       );
-      return { record: map(stored.rows[0] as PackageRow), created: true };
+      const record = map(stored.rows[0] as PackageRow);
+      await insertAuditEvent(client, {
+        firmId: input.firmId,
+        actorId: input.createdBy,
+        caseId: input.caseId,
+        entityType: 'return_package',
+        entityId: record.id,
+        actionCode: AUDIT_ACTIONS.PACKAGE_FROZEN,
+        after: {
+          version: record.packageVersion,
+          kind: record.packageKind,
+          payloadSha256: record.payloadSha256,
+          schemaApprovalStatus: record.schemaApprovalStatus,
+          identityIncluded: record.identityIncluded,
+          keyId: record.keyId,
+        },
+      });
+      return { record, created: true };
     });
   }
 
@@ -255,7 +279,22 @@ export class PgReturnPackageRepository implements ReturnPackageRepository {
             input.payloadSha256,
           ],
         );
-        return mapReview(rows[0] as ReviewRow);
+        const review = mapReview(rows[0] as ReviewRow);
+        await insertAuditEvent(client, {
+          firmId: input.firmId,
+          actorId: input.reviewerId,
+          caseId: input.caseId,
+          entityType: 'return_package',
+          entityId: input.packageId,
+          actionCode: AUDIT_ACTIONS.PACKAGE_REVIEWED,
+          after: {
+            reviewId: review.id,
+            decision: review.decision,
+            kind: review.approvalKind,
+            payloadSha256: review.payloadSha256,
+          },
+        });
+        return review;
       } catch (error) {
         return guardFailure(error);
       }

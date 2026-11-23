@@ -132,6 +132,7 @@ suite('database schema and tenant isolation', () => {
       '010_reconciliation_rejected_resolution',
       '011_taxpayer_identities',
       '012_return_package_reviews',
+      '013_return_package_refreeze',
     ]);
   });
 

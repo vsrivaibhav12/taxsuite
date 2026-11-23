@@ -68,6 +68,29 @@ Left empty and reported with a reason:
 - Because the review names the earlier hash, **a payload change cannot inherit an earlier review**.
 - A review acknowledgement is labelled as such everywhere ("not a filing approval") and unlocks nothing.
 
+## Audit trail
+
+Every write and every server-side decrypt of identity or package data is recorded in `audit_events` with the actor, the
+purpose and hashes or versions only, never a value: `IDENTITY_RECORDED`, `IDENTITY_UPDATED`, `IDENTITY_REVEALED`
+(reason `IDENTITY_PAGE`, `RETURN_DRAFT` or `RETURN_FREEZE`), `PACKAGE_FROZEN`, `PACKAGE_PAYLOAD_REVEALED`,
+`PACKAGE_REVIEWED` and `PACKAGE_FILING_APPROVAL_REFUSED`. Writes are audited in the same transaction as the change.
+The package list never decrypts a payload.
+
+## Keys
+
+Ciphertext carries the id of the key that made it. `FIELD_ENCRYPTION_KEY_ID` names the current key and
+`FIELD_ENCRYPTION_KEYS_RETIRED` (`id:base64key,…`) lists older keys that must still decrypt. A ciphertext whose key is not
+configured cannot be read. Because frozen packages are immutable, **their key must stay configured for as long as they
+exist**, and `FIELD_FINGERPRINT_KEY` must never change. When keys or the database are unavailable the API answers 503
+with no key detail and logs the cause. There is no re-encryption tool yet and no escrow or recovery procedure; that is
+tracked under OPS-001 and exit checklist item B5.
+
+## Re-freezing
+
+Freezing reuses an existing package only while it is the newest version of the case. If a draft returns to an earlier
+payload (an edit that is reverted), a new, unreviewed version with the same hash is stored (migration `013`), so the
+current draft always has a reviewable package.
+
 ## Limits
 
 - Candidate mapping and candidate schema; no statutory rule release, no CA-approved golden case.
@@ -79,5 +102,6 @@ Left empty and reported with a reason:
 
 ## CA review needed
 
-Gate A (the mapping in `itr1-ay2026-27.ts`), the treatment of each left-empty field above, the state and country code
+Gate A (the mapping in `itr1-ay2026-27.ts`), the effect of Finance Act 2026 clauses 5 and 6 on the due date and the
+`ReturnFileSec` code list (see `docs/statutory/FA2026_APPLICABILITY_REGISTER.md`), the treatment of each left-empty field above, the state and country code
 handling, and whether the `UseForRefund` string enumeration and the `AsseseeRepFlg` default are right for the form.

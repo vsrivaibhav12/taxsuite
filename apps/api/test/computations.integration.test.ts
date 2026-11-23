@@ -642,6 +642,74 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       const list = await as('reviewer-a').get(`/api/v1/tax-cases/${caseId}/return-packages`);
       expect(list.body.items.map((item: { version: number }) => item.version)).toEqual([2, 1]);
     });
+
+    it('freezes a new reviewable version when an edit is reverted to an earlier payload', async () => {
+      const taxCase = await as('preparer-a').get(`/api/v1/tax-cases/${caseId}`);
+      const identityUrl = `/api/v1/clients/${taxCase.body.clientId}/taxpayer-identity`;
+      const current = await as('preparer-a').get(identityUrl);
+      const reverted = await as('preparer-a')
+        .put(identityUrl)
+        .set('If-Match', current.headers.etag)
+        .send(DRAFT_IDENTITY);
+      expect(reverted.status).toBe(200);
+
+      const again = await as('preparer-a').post(freezeUrl()).send({});
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ version: 3, current: true, superseded: false, reviews: [] });
+      // Same payload as version 1, but a new, unreviewed version.
+      expect(again.body.payloadSha256).toBe(packageHash);
+      expect(again.body.id).not.toBe(packageId);
+
+      // The identical draft is not frozen twice while it is the newest version.
+      const repeat = await as('preparer-a').post(freezeUrl()).send({});
+      expect(repeat.status).toBe(200);
+      expect(repeat.body.id).toBe(again.body.id);
+
+      const review = await as('reviewer-a')
+        .post(`${packageUrl(again.body.id)}/reviews`)
+        .send({ decision: 'APPROVED', note: 'Read the reverted payload', payloadSha256: packageHash });
+      expect(review.status).toBe(201);
+      expect(review.body.activeReview).toMatchObject({ decision: 'APPROVED' });
+    });
+
+    it('audits identity reveals, freezes, reviews and refused approvals without any secret', async () => {
+      const rows = await withTenant(pool, FIRM_A, async (client) =>
+        client.query<{
+          action_code: string;
+          reason: string | null;
+          before_json: unknown;
+          after_json: unknown;
+          actor_user_id: string | null;
+        }>(
+          `SELECT action_code, reason, before_json, after_json, actor_user_id
+             FROM audit_events
+            WHERE tax_case_id = $1
+              AND action_code IN ('IDENTITY_REVEALED','PACKAGE_FROZEN','PACKAGE_PAYLOAD_REVEALED',
+                                  'PACKAGE_REVIEWED','PACKAGE_FILING_APPROVAL_REFUSED')`,
+          [caseId],
+        ),
+      );
+      const codes = rows.rows.map((row) => row.action_code);
+      expect(codes).toEqual(
+        expect.arrayContaining([
+          'IDENTITY_REVEALED',
+          'PACKAGE_FROZEN',
+          'PACKAGE_PAYLOAD_REVEALED',
+          'PACKAGE_REVIEWED',
+          'PACKAGE_FILING_APPROVAL_REFUSED',
+        ]),
+      );
+      const reveals = rows.rows.filter((row) => row.action_code === 'IDENTITY_REVEALED');
+      expect(new Set(reveals.map((row) => row.reason))).toEqual(
+        new Set(['RETURN_DRAFT', 'RETURN_FREEZE']),
+      );
+      expect(rows.rows.every((row) => row.actor_user_id !== null)).toBe(true);
+
+      const serialised = JSON.stringify(rows.rows);
+      for (const secret of [DRAFT_PAN, '1985-04-12', '123456789012', 'HDFC0001234', 'asha@example.test']) {
+        expect(serialised).not.toContain(secret);
+      }
+    });
   });
 
   it('lists runs newest first and hides them from another firm', async () => {

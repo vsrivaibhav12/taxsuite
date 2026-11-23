@@ -7,6 +7,7 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import { ErrorCodes, ServiceError, problemDetails, type FieldError } from '@taxsuite/application';
+import { FieldProtectionError } from '@taxsuite/security';
 import type { Request, Response } from 'express';
 import { correlationIdOf } from './correlation.js';
 
@@ -34,12 +35,21 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const request = context.getRequest<Request>();
     const correlationId = correlationIdOf(request);
 
+    // Missing, wrong or unreadable protection keys are an operational outage the
+    // owner must fix. Report 503 with no key detail; the cause goes to the log.
+    if (exception instanceof FieldProtectionError) {
+      this.logger.error(
+        `Sensitive-field protection failed (${exception.code}): ${exception.message}`,
+      );
+    }
     const status =
-      exception instanceof ServiceError
-        ? SERVICE_STATUS[exception.code]
-        : exception instanceof HttpException
-          ? exception.getStatus()
-          : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof FieldProtectionError
+        ? HttpStatus.SERVICE_UNAVAILABLE
+        : exception instanceof ServiceError
+          ? SERVICE_STATUS[exception.code]
+          : exception instanceof HttpException
+            ? exception.getStatus()
+            : HttpStatus.INTERNAL_SERVER_ERROR;
     const body = exception instanceof HttpException ? exception.getResponse() : undefined;
 
     let detail = status >= 500 ? 'Internal error.' : 'Request failed.';

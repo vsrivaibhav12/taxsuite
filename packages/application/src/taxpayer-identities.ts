@@ -1,5 +1,6 @@
 import type { UUID } from '@taxsuite/domain';
 import type { SensitiveFieldProtector } from '@taxsuite/security';
+import { AUDIT_ACTIONS, type AuditLog } from './audit-log';
 import type { ClientRepository } from './clients';
 import { ServiceError, type ActorContext } from './errors';
 
@@ -300,6 +301,7 @@ export class TaxpayerIdentityService {
     private readonly repository: TaxpayerIdentityRepository,
     private readonly clients: ClientRepository,
     private readonly protector: SensitiveFieldProtector,
+    private readonly audit: AuditLog,
   ) {}
 
   private decrypt(ciphertext: string): TaxpayerIdentityDocument {
@@ -309,12 +311,17 @@ export class TaxpayerIdentityService {
   async get(actor: ActorContext, clientId: UUID): Promise<TaxpayerIdentityView> {
     const record = await this.repository.find(actor.firmId, clientId);
     if (record) {
-      return {
-        clientId,
-        recorded: true,
-        identity: this.decrypt(record.ciphertext),
-        etag: record.updatedAtToken,
-      };
+      const identity = this.decrypt(record.ciphertext);
+      await this.audit.record({
+        firmId: actor.firmId,
+        actorId: actor.userId,
+        entityType: 'taxpayer_identity',
+        entityId: clientId,
+        actionCode: AUDIT_ACTIONS.IDENTITY_REVEALED,
+        reason: 'IDENTITY_PAGE',
+        after: { keyId: record.keyId },
+      });
+      return { clientId, recorded: true, identity, etag: record.updatedAtToken };
     }
     if (!(await this.clients.findById(actor.firmId, clientId))) {
       throw new ServiceError('NOT_FOUND', `Client ${clientId} was not found`);
@@ -385,10 +392,27 @@ export class TaxpayerIdentityService {
     actor: ActorContext,
     clientId: UUID,
     representativeAssessee: boolean,
+    context: { purpose: 'RETURN_DRAFT' | 'RETURN_FREEZE'; caseId: UUID },
   ): Promise<ResolvedReturnIdentity> {
     const client = await this.clients.findById(actor.firmId, clientId);
     if (!client) throw new ServiceError('NOT_FOUND', `Client ${clientId} was not found`);
     const record = await this.repository.find(actor.firmId, clientId);
+    // The decrypt is recorded before any value leaves this method. Only the
+    // fact that PAN and identity were read is logged, never a value.
+    await this.audit.record({
+      firmId: actor.firmId,
+      actorId: actor.userId,
+      caseId: context.caseId,
+      entityType: 'taxpayer_identity',
+      entityId: clientId,
+      actionCode: AUDIT_ACTIONS.IDENTITY_REVEALED,
+      reason: context.purpose,
+      after: {
+        panRead: client.panCiphertext !== null,
+        identityRead: record !== null,
+        keyId: record?.keyId ?? null,
+      },
+    });
     return {
       pan: client.panCiphertext ? this.protector.reveal(client.panCiphertext) : null,
       legalName: client.legalName,

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { requireAppDatabaseUrl, withTenant } from '@taxsuite/database';
-import { createFieldProtector } from '@taxsuite/security';
+import { UnconfiguredFieldProtector, createFieldProtector } from '@taxsuite/security';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -227,6 +227,58 @@ suite('taxpayer identity against PostgreSQL', () => {
       403,
     );
     expect((await request(server).get(url())).status).toBe(401);
+  });
+
+  it('audits every write and every read of the identity, without any value', async () => {
+    expect((await as('preparer-a').get(url())).status).toBe(200);
+    const rows = await withTenant(pool, FIRM_A, async (client) =>
+      client.query<{
+        action_code: string;
+        reason: string | null;
+        actor_user_id: string | null;
+        before_json: unknown;
+        after_json: unknown;
+      }>(
+        `SELECT action_code, reason, actor_user_id, before_json, after_json
+           FROM audit_events
+          WHERE entity_type = 'taxpayer_identity' AND entity_id = $1
+          ORDER BY occurred_at`,
+        [clientId],
+      ),
+    );
+    const codes = rows.rows.map((row) => row.action_code);
+    expect(codes).toContain('IDENTITY_RECORDED');
+    expect(codes).toContain('IDENTITY_UPDATED');
+    expect(codes).toContain('IDENTITY_REVEALED');
+    expect(
+      rows.rows.filter((row) => row.action_code === 'IDENTITY_REVEALED').map((row) => row.reason),
+    ).toContain('IDENTITY_PAGE');
+    expect(rows.rows.every((row) => row.actor_user_id === PREPARER)).toBe(true);
+    const serialised = JSON.stringify(rows.rows);
+    for (const secret of ['1985-04-12', '123456789012', 'Ravi', 'HDFC0001234']) {
+      expect(serialised).not.toContain(secret);
+    }
+  });
+
+  it('reports unavailable protection keys as 503 without naming any key', async () => {
+    const unconfigured = await createApp({
+      pool,
+      sessionResolver: resolver,
+      fieldProtector: new UnconfiguredFieldProtector(),
+    });
+    await unconfigured.init();
+    try {
+      const response = await request(unconfigured.getHttpServer())
+        .put(url())
+        .set('x-test-session', 'preparer-a')
+        .set('If-Match', etag)
+        .send(IDENTITY);
+      expect(response.status).toBe(503);
+      expect(response.body.code).toBe('SERVICE_UNAVAILABLE');
+      expect(JSON.stringify(response.body)).not.toMatch(/FIELD_|key|configured|protector/i);
+    } finally {
+      await unconfigured.close();
+    }
   });
 
   it('is invisible to another firm', async () => {

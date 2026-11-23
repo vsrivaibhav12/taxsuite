@@ -1,3 +1,4 @@
+export * from './audit-log';
 export * from './canonical';
 export * from './clients';
 export * from './computations';

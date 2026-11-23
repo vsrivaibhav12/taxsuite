@@ -1,10 +1,12 @@
 import type { UUID } from '@taxsuite/domain';
 import {
+  AUDIT_ACTIONS,
   ServiceError,
   type TaxpayerIdentityRecord,
   type TaxpayerIdentityRepository,
 } from '@taxsuite/application';
 import type { Pool } from 'pg';
+import { insertAuditEvent } from './audit';
 import { withTenant } from './tenant';
 
 interface IdentityRow {
@@ -60,7 +62,17 @@ export class PgTaxpayerIdentityRepository implements TaxpayerIdentityRepository 
         [input.firmId, input.clientId, input.ciphertext, input.keyId, input.updatedBy],
       );
       const row = rows[0];
-      if (row) return map(row);
+      if (row) {
+        await insertAuditEvent(client, {
+          firmId: input.firmId,
+          actorId: input.updatedBy,
+          entityType: 'taxpayer_identity',
+          entityId: input.clientId,
+          actionCode: AUDIT_ACTIONS.IDENTITY_RECORDED,
+          after: { keyId: input.keyId },
+        });
+        return map(row);
+      }
       throw new ServiceError('CONFLICT', 'An identity is already recorded for this client');
     });
   }
@@ -94,7 +106,16 @@ export class PgTaxpayerIdentityRepository implements TaxpayerIdentityRepository 
         ],
       );
       const row = rows[0];
-      return row ? map(row) : null;
+      if (!row) return null;
+      await insertAuditEvent(client, {
+        firmId: input.firmId,
+        actorId: input.updatedBy,
+        entityType: 'taxpayer_identity',
+        entityId: input.clientId,
+        actionCode: AUDIT_ACTIONS.IDENTITY_UPDATED,
+        after: { keyId: input.keyId },
+      });
+      return map(row);
     });
   }
 }

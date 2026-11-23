@@ -4,6 +4,7 @@ import {
   FieldProtectionError,
   UnconfiguredFieldProtector,
   createFieldProtector,
+  parseRetiredKeyList,
 } from './field-protector';
 
 const keys = () => ({
@@ -60,6 +61,76 @@ describe('sensitive field protection', () => {
     expect(protector.mask('ABCDE1234F', 'PAN')).toBe('AB******4F');
     expect(protector.mask('preparer@example.test', 'EMAIL')).toBe('p***@example.test');
     expect(protector.mask('9876543210', 'MOBILE')).toBe('******3210');
+  });
+
+  it('reads ciphertext made with a retired key and writes with the current one', () => {
+    const fingerprintKey = randomBytes(32);
+    const oldKey = randomBytes(32);
+    const old = createFieldProtector({ encryptionKey: oldKey, fingerprintKey, keyId: 'k1' });
+    const stored = old.protect('Ravi Sharma').ciphertext;
+
+    const rotated = createFieldProtector({
+      encryptionKey: randomBytes(32),
+      fingerprintKey,
+      keyId: 'k2',
+      retiredEncryptionKeys: { k1: oldKey },
+    });
+    expect(rotated.reveal(stored)).toBe('Ravi Sharma');
+    expect(rotated.protect('x').ciphertext.startsWith('v1:k2:')).toBe(true);
+  });
+
+  it('refuses ciphertext whose key is neither current nor retired', () => {
+    const fingerprintKey = randomBytes(32);
+    const old = createFieldProtector({
+      encryptionKey: randomBytes(32),
+      fingerprintKey,
+      keyId: 'k1',
+    });
+    const stored = old.protect('secret').ciphertext;
+    const rotated = createFieldProtector({
+      encryptionKey: randomBytes(32),
+      fingerprintKey,
+      keyId: 'k2',
+    });
+    expect(() => rotated.reveal(stored)).toThrow(/No configured key can read/);
+  });
+
+  it('rejects a retired key that repeats the current id or reuses the fingerprint key', () => {
+    const fingerprintKey = randomBytes(32);
+    expect(() =>
+      createFieldProtector({
+        encryptionKey: randomBytes(32),
+        fingerprintKey,
+        keyId: 'k1',
+        retiredEncryptionKeys: { k1: randomBytes(32) },
+      }),
+    ).toThrow(/listed twice/);
+    expect(() =>
+      createFieldProtector({
+        encryptionKey: randomBytes(32),
+        fingerprintKey,
+        keyId: 'k2',
+        retiredEncryptionKeys: { k1: fingerprintKey },
+      }),
+    ).toThrow(/differ from the fingerprint key/);
+    expect(() =>
+      createFieldProtector({
+        encryptionKey: randomBytes(32),
+        fingerprintKey,
+        keyId: 'k2',
+        retiredEncryptionKeys: { k1: randomBytes(16) },
+      }),
+    ).toThrow(/32 bytes/);
+  });
+
+  it('parses the retired key setting and rejects a malformed one', () => {
+    const a = randomBytes(32).toString('base64');
+    const b = randomBytes(32).toString('base64');
+    expect(parseRetiredKeyList(undefined)).toEqual({});
+    expect(parseRetiredKeyList('')).toEqual({});
+    expect(parseRetiredKeyList(`k0:${a}, k1:${b}`)).toEqual({ k0: a, k1: b });
+    expect(() => parseRetiredKeyList('nokey')).toThrow(/id:base64key/);
+    expect(() => parseRetiredKeyList(`k0:${a},k0:${b}`)).toThrow(/listed twice/);
   });
 
   it('fails closed when keys are not configured', () => {

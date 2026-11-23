@@ -184,6 +184,14 @@ separate HMAC key for equality fingerprints. No plaintext fallback exists: when
 `UnconfiguredFieldProtector` refuses to protect (API returns `503` for writes
 that carry a PAN, email or mobile). Responses expose masked values only.
 
+Every ciphertext carries the id of the key that made it (`FIELD_ENCRYPTION_KEY_ID`, default `k1`).
+`FIELD_ENCRYPTION_KEYS_RETIRED` (`id:base64key,…`) lists older keys that must still decrypt. An
+unavailable or unreadable key is reported as `503` for any endpoint, with no key detail in the response
+and the cause in the server log. The encrypted taxpayer identity (migration 011) and frozen return
+packages (migration 012) use the same protector. Identity values are readable only through the server
+for `client:write` and `package:approve` roles, are masked in every browser response except the
+identity editor itself, and every decrypt is written to `audit_events`.
+
 ## Session storage (migration 003)
 
 `database/003_sessions_and_oidc.sql` adds:

@@ -611,6 +611,8 @@ Commit `c587e2f` is the salary candidate-specification baseline. Phase 9A.4 is c
 
 Until formal CA review decisions are received: the 28 candidate fixtures and their expected amounts are not modified; nothing is promoted into `packages/qa-fixtures/cases`; no legal verification status changes; B-01 to B-09 and TAX-003A stay open until evidence meets their acceptance criteria; no statutory rule release is created or modified; the synthetic release is untouched; Phase 9B does not begin; nothing is pushed.
 
+**Exception recorded 23 November 2026 (commit `6947ec0`, Stage 0A).** The baseline is no longer literally the tree at `c587e2f`. Stage 0A corrected a statement in the salary package that excluded Finance Act 2026 categorically from AY 2026-27 (its s.2 and First Schedule Part I-A carry the AY 2026-27 rates), and updated the retrieval-policy text. It edited `SALARY_LEGAL_SOURCE_REGISTER.md`, `SOURCE_ACQUISITION_READINESS.md`, `SOURCE_ACQUISITION_RECORDS.md` and `Q1_RETRIEVAL_DECISION_DRAFT.md`. No legal verification status was promoted, no fixture or expected amount changed, and nothing was promoted into `packages/qa-fixtures/cases`. The freeze rules above still apply from `6947ec0`; the correction is listed here so it is not mistaken for a silent change.
+
 Each formal decision is recorded individually in `docs/statutory/AY2026-27/SALARY_CA_DECISION_REGISTER.md` with reviewer identity, date, supporting source and rationale. Approval is never inferred from verbal suggestions or from completed engineering checks. Development resumes only after the Phase 9B prerequisites in `CA_REVIEW_PACK.md` are satisfied.
 
 ## Phase 10: ITR-1 review draft, return identity and frozen review packages (23 November 2026)
@@ -628,3 +630,9 @@ Identity data is masked in every browser response; the package hash covers the u
 
 Not done and not claimed: export, download, submission, ERI, the department's business-rule validation, rounding policy,
 return-filing section code, verification block and software ID, representative assessees, any real client data.
+
+Phase 10 follow-up (23 November 2026, review fixes): freezing a draft that returned to an earlier payload no longer
+returns the superseded version (migration `013`); identity writes, server-side decrypts, freezes, reviews and refused
+approvals are audited without values; the field protector supports a current key id plus retired keys, and an unavailable
+protector answers 503; the package list no longer decrypts payloads; the schema folder is found by searching upward or
+`ITR_SCHEMA_DIR`. Open: key custody, escrow, rotation tooling and recovery drills (OPS-001, exit checklist B5).

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Injectable } from '@nestjs/common';
@@ -25,12 +25,37 @@ import {
   type SchemaReleasePin,
 } from '@taxsuite/validation';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-// apps/api/{src,dist}/returns -> repository root
-const SCHEMA_DIR = path.resolve(
-  here,
-  '../../../../knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1',
+const SCHEMA_RELATIVE = path.join(
+  'knowledge-base',
+  '04_Forms_and_Schemas',
+  'AY_2026_27',
+  'ITR_1',
 );
+
+/**
+ * Finds the archived schema folder. ITR_SCHEMA_DIR wins when set; otherwise the
+ * knowledge base is looked up from this file upward, so the result does not
+ * depend on how many folders deep a build places the compiled file.
+ */
+export function resolveSchemaDir(
+  startDir: string = path.dirname(fileURLToPath(import.meta.url)),
+  override: string | undefined = process.env.ITR_SCHEMA_DIR,
+): string {
+  if (override) return path.resolve(override);
+  let dir = startDir;
+  for (;;) {
+    const candidate = path.join(dir, SCHEMA_RELATIVE);
+    if (existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      throw new ServiceError(
+        'SERVICE_UNAVAILABLE',
+        'The archived ITR-1 schema folder was not found; set ITR_SCHEMA_DIR',
+      );
+    }
+    dir = parent;
+  }
+}
 
 export interface ReturnDraftGate {
   id: 'GATE_A' | 'GATE_B' | 'GATE_C' | 'RUN';
@@ -201,7 +226,9 @@ export class ReturnDraftService {
 
   private structuralValidator(): Draft04StructuralValidator {
     if (!this.validator) {
-      const bytes = readFileSync(path.join(SCHEMA_DIR, CANDIDATE_ITR1_SCHEMA_V1_1.schemaFileName));
+      const bytes = readFileSync(
+        path.join(resolveSchemaDir(), CANDIDATE_ITR1_SCHEMA_V1_1.schemaFileName),
+      );
       // Hash and Draft-04 checks run inside the constructor; a mismatch throws.
       this.validator = new Draft04StructuralValidator(
         { pin: CANDIDATE_ITR1_SCHEMA_V1_1, schemaBytes: bytes },
@@ -212,10 +239,15 @@ export class ReturnDraftService {
   }
 
   async build(actor: DraftActor, caseId: UUID, runId: UUID): Promise<ReturnDraftView> {
-    return (await this.assemble(actor, caseId, runId)).view;
+    return (await this.assemble(actor, caseId, runId, 'RETURN_DRAFT')).view;
   }
 
-  async assemble(actor: DraftActor, caseId: UUID, runId: UUID): Promise<AssembledDraft> {
+  async assemble(
+    actor: DraftActor,
+    caseId: UUID,
+    runId: UUID,
+    purpose: 'RETURN_DRAFT' | 'RETURN_FREEZE',
+  ): Promise<AssembledDraft> {
     const run = await this.computations.getRun(actor, caseId, runId);
     if (run.status !== 'SUCCEEDED' || !run.output) {
       throw new ServiceError(
@@ -243,6 +275,7 @@ export class ReturnDraftService {
         actor,
         input.case.clientId,
         profile.representativeAssessee,
+        { purpose, caseId },
       );
     }
     const draft = buildItr1Ay2026_27Draft({

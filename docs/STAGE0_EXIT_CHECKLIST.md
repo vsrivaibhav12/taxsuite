@@ -24,6 +24,7 @@ Purpose: separate the engineering Stage 0 baseline from production-data readines
 | B2 | Private off-machine repository/copies approved and restore-tested. | **Blocked — owner deferred remote setup; no push made.** |
 | B3 | Production access, secrets, monitoring and runbook approved. | **Blocked — not implemented.** |
 | B4 | Authorised-sample handling and anonymisation controls approved. | **Blocked pending owner/CA process and OPS-001.** |
+| B5 | Encrypted identity and frozen-package data (date of birth, bank accounts, PAN-bearing payloads, migrations 011–013) has an approved key-custody, rotation and recovery procedure. | **Blocked.** The mechanism exists (field protection with key ids and retired keys, audited decrypts, 503 when keys are unavailable) but no custody or recovery procedure does; see the Encryption keys row of `docs/PRODUCTION_DISASTER_RECOVERY_CHECKLIST.md`. Real identity values must not be entered until this closes. |
 
 ## C. Statutory release — hard block before computation/filing claims
 
