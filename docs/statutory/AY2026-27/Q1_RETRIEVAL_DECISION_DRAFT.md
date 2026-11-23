@@ -18,9 +18,12 @@ later) so that they can be archived with hash, timestamps and an identity check,
 - The script `knowledge-base/tools/fetch_official_sources.py` (read, never run): GET only; no credentials; identifying user agent;
   no circumvention behaviour; retries any failure up to 3 attempts including HTTP 403; follows redirects to any host; selects by
   category not id; records UTC only and not the final URL; its `robots.txt` claim is not implemented.
-- The only 1961 Act URL configured is the edition amended by **Finance Act 2026**: the wrong edition to rely on for AY 2026-27 by
-  itself. That host returned HTTP 403 on 2026-11-15 and 2026-11-21 (script runs, per the recorded logs).
-- B-04 and B-06 cannot be fetched by any route until the notification and circular numbers are supplied.
+- The only 1961 Act URL configured is the edition amended by **Finance Act 2026**: not a stand-alone AY 2026-27 edition. Stage 0A
+  corrected the blanket exclusion: FA 2026 s.2/Part I-A is an AY 2026-27 annual-rate source, while clauses 4–34 amend the 1961 Act
+  with clause-specific applicability. Any download still needs a CA provision cut-off before it supports AY 2026-27 rules. That host
+  returned HTTP 403 on 2026-11-15 and 2026-11-21 (script runs, per the recorded logs).
+- B-04 has been identified from the owner brief as Notification No. 133/2025, G.S.R. 555(E), 18 August 2025, but its bytes, identity
+  and commencement are unconfirmed. B-06 cannot be fetched by any route until the circular numbers are supplied.
 - A manual retry on 2026-11-21 used a browser-style user agent, which is not the script's behaviour.
 
 ## 3. Options
@@ -29,7 +32,7 @@ later) so that they can be archived with hash, timestamps and an identity check,
 | --- | --- | --- | --- | --- |
 | What happens | An authorised workstation runs the script as is | The script is first changed per the remediation specification, reviewed, then run for named ids only | The owner opens each named document on an official host in an ordinary browser session, saves it, and records hash, IST timestamp and identity check by hand | C for B-01, B-02 and B-05 (and B-04/B-06 once identified); B only after the remediation is approved, reviewed and an approval file exists |
 | Fetches wanted documents? | Adds only the **wrong-edition** 1961 Act file (if not blocked); the other missing documents have no configured URL | Only those with a reviewed URL; cannot find unlisted documents | Yes, any official document the owner can open | Yes, with the strongest controls |
-| Main risks | Wrong-edition file becomes the apparent B-01 source; redirects to unlisted hosts followed; 403 retried and any proxy/`.netrc` honoured; no final URL, no IST time; log overwritten; fetches Tax Year 2026-27 sources that must not be cited; false `robots.txt` claim | Needs development, review and testing before use; delays acquisition; still cannot overcome a 403 | Human error in hash/identity recording; inconsistent evidence; a browser-style session could be mistaken for circumvention if the host blocks automated access (a person using a browser normally is not circumvention, but the CA should say so) | Slower than A; relies on people for the first acquisitions |
+| Main risks | Later-edition file becomes the apparent B-01 source without a CA cut-off; redirects to unlisted hosts followed; 403 retried and any proxy/`.netrc` honoured; no final URL, no IST time; log overwritten; fetches Track B/dual-track sources that need clause-level applicability control; false `robots.txt` claim | Needs development, review and testing before use; delays acquisition; still cannot overcome a 403 | Human error in hash/identity recording; inconsistent evidence; a browser-style session could be mistaken for circumvention if the host blocks automated access (a person using a browser normally is not circumvention, but the CA should say so) | Slower than A; relies on people for the first acquisitions |
 | Reproducibility of evidence | Weak | Strong | Medium (depends on the record template) | Strong after remediation; medium before |
 | Compatible with R11 and R14? | Not an issue (read-only archiving), but needs the approval and tool-scope record | Yes | Yes | Yes |
 

@@ -14,7 +14,7 @@ and does not replace it.
 | Statute | Income-tax Act, 1961, as it stood for AY 2026-27 |
 | Subordinate law | Income-tax Rules, 1962, as amended and applicable to AY 2026-27 |
 | Amending enactment held | Finance Act, 2025 (Act No. 7 of 2025) |
-| Excluded | Income-tax Act, 2025, Income-tax Rules, 2026 and Finance Act, 2026 (Tax Year 2026-27 onward). They are not cited anywhere in this package as a source for AY 2026-27. |
+| Related-track sources | Income-tax Act 2025 and Income-tax Rules 2026 are Track B sources and are not cited for AY 2026-27 salary computation. Finance Act 2026 is no longer categorically excluded: Stage 0A records that its s.2/First Schedule Part I-A contains AY 2026-27 annual-rate provisions, while its clauses 4–34 amend the 1961 Act mainly in procedural, transitional, penalty and proceeding areas. None is used as a salary parameter in this package without a CA provision-level decision. See `docs/statutory/FA2026_APPLICABILITY_REGISTER.md`. |
 
 ## 2. How to read the statements in this package
 
@@ -153,13 +153,9 @@ wording and the utility differ, R4 requires raising it and not silently reconcil
 
 ## 5. Retrieval policy followed in this increment
 
-- No new download was attempted. The knowledge base already records HTTP 403 for the official Act and Rules hosts
-  on two dates, and AGENTS.md and the source hierarchy forbid bypassing access controls or substituting a secondary copy.
-- To close `B-01`…`B-09` the owner can run `knowledge-base/tools/fetch_official_sources.py` on an internet-connected
-  workstation where retrieval is allowed, or supply the official bytes. Each result must be stored immutably, hashed,
-  and entered in `source_manifest.json` (id, URL, title, instrument number, publication date, effective dates,
-  retrieval timestamp, size, SHA-256, reviewer status).
-- Decision requested (CA question Q1): approve a permitted retrieval route for B-01, B-02, B-04 and B-05, or supply the bytes.
+- In Stage 0A (2026-11-23), Finance Act 2026 was research-retrieved from the official e-Gazette into ignored development storage to reconcile the prior blanket exclusion. It is **not** archived in the knowledge base and does not close any salary source blocker. The official Act 1961 and Rules 1962 hosts still returned HTTP 403 in automated attempts, and AGENTS.md and the source hierarchy forbid bypassing access controls or substituting a secondary copy.
+- To close `B-01`…`B-09` the owner can run `knowledge-base/tools/fetch_official_sources.py` on an internet-connected workstation where retrieval is allowed, or supply the official bytes. Each result must be stored immutably, hashed, identity-checked and entered in `source_manifest.json` (id, URL, title, instrument number, publication date, effective dates, retrieval timestamp, size, SHA-256, reviewer status).
+- Decision requested (CA question Q1): approve a permitted retrieval route for B-01, B-02, B-04 and B-05, or supply the bytes. In the same sitting, the CA should review the Stage 0A Finance Act 2026 applicability register before any salary-related FA 2026 clause is used.
 
 ## 6. Provision register
 

@@ -1,5 +1,5 @@
 {
-  "release_record_version": "2026-11-21.1",
+  "release_record_version": "2026-11-23.1",
   "framework": "ACT_1961",
   "income_period": "2025-04-01/2026-03-31",
   "assessment_year": "AY 2026-27",
@@ -16,6 +16,14 @@
       "itr1_validation_rules": "2026-05-15",
       "common_offline_utility": "1.2.5 released 2026-10-16"
     }
+  },
+  "stage0a_current_portal_check": {
+    "checked_at": "2026-11-23T20:13:32+05:30/2026-11-23T20:15:55+05:30",
+    "catalogue_url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+    "result": "Current portal page lists schema latest release 2026-06-30, validation latest release 2026-05-15, ITR-1 Excel utility V1.2 latest release 2026-07-31, and common utility V1.2.5 latest release 2026-10-16. Archived schema and validation bytes re-downloaded and matched existing SHA-256 values. Schema change PDF and ITR-1 Excel utility were retrieved only into ignored research storage; the archived bundle was not overwritten.",
+    "research_status": "RESEARCH_RETRIEVED_NOT_ARCHIVED",
+    "research_paths_are_ignored": true,
+    "discrepancy_report": "docs/statutory/AY2026-27/ITR1_BUNDLE_DISCREPANCY_REPORT_2026-11-23.md"
   },
   "artefacts": [
     {
@@ -42,7 +50,7 @@
       "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/ITR-1_2026_Main_V1.1.json",
       "local_path": "knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_2026_Main_V1.1.json",
       "retrieved_at": "2026-11-15",
-      "reverified_at": "2026-11-21",
+      "reverified_at": "2026-11-23",
       "reverification_result": "HTTP 200, 148921 bytes, SHA-256 identical to the archived local copy",
       "sha256": "6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763",
       "bytes": 148921,
@@ -66,7 +74,7 @@
       "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-05/CBDT_e-Filing_ITR%201_Validation%20Rules_AY%202026-27.pdf",
       "local_path": "knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf",
       "retrieved_at": "2026-11-15",
-      "reverified_at": "2026-11-21",
+      "reverified_at": "2026-11-23",
       "reverification_result": "HTTP 200, 555796 bytes, SHA-256 identical to the archived local copy",
       "sha256": "fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a",
       "bytes": 555796,
@@ -80,35 +88,56 @@
       "title": "ITR-1 Schema Change Document V1.1",
       "catalogue_release_date": "2026-06-30",
       "version": "1.1",
-      "url": null,
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR%201_Schema%20change%20document_AY2026-27_V1.1.pdf",
       "local_path": null,
-      "retrieved_at": null,
+      "retrieved_at": "2026-11-23",
+      "retrieved_path": ".dev/stage0a-research/itr1-schema-change-v1.1.pdf",
+      "retrieved_bytes": 226726,
+      "retrieved_sha256": "86fd1bcf287877b5a4c8ff091cc57ddcfd51d21fc41260eacec4ca070811b393",
       "sha256": null,
-      "status": "NOT_COLLECTED",
+      "status": "RESEARCH_RETRIEVED_NOT_ARCHIVED",
       "blocking_ticket": "LSR-ITR1-07",
-      "notes": "Direct file URL not confirmed. Retrieve through an authorised portal session and record URL, retrieval date and hash."
+      "notes": "Official URL is now captured and research bytes/hashes were recorded. Move the exact bytes to immutable knowledge-base storage, confirm identity and archive before treating this artefact as pinned."
+    },
+    {
+      "role": "standalone_itr1_utility",
+      "id": "ITR1-EXCEL-UTILITY-AY2026-27",
+      "title": "ITR-1 Excel-based utility V1.2",
+      "version": "1.2",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR1_AY_26-27_V1.2.zip",
+      "catalogue_first_release_date": "2026-05-15",
+      "catalogue_latest_release_date": "2026-07-31",
+      "local_path": null,
+      "retrieved_at": "2026-11-23",
+      "retrieved_path": ".dev/stage0a-research/itr1-excel-utility-v1.2.zip",
+      "retrieved_bytes": 3818404,
+      "retrieved_sha256": "1bbcdc4e7c73d385591bfff812c5fcc9709d5856313df8c1b1547521f288588c",
+      "status": "RESEARCH_RETRIEVED_NOT_ARCHIVED",
+      "notes": "Do not assume compatibility with the common offline utility; archive and test as a separate artefact if included in the approved pairing."
     },
     {
       "role": "common_offline_utility",
       "id": "ITR1-UTILITY-AY2026-27",
       "title": "Common Offline Utility for ITR-1/2/3/4 v1.2.5",
       "release_date": "2026-10-16",
+      "first_release_date": "2026-05-20",
       "version": "1.2.5",
-      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-10/ITDe-Filing-2026-Setup-1.2.5.zip",
+      "download_page_url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
       "local_path": null,
-      "retrieved_at": "2026-11-15 (portal snapshot only)",
+      "retrieved_at": "2026-11-23 (portal metadata only)",
       "sha256": null,
-      "status": "SNAPSHOT_ONLY",
-      "notes": "Not a legal source and not archived. A utility version is not the schema version."
+      "status": "OFFICIAL_URL_ONLY",
+      "notes": "Not a legal source and not archived. A utility version is not the schema version; compatibility with schema V1.1 and validation V1.0 is unconfirmed."
     }
   ],
   "release_pairing": {
     "form": "Notification 45/2026 (2026-03-30)",
     "schema": "V1.1 (2026-06-30), Draft-04",
     "validation": "V1.0 (2026-05-15)",
-    "utility": "v1.2.5 (2026-10-16, snapshot only)",
+    "utility": "ITR-1 Excel V1.2 (2026-07-31, research-only bytes); common utility v1.2.5 (2026-10-16, URL/metadata only)",
     "paired_for_filing": false,
-    "reason": "Four independently versioned artefacts; schema change document missing; schema embedded version text conflicts with its catalogue label; CA approval outstanding."
+    "reason": "Four-plus independently versioned artefacts; schema change document and utilities are not immutable archives; schema embedded version text conflicts with its catalogue label; CA approval outstanding."
   },
   "not_this_release": {
     "itr2_schema": "ITR-2_2026_Main_V1.2.json",

@@ -50,11 +50,12 @@ amending Act needed to reconstruct that wording (reconstruction by a CA-reviewed
   states in writing, per provision, which amending Act supplied the wording used.
 - *Exclude* any amendment whose commencement is on or after 1 April 2027 (AY 2027-28 onward).
 - *Exclude* the Income-tax Act, 2025 and its rules entirely (Tax Year 2026-27 framework; R3).
-- *Exclude by default, subject to a CA ruling per provision (Q1/new CA note):* amendments made by **Finance Act 2026** to any listed
-  provision. The edition at the existing URL embeds Finance Act 2026. The drafter does not know whether any Finance Act 2026
-  amendment to a listed provision is expressed to apply to AY 2026-27 or earlier (for example retrospectively); it must be read
-  from the Finance Act 2026 text and decided by the CA, not assumed either way. If a provision in that edition differs from the
-  Finance Act 2025-era wording, it is treated as `NOT USABLE FOR AY 2026-27` until the CA decides.
+- *Finance Act 2026 — provision-by-provision only (Stage 0A correction):* Finance Act 2026 must not be categorically excluded.
+  Its s.2 and First Schedule Part I-A expressly contain AY 2026-27 annual-rate provisions, while clauses 4–34 amend the 1961 Act
+  with clause-specific dates, many of which are procedural, transitional, penalty or proceeding clarifications. The CA must decide
+  each listed provision's AY 2026-27 applicability from the enacted text. See `docs/statutory/FA2026_APPLICABILITY_REGISTER.csv`.
+  Until that CA decision is recorded, FA 2026 text embedded in a later consolidated edition is not an editable stand-in for the
+  missing AY 2026-27 Act source and is treated as `RESEARCH_RETRIEVED_NOT_ARCHIVED`.
 - *Handling of numbering:* the edition's section numbering must be checked for renumbering or omission; the register cites 1961
   numbering only.
 
@@ -109,11 +110,10 @@ same provisions (so the wording used is the latest in force for AY 2026-27).
 
 ## B-04 — Section 17(2) prescribed limits and corresponding rule 3 amendments
 
-**Prerequisite (blocking): instrument identification.** The notification or notifications that prescribe the two amounts left "as
-may be prescribed" by Finance Act 2025, clause 9, from 1 April 2026, and any amendment to rule 3 made with them, have **not been
-identified**. **No notification number, date or amount may be guessed, recalled or filled in.** The CA or the owner must supply the
-notification number(s) and date(s), taken from an official source, before this record can proceed. Until then the record is
-`INSTRUMENT_NOT_IDENTIFIED` and the release proposal keeps `CBDT-NOTIFICATION-17-2-LIMITS` as `NOT_IDENTIFIED`.
+**Instrument identification (Stage 0A reconciliation).** The owner brief identifies the instrument as **Notification No. 133/2025,
+G.S.R. 555(E), 18 August 2025**, said to insert Rules 3C and 3D in the Income-tax Rules, 1962. That identification is retained as
+`IDENTIFIED_NOT_ARCHIVED`, not guessed. The exact bytes, instrument identity, own commencement clause and amounts have not been
+read or confirmed; no number, date or amount beyond the supplied identification may be treated as verified until acquisition.
 
 **Needed for.** Specification section 5.3 (perquisites under s.17(2)); register row `CBDT-NOTIFICATION-17-2-LIMITS`; rule 3
 valuation; cases C14 to C16 remain `BLOCKED` until this closes.
@@ -126,16 +126,17 @@ in force for FY 2025-26 / AY 2026-27 (also needed under B-05).
 **Route (to be confirmed by the CA).** e-Gazette, Extraordinary, Part II Section 3(ii) for CBDT notifications; the CBDT notifications
 page on the Income Tax Department site (blocked to automated access; manual browser download only if the CA approves).
 
-**Identity expectation.** Taken **only** from the notification number/date the CA supplies; compared with the bytes.
+**Identity expectation.** The owner brief identifies Notification No. 133/2025, G.S.R. 555(E), 18 August 2025; that identification is
+compared with the bytes and confirmed by the CA.
 
 **Scope / cut-off.** Only the amounts and their effective date (from 1 April 2026 per the archived Finance Act 2025) and any change
 to rule 3 made together with them. Exclude later notifications effective after 31 March 2026 for Tax Year purposes under the 2025
 Act, unless the CA states they apply to AY 2026-27.
 
-**Verification evidence required.** The CA's written identification of the instrument(s); the common fields; CA confirmation that
+**Verification evidence required.** The owner brief's written identification; the common fields; CA confirmation that
 the amounts apply to AY 2026-27 and how they interact with the unchanged old amounts (Q-number to be confirmed in the review pack).
 
-**Status:** `INSTRUMENT_NOT_IDENTIFIED` → `NOT_RETRIEVED` once identified.
+**Status:** `IDENTIFIED_NOT_ARCHIVED` → `NOT_RETRIEVED` until official bytes, hash and identity confirmation are recorded.
 
 ---
 
@@ -204,7 +205,7 @@ and the CA's note of whether the circular affects computation (rules) or only ev
 | --- | --- | --- |
 | B-01 | Yes (the Act); the right edition not settled | Route (Q1); amendment cut-off approval; per-provision decision on Finance Act 2026 content |
 | B-02 | Yes (the Act by name); gazette URL not identified | Route (Q1) and exact e-Gazette document |
-| B-04 | **No** | Notification number(s) and date(s) |
+| B-04 | Yes — owner brief identifies Notification No. 133/2025, G.S.R. 555(E), 18 August 2025; official bytes not held | Official bytes, identity confirmation, own commencement clause and CA confirmation |
 | B-05 | Principal Rules yes; amending notifications **not** listed | Official list of amending notifications; consolidation authorship |
 | B-06 | **No** | Circular numbers and dates |
 
