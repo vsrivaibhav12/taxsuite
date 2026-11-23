@@ -26,3 +26,7 @@ Thumbs.db
 
 # Local Better Harness run artifacts
 .qoder/better-harness-runs/
+
+# Real client source files and their validation reports are never committed
+import-samples/
+import-validation-reports/

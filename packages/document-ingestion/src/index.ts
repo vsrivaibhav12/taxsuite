@@ -49,5 +49,7 @@ export * from './imports/ais-json';
 export * from './imports/common';
 export * from './imports/form26as-csv';
 export * from './imports/prefill-json';
+export * from './imports/official-sources';
+export * from './imports/sample-validation';
 export * from './registry';
 export * from './imports/fixtures';

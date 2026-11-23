@@ -325,6 +325,61 @@ describe('TDS across entered credits, Form 16, AIS and Form 26AS', () => {
   });
 });
 
+describe('TDS identity and period rules', () => {
+  it('never pairs an entered credit with an imported one on amount alone', () => {
+    const entered = credit('150000.00', 'Some Other Payer Ltd');
+    const items = reconcileImports(
+      base({ imports: [aisTds('SYNE12345A', '150000.00')], credits: [entered] }),
+    ).items.filter((item) => String(item.itemData.subject).startsWith('TDS 192'));
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ matchStatus: 'NEEDS_REVIEW' });
+    expect(items[0]?.explanation).toContain('not established');
+    expect(items[0]?.itemData['candidateEnteredIds']).toEqual([entered.id]);
+    expect(items[0]?.itemData.enteredIds).toEqual([]);
+  });
+
+  it('does not pair a payerless entered credit with an imported one', () => {
+    const entered = { ...credit('150000.00'), payer: null };
+    const [item] = reconcileImports(
+      base({ imports: [aisTds('SYNE12345A', '150000.00')], credits: [entered] }),
+    ).items;
+    expect(item?.matchStatus).toBe('NEEDS_REVIEW');
+  });
+
+  it('does not pair when the imported record has no deductor name', () => {
+    const [item] = reconcileImports(
+      base({
+        imports: [aisTds('SYNE12345A', '150000.00', { partyName: '' })],
+        credits: [credit('150000.00')],
+      }),
+    ).items;
+    expect(item?.matchStatus).toBe('NEEDS_REVIEW');
+  });
+
+  it('flags a matching credit dated outside the case financial year', () => {
+    const [item] = reconcileImports(
+      base({
+        imports: [aisTds('SYNE12345A', '150000.00', { transactionDate: '2025-03-31' })],
+        credits: [credit('150000.00')],
+      }),
+    ).items;
+    expect(item?.matchStatus).toBe('NEEDS_REVIEW');
+    expect(item?.explanation).toContain('outside the financial year');
+  });
+
+  it('accepts dates on both edges of the financial year', () => {
+    for (const transactionDate of ['2025-04-01', '2026-03-31']) {
+      const [item] = reconcileImports(
+        base({
+          imports: [aisTds('SYNE12345A', '150000.00', { transactionDate })],
+          credits: [credit('150000.00')],
+        }),
+      ).items;
+      expect(item?.matchStatus).toBe('MATCHED');
+    }
+  });
+});
+
 describe('taxpayer prefill vs client and case', () => {
   const prefill = (code: string, value: string) => fact('TAXPAYER_PREFILL', code, value);
 

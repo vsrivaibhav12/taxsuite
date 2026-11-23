@@ -834,6 +834,7 @@ async function prepareWorkflows(sessions, pdf) {
     'E2E Readiness Review Client',
   );
   const imports = await prepareImportsCase(preparer);
+  const pipeline = await prepareImportsCase(preparer);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -852,6 +853,7 @@ async function prepareWorkflows(sessions, pdf) {
     selfApproval,
     readiness,
     imports,
+    pipeline,
   };
 }
 

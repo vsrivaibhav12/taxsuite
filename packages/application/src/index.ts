@@ -7,6 +7,7 @@ export * from './election-definitions';
 export * from './errors';
 export * from './extraction';
 export * from './firm-members';
+export * from './import-identity';
 export * from './import-reconciliation';
 export * from './import-reconciliation-service';
 export * from './job-lifecycle';

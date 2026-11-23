@@ -20,6 +20,7 @@
     "validate:fixtures": "pnpm --filter @taxsuite/qa-fixtures validate:fixtures",
     "import:case": "pnpm --filter @taxsuite/qa-fixtures import:case",
     "validate:openapi": "redocly lint api/openapi.yaml",
+    "validate:import-samples": "node scripts/validate-import-samples.mjs",
     "check:backlog": "node scripts/check-backlog-counts.mjs",
     "check:api-client": "node scripts/check-api-client.mjs",
     "test:dev-auth": "node --test scripts/lib/dev-idp.test.mjs scripts/lib/node-support.test.mjs",

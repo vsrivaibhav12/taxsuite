@@ -117,6 +117,14 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
+/** True when a date lies outside the financial year that ends in the assessment year ("AY 2026-27" → 2025-04-01..2026-03-31). */
+function outsideFinancialYear(date: string, assessmentYear: string | null): boolean {
+  const match = /(\d{4})-\d{2}$/.exec(assessmentYear ?? '');
+  if (!match || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const end = Number(match[1]);
+  return date < `${end - 1}-04-01` || date > `${end}-03-31`;
+}
+
 const byId = <T extends { id: string }>(left: T, right: T): number =>
   left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
 
@@ -354,16 +362,27 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
     onceSum += first.amount;
     const factIds = group.map((entry) => entry.factId);
 
+    // Identity is deductor name AND amount. Entered credits carry no TAN, so a
+    // credit with the same amount but a different or missing payer is only a
+    // candidate: it is never paired automatically.
     const wanted = normalise(first.name);
     const pick =
-      enteredTds.find(
-        (credit) =>
-          !taken.has(credit.id) &&
-          toPaise(credit.amount) === first.amount &&
-          normalise(credit.payer) === wanted,
-      ) ??
-      enteredTds.find((credit) => !taken.has(credit.id) && toPaise(credit.amount) === first.amount);
+      wanted === ''
+        ? undefined
+        : enteredTds.find(
+            (credit) =>
+              !taken.has(credit.id) &&
+              toPaise(credit.amount) === first.amount &&
+              normalise(credit.payer) === wanted,
+          );
     if (pick) taken.add(pick.id);
+    const candidate = pick
+      ? undefined
+      : enteredTds.find(
+          (credit) => !taken.has(credit.id) && toPaise(credit.amount) === first.amount,
+        );
+    if (candidate) taken.add(candidate.id);
+    const outOfPeriod = outsideFinancialYear(first.date, input.profile.assessmentYear);
 
     const gap =
       aisPresent && form26asPresent && sources.size === 1
@@ -384,7 +403,16 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
       extra: { tan: first.tan, section: first.section, sources: [...sources].sort() },
     };
     const built = compare(base);
-    if (pick && gap) {
+    if (candidate) {
+      built.matchStatus = 'NEEDS_REVIEW';
+      built.explanation = `An entered credit of ${fromPaise(first.amount)} (${candidate.payer ?? 'no payer'}) has the same amount but the deductor identity is not established, so it was not matched automatically.`;
+      built.itemData['candidateEnteredIds'] = [candidate.id];
+    } else if (pick && outOfPeriod) {
+      built.matchStatus = 'NEEDS_REVIEW';
+      built.explanation = `TDS credit agrees with the entered credit but its date ${first.date} is outside the financial year of the case.`;
+    } else if (!pick && outOfPeriod) {
+      built.explanation += ` Its date ${first.date} is outside the financial year of the case.`;
+    } else if (pick && gap) {
       built.matchStatus = 'NEEDS_REVIEW';
       built.explanation = `TDS credit agrees with the entered credit but is ${gap}.`;
     } else if (!pick && gap) {

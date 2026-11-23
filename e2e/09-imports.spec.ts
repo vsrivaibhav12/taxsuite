@@ -1,109 +1,16 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { capture, state, storageState } from './helpers';
 
-/**
- * Synthetic import files (invented names, TANs and amounts; not portal downloads).
- * They follow the TaxSuite import contracts documented in
- * docs/IMPORT_SOURCE_FORMATS_2026-11-23.md.
- */
-const SOURCE = {
-  origin: 'synthetic fixture',
-  retrievedOn: '2026-07-01',
-  assessmentYear: '2026-27',
-};
-const AIS = {
-  contract: 'taxsuite.ais.v1',
-  source: SOURCE,
-  records: [
-    {
-      recordType: 'TDS',
-      recordId: 'AIS-TDS-1',
-      deductor: { name: 'Synthetic Employer Pvt Ltd', tan: 'SYNE12345A' },
-      section: '192',
-      amountPaid: '1500000.00',
-      taxDeducted: '100000.00',
-      transactionDate: '2026-03-31',
-    },
-    {
-      recordType: 'SALARY',
-      employer: { name: 'Synthetic Employer Pvt Ltd', tan: 'SYNE12345A' },
-      reportedAmount: '1500000.00',
-    },
-    {
-      recordType: 'SAVINGS_INTEREST',
-      payer: { name: 'Synthetic Savings Bank' },
-      reportedAmount: '12500.00',
-    },
-    {
-      recordType: 'FD_INTEREST',
-      payer: { name: 'Synthetic FD Bank', tan: 'SYNB12345B' },
-      reportedAmount: '30000.00',
-    },
-  ],
-};
-const FORM26AS = [
-  '#contract=taxsuite.form26as.v1',
-  '#retrievedOn=2026-07-01',
-  '#origin=synthetic fixture',
-  'section,deductorName,deductorTan,amountPaid,taxDeducted,taxDeposited,transactionDate,bookingStatus',
-  '192,Synthetic Employer Pvt Ltd,SYNE12345A,1500000.00,100000.00,100000.00,2026-03-31,F',
-  '194A,Synthetic FD Bank,SYNB12345B,30000.00,3000.00,3000.00,2026-02-28,F',
-  '',
-].join('\n');
-const PREFILL = {
-  contract: 'taxsuite.prefill.v1',
-  source: SOURCE,
-  profile: {
-    name: 'Synthetic Taxpayer',
-    residentialStatus: 'RESIDENT',
-    citizenship: 'Indian',
-    identityCategory: 'INDIVIDUAL',
-    assessmentYear: '2026-27',
-  },
-};
+import { AIS, FORM26AS, PREFILL } from './import-fixtures';
+import {
+  confirmedFactCodes,
+  importFile,
+  openDecision,
+  recordDecision,
+  section,
+} from './import-helpers';
 
 const caseUrl = () => `/cases/${state.imports.caseId}`;
-const section = (page: Page) => page.getByRole('region', { name: 'Imports and reconciliation' });
-
-async function importFile(
-  page: Page,
-  source: string,
-  file: { name: string; mimeType: string; body: string },
-): Promise<void> {
-  const area = section(page);
-  await area.getByLabel('Source').selectOption({ label: source });
-  await area
-    .getByLabel('File', { exact: true })
-    .setInputFiles({ name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.body) });
-  await area.getByRole('button', { name: 'Import file' }).click();
-}
-
-/** Opens the decision form for one comparison, tolerating a list refresh that lands mid-click. */
-async function openDecision(page: Page, comparison: string) {
-  const area = section(page);
-  const row = area.getByRole('row').filter({ hasText: comparison });
-  const form = area.getByRole('form', { name: `Decide: ${comparison}` });
-  await expect(async () => {
-    if (!(await form.isVisible())) await row.getByRole('button', { name: 'Decide' }).click();
-    await expect(form).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 20000 });
-  return form;
-}
-
-/** Submits the open form and waits until it has gone, so the next step sees the refreshed list. */
-async function recordDecision(form: ReturnType<Page['getByRole']>) {
-  await form.getByRole('button', { name: 'Record decision' }).click();
-  await expect(form).toHaveCount(0);
-}
-
-async function confirmedFactCodes(page: Page): Promise<string[]> {
-  const response = await page.request.get(
-    `/api/v1/tax-cases/${state.imports.caseId}/facts?status=CONFIRMED`,
-  );
-  const body = (await response.json()) as { items: Array<{ factCode: string }> };
-  return body.items.map((fact) => fact.factCode);
-}
-
 test.describe('imports and reconciliation', () => {
   test.describe('preparer', () => {
     test.use({ storageState: storageState('dev-preparer') });
@@ -300,7 +207,7 @@ test.describe('imports and reconciliation', () => {
       ).toHaveCount(1);
 
       // Confirmed facts exist only for what was accepted or corrected; nothing entered moved.
-      const codes = await confirmedFactCodes(page);
+      const codes = await confirmedFactCodes(page, state.imports.caseId);
       expect(codes.some((code) => code.startsWith('AIS.FD_INTEREST_ENTRY.'))).toBe(true);
       expect(codes.some((code) => code.startsWith('FORM26AS.TDS_ENTRY.'))).toBe(true);
       expect(codes.some((code) => code.startsWith('AIS.SALARY_ENTRY.'))).toBe(false);
