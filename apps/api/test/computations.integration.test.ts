@@ -22,6 +22,31 @@ const OUTSIDER = randomUUID();
 const PERIOD_CODE = `FY2025-26-${run}`;
 const TY_PERIOD_CODE = `TY2026-27-${run}`;
 const RELEASE_CODE = 'ENGINE-TEST-NON-STATUTORY';
+const DRAFT_PAN = `ABCDE${String(Math.floor(1000 + Math.random() * 9000))}F`;
+const DRAFT_IDENTITY = {
+  firstName: 'Asha',
+  dateOfBirth: '1985-04-12',
+  fatherName: 'Ravi Sharma',
+  employerCategory: 'OTH',
+  address: {
+    residenceNo: '12',
+    localityOrArea: 'MG Road',
+    cityOrTownOrDistrict: 'Bengaluru',
+    stateCode: '15',
+    countryCode: '91',
+    pinCode: '560001',
+  },
+  mobileCountryCode: '91',
+  bankAccounts: [
+    {
+      ifscCode: 'HDFC0001234',
+      bankName: 'Example Bank',
+      accountNo: '123456789012',
+      accountType: 'SB',
+      useForRefund: true,
+    },
+  ],
+};
 
 const farFuture = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
@@ -172,13 +197,18 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       get: (url: string) => request(server).get(url).set('x-test-session', roleKey),
       post: (url: string) => request(server).post(url).set('x-test-session', roleKey),
       patch: (url: string) => request(server).patch(url).set('x-test-session', roleKey),
+      put: (url: string) => request(server).put(url).set('x-test-session', roleKey),
     };
   }
 
-  async function openCase(label: string, periodCode = PERIOD_CODE): Promise<string> {
+  async function openCase(
+    label: string,
+    periodCode = PERIOD_CODE,
+    clientExtra: Record<string, unknown> = {},
+  ): Promise<string> {
     const client = await as('preparer-a')
       .post('/api/v1/clients')
-      .send({ clientKind: 'INDIVIDUAL', displayName: label });
+      .send({ clientKind: 'INDIVIDUAL', displayName: label, ...clientExtra });
     expect(client.status).toBe(201);
     const taxCase = await as('preparer-a').post('/api/v1/tax-cases').send({
       clientId: client.body.id,
@@ -216,7 +246,12 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
   });
 
   it('builds a confirmed snapshot for the computation case', async () => {
-    caseId = await openCase('Computation Client');
+    caseId = await openCase('Computation Client', PERIOD_CODE, {
+      legalName: 'Sharma',
+      pan: DRAFT_PAN,
+      email: 'asha@example.test',
+      mobile: '+91 98765 43210',
+    });
     await seedConfirmedFacts(caseId);
 
     const income = await as('preparer-a')
@@ -364,6 +399,50 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  it('adds identity to the draft for permitted roles, masked in the response', async () => {
+    const taxCase = await as('preparer-a').get(`/api/v1/tax-cases/${caseId}`);
+    expect(taxCase.status).toBe(200);
+    const identityUrl = `/api/v1/clients/${taxCase.body.clientId}/taxpayer-identity`;
+    const saved = await as('preparer-a').put(identityUrl).set('If-Match', '*').send(DRAFT_IDENTITY);
+    expect(saved.status).toBe(200);
+
+    const url = `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/return-draft`;
+    const withIdentity = await as('preparer-a').get(url);
+    expect(withIdentity.status).toBe(200);
+    expect(withIdentity.body.identityIncluded).toBe(true);
+    expect(withIdentity.body.payloadMasked).toBe(true);
+
+    const personal = withIdentity.body.payload.ITR.ITR1.PersonalInfo;
+    expect(personal.DOB).toBe('1985-04-12');
+    expect(personal.PAN).toBe(`XXXXXX${DRAFT_PAN.slice(-4)}`);
+    expect(personal.Address.MobileNo).toBe('XXXXXX3210');
+    const serialised = JSON.stringify(withIdentity.body);
+    expect(serialised).not.toContain(DRAFT_PAN);
+    expect(serialised).not.toContain('123456789012');
+    expect(serialised).not.toContain('asha@example.test');
+
+    // The identity sections now satisfy the pinned schema; the remaining errors are real gaps.
+    const identityIssues = withIdentity.body.validation.issues.filter(
+      (issue: { path: string }) =>
+        issue.path.startsWith('/ITR/ITR1/PersonalInfo') ||
+        issue.path.startsWith('/ITR/ITR1/Refund/BankAccountDtls'),
+    );
+    expect(identityIssues).toEqual([]);
+    expect(withIdentity.body.validation.passed).toBe(false);
+
+    // A reviewer sees the same draft; the hash covers the unmasked payload.
+    const reviewer = await as('reviewer-a').get(url);
+    expect(reviewer.body.identityIncluded).toBe(true);
+    expect(reviewer.body.payloadSha256).toBe(withIdentity.body.payloadSha256);
+
+    // A read-only user gets the draft with identity left as a gap, never a placeholder.
+    const readOnly = await as('readonly-a').get(url);
+    expect(readOnly.status).toBe(200);
+    expect(readOnly.body.identityIncluded).toBe(false);
+    expect(readOnly.body.payload.ITR.ITR1.PersonalInfo).toBeUndefined();
+    expect(readOnly.body.payloadSha256).not.toBe(withIdentity.body.payloadSha256);
   });
 
   it('lists runs newest first and hides them from another firm', async () => {

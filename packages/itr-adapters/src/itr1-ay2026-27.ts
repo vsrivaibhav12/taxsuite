@@ -51,11 +51,54 @@ export interface Itr1DraftResult {
   engineeringOnly: boolean;
 }
 
+/**
+ * Identity values resolved by the server for this draft. Structurally typed so
+ * this package stays pure; the application layer's resolved identity fits it.
+ */
+export interface Itr1IdentityInput {
+  pan: string | null;
+  legalName: string | null;
+  email: string | null;
+  mobile: string | null;
+  representativeAssessee: boolean;
+  identity: {
+    firstName?: string;
+    middleName?: string;
+    surnameOrOrgName?: string;
+    dateOfBirth: string;
+    fatherName: string;
+    employerCategory: string;
+    address: {
+      residenceNo: string;
+      residenceName?: string;
+      roadOrStreet?: string;
+      localityOrArea: string;
+      cityOrTownOrDistrict: string;
+      stateCode: string;
+      countryCode: string;
+      pinCode: string;
+    };
+    mobileCountryCode: string;
+    bankAccounts: Array<{
+      ifscCode: string;
+      bankName: string;
+      accountNo: string;
+      accountType: string;
+      useForRefund: boolean;
+    }>;
+  } | null;
+}
+
 export interface Itr1DraftInput {
   input: TaxCaseInput;
   computation: TaxComputationOutput;
   /** Whether the run's rule release is the non-statutory engineering release. */
   engineeringRelease: boolean;
+  /**
+   * Undefined when the caller may not see identity data. That is reported as a
+   * gap; it is never filled with a placeholder.
+   */
+  identity?: Itr1IdentityInput;
 }
 
 type Json = Record<string, unknown>;
@@ -116,6 +159,148 @@ function traceAmount(computation: TaxComputationOutput, lineCode: string): strin
   return computation.trace.find((line) => line.lineCode === lineCode)?.amount;
 }
 
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+/** Whole national number, or null when the stored mobile cannot be read unambiguously. */
+function nationalMobile(mobile: string, countryCode: string): number | null {
+  let digits = digitsOnly(mobile);
+  if (digits.length > 10 && digits.startsWith(countryCode)) {
+    digits = digits.slice(countryCode.length);
+  }
+  return /^[1-9]\d{4,9}$/.test(digits) ? Number(digits) : null;
+}
+
+function mapIdentity(b: DraftBuilder, base: string, supplied: Itr1IdentityInput | undefined): void {
+  const personal = `${base}/PersonalInfo`;
+  const refund = `${base}/Refund/BankAccountDtls`;
+  if (supplied === undefined) {
+    const note = 'The caller may not view identity data, so it was not read';
+    b.gap(personal, 'NO_SOURCE', 'taxpayer identity', note);
+    b.gap(refund, 'NO_SOURCE', 'taxpayer identity', note);
+    return;
+  }
+  const source = 'client record and taxpayer identity';
+  const detail = supplied.identity;
+  const none = 'No taxpayer identity is recorded for this client';
+
+  if (supplied.pan) {
+    b.set(`${personal}/PAN`, supplied.pan, 'MAPPED_DIRECT', 'client PAN (decrypted on the server)');
+  } else {
+    b.gap(`${personal}/PAN`, 'NO_SOURCE', 'client record', 'The client has no PAN recorded');
+  }
+
+  const surname = detail?.surnameOrOrgName ?? supplied.legalName ?? undefined;
+  if (surname) {
+    b.set(`${personal}/AssesseeName/SurNameOrOrgName`, surname, 'MAPPED_DIRECT', source);
+    if (detail?.firstName) {
+      b.set(`${personal}/AssesseeName/FirstName`, detail.firstName, 'MAPPED_DIRECT', source);
+    }
+    if (detail?.middleName) {
+      b.set(`${personal}/AssesseeName/MiddleName`, detail.middleName, 'MAPPED_DIRECT', source);
+    }
+  } else {
+    b.gap(
+      `${personal}/AssesseeName`,
+      'NO_SOURCE',
+      'client record',
+      'Record a legal name or a surname in the identity',
+    );
+  }
+
+  if (!detail) {
+    b.gap(`${personal}/DOB`, 'NO_SOURCE', 'taxpayer identity', none);
+    b.gap(`${personal}/Address`, 'NO_SOURCE', 'taxpayer identity', none);
+    b.gap(`${personal}/EmployerCategory`, 'NO_SOURCE', 'taxpayer identity', none);
+    b.gap(refund, 'NO_SOURCE', 'taxpayer identity', none);
+  } else {
+    b.set(`${personal}/DOB`, detail.dateOfBirth, 'MAPPED_DIRECT', source);
+    b.set(`${personal}/EmployerCategory`, detail.employerCategory, 'MAPPED_DIRECT', source);
+    b.set(`${personal}/SecondaryAdd`, 'N', 'MAPPED_DIRECT', 'no alternate address is recorded');
+
+    const a = detail.address;
+    const addr = `${personal}/Address`;
+    b.set(`${addr}/ResidenceNo`, a.residenceNo, 'MAPPED_DIRECT', source);
+    if (a.residenceName) b.set(`${addr}/ResidenceName`, a.residenceName, 'MAPPED_DIRECT', source);
+    if (a.roadOrStreet) b.set(`${addr}/RoadOrStreet`, a.roadOrStreet, 'MAPPED_DIRECT', source);
+    b.set(`${addr}/LocalityOrArea`, a.localityOrArea, 'MAPPED_DIRECT', source);
+    b.set(`${addr}/CityOrTownOrDistrict`, a.cityOrTownOrDistrict, 'MAPPED_DIRECT', source);
+    b.set(`${addr}/StateCode`, a.stateCode, 'MAPPED_DIRECT', source);
+    b.set(`${addr}/CountryCode`, a.countryCode, 'MAPPED_DIRECT', source);
+    b.set(`${addr}/PinCode`, Number(a.pinCode), 'MAPPED_DIRECT', source);
+    b.set(`${addr}/CountryCodeMobile`, Number(detail.mobileCountryCode), 'MAPPED_DIRECT', source);
+
+    const mobile = supplied.mobile
+      ? nationalMobile(supplied.mobile, detail.mobileCountryCode)
+      : null;
+    if (mobile !== null) {
+      b.set(`${addr}/MobileNo`, mobile, 'MAPPED_DIRECT', 'client mobile (decrypted on the server)');
+    } else {
+      b.gap(
+        `${addr}/MobileNo`,
+        'NO_SOURCE',
+        'client record',
+        'The client has no readable mobile number',
+      );
+    }
+    if (supplied.email) {
+      b.set(
+        `${addr}/EmailAddress`,
+        supplied.email,
+        'MAPPED_DIRECT',
+        'client email (decrypted on the server)',
+      );
+    } else {
+      b.gap(
+        `${addr}/EmailAddress`,
+        'NO_SOURCE',
+        'client record',
+        'The client has no email recorded',
+      );
+    }
+
+    if (detail.bankAccounts.length > 0) {
+      b.set(
+        `${refund}/AddtnlBankDetails`,
+        detail.bankAccounts.map((account) => ({
+          IFSCCode: account.ifscCode,
+          BankName: account.bankName,
+          BankAccountNo: account.accountNo,
+          AccountType: account.accountType,
+          UseForRefund: account.useForRefund ? 'true' : 'false', // the schema enumerates the strings
+        })),
+        'MAPPED_DIRECT',
+        source,
+      );
+    } else {
+      b.set(refund, {}, 'MAPPED_DERIVED', 'the schema requires the section to exist');
+      b.gap(
+        `${refund}/AddtnlBankDetails`,
+        'NO_SOURCE',
+        'taxpayer identity',
+        'No bank account is recorded; a refund needs one',
+      );
+    }
+  }
+
+  if (supplied.representativeAssessee) {
+    b.gap(
+      `${base}/FilingStatus/AssesseeRep`,
+      'NO_SOURCE',
+      'representative assessee',
+      'Representative details are not captured, so the case cannot be drafted as self-filed',
+    );
+  } else {
+    b.set(
+      `${base}/FilingStatus/AsseseeRepFlg`,
+      'N',
+      'MAPPED_DIRECT',
+      'taxpayer profile: not a representative assessee',
+    );
+  }
+}
+
 const TAX_PAID_TYPES = {
   ADVANCE_TAX: 'AdvanceTax',
   TDS: 'TDS',
@@ -154,23 +339,12 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     'software identity',
     'SWCreatedBy / JSONCreatedBy are department-issued software IDs; the product has none',
   );
-  b.gap(
-    `${base}/PersonalInfo`,
-    'NO_SOURCE',
-    'client profile',
-    'PAN, name, DOB and address are protected client data; the adapter is not given them in this release',
-  );
+  mapIdentity(b, base, request.identity);
   b.gap(
     `${base}/Verification`,
     'NO_SOURCE',
     'verification',
     'Declaration, capacity and place are supplied at filing, by the assessee',
-  );
-  b.gap(
-    `${base}/Refund/BankAccountDtls`,
-    'NO_SOURCE',
-    'bank details',
-    'Bank accounts are not held in the case model',
   );
 
   // Regime election: ITR-1 asks whether the assessee opts out of the new regime.
@@ -190,6 +364,24 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     );
   } else {
     b.gap(`${base}/FilingStatus/OptOutNewTaxRegime`, 'SOURCE_NOT_ASSERTED', 'selectedRegimeCode');
+  }
+  const dueDate = input.facts.find(
+    (fact) => fact.factCode === 'ITR_DUE_DATE' && fact.status === 'CONFIRMED',
+  )?.value;
+  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    b.set(
+      `${base}/FilingStatus/ItrFilingDueDate`,
+      dueDate,
+      'MAPPED_DIRECT',
+      'confirmed fact ITR_DUE_DATE',
+    );
+  } else {
+    b.gap(
+      `${base}/FilingStatus/ItrFilingDueDate`,
+      'NO_SOURCE',
+      'facts',
+      'No confirmed ITR_DUE_DATE fact',
+    );
   }
   b.gap(
     `${base}/FilingStatus/ReturnFileSec`,

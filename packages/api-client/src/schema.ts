@@ -85,6 +85,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clients/{clientId}/taxpayer-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the encrypted return-preparation identity of a client
+         * @description Date of birth, father's name, address, employer category and bank accounts needed for an ITR-1. Stored encrypted at rest. Both directions require the client write permission, so read-only roles never receive these values. PAN, email and mobile stay on the client record. Responses are never cached.
+         */
+        get: operations["getTaxpayerIdentity"];
+        /**
+         * Create or replace the return-preparation identity of a client
+         * @description Full replacement. Unknown fields are rejected. Send the ETag returned by GET as If-Match; before the first write that is unrecorded, and * is also accepted.
+         */
+        put: operations["putTaxpayerIdentity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/firm-members": {
         parameters: {
             query?: never;
@@ -1355,6 +1381,41 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        TaxpayerIdentityDocument: {
+            firstName?: string;
+            middleName?: string;
+            surnameOrOrgName?: string;
+            /** Format: date */
+            dateOfBirth: string;
+            fatherName: string;
+            /** @enum {string} */
+            employerCategory: "CGOV" | "SGOV" | "PSU" | "PE" | "PESG" | "PEPS" | "PEO" | "OTH" | "NA";
+            address: {
+                residenceNo: string;
+                residenceName?: string;
+                roadOrStreet?: string;
+                localityOrArea: string;
+                cityOrTownOrDistrict: string;
+                stateCode: string;
+                countryCode: string;
+                pinCode: string;
+            };
+            mobileCountryCode: string;
+            bankAccounts: {
+                ifscCode: string;
+                bankName: string;
+                accountNo: string;
+                /** @enum {string} */
+                accountType: "SB" | "CA" | "CC" | "OD" | "NRO" | "OTH";
+                useForRefund: boolean;
+            }[];
+        };
+        TaxpayerIdentity: {
+            /** Format: uuid */
+            clientId: string;
+            recorded: boolean;
+            identity: components["schemas"]["TaxpayerIdentityDocument"] | null;
+        };
         TaxpayerProfile: {
             /** Format: uuid */
             clientId: string;
@@ -2300,6 +2361,8 @@ export interface components {
             /** Format: uuid */
             caseId: string;
             /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
             runId: string;
             /** @enum {string} */
             formCode: "ITR-1";
@@ -2343,6 +2406,9 @@ export interface components {
                 status: "OPEN" | "PASSED";
                 detail: string;
             }[];
+            identityIncluded: boolean;
+            /** @enum {boolean} */
+            payloadMasked: true;
             /** @enum {boolean} */
             exportable: false;
         };
@@ -2760,6 +2826,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaxpayerProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getTaxpayerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity, or recorded=false with identity null when not yet recorded */
+            200: {
+                headers: {
+                    /** @description Quoted concurrency token; the literal unrecorded until recorded. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxpayerIdentity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTaxpayerIdentity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag returned by GET (the literal `unrecorded` before the first write), or `*` for the first write. */
+                "If-Match": components["parameters"]["IfMatchAny"];
+            };
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxpayerIdentityDocument"];
+            };
+        };
+        responses: {
+            /** @description Stored identity */
+            200: {
+                headers: {
+                    /** @description Quoted concurrency token for the next write. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxpayerIdentity"];
                 };
             };
             401: components["responses"]["Unauthorized"];

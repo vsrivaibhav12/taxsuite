@@ -13,8 +13,10 @@ import {
   TaxCaseService,
   TaxInputService,
   TaxPeriodService,
+  TaxpayerIdentityService,
   TaxpayerProfileService,
   type ComputationRepository,
+  type TaxpayerIdentityRepository,
   type JobQueue,
   type ObjectStorage,
   type SessionRepository,
@@ -38,6 +40,7 @@ import {
   PgTaxCaseRepository,
   PgTaxInputRepository,
   PgTaxPeriodRepository,
+  PgTaxpayerIdentityRepository,
   PgTaxpayerProfileRepository,
   PgWorkflowRepository,
   createPool,
@@ -119,6 +122,11 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       inject: [PG_POOL],
     },
     {
+      provide: 'TAXPAYER_IDENTITY_REPOSITORY',
+      useFactory: (pg: Pool): TaxpayerIdentityRepository => new PgTaxpayerIdentityRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: 'TAXPAYER_PROFILE_REPOSITORY',
       useFactory: (pg: Pool): TaxpayerProfileRepository => new PgTaxpayerProfileRepository(pg),
       inject: [PG_POOL],
@@ -179,6 +187,15 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       useFactory: (repository: TaxpayerProfileRepository) =>
         new TaxpayerProfileService(repository),
       inject: ['TAXPAYER_PROFILE_REPOSITORY'],
+    },
+    {
+      provide: TaxpayerIdentityService,
+      useFactory: (
+        repository: TaxpayerIdentityRepository,
+        clients: ClientRepository,
+        protector: SensitiveFieldProtector,
+      ) => new TaxpayerIdentityService(repository, clients, protector),
+      inject: ['TAXPAYER_IDENTITY_REPOSITORY', 'CLIENT_REPOSITORY', SENSITIVE_FIELD_PROTECTOR],
     },
     {
       provide: FirmMemberService,
@@ -351,6 +368,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     ClientService,
     FirmMemberService,
     TaxpayerProfileService,
+    TaxpayerIdentityService,
     TaxCaseService,
     TaxPeriodService,
     SessionService,

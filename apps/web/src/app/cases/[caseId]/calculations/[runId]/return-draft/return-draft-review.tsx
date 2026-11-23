@@ -91,6 +91,18 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
         {draft.disclaimer}
       </p>
 
+      {draft.identityIncluded ? (
+        <p className="notice" role="note">
+          Identity details are included from the client record and the return identity, and shown
+          masked here. Complete or correct them on the{' '}
+          <a href={`/clients/${draft.clientId}/taxpayer-identity`}>return identity page</a>.
+        </p>
+      ) : (
+        <p className="notice" role="note">
+          Your role cannot read identity details, so those sections are left empty in this view.
+        </p>
+      )}
+
       <section className="panel" aria-label="Release gates">
         <h2>Why this cannot be exported</h2>
         <p className="lede">

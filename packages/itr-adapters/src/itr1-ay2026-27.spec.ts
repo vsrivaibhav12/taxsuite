@@ -49,7 +49,7 @@ function computation(overrides: Partial<TaxComputationOutput> = {}): TaxComputat
   };
 }
 
-const input = { credits: [] } as unknown as TaxCaseInput;
+const input = { credits: [], facts: [] } as unknown as TaxCaseInput;
 
 function at(payload: unknown, pointer: string): unknown {
   return pointer
@@ -118,6 +118,7 @@ describe('ITR-1 AY 2026-27 candidate adapter', () => {
 
   it('reports a credit type with no ITR-1 head instead of dropping it', () => {
     const withForeign = {
+      facts: [],
       credits: [{ id: ID, creditType: 'FOREIGN_TAX_CREDIT', amountClaimed: '10.00', details: {} }],
     } as unknown as TaxCaseInput;
     const draft = buildItr1Ay2026_27Draft({

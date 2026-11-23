@@ -204,6 +204,60 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/ValidationFailure' }
+  /clients/{clientId}/taxpayer-identity:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Clients]
+      operationId: getTaxpayerIdentity
+      summary: Read the encrypted return-preparation identity of a client
+      description: >-
+        Date of birth, father's name, address, employer category and bank accounts needed for an
+        ITR-1. Stored encrypted at rest. Both directions require the client write permission, so
+        read-only roles never receive these values. PAN, email and mobile stay on the client
+        record. Responses are never cached.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Identity, or recorded=false with identity null when not yet recorded
+          headers:
+            ETag:
+              description: Quoted concurrency token; the literal unrecorded until recorded.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxpayerIdentity' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Clients]
+      operationId: putTaxpayerIdentity
+      summary: Create or replace the return-preparation identity of a client
+      description: >-
+        Full replacement. Unknown fields are rejected. Send the ETag returned by GET as If-Match;
+        before the first write that is unrecorded, and * is also accepted.
+      parameters:
+        - $ref: '#/components/parameters/IfMatchAny'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxpayerIdentityDocument' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Stored identity
+          headers:
+            ETag:
+              description: Quoted concurrency token for the next write.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxpayerIdentity' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /firm-members:
     get:
       tags: [Clients]
@@ -2210,6 +2264,56 @@ components:
         passportCountry: { type: [string, 'null'], pattern: '^[A-Za-z]{2}$' }
         representativeAssessee: { type: boolean }
         profileJson: { type: object, additionalProperties: true }
+    TaxpayerIdentityDocument:
+      type: object
+      additionalProperties: false
+      required: [dateOfBirth, fatherName, employerCategory, address, mobileCountryCode, bankAccounts]
+      properties:
+        firstName: { type: string, maxLength: 25 }
+        middleName: { type: string, maxLength: 25 }
+        surnameOrOrgName: { type: string, maxLength: 75 }
+        dateOfBirth: { type: string, format: date }
+        fatherName: { type: string, maxLength: 125 }
+        employerCategory:
+          type: string
+          enum: [CGOV, SGOV, PSU, PE, PESG, PEPS, PEO, OTH, NA]
+        address:
+          type: object
+          additionalProperties: false
+          required: [residenceNo, localityOrArea, cityOrTownOrDistrict, stateCode, countryCode, pinCode]
+          properties:
+            residenceNo: { type: string, maxLength: 50 }
+            residenceName: { type: string, maxLength: 50 }
+            roadOrStreet: { type: string, maxLength: 50 }
+            localityOrArea: { type: string, maxLength: 50 }
+            cityOrTownOrDistrict: { type: string, maxLength: 50 }
+            stateCode: { type: string, pattern: '^\d{2}$' }
+            countryCode: { type: string, pattern: '^\d{1,4}$' }
+            pinCode: { type: string, pattern: '^[1-9]\d{5}$' }
+        mobileCountryCode: { type: string, pattern: '^\d{1,5}$' }
+        bankAccounts:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [ifscCode, bankName, accountNo, accountType, useForRefund]
+            properties:
+              ifscCode: { type: string }
+              bankName: { type: string, maxLength: 125 }
+              accountNo: { type: string, maxLength: 20 }
+              accountType: { type: string, enum: [SB, CA, CC, OD, NRO, OTH] }
+              useForRefund: { type: boolean }
+    TaxpayerIdentity:
+      type: object
+      required: [clientId, recorded, identity]
+      properties:
+        clientId: { type: string, format: uuid }
+        recorded: { type: boolean }
+        identity:
+          oneOf:
+            - $ref: '#/components/schemas/TaxpayerIdentityDocument'
+            - type: 'null'
     TaxpayerProfile:
       type: object
       required: [clientId, recorded, representativeAssessee, profileJson]
@@ -3234,9 +3338,10 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/CalculationRun' } }
     ReturnDraft:
       type: object
-      required: [caseId, runId, formCode, assessmentYear, adapterVersion, schemaRelease, disclaimer, payload, payloadSha256, mapping, validation, gates, exportable]
+      required: [caseId, clientId, runId, formCode, assessmentYear, adapterVersion, schemaRelease, disclaimer, payload, payloadSha256, mapping, validation, gates, identityIncluded, payloadMasked, exportable]
       properties:
         caseId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
         runId: { type: string, format: uuid }
         formCode: { type: string, enum: ['ITR-1'] }
         assessmentYear: { type: string, enum: ['2026-27'] }
@@ -3290,6 +3395,8 @@ components:
               label: { type: string }
               status: { type: string, enum: [OPEN, PASSED] }
               detail: { type: string }
+        identityIncluded: { type: boolean }
+        payloadMasked: { type: boolean, enum: [true] }
         exportable: { type: boolean, enum: [false] }
     CalculationRun:
       type: object

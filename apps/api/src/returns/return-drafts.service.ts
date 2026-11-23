@@ -4,7 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { Injectable } from '@nestjs/common';
 // Nest injects ComputationService through constructor metadata, which requires the value import.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-import { ComputationService, ServiceError, sha256Canonical, type ActorContext } from '@taxsuite/application';
+import {
+  ComputationService,
+  ServiceError,
+  TaxpayerIdentityService,
+  TaxpayerProfileService,
+  sha256Canonical,
+  type ActorContext,
+} from '@taxsuite/application';
+import { ROLE_PERMISSIONS, type RoleCode } from '@taxsuite/security';
 import type { UUID } from '@taxsuite/domain';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
@@ -37,8 +45,71 @@ export interface ReturnDraftIssue {
   message: string;
 }
 
+export type DraftActor = ActorContext & { roles: readonly RoleCode[] };
+
+/**
+ * Identity values (PAN, DOB, bank accounts) are read only for roles that already
+ * edit client data or approve returns. Everyone else still gets the draft, with
+ * the identity sections reported as gaps.
+ */
+export function mayViewIdentity(roles: readonly RoleCode[]): boolean {
+  return roles.some((role) => {
+    const granted = ROLE_PERMISSIONS[role] ?? [];
+    return granted.includes('client:write') || granted.includes('package:approve');
+  });
+}
+
+function maskTail(value: string, keep: number): string {
+  return value.length <= keep
+    ? 'X'.repeat(value.length)
+    : 'X'.repeat(value.length - keep) + value.slice(-keep);
+}
+
+type Json = Record<string, unknown>;
+
+function child(node: unknown, key: string): Json | undefined {
+  const value = (node as Json | undefined)?.[key];
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Json)
+    : undefined;
+}
+
+/**
+ * A copy of the payload that is safe to render in the browser. The package hash
+ * is always taken over the unmasked payload, so masking never changes it. Masked
+ * values are written as text, so the copy is for display only.
+ */
+export function maskPayloadForDisplay(payload: Json): Json {
+  const copy = structuredClone(payload) as Json;
+  const itr = child(child(copy, 'ITR'), 'ITR1');
+  if (!itr) return copy;
+
+  const personal = child(itr, 'PersonalInfo');
+  if (personal && typeof personal.PAN === 'string') personal.PAN = maskTail(personal.PAN, 4);
+
+  const address = child(personal, 'Address');
+  if (address && typeof address.MobileNo === 'number') {
+    address.MobileNo = maskTail(String(address.MobileNo), 4);
+  }
+  if (address && typeof address.EmailAddress === 'string') {
+    const [local = '', domain = ''] = address.EmailAddress.split('@');
+    address.EmailAddress = `${local.slice(0, 1)}***@${domain}`;
+  }
+
+  const banks = child(child(itr, 'Refund'), 'BankAccountDtls')?.AddtnlBankDetails;
+  if (Array.isArray(banks)) {
+    for (const bank of banks as Json[]) {
+      if (typeof bank.BankAccountNo === 'string') {
+        bank.BankAccountNo = maskTail(bank.BankAccountNo, 4);
+      }
+    }
+  }
+  return copy;
+}
+
 export interface ReturnDraftView {
   caseId: UUID;
+  clientId: UUID;
   runId: UUID;
   formCode: 'ITR-1';
   assessmentYear: '2026-27';
@@ -58,6 +129,10 @@ export interface ReturnDraftView {
     issues: ReturnDraftIssue[];
   };
   gates: ReturnDraftGate[];
+  /** False when the caller's role may not read identity data; those sections are then gaps. */
+  identityIncluded: boolean;
+  /** The payload above has PAN, mobile, email and account numbers masked for display. */
+  payloadMasked: true;
   exportable: false;
 }
 
@@ -67,7 +142,11 @@ const ISSUE_CAP = 200;
 export class ReturnDraftService {
   private validator: Draft04StructuralValidator | null = null;
 
-  constructor(private readonly computations: ComputationService) {}
+  constructor(
+    private readonly computations: ComputationService,
+    private readonly identities: TaxpayerIdentityService,
+    private readonly profiles: TaxpayerProfileService,
+  ) {}
 
   private structuralValidator(): Draft04StructuralValidator {
     if (!this.validator) {
@@ -81,7 +160,7 @@ export class ReturnDraftService {
     return this.validator;
   }
 
-  async build(actor: ActorContext, caseId: UUID, runId: UUID): Promise<ReturnDraftView> {
+  async build(actor: DraftActor, caseId: UUID, runId: UUID): Promise<ReturnDraftView> {
     const run = await this.computations.getRun(actor, caseId, runId);
     if (run.status !== 'SUCCEEDED' || !run.output) {
       throw new ServiceError(
@@ -101,7 +180,22 @@ export class ReturnDraftService {
     }
 
     const engineeringRelease = run.resultStatus !== 'STATUTORY';
-    const draft = buildItr1Ay2026_27Draft({ input, computation: run.output, engineeringRelease });
+    const identityIncluded = mayViewIdentity(actor.roles);
+    let identity;
+    if (identityIncluded) {
+      const profile = await this.profiles.get(actor, input.case.clientId);
+      identity = await this.identities.resolveForReturn(
+        actor,
+        input.case.clientId,
+        profile.representativeAssessee,
+      );
+    }
+    const draft = buildItr1Ay2026_27Draft({
+      input,
+      computation: run.output,
+      engineeringRelease,
+      ...(identity ? { identity } : {}),
+    });
     const result = this.structuralValidator().validate(draft.payload);
     const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
 
@@ -138,6 +232,7 @@ export class ReturnDraftService {
 
     return {
       caseId,
+      clientId: input.case.clientId,
       runId,
       formCode: 'ITR-1',
       assessmentYear: '2026-27',
@@ -151,7 +246,7 @@ export class ReturnDraftService {
       },
       disclaimer:
         'REVIEW DRAFT - NOT FOR FILING. Candidate mapping on a candidate schema; export is disabled until Gates A, B and C pass.',
-      payload: draft.payload,
+      payload: maskPayloadForDisplay(draft.payload),
       payloadSha256: sha256Canonical(draft.payload),
       mapping: draft.mapping,
       validation: {
@@ -164,6 +259,8 @@ export class ReturnDraftService {
         })),
       },
       gates,
+      identityIncluded,
+      payloadMasked: true,
       exportable: false,
     };
   }
