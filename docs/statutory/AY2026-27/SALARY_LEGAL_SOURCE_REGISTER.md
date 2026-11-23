@@ -34,6 +34,7 @@ no new download was attempted in this increment (see section 5).
 | --- | --- | --- | --- | --- | --- |
 | `FA-2025-ENACTED` | Finance Act, 2025 — Act No. 7 of 2025, assented 29 March 2025; Gazette of India Extraordinary, Part II, Sec. 1; e-Gazette `CG-DL-E-29032025-262125`; URL `https://egazette.gov.in/WriteReadData/2025/262125.pdf` | `knowledge-base/03_Finance_Acts/Finance_Act_2025.pdf` | `6eb45d58a1859b5a25ab3d4ce9a56726121662d76b2ce3ee3b87b66274d42dd6` | 2026-11-21 | Amendments to the 1961 Act; provision-specific commencement (section 1) |
 | `NOTIF-ITR-AY2026-27-NO45` | Notification No. 45/2026, G.S.R. 226(E), 30 March 2026 — Income-tax (Second Amendment) Rules, 2026; in force 31 March 2026, applies to returns for AY 2026-27 | `knowledge-base/06_Circulars_Notifications/Notification_No_45_2026_1962_Rules.pdf` | `b7ca15d6ca15c16ac8ad8c62cce86bc4b50b9208bcc07370298bff8515911964` | recorded in `source_manifest.json` | Amends rule 12 and substitutes Form ITR-1 (filing form). Not a salary-valuation source. |
+| `ITR1-VALIDATION-AY2026-27` | ITR 1 Validation Rules for AY 2026-27, Version 1.0, 15 May 2026 (Directorate of Income Tax (Systems), CBDT e-Filing Project); read in Phase 9A.4 | `knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf` | `fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a` | Downloaded 2026-11-15 (retrieval log); title page read by the drafter; **no named-person identity confirmation and no CA source confirmation yet**, so statements drawn from it stay `DRAFTER_UNVERIFIED` | **Technical validation behaviour only (R4).** Rules 57, 58 and 163 concern the entertainment allowance (section 4.2). It shows what the return utility accepts; it does not state the meaning of section 16(ii). |
 
 ### 3.1 What the Finance Act 2025 bytes were read for (`VERIFIED_ARCHIVED`)
 
@@ -93,7 +94,7 @@ SHA-256, retrieval record, identity check by a named person and the CA's source 
 | Source ID | `NOTIF-133-2025` |
 | Instrument | Notification No. 133/2025, G.S.R. 555(E) |
 | Date | 18 August 2025 |
-| Provisions identified | Rule 3C and Rule 3D of the Income-tax Rules, 1962 (what each rule prescribes is **to be read from the bytes**; the drafter does not assert it) |
+| Provisions identified | Rules 3C and 3D inserted into the Income-tax Rules, 1962 by this notification (as supplied; what each rule prescribes is **to be read from the bytes**, the drafter does not assert it) |
 | Statutory link | Finance Act 2025, section 9 (archived and `VERIFIED_ARCHIVED`): the amendments to section 17(2) have effect from **1 April 2026** |
 | Amounts mentioned in the brief | ₹4 lakh and ₹8 lakh (what each amount limits is **not recorded** until the bytes are read) |
 | Archive status | `NOT_ARCHIVED`: bytes, SHA-256, retrieval timestamp (UTC and Asia/Kolkata), identity check and CA confirmation are all blank |
@@ -107,11 +108,48 @@ How it relates to AY 2026-27 (working design, not approved):
    framework unless a savings provision carries the 1961 Act forward (R3; section 536 savings are outside this package).
 2. **The ₹4 lakh and ₹8 lakh amounts are not AY 2026-27 thresholds.** They are not entered as parameters of the proposed
    AY 2026-27 release, are not used by any candidate fixture, and are not applied to any perquisite for AY 2026-27 without a
-   documented CA interpretation (decision to be added by the CA; revision log N-2).
+   documented CA interpretation (decision Q18, blank).
 3. **No release dependency.** The proposed release manifest lists the notification as an identified, not archived, tracking source
    with no hash; the release cannot cite it as authority.
 4. **Open check for the CA.** Whether any part of Notification 133/2025 or rules 3C/3D has effect for FY 2025-26 is read from the
    bytes and decided by the CA, not assumed either way.
+
+#### Commencement distinction (Phase 9A.4, record only)
+
+| Instrument | What it does (as identified) | Commencement | Status of the statement |
+| --- | --- | --- | --- |
+| Finance Act 2025, section 9 (clause 9 of the Act) | In section 17(2), sub-clause (iii) paragraph (c): "fifty thousand rupees" replaced by "such amount as may be prescribed"; in the proviso after sub-clause (viii), clause (vi), long line, item (B): "two lakh rupees" replaced by "such amount as may be prescribed" | With effect from **1 April 2026** | `VERIFIED_ARCHIVED` (read in the archived Finance Act 2025 bytes) |
+| Notification No. 133/2025, G.S.R. 555(E), 18 August 2025 | Inserts rules 3C and 3D in the Income-tax Rules, 1962 (per the owner's identification) | Its own commencement is **not known** to the drafter; it is not archived | `IDENTIFIED_NOT_ARCHIVED` |
+
+The two dates differ: the Act's amendment starts on 1 April 2026, and the notification was published on 18 August 2025 (as supplied). The
+rules therefore exist before the Act's amendment takes effect, and nothing in this package treats the rules' publication date as the
+commencement of the perquisite limits. The commencement of the rules is read from the bytes.
+
+**Proposed AY 2026-27 treatment (Q18, unapproved):** because the Act's amendment starts on 1 April 2026, after the end of the previous
+year (FY 2025-26), the **pre-amendment thresholds are retained** for AY 2026-27: the amounts in the words replaced by section 9
+("fifty thousand rupees" and "two lakh rupees"), which are visible in the archived Act. This is a proposal for CA confirmation. Every
+perquisite that depends on a threshold remains outside the release through scope D-01; the notification's amounts are not applied.
+The notification stays `IDENTIFIED_NOT_ARCHIVED` until its bytes, SHA-256, identity check by a named person and the CA's source
+confirmation are recorded.
+
+### 4.2 ITR-1 validation rules and section 16(ii) (Phase 9A.4; informs Q19)
+
+Read from the archived validation rules (Version 1.0, 15 May 2026), paraphrased: rule 57 states that under the old regime, for
+Central Government, State Government and PSU employees, the entertainment allowance is allowed up to ₹5,000 or one-fifth of
+salary, whichever is lower; rule 58 states that under the old regime no entertainment allowance is allowed to employees other than
+Central Government, State Government and PSU; rule 163 states that under the new regime the allowance must not exceed zero. The
+ITR-1 schema's employer-category enumeration lists `CGOV`, `SGOV`, `PSU`, `PE`, `PESG`, `PEPS`, `PEO`, `OTH` and `NA`, and caps the
+entertainment-allowance field at 5000.
+
+| Question | Statutory wording (section 16(ii)) | Return-utility validation (ITR-1 rules 57, 58) |
+| --- | --- | --- |
+| Who is eligible | The Act text is **not archived** (B-01). The drafter's recollection, unverified, is that the deduction is for a Government employee | Central Government, State Government and PSU employees |
+| Limits | Not archived. Draft: lower of ₹5,000, 20% of salary exclusive of allowances and perquisites, and the allowance received | Lower of ₹5,000 and one-fifth of "salary"; the allowance received is not mentioned |
+| Authority | Primary law (R4) | Technical validation for serialisation; does not control the meaning of law (R4) |
+
+The return utility's wording is not a settlement of the statutory question and the package does not treat it as one. If the Act's
+wording and the utility differ, R4 requires raising it and not silently reconciling it. The working-design parameter
+`SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES` stays `DRAFTER_UNVERIFIED` and is not changed; decision Q19 is blank.
 
 ## 5. Retrieval policy followed in this increment
 

@@ -14,11 +14,16 @@
   "selected_regime": "OLD_REGIME",
   "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
   "taxpayer_hra_facts": {
-    "occupancy_periods": [
+    "computation_basis": "TAXPAYER_LEVEL_PER_RESIDENCE_PERIOD",
+    "residences": [
       {
-        "employer_ref": "E1",
+        "residence_ref": "R1",
+        "employer_refs": [
+          "E1"
+        ],
         "occupancy_from": "2025-04-01",
         "occupancy_to": "2026-03-31",
+        "occupancy_dates_basis": "SYNTHETIC_TEST_ASSUMPTION",
         "occupancy_basis": "EQUALS_EMPLOYMENT_PERIOD",
         "months_derived": 12,
         "rent_paid_for_period": "420000.00",
@@ -312,6 +317,8 @@
     "P4",
     "P5",
     "P6",
-    "S-05 period-based HRA facts"
+    "S-05 period-based HRA facts",
+    "N-1 residence-level HRA facts",
+    "Phase 9A.4: occupancy dates marked SYNTHETIC_TEST_ASSUMPTION"
   ]
 }

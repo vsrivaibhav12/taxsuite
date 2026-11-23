@@ -1,0 +1,105 @@
+{
+  "candidate_id": "SAL-C27",
+  "fixture_format_version": "candidate-2",
+  "status": "UNAPPROVED_CANDIDATE",
+  "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
+  "framework": "ACT_1961",
+  "assessment_year": "AY2026-27",
+  "previous_year": "FY2025-26",
+  "title": "Entertainment allowance, employer category unknown, old regime: blocked",
+  "categories": [
+    "ENTERTAINMENT_ALLOWANCE",
+    "UNKNOWN_EMPLOYER_CATEGORY",
+    "UNSUPPORTED_SCOPE"
+  ],
+  "selected_regime": "OLD_REGIME",
+  "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
+  "employers": [
+    {
+      "employer_ref": "E1",
+      "employer_name": "Synthetic Employer, category not established",
+      "period_from": "2025-04-01",
+      "period_to": "2026-03-31",
+      "basic_salary": "600000.00",
+      "taxable_allowances": [],
+      "entertainment_allowance_received": "30000.00",
+      "employer_category": "UNKNOWN",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
+    }
+  ],
+  "derived_facts": [
+    {
+      "check": "s.16(ii) entertainment allowance eligibility",
+      "employer_ref": "E1",
+      "employer_category": "UNKNOWN",
+      "mapping_parameter": "SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES",
+      "regime": "OLD_REGIME",
+      "result": "CANNOT_BE_DETERMINED",
+      "verification": "DRAFTER_UNVERIFIED",
+      "note": "The category could not be established; eligibility cannot be settled and would change the figure."
+    }
+  ],
+  "legal_provisions": [
+    {
+      "provision": "s.16(ii)",
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ii)",
+      "blocked_by": [
+        "B-01",
+        "B-03",
+        "Q6",
+        "Q19"
+      ]
+    }
+  ],
+  "legal_assumptions": [
+    "UNKNOWN blocks only when the regime is old and an allowance is received (working design P2)."
+  ],
+  "source_blockers": [
+    "B-01",
+    "Q6",
+    "Q19"
+  ],
+  "parameters_used": {},
+  "parameters_note": "Blocked case: no formula is evaluated, so no parameter is used.",
+  "computation_steps": [
+    {
+      "step": 1,
+      "description": "Check employer category for the entertainment allowance",
+      "formula": "category must be known when an allowance is received under the old regime",
+      "operands": "employer_category = UNKNOWN",
+      "result": "0.00",
+      "provisions": [
+        "s.16(ii)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
+    }
+  ],
+  "expected_output": {
+    "outcome": "BLOCKED",
+    "blockers": [
+      {
+        "code": "EMPLOYER_CATEGORY_UNKNOWN",
+        "message": "An entertainment allowance is received under the old regime and the employer category is UNKNOWN; eligibility for s.16(ii) cannot be settled, so no salary income is reported.",
+        "path": "employers[E1].employer_category"
+      }
+    ],
+    "lines": [],
+    "salary_income": null
+  },
+  "expected_trace_line_codes": [],
+  "edge_conditions": [
+    "Under the new regime the same facts would not block, because s.16(ii) is not available there."
+  ],
+  "review": {
+    "ca_reviewer": null,
+    "reviewed_at": null,
+    "reviewer_comments": null,
+    "approval_status": "NOT_REVIEWED",
+    "independent_recomputation_by_ca": null
+  },
+  "candidate_2_changes": [
+    "Phase 9A.4 new candidate (N-5)"
+  ]
+}

@@ -63,7 +63,7 @@ only authoritative representation (P1).
 | `employerName` | text | yes | — | Evidence/identity. |
 | `employerTan` | text (TAN shape) | no | s.192 | Used to match Form 16 and 26AS; never as law. |
 | `periodFrom`, `periodTo` | Date | yes | s.15; previous-year bounds | Within the previous year. Overlap handling in 6.3. |
-| `employerCategory` | Enum `CENTRAL_GOVERNMENT` \| `STATE_GOVERNMENT` \| `PSU` \| `PRIVATE` \| `OTHER` \| `UNKNOWN` | yes (explicit; never defaulted) | s.16(ii) | Authoritative and per employer (P1, P2). Eligibility for the s.16(ii) deduction is derived from this mapping only: `CENTRAL_GOVERNMENT` and `STATE_GOVERNMENT` eligible; `PSU`, `PRIVATE`, `OTHER` not eligible; `UNKNOWN` cannot be settled and blocks only when it matters (old regime and an allowance received). The mapping is a working design pending CA approval (`DRAFTER_UNVERIFIED`; Q6). |
+| `employerCategory` | Enum `CENTRAL_GOVERNMENT` \| `STATE_GOVERNMENT` \| `PSU` \| `PRIVATE` \| `OTHER` \| `UNKNOWN` | yes (explicit; never defaulted) | s.16(ii) | Authoritative and per employer (P1, P2). Eligibility for the s.16(ii) deduction is derived from this mapping only: `CENTRAL_GOVERNMENT` and `STATE_GOVERNMENT` eligible; `PSU`, `PRIVATE`, `OTHER` not eligible; `UNKNOWN` cannot be settled and blocks only when it matters (old regime and an allowance received). The mapping is a working design pending CA approval (`DRAFTER_UNVERIFIED`; Q6, Q19). The official ITR-1 return-utility validation rules for AY 2026-27 treat Central Government, State Government and PSU employees alike for s.16(ii) (rules 57 and 58); that is a validation rule, not the statutory wording, and is not applied here until the CA decides Q19. |
 | `employerCategoryBasis` | Enum `PREPARER_CONFIRMED` \| `DOCUMENT_EVIDENCE` \| `SYNTHETIC_TEST_ASSUMPTION` | yes | R12 | How the category was established; a category read from a document is a proposal until confirmed. |
 | `basicSalary` | Money | yes | s.17(1)(i) | Also the base for HRA and EA percentages unless the CA decides otherwise (Q6). |
 | `dearnessAllowanceFormingPartOfSalary` | Money | when applicable | rule 2A "salary" | Defaults to absent, not zero; absent blocks only the HRA rule that needs it. |
@@ -83,19 +83,23 @@ only authoritative representation (P1).
 
 ### 3.3 Taxpayer HRA facts (old regime only)
 
-HRA facts are **period-based**: one record per employment (`occupancyPeriods[]`, at most one in the restricted release), each tied to
-`employerRef`. There is no mandatory 12-month condition; the number of months is derived from the dates.
+HRA facts are held **per residence-occupation period at taxpayer level** (working design, Q17 Option A; CA approval pending). A residence record
+names the employments whose HRA and salary belong to it, so that rent is considered once. There is no mandatory 12-month condition;
+the number of months is derived from the dates. In the restricted release a residence record is valid when its occupancy period
+equals the employment period (or lies within the union of the employment periods of the employments it lists); the single-employer case
+is the degenerate form of the same record.
 
 | Field | Type | Required | Provision | Notes |
 | --- | --- | --- | --- | --- |
-| `employerRef` | stable id | yes | rule 2A | The employment the facts belong to. |
-| `occupancyFrom`, `occupancyTo` | Date | yes if HRA received and old regime | rule 2A, "for the relevant period" | In the restricted release the occupancy period equals the employment period (`occupancyBasis = EQUALS_EMPLOYMENT_PERIOD`). A different period is D-09a and blocks. Months are derived (1 to 12). |
-| `rentPaidForPeriod` | Money | yes if HRA received and old regime | rule 2A | Rent actually paid for the occupancy period. Absent blocks (`MISSING_REQUIRED_FACT`); never zero by default. |
-| `residenceCityClass` | Enum `METRO_PER_RULE_2A` \| `NON_METRO` | yes | rule 2A | The city list is rule text (`B-05`), kept as a release parameter. |
-| `residenceRef` | stable id | when employments overlap | rule 2A | Identifies the residence so that shared rent is not counted twice (6.3). |
-| `landlordPanProvided` | Boolean \| null | when annual rent > threshold | CBDT guidance (`B-06`) | Missing when required yields a warning, not a silent pass (Q9). |
-| `rentPaidToRelatedParty` | Boolean \| null | optional | evidence | `true` produces `HRA_RELATED_PARTY_EVIDENCE_REQUIRED` (D-09d); does not change the arithmetic. |
-| `ownsResidenceClaimedAsRented` | Boolean | yes | s.10(13A) requires rent actually paid | `true`: the exemption is nil, the HRA stays taxable, `HRA_EXEMPTION_NOT_ADMISSIBLE` is reported, the figure is produced. |
+| `residenceRef` | stable id | yes | rule 2A | One record per residence-occupation period. |
+| `employerRefs[]` | list of `employerRef` | yes | rule 2A | Employments whose HRA is aggregated and whose rule 2A salary is aggregated for this period. |
+| `occupancyFrom`, `occupancyTo` | Date | yes if HRA received and old regime | rule 2A, "for the relevant period" | Months are derived (1 to 12). `occupancyDatesBasis` records whether the dates are `PREPARER_CONFIRMED`, `DOCUMENT_EVIDENCE` or, in fixtures only, `SYNTHETIC_TEST_ASSUMPTION`. |
+| `occupancyBasis` | Enum `EQUALS_EMPLOYMENT_PERIOD` | `WITHIN_UNION_OF_EMPLOYMENT_PERIODS` | `SEQUENTIAL_WITHIN_EMPLOYMENT_PERIOD` | yes | rule 2A | The last value is scope D-09b and blocks. A period that differs from the employment period for any other reason is D-09a and blocks. |
+| `rentPaidForPeriod` | Money | yes if HRA received and old regime | rule 2A | Actual rent for the whole residence-occupation period, **counted once**. Absent blocks (`MISSING_REQUIRED_FACT`); `0.00` is a recorded value and means no rent was paid. |
+| `residenceCityClass` | Enum `METRO_PER_RULE_2A` | `NON_METRO` | yes | rule 2A | The city list is rule text (`B-05`), kept as a release parameter. |
+| `landlordPanProvided` | Boolean | null | when annual rent > threshold | CBDT guidance (`B-06`) | Missing when required yields a warning, not a silent pass (Q9). |
+| `rentPaidToRelatedParty` | Boolean | null | optional | evidence | `true` produces `HRA_RELATED_PARTY_EVIDENCE_REQUIRED` (D-09d); does not change the arithmetic. |
+| `ownsResidenceClaimedAsRented` | Boolean | yes | s.10(13A) requires rent actually paid | `true`: the exemption is nil, the HRA stays taxable, `HRA_EXEMPTION_NOT_ADMISSIBLE` is reported, the figure is produced (Q20). |
 
 ## 4. Form 16 Part B → internal model (evidence mapping)
 
@@ -142,7 +146,7 @@ Trace line: `SALARY.GROSS.17_1` per employer. Basis: `DRAFTER_UNVERIFIED` (B-01)
 
 ### 5.3 Perquisites — `P(e)`
 
-`P(e) = Σ value(perquisite)` for supported perquisites. Supported: `17(2)(iv)`, value = the amount paid by the employer, with evidence. No valuation formula is applied. Rule 3 valuation is deferred. Any other clause blocks (`SALARY_COMPONENT_UNSUPPORTED`; scope D-01, D-03, D-04). The two limits that became "as may be prescribed" from 1 April 2026 (`VERIFIED_ARCHIVED`, FA 2025 s.9) apply from the day after the AY 2026-27 previous year ends; they are **not an AY 2026-27 blocker** and are tracked for the following tax year (scope D-02). Their prescribed amounts (notification identified in the register, `B-04`) are not applied to AY 2026-27 without a documented CA interpretation. Every perquisite that depends on a limit is outside the release anyway through the "any other clause" rule.
+`P(e) = Σ value(perquisite)` for supported perquisites. Supported: `17(2)(iv)`, value = the amount paid by the employer, with evidence. No valuation formula is applied. Rule 3 valuation is deferred. Any other clause blocks (`SALARY_COMPONENT_UNSUPPORTED`; scope D-01, D-03, D-04). The two limits that became "as may be prescribed" from 1 April 2026 (`VERIFIED_ARCHIVED`, FA 2025 s.9) apply from the day after the AY 2026-27 previous year ends; they are **not an AY 2026-27 blocker** and are tracked for the following tax year (scope D-02). Their prescribed amounts (Notification 133/2025, identified in the register, `B-04`, not archived) are not applied to AY 2026-27 without a documented CA interpretation. For AY 2026-27 the proposed treatment **retains the pre-amendment thresholds** (the words replaced by Finance Act 2025 clause 9: "fifty thousand rupees" in s.17(2)(iii)(c) and "two lakh rupees" in the proviso limb (B)), subject to CA confirmation (Q18); no fixture applies either threshold. Every perquisite that depends on a limit is outside the release anyway through the "any other clause" rule.
 Trace line: `SALARY.PERQUISITES.17_2`.
 
 ### 5.4 Profits in lieu of salary — `L(e)`
@@ -154,12 +158,15 @@ Trace line: `SALARY.PROFITS_IN_LIEU.17_3`.
 
 Included in the initial release **with restrictions**: section 10(13A) only. Everything else is deferred and blocks when claimed or when an employer reports it as exempt without the facts to admit it.
 
-**HRA (old regime only):** for the employment with HRA received, with `salaryR = basicSalary + dearnessAllowanceFormingPartOfSalary + commissionAsPercentOfTurnover` (definition `DRAFTER_UNVERIFIED`, Q6):
-- limb (a) = `houseRentAllowanceReceived`
-- limb (b) = `SAL.HRA.METRO_PERCENT` × `salaryR` if `METRO_PER_RULE_2A`, otherwise `SAL.HRA.NON_METRO_PERCENT` × `salaryR` (draft values 50% and 40%)
-- limb (c) = `max(0, rentPaidTotal − SAL.HRA.RENT_EXCESS_PERCENT × salaryR)` (draft 10%)
-- `HRAexempt = min(a, b, c)`; `X = HRAexempt`.
-Conditions: `selectedRegime = OLD_REGIME`; `ownsResidenceClaimedAsRented = false`; rent paid for the occupancy period; one residence whose occupancy period equals the employment period (restriction; the months are derived from the dates and are not required to be 12). Each employment is computed separately, so a six-month employment uses its own six-month salary and rent. If the taxpayer owns the residence claimed as rented, `HRAexempt = 0`, the HRA remains in gross salary and `HRA_EXEMPTION_NOT_ADMISSIBLE` is reported. Under `NEW_REGIME`, `HRAexempt = 0` and a warning is emitted when HRA was received or the employer reported an HRA exemption.
+**HRA (old regime only), computed once per residence-occupation period at taxpayer level (Q17 Option A; DRAFTER_UNVERIFIED):**
+for a residence record `R` with employments `E(R)`:
+- `salaryR` = Σ over `E(R)` of (`basicSalary` + `dearnessAllowanceFormingPartOfSalary` + `commissionAsPercentOfTurnover`), the rule 2A salary for the occupation period (definition `DRAFTER_UNVERIFIED`, Q6). Employments that do not pay HRA but are listed in `E(R)` still contribute their salary (the open sub-question of Q17).
+- limb (a) = Σ over `E(R)` of `houseRentAllowanceReceived`
+- limb (b) = `SAL.HRA.METRO_PERCENT` × `salaryR` if `METRO_PER_RULE_2A`, otherwise `SAL.HRA.NON_METRO_PERCENT` × `salaryR` (draft 50% and 40%)
+- limb (c) = `max(0, rentPaidForPeriod − SAL.HRA.RENT_EXCESS_PERCENT × salaryR)` (draft 10%); rent is taken **once** for the residence
+- `HRAexempt(R) = min(a, b, c)`; `X = Σ_R HRAexempt(R)`.
+No employer-wise proportional allocation of rent is used or invented. With one employment the formula reduces to the single-employer form. Several residences in one employment (sequential or concurrent) are D-09b and D-09c and block until the CA decides whether separate calculation periods are admitted.
+Conditions: `selectedRegime = OLD_REGIME`; `ownsResidenceClaimedAsRented = false`; rent paid for the period; occupancy period as described in 3.3. Each residence record uses its own months, salary and rent, so a six-month employment uses its own six-month salary and rent. If the taxpayer owns the residence claimed as rented, or no rent was paid, `HRAexempt = 0`, the HRA remains in gross salary, and `HRA_EXEMPTION_NOT_ADMISSIBLE` is reported; where the employer reports an HRA exemption that conflicts with the recorded rent, `HRA_EVIDENCE_CONFLICT_REVIEW_REQUIRED` is also reported and the reported exemption is not applied (Q20). Under `NEW_REGIME`, `HRAexempt = 0` and a warning is emitted when HRA was received or the employer reported an HRA exemption.
 Trace line: `SALARY.EXEMPTION.HRA`, citing s.10(13A), rule 2A, and (new regime) s.115BAC(2)(ii).
 No exemption is ever admitted because Form 16 reports it.
 
@@ -206,9 +213,7 @@ milestone that consumes this module twice; it is not part of this specification.
 - Sequential **and overlapping** periods are supported (working design, Q3 pending). Each employment stays a separate record with its
   own period, components, category, HRA facts and Form 16 evidence; nothing is merged. Overlap produces the warning
   `EMPLOYMENT_PERIODS_OVERLAP` and never blocks by itself. There is still exactly **one** standard deduction on the aggregate.
-- Where two employments that claim HRA overlap and refer to the same `residenceRef`, the rent allocated to each employment must be
-  evidenced and the allocations may not total more than the rent paid for that residence; otherwise `HRA_RENT_ALLOCATION_UNRESOLVED`
-  blocks, because the figure would change with the allocation. The allocation rule itself is a new CA question (revision log, N-1).
+- HRA for overlapping employments is computed once per residence-occupation period at taxpayer level (5.5, Q17 Option A): aggregate HRA received, aggregate rule 2A salary and the rent counted once. The specification does **not** allocate rent between employers. If only one concurrent employer pays HRA, the other employer's salary still counts toward the aggregate rule 2A salary under Option A; whether it should is the open sub-question of Q17.
 - Employer-reported taxable salaries are summed for reconciliation only.
 - The existing synthetic release keeps blocking on more than one employer; the statutory release replaces that blocker for the supported pattern only.
 
@@ -236,10 +241,10 @@ A regime mismatch between `selectedRegime` and `employerReported.tdsRegimeUsed` 
 | `SALARY_COMPONENT_UNSUPPORTED` | B | A component that could change the figure and is outside the supported list is present (for example a 17(2) clause other than (iv)). |
 | `SALARY_EXEMPTION_UNSUPPORTED` | B | An exemption claim or an employer-reported exemption for a section outside 10(13A) is present, or an exemption is claimed against a restricted item (S-07, S-08). (Existing code, reused.) |
 | `HRA_FACTS_INCOMPLETE_OR_UNSUPPORTED` | B | HRA facts need an occupancy period that differs from the employment period, sequential or concurrent residences (scope D-09a to D-09c). |
-| `HRA_RENT_ALLOCATION_UNRESOLVED` | B | Employments that overlap share a residence and the rent allocated to them is missing or exceeds the rent paid (6.3). |
 | `EMPLOYER_CATEGORY_UNKNOWN` | B | Old regime, an entertainment allowance is received and the employer category is `UNKNOWN` (eligibility cannot be settled and would change the figure). |
 | `EMPLOYMENT_PERIODS_OVERLAP` | W | Periods overlap (supported; reported for reviewer attention). |
-| `HRA_EXEMPTION_NOT_ADMISSIBLE` | W | The taxpayer owns the residence claimed as rented or no rent was paid; exemption nil, HRA taxed. |
+| `HRA_EXEMPTION_NOT_ADMISSIBLE` | W | The taxpayer owns the residence claimed as rented or no rent was paid; exemption nil, HRA taxed (Q20). |
+| `HRA_EVIDENCE_CONFLICT_REVIEW_REQUIRED` | W | The employer reports an HRA exemption but the recorded rent is nil or the taxpayer owns the residence; the reported exemption is not applied and a reviewer must resolve the conflict (Q20). |
 | `HRA_RELATED_PARTY_EVIDENCE_REQUIRED` | W | Rent paid to a related party (D-09d). |
 | `SECTION_89_RELIEF_NOT_COMPUTED` | W | Arrears or advance salary received; relief under section 89 is a later tax-computation feature (D-15). |
 | `FAMILY_PENSION_ROUTED_TO_OTHER_SOURCES` | W | Family pension recorded; routed to other sources, not salary (U-03). |
@@ -294,5 +299,5 @@ which belong to a later deductions milestone. No capital-gains, PGBP, house-prop
 
 ## 13. Open items
 
-All open legal questions are numbered in `SALARY_CA_DECISION_REGISTER.md` (Q1…Q16). The specification is complete for review but **not
+All open legal questions are numbered in `SALARY_CA_DECISION_REGISTER.md` (Q1…Q20; Q17 to Q20 added in Phase 9A.4). The specification is complete for review but **not
 approved**, and Phase 9B must not start until the CA register records approval of each decision and the blockers in the source register are closed.

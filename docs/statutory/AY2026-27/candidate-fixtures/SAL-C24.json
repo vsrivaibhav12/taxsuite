@@ -1,0 +1,212 @@
+{
+  "candidate_id": "SAL-C24",
+  "fixture_format_version": "candidate-2",
+  "status": "UNAPPROVED_CANDIDATE",
+  "status_note": "Drafted by an AI assistant with independent exact arithmetic. Not CA-reviewed. Not a golden fixture. Must not be used as an expected result by any test until a CA reviewer approves it.",
+  "framework": "ACT_1961",
+  "assessment_year": "AY2026-27",
+  "previous_year": "FY2025-26",
+  "title": "Salary then ordinary periodic pension from the former employer, new regime",
+  "categories": [
+    "PERIODIC_PENSION",
+    "MULTIPLE_EMPLOYERS",
+    "NEW_REGIME_STANDARD_DEDUCTION"
+  ],
+  "selected_regime": "NEW_REGIME",
+  "selected_regime_note": "The taxpayer’s final return regime. Never inferred from the employer’s TDS regime.",
+  "employers": [
+    {
+      "employer_ref": "E1",
+      "employer_name": "Synthetic Employer One Pvt Ltd",
+      "period_from": "2025-04-01",
+      "period_to": "2025-08-31",
+      "basic_salary": "250000.00",
+      "taxable_allowances": [],
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
+    },
+    {
+      "employer_ref": "E2",
+      "employer_name": "Synthetic Former Employer Pension Pvt Ltd",
+      "period_from": "2025-09-01",
+      "period_to": "2026-03-31",
+      "basic_salary": "0.00",
+      "taxable_allowances": [],
+      "pension_received": "140000.00",
+      "pension_kind": "ORDINARY_PERIODIC_NO_COMMUTATION",
+      "employer_category": "PRIVATE",
+      "employer_category_basis": "SYNTHETIC_TEST_ASSUMPTION"
+    }
+  ],
+  "legal_provisions": [
+    {
+      "provision": "s.15",
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.15",
+      "blocked_by": [
+        "B-01"
+      ]
+    },
+    {
+      "provision": "s.17(1)",
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.17(1)",
+      "blocked_by": [
+        "B-01"
+      ]
+    },
+    {
+      "provision": "s.16(ia)",
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.16(ia)",
+      "blocked_by": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ]
+    },
+    {
+      "provision": "s.115BAC(1A)",
+      "verification": "DRAFTER_UNVERIFIED",
+      "register_row": "s.115BAC(1A), (2)",
+      "blocked_by": [
+        "B-01",
+        "B-02"
+      ]
+    }
+  ],
+  "legal_assumptions": [
+    "Ordinary periodic pension is taxed as salary under s.17(1) (scope S-11; working design; DRAFTER_UNVERIFIED).",
+    "The standard deduction applies once to salary plus pension (Q4). Complex commutation is deferred (D-11).",
+    "The ITR-1 return utility has separate pensioner employer categories; mapping them is not decided here."
+  ],
+  "source_blockers": [
+    "B-01",
+    "B-02",
+    "Q4"
+  ],
+  "parameters_used": {
+    "SAL.STANDARD_DEDUCTION.NEW": {
+      "value": "75000.00",
+      "legal_provision": "s.16(ia) read with s.115BAC(1A)",
+      "source_id": "FA-NO2-2024",
+      "verification": "DRAFTER_UNVERIFIED",
+      "blocked_by": [
+        "B-02"
+      ]
+    }
+  },
+  "computation_steps": [
+    {
+      "step": 1,
+      "description": "Salary, employer E1",
+      "formula": "basic",
+      "operands": "250000.00",
+      "result": "250000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
+    },
+    {
+      "step": 2,
+      "description": "Periodic pension, former employer E2 (taxable as salary; no commutation)",
+      "formula": "pension received",
+      "operands": "140000.00",
+      "result": "140000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
+    },
+    {
+      "step": 3,
+      "description": "Aggregate gross salary",
+      "formula": "E1 + E2",
+      "operands": "250000.00 + 140000.00",
+      "result": "390000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
+    },
+    {
+      "step": 4,
+      "description": "Standard deduction s.16(ia), new regime, applied once",
+      "formula": "min(aggregate salary, 75000.00)",
+      "operands": "min(390000.00, 75000.00)",
+      "result": "75000.00",
+      "provisions": [
+        "s.16(ia)",
+        "s.115BAC(1A)"
+      ],
+      "parameter_ids": [
+        "SAL.STANDARD_DEDUCTION.NEW"
+      ],
+      "verification": "DRAFTER_UNVERIFIED"
+    },
+    {
+      "step": 5,
+      "description": "Income from salary",
+      "formula": "aggregate - standard deduction",
+      "operands": "390000.00 - 75000.00",
+      "result": "315000.00",
+      "provisions": [
+        "s.15",
+        "s.17(1)",
+        "s.16(ia)",
+        "s.115BAC(1A)"
+      ],
+      "parameter_ids": [],
+      "verification": "DRAFTER_UNVERIFIED"
+    }
+  ],
+  "expected_output": {
+    "outcome": "COMPUTED",
+    "lines": [
+      {
+        "line_code": "SALARY.GROSS",
+        "amount": "390000.00",
+        "method": "sum of salary and pension",
+        "legal_provision": "ss.15, 17(1)"
+      },
+      {
+        "line_code": "SALARY.STANDARD_DEDUCTION",
+        "amount": "75000.00",
+        "method": "min(aggregate salary, regime cap)",
+        "legal_provision": "s.16(ia); s.115BAC(1A)"
+      },
+      {
+        "line_code": "SALARY.INCOME",
+        "amount": "315000.00",
+        "method": "aggregate - deduction",
+        "legal_provision": "ss.15-17"
+      }
+    ],
+    "salary_income": "315000.00"
+  },
+  "expected_trace_line_codes": [
+    "SALARY.GROSS",
+    "SALARY.STANDARD_DEDUCTION",
+    "SALARY.INCOME"
+  ],
+  "edge_conditions": [
+    "Family pension is a different item (income from other sources, scope U-03) and is not this case."
+  ],
+  "review": {
+    "ca_reviewer": null,
+    "reviewed_at": null,
+    "reviewer_comments": null,
+    "approval_status": "NOT_REVIEWED",
+    "independent_recomputation_by_ca": null
+  },
+  "candidate_2_changes": [
+    "Phase 9A.4 new candidate (N-5)"
+  ]
+}

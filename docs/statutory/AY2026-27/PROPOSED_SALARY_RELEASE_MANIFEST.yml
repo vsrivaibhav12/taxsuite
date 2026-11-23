@@ -102,8 +102,22 @@ legal_sources:
     source_sha256: null
     verification: IDENTIFIED_NOT_ARCHIVED
     blocked_by: 'B-04'
+    commencement_distinction: 'Finance Act 2025 s.9 amendment commences 1 April 2026 (VERIFIED_ARCHIVED); the notification was published 2025-08-18 per the supplied identification (unverified); its own commencement is read from the bytes'
+    proposed_ay_2026_27_treatment: 'RETAIN_PRE_AMENDMENT_THRESHOLDS (Q18, unapproved)'
     applicability: 'FOLLOWING_TAX_YEAR_TRACKING_ONLY' # not an AY 2026-27 parameter source; amounts of 4 lakh and 8 lakh are NOT operative AY 2026-27 thresholds without a documented CA interpretation
     used_by_parameters: [] # intentionally empty
+  - source_id: 'ITR1-VALIDATION-AY2026-27'
+    instrument: 'ITR 1 Validation Rules for AY 2026-27, Version 1.0, 15 May 2026'
+    provision: 'validation rules 57, 58, 163 (entertainment allowance); employer category enumeration'
+    rule_reference: null
+    publication_date: '2026-05-15'
+    effective_from: null
+    effective_to: null
+    source_url: null
+    source_sha256: 'fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a'
+    verification: ARCHIVED_NOT_IDENTITY_OR_CA_CONFIRMED
+    applicability: 'TECHNICAL_VALIDATION_ONLY (R4); does not define the meaning of s.16(ii)'
+    used_by_parameters: [] # informs Q19; no parameter value is taken from it
 parameters:
   'SAL.STANDARD_DEDUCTION.OLD':
     kind: DECIMAL
@@ -149,7 +163,7 @@ parameters:
     source_id: 'LAW-1961-ACT-CONSOLIDATED'
     effective_from: '2026-04-01'
     effective_to: null
-    description: 'Employer categories eligible for the entertainment allowance deduction (working design P2; PSU, PRIVATE, OTHER not eligible; UNKNOWN blocks when it matters). DRAFTER_UNVERIFIED (B-01, Q6); CA approval pending.'
+    description: 'Employer categories eligible for the entertainment allowance deduction (working design P2; PSU, PRIVATE, OTHER not eligible; UNKNOWN blocks when it matters). DRAFTER_UNVERIFIED (B-01, Q6, Q19); CA approval pending. Alternative under consideration, not adopted: CENTRAL_GOVERNMENT,STATE_GOVERNMENT,PSU (ITR-1 validation rules 57/58 recognise PSU).'
   'SAL.HRA.METRO_PERCENT':
     kind: DECIMAL
     value: '50'

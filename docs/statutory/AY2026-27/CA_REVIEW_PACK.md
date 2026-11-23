@@ -24,6 +24,7 @@ Decide in this order; a later group depends on the earlier ones.
 | E | Multiple employers | Q3 | D (Q4) |
 | F | Form 16 reconciliation and rounding | Q13, Q14 | A–E |
 | G | Supported scope and release governance | Q15, Q16 | A–F |
+| H | Phase 9A.4 design decisions (N-1 to N-4) | Q17, Q18, Q19, Q20 | A–G (Q19 depends on B-01) |
 
 ---
 
@@ -203,15 +204,59 @@ Decide in this order; a later group depends on the earlier ones.
 
 ---
 
+## Group H — Phase 9A.4 design decisions
+
+### Q17 — HRA across overlapping employments (N-1)
+- **Question.** For overlapping or concurrent employments, is HRA computed once per residence-occupation period at taxpayer level (aggregate HRA received, aggregate rule 2A salary, rent counted once)? What applies when only one concurrent employer pays HRA? May sequential residences be separate calculation periods?
+- **Archived now.** None (rule 2A not archived).
+- **Missing.** B-01, B-05.
+- **Current draft interpretation.** Option A in `SALARY_DESIGN_DECISIONS_9A4.md` section 1: aggregate HRA received, aggregate rule 2A salary for the period, rent once; no employer-wise rent split; sequential and concurrent residences deferred (D-09b, D-09c).
+- **Proposed (unapproved).** Option A, with the sub-question (does an employer that pays no HRA add its salary to the rule 2A salary?) answered from the text of rule 2A.
+- **Possible consequence.** SAL-C18 (660000.00), SAL-C19 (670000.00; 650000.00 under the alternative sub-option), SAL-C20 (blocked until sequential residences are admitted).
+- **CA decision:** ________________________________________
+- **Approved by / Date:** ________________  __________
+
+### Q18 — Notification 133/2025 and the section 17(2) limits (N-2)
+- **Question.** Do the pre-amendment thresholds in section 17(2) remain the AY 2026-27 treatment, with Notification 133/2025 (rules 3C and 3D) relevant from the following tax year?
+- **Archived now.** Finance Act 2025 section 9: the amendment commences 1 April 2026 (`VERIFIED_ARCHIVED`); the replaced words ("fifty thousand rupees", "two lakh rupees") are visible there.
+- **Missing.** The notification bytes (B-04, `IDENTIFIED_NOT_ARCHIVED`).
+- **Current draft interpretation.** Retain the pre-amendment thresholds for AY 2026-27; track the notification for the following year; no fixture applies either threshold.
+- **Proposed (unapproved).** As drafted; record the notification's own commencement once read from the bytes.
+- **Possible consequence.** None on the current 28 candidates; fixes what B-04 must supply.
+- **CA decision:** ________________________________________
+- **Approved by / Date:** ________________  __________
+
+### Q19 — PSU eligibility for the entertainment allowance (N-3)
+- **Question.** Is a PSU employee eligible under the statutory wording of section 16(ii), given that the ITR-1 validation rules 57 and 58 recognise Central Government, State Government and PSU employees?
+- **Archived now.** The validation rules PDF (read, not identity- or CA-confirmed). The Act's text is not archived.
+- **Missing.** B-01.
+- **Current draft interpretation.** Working mapping: Central Government and State Government only (`SAL.EA.ELIGIBLE_EMPLOYER_CATEGORIES`, `DRAFTER_UNVERIFIED`). The validation utility is technical validation and does not control the meaning of law (R4).
+- **Proposed (unapproved).** No settlement. The CA reads s.16(ii) from B-01, decides, and records whether the Act and the validation utility agree; any difference is raised, not reconciled silently.
+- **Possible consequence.** SAL-C26 changes by 5000.00 (730000.00 to 725000.00) if PSU is eligible; also the pensioner categories (PE, PESG, PEPS) are not yet mapped.
+- **CA decision:** ________________________________________
+- **Approved by / Date:** ________________  __________
+
+### Q20 — HRA without actual rent (N-4)
+- **Question.** Confirm that, where no rent is paid or the taxpayer owns the residence, the exemption is nil, the full HRA is taxable, a warning is raised and the salary is not blocked, with a review warning where employer evidence conflicts.
+- **Archived now.** None.
+- **Missing.** B-01, B-05.
+- **Current draft interpretation.** As stated (scope S-05).
+- **Proposed (unapproved).** Confirm as drafted.
+- **Possible consequence.** SAL-C21 and SAL-C22 compute (750000.00 and 550000.00); if the CA wants a block, they become blocked cases.
+- **CA decision:** ________________________________________
+- **Approved by / Date:** ________________  __________
+
+---
+
 ## Golden-case independent recalculation checklist
 
-Inspection of `candidate-fixtures/SAL-C01.json … SAL-C16.json` (read-only; the files were not changed):
+Inspection of `candidate-fixtures/SAL-C01.json … SAL-C28.json` (Phase 9A.4 extends the original 16 with SAL-C17 to SAL-C28; the audit is read-only and was run on Node 26.13.0):
 
 | Check | Result |
 | --- | --- |
 | All synthetic | Yes: employers are named "Synthetic …"; no PAN-shaped value in any file; inputs are invented |
-| All `UNAPPROVED_CANDIDATE` | Yes, 16 of 16; reviewer fields are `null` and approval status is `NOT_REVIEWED` |
-| Inputs and outputs reproducible | Yes. A separate recomputation from each fixture's own inputs (different code path, integer paise) reproduces the expected salary income for all 13 computed cases; all 16 fixtures parse; the three blocked cases correctly have no figure |
+| All `UNAPPROVED_CANDIDATE` | Yes, 28 of 28; reviewer fields are `null` and approval status is `NOT_REVIEWED` |
+| Inputs and outputs reproducible | Yes. A separate recomputation from each fixture's own inputs (different code path, integer paise) reproduces the expected salary income for all 23 computed cases, including the original 13 whose amounts are unchanged; all 28 fixtures parse; the five blocked cases (C14, C15, C16, C20, C27) correctly have no figure |
 | Visible calculation breakdown | Yes: every case has numbered steps with description, formula, operands and result, in the fixture and in the register |
 | Each formula points to a provision | **Yes (candidate-2, Phase 9A.3).** Every step carries `provisions[]` (several where needed), `parameter_ids[]` and a verification label; every cited provision is listed in `legal_provisions` |
 | Unverified assumptions visible | **Yes (candidate-2).** Every parameter used appears under `SAL.*` ids with value, provision, source id, label and blockers; every provision carries `DRAFTER_UNVERIFIED` (none upgraded) and its register row; unused parameters are no longer listed |
@@ -237,6 +282,18 @@ The last column lists the unverified items a different CA answer would change.
 | SAL-C14 | Confirm behaviour (no amount) | BLOCKED | clause 17(2)(vi) and the deferral (Q5, Q16) | whether the case computes |
 | SAL-C15 | Confirm behaviour (no amount) | BLOCKED | deferral of s.10(10AA) (Q16) | whether the case computes |
 | SAL-C16 | Confirm behaviour (no amount) | BLOCKED | HRA facts required, never defaulted (Q7) | whether the case computes |
+| SAL-C17 | Yes | 750000.00 | overlap handling and one aggregate deduction (Q3, Q4), old SD | the amount and the warnings |
+| SAL-C18 | Yes | 660000.00 | aggregate HRA method (Q17), rule 2A base and percentages (Q6, Q8), old SD | the HRA limb and result |
+| SAL-C19 | Yes | 670000.00 | aggregate rule 2A salary when one employer pays HRA (Q17), percentages (Q8) | the result (650000.00 under the alternative sub-option) |
+| SAL-C20 | Confirm behaviour (no amount) | BLOCKED | sequential residences deferred (Q17, scope D-09b) | whether the case computes |
+| SAL-C21 | Yes | 750000.00 | no exemption, full HRA taxable, warning (Q20) | whether it computes or blocks |
+| SAL-C22 | Yes | 550000.00 | no rent paid, conflicting Form 16 evidence, review warning (Q20) | whether it computes or blocks |
+| SAL-C23 | Yes | 300000.00 | period-based HRA for six months (Q7), percentages (Q8), no proration of the standard deduction (Q4) | the HRA limb and result |
+| SAL-C24 | Yes | 315000.00 | periodic pension taxed as salary, deduction on salary plus pension (scope S-11; Q4) | the amount |
+| SAL-C25 | Yes | 675000.00 | arrears and advance salary taxed in the year of receipt (scope S-12) | the amount |
+| SAL-C26 | Yes | 730000.00 | PSU not eligible under the working mapping (Q19) | the EA deduction (5000.00; result 725000.00 if PSU is eligible) |
+| SAL-C27 | Confirm behaviour (no amount) | BLOCKED | UNKNOWN category blocks under the old regime (Q19, scope S-04) | whether the case computes |
+| SAL-C28 | Yes | 670000.00 | private employer not eligible for the allowance deduction (scope S-04) | the amount |
 
 ## Documentation defects found (D1 to D4; all corrected by Phase 9A.3)
 
@@ -251,7 +308,7 @@ The last column lists the unverified items a different CA answer would change.
 
 1. **CA decision on Q1**, then the owner retrieves or supplies B-01 (with a CA note on which edition and date it reflects), B-02, B-04 (after the notification is identified), B-05 (with a dated consolidation of rules 2A, 2B, 2BB, 3), B-06 and, for the deferred items only, B-03, B-07 and B-09.
 2. **Bytes, hashes and manifest entries** for each, entered per `SALARY_LEGAL_SOURCE_REGISTER.md` section 7; only then may statements change from `DRAFTER_UNVERIFIED` to `VERIFIED_ARCHIVED`.
-3. **CA decisions Q2 to Q16** recorded in `SALARY_CA_DECISION_REGISTER.md`, in the dependency order above.
+3. **CA decisions Q2 to Q20** recorded in `SALARY_CA_DECISION_REGISTER.md`, in the dependency order above.
 4. **Independent recalculation** of the 13 computed candidates by the CA, with differences resolved by correcting the case or the specification, never by editing the CA's figure.
 5. **Fixture revision (D2, D3, D4)** applied in Phase 9A.3 as `candidate-2`; the CA still approves P1 to P6 and re-confirms the fixtures during recalculation
 6. **Approved golden fixtures** moved into `packages/qa-fixtures/cases` through the existing status ladder (`DRAFT → ANONYMISED → CA_VERIFIED → APPROVED`).
