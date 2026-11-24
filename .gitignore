@@ -30,3 +30,7 @@ Thumbs.db
 # Real client source files and their validation reports are never committed
 import-samples/
 import-validation-reports/
+
+# Very large official source PDFs are kept in the knowledge base but not in git (hashes are in source_manifest.json)
+knowledge-base/02_Rules/1962_Rules/Income-tax_Rules_1962_cbdt_version_2026-04-01__sha256-e5ef4405.pdf
+knowledge-base/01_Legislation/1961_Act/Income-tax_Act_1961_cbdt_print_2026-05-22_as_amended_by_FA2026__sha256-73d264fd.pdf

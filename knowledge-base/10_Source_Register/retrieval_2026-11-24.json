@@ -1,0 +1,115 @@
+{
+  "run_by": "AI assistant on the owner's instruction in chat (2026-11-24)",
+  "client": "curl, User-Agent 'SVMD-TaxSuite-SourceArchiver/1.0 (official-source retrieval; contact project administrator)', GET only, no cookies, no proxy, no header spoofing",
+  "note": "Blocks were treated as final. The unchanged fetch_official_sources.py was NOT run. Files were downloaded to a scratch folder, identity-read, then copied into the knowledge base with the hash in the file name. Later the same day the owner supplied three files from the CBDT host (browser downloads), and the assistant retrieved Act No. 29 of 2025 from the e-Gazette.",
+  "items": [
+    {
+      "id": "FA-2024-NO2-ENACTED",
+      "url": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "retrieved_at_utc": "2026-11-24T15:04:17Z",
+      "retrieved_at_ist": "2026-11-24 20:34:17 +05:30",
+      "http_status": 200,
+      "bytes": 2477172,
+      "content_type": "application/pdf",
+      "sha256": "16bf85c2bd66af15ba709816a8fd00501a9092e21ae3c9576537a435825ac73a",
+      "local_path": "03_Finance_Acts/Finance_No2_Act_2024__sha256-16bf85c2.pdf"
+    },
+    {
+      "id": "NOTIF-31-2023-LEAVE-ENCASHMENT",
+      "url": "https://egazette.gov.in/WriteReadData/2023/246047.pdf",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "retrieved_at_utc": "2026-11-24T15:08:17Z",
+      "retrieved_at_ist": "2026-11-24 20:38:17 +05:30",
+      "http_status": 200,
+      "bytes": 1470244,
+      "content_type": "application/pdf",
+      "sha256": "39597c79c0f477118ea830cbcb5973c8e81dd874f51b28b0d522288eebf40a6e",
+      "local_path": "06_Circulars_Notifications/Notification_No_31_2023_SO_2276E_s10_10AA_leave_encashment__sha256-39597c79.pdf"
+    },
+    {
+      "id": "NOTIF-133-2025",
+      "url": "https://incometaxindia.gov.in/news/notification-no-133-2025.pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-24T15:04:18Z",
+      "retrieved_at_ist": "2026-11-24 20:34:18 +05:30",
+      "http_status": 403,
+      "reason": "HTTP 403 text/html 434 bytes from www.incometaxindia.gov.in; treated as final, not retried"
+    },
+    {
+      "id": "LAW-1961-ACT-AS-AMENDED-BY-FA2024",
+      "url": "https://incometaxindia.gov.in/documents/income-tax-act-1961-amended-by-finance-act-2024.pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-24T15:04:18Z",
+      "retrieved_at_ist": "2026-11-24 20:34:18 +05:30",
+      "http_status": 403,
+      "reason": "HTTP 403 text/html 484 bytes from www.incometaxindia.gov.in; treated as final, not retried"
+    },
+    {
+      "id": "LAW-1961-ACT-INDIACODE",
+      "url": "https://www.indiacode.nic.in/bitstream/123456789/2435/1/a1961-43.pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-24T15:06:27Z",
+      "retrieved_at_ist": "2026-11-24 20:36:27 +05:30",
+      "http_status": 504,
+      "reason": "HTTP 504 gateway timeout after 60 s (server-side, not an access block)"
+    },
+    {
+      "id": "LAW-1961-ACT-INDIACODE",
+      "url": "https://www.indiacode.nic.in/bitstream/123456789/2435/1/a1961-43.pdf",
+      "status": "FAILED",
+      "retrieved_at_utc": "2026-11-24T15:07:53Z",
+      "retrieved_at_ist": "2026-11-24 20:37:53 +05:30",
+      "http_status": 504,
+      "reason": "second attempt, HTTP 504 after 60 s; stopped after two attempts"
+    },
+    {
+      "id": "NOTIF-133-2025-GSR-555E",
+      "url": "OWNER_BROWSER_DOWNLOAD_FROM_www.incometaxindia.gov.in (exact URL not recorded by the owner)",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "acquired_by": "owner (browser)",
+      "retrieved_at_utc": "2026-11-24T15:19:00Z",
+      "retrieved_at_ist": "2026-11-24 20:49:00 +05:30",
+      "bytes": 700492,
+      "content_type": "application/pdf",
+      "sha256": "31478959e34fac5c69ebaa7687cf210046b9f2c2a4c107779f0a65527cf42d48",
+      "local_path": "06_Circulars_Notifications/Notification_No_133_2025_GSR_555E_rules_3C_3D__sha256-31478959.pdf"
+    },
+    {
+      "id": "RULES-1962-CBDT-2026-04-01",
+      "url": "OWNER_BROWSER_DOWNLOAD_FROM_www.incometaxindia.gov.in (exact URL not recorded by the owner)",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "acquired_by": "owner (browser)",
+      "retrieved_at_utc": "2026-11-24T15:18:00Z",
+      "retrieved_at_ist": "2026-11-24 20:48:00 +05:30",
+      "bytes": 103643017,
+      "content_type": "application/pdf",
+      "sha256": "e5ef4405ccb7feb490c6c4ceab16acbd3a307f38ef99a7a32dc57fb7c82115b3",
+      "local_path": "02_Rules/1962_Rules/Income-tax_Rules_1962_cbdt_version_2026-04-01__sha256-e5ef4405.pdf"
+    },
+    {
+      "id": "LAW-1961-ACT-CBDT-PRINT-2026-05-22",
+      "url": "OWNER_BROWSER_DOWNLOAD_FROM_www.incometaxindia.gov.in (exact URL not recorded by the owner)",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "acquired_by": "owner (browser)",
+      "retrieved_at_utc": "2026-11-24T15:16:00Z",
+      "retrieved_at_ist": "2026-11-24 20:46:00 +05:30",
+      "bytes": 179141656,
+      "content_type": "application/pdf",
+      "sha256": "73d264fd05bc3b19ee003f399aeb50faf7ea36a42f345fa94ebb9b3a2ad0cb93",
+      "local_path": "01_Legislation/1961_Act/Income-tax_Act_1961_cbdt_print_2026-05-22_as_amended_by_FA2026__sha256-73d264fd.pdf"
+    },
+    {
+      "id": "ACT-29-2025-TAXATION-LAWS-AMENDMENT",
+      "url": "https://egazette.gov.in/WriteReadData/2025/265618.pdf",
+      "status": "DOWNLOADED_PENDING_IDENTITY_CONFIRMATION",
+      "acquired_by": "AI assistant (curl GET, identifying user agent)",
+      "retrieved_at_utc": "2026-11-24T15:22:37Z",
+      "retrieved_at_ist": "2026-11-24 20:52:37 +05:30",
+      "bytes": 502685,
+      "content_type": "application/pdf",
+      "sha256": "efaae5fa7915248ae266fcaf8460a2a3bc0453c8d611ad706585e585d28800ba",
+      "local_path": "03_Finance_Acts/Taxation_Laws_Amendment_Act_2025_No29__sha256-efaae5fa.pdf"
+    }
+  ]
+}
