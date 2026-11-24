@@ -4,6 +4,8 @@ Indian income-tax preparation and filing platform for internal CA-firm use (mult
 eventually). It is being built source-first: statutory sources, approved rule releases and
 CA-verified expected results come before any computation code.
 
+**Try it:** [`docs/RUNBOOK_CLIENT_TO_FINALIZATION.md`](docs/RUNBOOK_CLIENT_TO_FINALIZATION.md) walks one synthetic case from client creation to reviewer sign-off (`pnpm dev:auth`, then `pnpm demo:journey`).
+
 **Current status:** the engineering platform, database privilege separation and
 document-to-confirmed-data workflow are implemented and verified; **no statutory tax provisions, return adapters or approved golden cases exist yet; computation runs on synthetic engineering parameters only and is never a tax result.** See
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for the authoritative status, evidence and
@@ -24,7 +26,7 @@ pnpm install
 pnpm db:dev:up                     # starts embedded PostgreSQL on 127.0.0.1:55432
 
 export DATABASE_MIGRATION_URL='postgresql://taxsuite:taxsuite_dev_password@127.0.0.1:55432/taxsuite'
-pnpm db:migrate                    # applies database/001..013
+pnpm db:migrate                    # applies database/001..014
 pnpm db:dev:bootstrap              # creates taxsuite_app / taxsuite_worker, prints both URLs
 export DATABASE_APP_URL='postgresql://taxsuite_app:...@127.0.0.1:55432/taxsuite'
 export DATABASE_WORKER_URL='postgresql://taxsuite_worker:...@127.0.0.1:55432/taxsuite'
