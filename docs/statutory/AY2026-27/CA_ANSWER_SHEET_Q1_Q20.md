@@ -23,6 +23,14 @@ document can be read on its own.
    not proof that nothing was changed. **The CA should look at those pages visually for bracketed Finance Act 2026 text.**
 5. Page numbers are PDF pages of the archived files (see section 1). The Taxation Laws (Amendment) Act 2025 text layer is partly doubled; read its
    page images when confirming.
+6. **A refined draft (`CA_ANSWER_SHEET_Q1_Q20_REFINED.md`, supplied in chat) has been merged here.** I checked its new claims. **Verified against
+   the archive and accepted:** the ITR-1 validation rule allowing transport allowance up to ₹38,400 under the new regime (VAL rule 148, p.12), which
+   corrects my earlier statement that VAL zeroes every 10(14) item; that Notification 133/2025 inserts rules 3C and 3D and does not amend rule 3;
+   the Rule 2A city names and fractions; and the 288A/288B, 26C and 21AGA points. **Accepted as external leads (grade E), not read in full:**
+   *Gestetner Duplicators* (a public case-report summary confirms the holding), CBDT Circular 8/2013, the Department's salary guidance, and
+   article 276(2). **Where the refined draft goes beyond the pack, I have marked it as the CA's choice rather than adopting it:** supporting part-year
+   occupancy in the first release (Q7) and the employer-paid professional-tax treatment (Q10). The refined draft omitted the full question text, the
+   page citations and the evidence grades, which this sheet keeps.
 
 ### Evidence key
 
@@ -30,6 +38,7 @@ document can be read on its own.
 | --- | --- | --- |
 | **A** | Read directly in archived source bytes, with file and page | Strong, once the CA confirms the reading |
 | **T** | Read in the ITR-1 Validation Rules: what the return utility accepts. Technical validation only | Corroboration, never authority (R4) |
+| **E** | External authority named so the CA can obtain it (case law, CBDT circular, Department guidance, the Constitution). **Not in the archive.** Where I could check it publicly I say so; I did not read any of them in full | A lead to archive and read, not a citation |
 | **M** | The drafter's recollection of law not held in the archive | A pointer, not a citation |
 | **D** | A design, scope or governance choice. No statutory text decides it | The CA's call |
 
@@ -54,10 +63,10 @@ The Constitution (article 276) and the CBDT circulars are **not** held.
 | # | Finding | Evidence | Affects |
 | --- | --- | --- | --- |
 | 1 | **The ₹75,000 new-regime standard deduction does reach AY 2026-27.** The first draft's worry (the s.16(ia) proviso named only clause (ii) of s.115BAC(1A)) is repaired by TLA25 s.3 (p.2): "or clause (iii)" inserted in that proviso, "deemed to have been inserted with effect from the 1st day of April, 2025". ACT p.86 prints the proviso as "clause (ii) [or clause (iii)] … seventy-five thousand rupees" with footnote 53, "Ins. by Act No. 29 of 2025". **For the CA:** the retrospective date is odd for a clause that applies from AY 2026-27; confirm it reads as intended. | **A** | Q4 |
-| 2 | **Rule 2A "salary" is not what the pack drafts.** Rule 2A(Explanation (i)) defines "salary" by reference to rule 2(h) of Part A of the Fourth Schedule: "dearness allowance, if the terms of employment so provide, but excludes all other allowances and perquisites" (ACT p.1100). There is no "forming part of retirement benefits" wording and **no commission-on-turnover limb**. The draft parameter needs correcting or a source for commission (circular) | **A** | Q6, Q8, Q17 |
+| 2 | **Rule 2A "salary" is partly what the pack drafts, partly not.** Rule 2A (Explanation (i)) defines "salary" by reference to rule 2(h) of Part A of the Fourth Schedule: "dearness allowance, if the terms of employment so provide, but excludes all other allowances and perquisites" (ACT p.1100). **Wrong in the draft:** the DA wording ("forming part of retirement benefits"). **Right in the draft, on case law rather than text:** the rule has no commission wording, but in *Gestetner Duplicators (P.) Ltd. v. CIT* (1979) 117 ITR 1 (SC) the Supreme Court held that remuneration fixed under the employment contract as a percentage of turnover falls within rule 2(h) "salary" (confirmed today against public case reports, judgment not archived). Because rule 2A imports rule 2(h), the turnover-commission limb is defensible, **limited to contractually fixed-percentage turnover commission**, not any incentive or bonus. Caution: the judgment was about provident-fund contributions, and it says the s.17 and rule 2(h) definitions serve different purposes | **A**, **E** | Q6, Q8, Q17 |
 | 3 | **Rule 2A names the cities "Bombay, Calcutta, Delhi or Madras"** (one-half of salary) and "any other place" at two-fifth. How the current names (Mumbai, Kolkata, Chennai) map is the CA's call; the rule text itself has not been renamed (RULES p.3) | **A** | Q8 |
 | 4 | **Section 16(ii) speaks of an assessee "in receipt of a salary from the Government"** (ACT p.86). PSU is not named, while VAL rules 57 and 58 include PSU. The limit in the text is the lesser of one-fifth of salary (exclusive of allowances and perquisites) and ₹5,000; the **"allowance received" third limb in the pack's draft is not in the text** | **A**, **T** | Q19, Q6 |
-| 5 | **Some s.10(14) allowances survive the new regime, but VAL zeroes both groups.** s.115BAC(2)(i) disallows s.10(14) allowances "other than those as may be prescribed for this purpose" (ACT p.446), and rule 2BB(3) (RULES p.12) prescribes them: under s.115BAC(1A) only rule 2BB(1)(a) to (c) (travel on tour or transfer, daily charges, conveyance for duty) and serial No. 11 of the table (transport allowance for blind, deaf-and-dumb or orthopaedically handicapped employees) remain exempt. VAL rules 166 and 167 (p.13) set both 10(14)(i) and (ii) to zero under the new regime. That is an **Act-and-Rules versus utility difference** to raise under R4, not reconcile | **A**, **T** | Q2, Q11 |
+| 5 | **Some s.10(14) allowances survive the new regime, but VAL zeroes both groups.** s.115BAC(2)(i) disallows s.10(14) allowances "other than those as may be prescribed for this purpose" (ACT p.446), and rule 2BB(3) (RULES p.12) prescribes them: under s.115BAC(1A) only rule 2BB(1)(a) to (c) (travel on tour or transfer, daily charges, conveyance for duty) and serial No. 11 of the table (transport allowance for blind, deaf-and-dumb or orthopaedically handicapped employees) remain exempt. VAL rules 166 and 167 (p.13) set both 10(14)(i) and (ii) to zero under the new regime, **but VAL rule 148 (p.12) allows the transport allowance under 10(14)(ii) up to ₹38,400** (consistent with the rule 2BB serial No. 11 survivor). So VAL is **internally inconsistent** as well as narrower than the Act and Rules. In the Rules text I extracted, the "extent" cell for serial 11 shows no amount, so ₹38,400 is not confirmed from the Rules; the CA should read that table page visually. Raise it under R4 and do not activate the return mapping until it is resolved | **A**, **T** | Q2, Q11 |
 | 6 | **s.288B exists and B-08 omitted it.** s.288A rounds total income to the nearest ₹10; s.288B rounds "any amount payable, and the amount of refund due" to the nearest ₹10; in both, paise are ignored first (ACT pp.1062 to 1063). This is the later regime and total-income milestone, not the salary head | **A** | Q13 |
 | 7 | **Landlord PAN is an evidence rule to the employer, not a condition of the exemption.** Rule 26C(2), table item 1 (RULES p.336): for house rent allowance, the employee furnishes the landlord's name, address and PAN "where the aggregate rent paid during the previous year exceeds rupees one lakh", in Form 12BB, for the employer's TDS estimate. No circular is needed for the threshold | **A** | Q9 |
 | 8 | **Notification 133/2025 is read, and the commencement distinction is confirmed.** Rule 3C: prescribed Salaries income ₹4 lakh for s.17(2)(iii)(c). Rule 3D: prescribed gross total income ₹8 lakh for clause (vi) of the proviso to s.17(2). In force on publication, 18 August 2025 (N133 p.1; RULES pp.38 to 39 "w.e.f. 18-8-2025"). The Act's own change to "such amount as may be prescribed" starts 1 April 2026 (FA25 cl. 9, p.20), and ACT footnotes 54 and 55 (p.88) record the replaced words "fifty thousand rupees" and "two lakh rupees". So for FY 2025-26 the old amounts remain on the Act's face | **A** | Q5, Q18 |
@@ -71,19 +80,19 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 | Q | Subject | Proposed answer (unapproved) | Best evidence | Status vs pack |
 | --- | --- | --- | --- | --- |
 | Q1 | Retrieval route | Owner downloads manually; nothing automated beyond e-Gazette GETs | D | Route in use matches Option C/D; CA still signs |
-| Q2 | s.115BAC(2) | Keep list as release data; copy from s.115BAC(2)(i) and rule 2BB(3) | **A** | Text now held; see 2.5 |
+| Q2 | s.115BAC(2) | Keep list as release data; copy from s.115BAC(2)(i) and rule 2BB(3) | **A** | Text held; utility inconsistent (2.5) |
 | Q3 | One standard deduction | One deduction at the head level; warn on overlap | **A**, D | Supported by text |
 | Q4 | Standard deduction | ₹50,000 old, ₹75,000 new; cap base is the CA's reading of "the amount of the salary" | **A** | Amounts confirmed; base still open |
 | Q5 | Perquisite clauses, limits | 17(2)(iv) only; limits as per the replaced words for AY 2026-27 | **A** | Confirmed |
-| Q6 | "Salary" for rule 2A, s.16(ii) | Pack draft needs correction (2.2) | **A** | **Pack differs from text** |
+| Q6 | "Salary" for rule 2A, s.16(ii) | Basic + DA if terms so provide + contractual fixed-% turnover commission; s.16(ii) base decided separately | **A**, **E** | Pack partly right (2.2) |
 | Q7 | HRA restriction | Accept period-based HRA | **A**, D | Text supports the period basis |
 | Q8 | Rule 2A percentages, cities | One-half / two-fifth / one-tenth; list as written in the rule | **A** | Cities need a mapping decision |
-| Q9 | Landlord PAN | Warn, never block | **A**, D | Threshold now sourced |
-| Q10 | Tax on employment | Deduct as paid; warn above ₹2,500 | **A** (text), M (ceiling) | Ceiling not in archive |
+| Q9 | Landlord PAN | Warn, never block | **A**, **E**, D | Threshold sourced; circular not archived |
+| Q10 | Tax on employment | Deduct as paid; warn and review above ₹2,500 | **A** (text), **E** (ceiling) | Constitution not archived |
 | Q11 | s.10(14) / rule 2BB | Keep deferred and blocking as scope | **A**, **T**, D | Act-versus-utility point (2.5) |
 | Q12 | Final-return regime | Reuse `REGIME_PREFERENCE` with explicit confirmation | **A** | Text confirmed |
 | Q13 | Rounding | None inside the salary head; ss.288A and 288B later | **A** | B-08 should add s.288B |
-| Q14 | Form 16 tolerance | Exact paise | D | — |
+| Q14 | Form 16 tolerance | Compare at the precision the source carries; no invented tolerance | D | Refined from the pack |
 | Q15 | Release structure, reviewer | One release; reviewer named by the CA | D | — |
 | Q16 | Supported scope | Approve the revised table; add UPS as unsupported | D, **A** | UPS added |
 | Q17 | HRA across employments | Option A(i): aggregate at taxpayer level | **A**, D | Text points to aggregation |
@@ -102,8 +111,8 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 ### Q2 — What s.115BAC(2) disallows
 - **Question.** What exactly does section 115BAC(2) disallow for AY 2026-27, and what are its exceptions (especially within s.10(14))?
 - **Proposed.** Keep the disallowed list as release data copied from the enacted text, never as code.
-- **Evidence.** **A** ACT p.446, s.115BAC(2)(i): total income is computed without any exemption or deduction under s.10 clause (5), clause (13A), clause (14) "(other than those as may be prescribed for this purpose)", clause (17) or clause (32); s.10AA; clause (ii) or (iii) of s.16; s.24(b) for the s.23(2) property; named depreciation and other business items; and Chapter VI-A other than s.80CCD(2), s.80CCH(2) and s.80JJAA. Clause (iv) denies allowances or perquisites "provided under any other law". **A** RULES p.12, rule 2BB(3): the prescribed s.10(14) exceptions are rule 2BB(1)(a) to (c) and serial No. 11 of the rule 2BB(2) table. **A** s.115BAC is amended by FA25 cl. 25 (clause (iii), "or after" omitted) and FA2 cl. 37 only in sub-section (1A); sub-section (2) is unchanged by either. **T** VAL rules 163 to 171 (p.13) set the corresponding fields to zero under the new regime (see 2.5).
-- **CA action.** Confirm the list; settle 2.5.
+- **Evidence.** **A** ACT p.446, s.115BAC(2)(i): total income is computed without any exemption or deduction under s.10 clause (5), clause (13A), clause (14) "(other than those as may be prescribed for this purpose)", clause (17) or clause (32); s.10AA; clause (ii) or (iii) of s.16; s.24(b) for the s.23(2) property; named depreciation and other business items; and Chapter VI-A other than s.80CCD(2), s.80CCH(2) and s.80JJAA. Clause (iv) denies allowances or perquisites "provided under any other law". **A** RULES p.12, rule 2BB(3): the prescribed s.10(14) exceptions are rule 2BB(1)(a) to (c) and serial No. 11 of the rule 2BB(2) table. **A** s.115BAC is amended by FA25 cl. 25 (clause (iii), "or after" omitted) and FA2 cl. 37 only in sub-section (1A); sub-section (2) is unchanged by either. **T** VAL rules 163 to 171 (p.13) set the corresponding fields to zero under the new regime, except rule 148 (p.12), which allows the transport allowance up to ₹38,400 (see 2.5).
+- **CA action.** Confirm the list; read the rule 2BB(2) table row for serial No. 11 visually (the extracted text shows no amount); settle 2.5.
 
 ### Q3 — Aggregate standard deduction and overlapping employments
 - **Question.** Is one standard deduction applied to the aggregate of the year's salary across employers? How are overlapping (concurrent) employments treated?
@@ -125,15 +134,16 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 
 ### Q6 — "Salary" for rule 2A and s.16(ii)
 - **Question.** For rule 2A, is "salary" basic plus dearness allowance forming part of retirement benefits plus commission on turnover? For s.16(ii), is "salary exclusive of any allowance, benefit or other perquisite" equal to basic salary?
-- **Proposed.** **Correct the draft** (2.2): rule 2A "salary" is rule 2(h) of Part A of the Fourth Schedule, namely dearness allowance if the terms of employment so provide, excluding all other allowances and perquisites. For s.16(ii), "salary exclusive of any allowance, benefit or other perquisite" is basic salary in ordinary reading.
-- **Evidence.** **A** RULES p.3, rule 2A Explanation (i); ACT p.1100, Fourth Schedule Part A rule 2(h); ACT p.86, s.16(ii). No commission limb appears in these texts. I did not search the circulars (not held).
-- **CA action.** Decide whether turnover commission is "salary" (a circular, if any, is B-06 and is not held).
+- **Proposed (rule 2A).** Basic or qualifying fixed salary, plus dearness allowance **if the terms of employment so provide**, plus **commission fixed by the employment contract as a percentage of turnover** (*Gestetner*, grade E). Exclude all other allowances and perquisites, and any incentive, discretionary bonus or non-turnover commission. Capture the contractual basis, not the label "commission". The pack's "DA forming part of retirement benefits" wording should be replaced.
+- **Proposed (s.16(ii)).** A separate decision from rule 2A. The statutory base is "his salary (exclusive of any allowance, benefit or other perquisite)". Do not simply equate it with "basic salary only" without reviewing the remuneration terms. The Act text gives the lesser of one-fifth of that salary and ₹5,000; the pack's third limb (allowance received) comes from Department guidance (grade E) and is not in the text. The CA should say whether it is implemented.
+- **Evidence.** **A** RULES p.3, rule 2A Explanation (i); ACT p.1100, Fourth Schedule Part A rule 2(h); ACT p.86, s.16(ii). **E** *Gestetner Duplicators (P.) Ltd. v. CIT* (1979) 117 ITR 1 (SC) and the Department's "Income from Salary" guidance describe turnover commission as part of the rule 2A base; I confirmed the holding only from public case-report summaries.
+- **CA action.** Approve the two bases, and obtain the judgment and guidance for the archive.
 
 ### Q7 — HRA restriction for the first release (**A**, D)
 - **Question.** Is period-based HRA acceptable: one residence per employment, occupancy period equal to the employment period, months derived from dates (no mandatory 12), tenant not owner; with part-year within a longer employment, sequential and concurrent residences deferred?
 - **Proposed.** Accept the period-based restriction.
 - **Evidence.** **A** RULES p.3, rule 2A: "relevant period" is "the period during which the said accommodation was occupied by the assessee during the previous year", so months come from the occupancy dates and 12 is not required. **A** limb (b) is rent "actually incurred by the assessee", and ACT p.38, s.10(13A) Explanation excludes owned accommodation and no actual rent (tenant, not owner).
-- **Open (D).** Which patterns to support first is a scope choice; unsupported patterns block, which is the safe direction.
+- **Open (D).** Which patterns to support first is a scope choice; unsupported patterns block, which is the safe direction. **Difference to decide:** the pack defers part-year occupancy within a longer employment, while the refined draft would support it where dates and amounts are established (SAL-C23 already computes a six-month case). Supporting it needs its own fixtures and a CA decision; keep sequential and concurrent residences deferred either way, and do not default occupancy dates from employment dates.
 
 ### Q8 — Rule 2A parameters and metro list
 - **Question.** What are the percentages (50% metro, 40% other, 10% of salary) and the exact list of metro cities for AY 2026-27?
@@ -145,18 +155,21 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 - **Question.** At what annual rent is a landlord PAN required, and does its absence block or only warn?
 - **Proposed.** Warn (`LANDLORD_PAN_MISSING`); never block.
 - **Evidence.** **A** RULES p.336, rule 26C(2), table item 1: landlord name, address and PAN where the aggregate rent paid during the previous year exceeds ₹1,00,000, furnished to the employer in Form 12BB. It is an evidence duty towards the employer's TDS, and s.10(13A) and rule 2A do not condition the exemption on it. **T** VAL contains no landlord-PAN rule (a search finds none).
-- **CA action.** Confirm that a warning, not a block, is the intended consequence (D).
+- **E** CBDT Circular No. 8/2013 (10 October 2013), as I recall and as the refined draft states, lets an employee furnish a declaration of the landlord's name and address where the landlord has no PAN. Not archived; the CA should obtain it.
+- **CA action.** Confirm that a warning, not a block, is the intended consequence (D), and approve the declaration workflow once the circular is read.
 
 ### Q10 — Tax on employment
 - **Question.** Is there a ceiling (article 276) the engine should apply, and is "paid by the assessee during the year" the test even when the employer deducts it?
 - **Proposed.** Deduct the amount recorded as paid; **warn above ₹2,500**; add a hard cap only if the CA says so.
 - **Evidence.** **A** ACT p.86, s.16(iii): "a deduction of any sum paid by the assessee on account of a tax on employment within the meaning of clause (2) of article 276 of the Constitution, leviable by or under any law". The text has no amount of its own. **M** My recollection is that article 276(2) limits such tax to ₹2,500 a year per person; the Constitution is not in the archive. **T** VAL p.13, rule 168: zero under the new regime (and s.115BAC(2)(i) excludes s.16(iii)).
-- **CA action.** Confirm the ceiling from the Constitution and whether an employer-deducted amount counts as "paid by the assessee".
+- **E** Department guidance, as the refined draft reports it, treats an employer-paid tax on employment (paid from the employer's own funds without recovery) as a perquisite with a matching s.16(iii) deduction. Not archived; I have not verified it, and it is not adopted here.
+- **Handling.** Employee-deducted amounts are recorded as paid by the employee. If reported payments for a person exceed ₹2,500 in aggregate, warn and require review (the State and local levy and payment facts decide); do not silently cap or accept the excess. Not available under the new regime.
+- **CA action.** Confirm the ceiling from the Constitution (to be added to the archive before it becomes a production parameter), the employer-paid treatment, and multi-State cases.
 
 ### Q11 — Section 10(14) and rule 2BB
 - **Question.** Do all allowance claims stay deferred and blocking, including those that remain available under the new regime?
 - **Proposed.** Keep every allowance claim deferred and blocking; record the new-regime survivors in the scope table as deferred.
-- **Evidence.** **A** ACT p.38, s.10(14)(i) and (ii) (prescribed allowances, with a proviso for special-duty personal allowances); RULES p.7, rule 2BB(1)(a) to (f) and the (2) table; RULES p.12, rule 2BB(3) (new-regime survivors, see 2.5). **T** VAL rules 166 and 167 give no usable field for them under the new regime.
+- **Evidence.** **A** ACT p.38, s.10(14)(i) and (ii) (prescribed allowances, with a proviso for special-duty personal allowances); RULES p.7, rule 2BB(1)(a) to (f) and the (2) table; RULES p.12, rule 2BB(3) (new-regime survivors, see 2.5). **T** VAL rules 166 and 167 set 10(14)(i) and (ii) to zero under the new regime, while rule 148 allows the transport allowance up to ₹38,400, so the utility contradicts itself (2.5).
 - **CA action.** Confirm deferral as a scope choice, and raise the Act-versus-utility difference (R4).
 
 ### Q12 — Final-return regime
@@ -173,7 +186,7 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 
 ### Q14 — Reconciliation tolerance (**D**)
 - **Question.** Compare Form 16 with computed values to the exact paise or with a tolerance, and which differences warn?
-- **Proposed.** Exact paise; every difference is reported and none changes a computed value.
+- **Proposed.** No statutory tolerance is invented. Keep the exact TaxSuite value, and compare at the precision the Form 16 field actually carries: whole rupees where the source has whole rupees (and label a pure display or rounding difference as such), paise where it has paise. Never manufacture paise the source lacks. Report every difference with its provenance. **Never alter a confirmed fact or a computed amount to force agreement with Form 16.** This refines the pack's "exact paise" draft.
 - **Evidence.** No statute applies. No Form 16 sample is held (B-09).
 
 ### Q15 — Release structure and reviewers (**D**)
@@ -184,6 +197,7 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 ### Q16 — Supported scope (**D**)
 - **Question.** Is the revised classification of every component approved (IN, RESTRICTED, DEFERRED, UNSUPPORTED, TRACKED), with only items that could change the salary figure blocking it?
 - **Proposed.** Approve the revised `SALARY_SUPPORTED_SCOPE.md`, and **add the Unified Pension Scheme as unsupported or deferred** (TLA25 s.2 adds s.10(12AA) and (12AB); s.4 adds s.80CCD(3A) and (6)).
+- **Principles (from the refined draft, for row-by-row approval).** IN and RESTRICTED components compute only with approved sources, required facts and tests. DEFERRED or UNSUPPORTED items block the salary figure only where they could change it and no approved safe treatment exists. Taxable-but-non-deductible allowances stay taxable and do not block. Other-head items (family pension, which is income from other sources) route to their schedule. Downstream relief such as s.89 is a separate feature. Ordinary periodic employer pension, salary arrears and advance salary stay in the head; complex commutation, exemption and relief stay deferred. Keep a separate case-level ITR-1 eligibility check (business income, non-resident or RNOR status) so these are not mislabelled as salary-component errors, and keep currency conversion and tax-equalisation separate from residential status. The CA signs the whole `SALARY_SUPPORTED_SCOPE.md`, not the principles.
 - **Evidence.** Scope table. **A** N31 sets ₹25,00,000 as the s.10(10AA)(ii) limit, deemed in force from 1 April 2023, and ACT p.35, s.10(10AA)(ii) makes the exemption "subject to such limit as the Central Government may, by notification … specify". Leave encashment stays deferred; this is the number a future release would cite.
 
 ### Q17 — HRA across overlapping employments
@@ -226,3 +240,45 @@ UPS is not in the salary scope table and should be recorded as unsupported or de
 | TLA25 (Act 29 of 2025) | **Held** (e-Gazette), identity read | Q4, Q16 |
 
 After the CA confirms each reading and a named person confirms identity, a statement may move from `DRAFTER_UNVERIFIED` to `VERIFIED_ARCHIVED`.
+
+## 6. External authorities to add to the archive (grade E)
+
+None of these is held. Each should be obtained from an authoritative publisher, hashed and identity-checked like any other source before it is relied on.
+
+| Authority | Used for | Status |
+| --- | --- | --- |
+| Constitution of India, article 276(2) | ₹2,500 ceiling on tax on professions and employments (Q10) | Not held |
+| *Gestetner Duplicators (P.) Ltd. v. CIT* (1979) 117 ITR 1 (SC) | Turnover commission within rule 2(h) "salary" (Q6) | Not held; holding checked against public case-report summaries only; pinpoint pages not checked |
+| CBDT Circular No. 8/2013, 10 October 2013 | Landlord-PAN declaration (Q9) | Not held; cited from the refined draft and my recollection |
+| Income Tax Department guidance ("Income from Salary", "Employees — Benefits allowable") | Administrative reading of entertainment allowance (third limb), employer-paid professional tax, HRA salary base (Q6, Q10) | Not held; guidance is not a substitute for the Act and Rules |
+| Gazette copy of the 1962 Rules amendment chain | Confirms the CBDT consolidation, rule 3 amendments (Q5) | Not held |
+
+## 7. Source identity and confirmation checklist
+
+Before any source is used as release evidence:
+1. Recompute its SHA-256 and compare it with the recorded hash.
+2. Visually check title, number, date, Gazette ID or edition, and the relevant page content (the text layer of some files is doubled or drops table cells; for example rule 2BB serial No. 11).
+3. For the Act consolidation "as amended by Finance Act, 2026", inspect the italic and bracketed amendments on every relevant page and map each to its effective date.
+4. A named person records identity confirmation.
+5. The CA records provision-by-provision applicability.
+6. Only then change the source state. A hash or an official-website download is not CA approval.
+
+## 8. Formal approval record — intentionally blank
+
+This sheet records no decision. The CA completes each decision in `SALARY_CA_DECISION_REGISTER.md`; the table below is a reminder of the fields, left empty on purpose.
+
+| Field | Entry |
+| --- | --- |
+| Reviewing CA name / membership identifier | |
+| Reviewer role / approval scope | |
+| Decisions approved (Q numbers) | |
+| Decisions rejected or modified (Q numbers) | |
+| Source identity checker | |
+| Source applicability approval date | |
+| Golden cases approved | |
+| Supported-scope version approved | |
+| Rule-release approval reference | |
+| Signature / approval evidence reference | |
+| Date | |
+
+**Implementation gate:** Phase 9B must not start because this sheet is complete. Source identity checks, source-to-rule applicability decisions, a CA-approved specification, independently checked golden cases and a release approval must all be recorded under the project's controls. The return adapter stays blocked until the exact ITR-1 schema, validation and utility bundle is archived and approved.
