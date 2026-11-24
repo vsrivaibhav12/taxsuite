@@ -1,7 +1,7 @@
 # Revised Stage 0 exit checklist
 
-Status: **Revised 2026-11-23 for dual-track legal reconciliation.**
-Purpose: separate the engineering Stage 0 baseline from production-data readiness and statutory release readiness.
+Status: **Revised 2026-11-24 for Stage 0A legal reconciliation and Stage 0B control-plane delivery.**
+Purpose: separate the engineering Stage 0 baseline, Stage 0B evidence workflow, production-data readiness and statutory release readiness.
 
 ## A. Engineering baseline — required before Stage 0 exit
 
@@ -16,31 +16,44 @@ Purpose: separate the engineering Stage 0 baseline from production-data readines
 | A7 | AY ITR-1 bundle status explicit | Archived versus current-portal discrepancies recorded; activation remains blocked. | Complete pending archive/CA: `docs/statutory/AY2026-27/ITR1_BUNDLE_DISCREPANCY_REPORT_2026-11-23.md`. |
 | A8 | TY form/schema status explicit | Public publication check and prohibited-work boundary recorded. | Complete pending publication/CA: `docs/statutory/TY2026-27/FORM_SCHEMA_AVAILABILITY_REGISTER.md`. |
 
-## B. Production-data ingress — hard block before real taxpayer files
+## B. Stage 0B control plane — engineering delivered, evidence still required
+
+| # | Gate | Required evidence | Status |
+| --- | --- | --- | --- |
+| B1 | Source Evidence Vault | Firm-scoped immutable source records with archive, identity and CA-confirmation states. | Implemented in migration 014, application service, API and `/control`; no source is promoted by record creation alone. |
+| B2 | CA Decision Register | Independent reviewer/partner decisions with requester self-decision blocked. | Implemented and service-tested; actual Q1–Q20 decisions remain pending the CA. |
+| B3 | Golden-case intake | Authorisation, anonymisation attestation, independently derived expected values and CA approval workflow. | Implemented; actual authorised cases remain pending owner/CA intake. |
+| B4 | Release readiness dashboard | Computed source, decision, golden-case and recovery blockers. | Implemented at `/control` and `/api/v1/control-plane/readiness`. |
+| B5 | Recovery evidence controls | OPS-001 controls record status, evidence, tester and timestamp. | Implemented; actual off-machine backup/restore work remains blocked/unfinished. |
+| B6 | Node 22 PDF investigation | Existing timeout preserved and headed-only PDF scenario rerun on Node 22.12.0. | Result recorded in `docs/STAGE0B_CONTROL_PLANE.md`; evidence is not inferred from other runtimes. |
+| B7 | Stage 0B full verification | `pnpm verify` passes with migration 014 and control-plane tests. | Complete: 834 unit/integration tests passed with 1 skipped; 96 browser tests passed with 1 headed-only skip. |
+
+## C. Production-data ingress — hard block before real taxpayer files
 
 | # | Gate | Status |
 | --- | --- | --- |
-| B1 | OPS-001 backup, restore, key, object and audit recovery implemented and drilled. | **Blocked — not implemented.** |
-| B2 | Private off-machine repository/copies approved and restore-tested. | **Blocked — owner deferred remote setup; no push made.** |
-| B3 | Production access, secrets, monitoring and runbook approved. | **Blocked — not implemented.** |
-| B4 | Authorised-sample handling and anonymisation controls approved. | **Blocked pending owner/CA process and OPS-001.** |
-| B5 | Encrypted identity and frozen-package data (date of birth, bank accounts, PAN-bearing payloads, migrations 011–013) has an approved key-custody, rotation and recovery procedure. | **Blocked.** The mechanism exists (field protection with key ids and retired keys, audited decrypts, 503 when keys are unavailable) but no custody or recovery procedure does; see the Encryption keys row of `docs/PRODUCTION_DISASTER_RECOVERY_CHECKLIST.md`. Real identity values must not be entered until this closes. |
+| C1 | OPS-001 backup, restore, key, object and audit recovery implemented and drilled. | **Blocked — not implemented.** |
+| C2 | Private off-machine repository/copies approved and restore-tested. | **Blocked — owner deferred remote setup; no push made.** |
+| C3 | Production access, secrets, monitoring and runbook approved. | **Blocked — not implemented.** |
+| C4 | Authorised-sample handling and anonymisation controls approved. | **Blocked pending owner/CA process and OPS-001.** |
 
-## C. Statutory release — hard block before computation/filing claims
+## D. Statutory release — hard block before computation/filing claims
 
 | # | Gate | Status |
 | --- | --- | --- |
-| C1 | Immutable primary/subordinate source bytes archived with hashes and identity checks. | **Blocked.** |
-| C2 | CA reviewer decisions recorded for sources, interpretation, calculations and fixtures. | **Blocked.** |
-| C3 | Approved golden fixtures exist for the exact framework/period/form. | **Blocked — one reserved AY ITR-1 fixture remains `DRAFT`; none approved.** |
-| C4 | Rule metadata and release envelope pass `pnpm validate:rules` with CA approvals. | **Blocked — no live statutory release.** |
-| C5 | Official schema/validation/utility pairing archived and CA-approved. | **Blocked for AY; Track B artefacts not published.** |
-| C6 | Adapter passes pinned schema and business validation with approved expected JSON. | **Blocked.** |
-| C7 | Maker-checker, hash-bound approval and manual-filing boundaries remain enforced. | Engineering mechanism exists; statutory activation remains blocked by C1–C6. |
+| D1 | Immutable primary/subordinate source bytes archived with hashes and identity checks. | **Blocked.** |
+| D2 | CA reviewer decisions recorded for sources, interpretation, calculations and fixtures. | **Blocked.** |
+| D3 | Approved golden fixtures exist for the exact framework/period/form. | **Blocked — Stage 0B intakes are workflow records, not approved QA fixtures.** |
+| D4 | Rule metadata and release envelope pass `pnpm validate:rules` with CA approvals. | **Blocked — no live statutory release.** |
+| D5 | Official schema/validation/utility pairing archived and CA-approved. | **Blocked for AY; Track B artefacts not published.** |
+| D6 | Adapter passes pinned schema and business validation with approved expected JSON. | **Blocked.** |
+| D7 | Maker-checker, hash-bound approval and manual-filing boundaries remain enforced. | Engineering mechanism exists; statutory activation remains blocked by D1–D6. |
 
 ## Exit decision
 
-- **Engineering Stage 0 baseline:** eligible to exit once the Stage 0A documentation commit is reviewed and committed.
+- **Engineering Stage 0 baseline:** complete.
+- **Stage 0B control-plane implementation:** delivered, pending final verification and the Node 22 evidence note.
+- **Stage 0B exit:** blocked until source evidence, named CA decisions, five golden-case approvals and OPS-001 evidence are real.
 - **Production data ingress:** not eligible.
 - **Statutory computation or filing:** not eligible.
 

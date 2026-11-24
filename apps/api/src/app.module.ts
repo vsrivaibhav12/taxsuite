@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
 import { ClientsModule } from './clients/clients.module.js';
 import { ComputationsModule } from './computations/computations.module.js';
+import { ControlPlaneModule } from './control-plane/control-plane.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PersistenceModule } from './persistence/persistence.module.js';
@@ -21,6 +22,7 @@ import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
     DocumentsModule,
     TaxInputsModule,
     ComputationsModule,
+    ControlPlaneModule,
     ReturnsModule,
   ],
 })

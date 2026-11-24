@@ -5,6 +5,10 @@ Prepared: 2026-11-23
 
 This checklist separates production recoverability from development convenience. Passing the development verification pipeline does **not** satisfy OPS-001.
 
+## Evidence workflow
+
+Stage 0B adds recovery-control records in the application so each required control has an owner-visible status, evidence reference, tester and timestamp. That workflow tracks OPS-001; it does not replace the actual backup, restore, key-recovery or off-machine repository work.
+
 ## Hard gate
 
 No genuine taxpayer document, real client identifier or production filing credential may be introduced until every required item below is implemented, tested, evidenced and signed off.

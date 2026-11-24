@@ -133,6 +133,7 @@ suite('database schema and tenant isolation', () => {
       '011_taxpayer_identities',
       '012_return_package_reviews',
       '013_return_package_refreeze',
+      '014_stage0b_control_plane',
     ]);
   });
 

@@ -88,6 +88,11 @@ export function SessionBar() {
         Signed in as {session.roles.join(', ')}
         {session.mfaRequired ? ' · MFA' : ''}
       </span>
+      {session.roles.some((role) =>
+        ['ADMIN', 'PARTNER', 'REVIEWER', 'TAX_PREPARER'].includes(role),
+      ) ? (
+        <a href="/control">Control plane</a>
+      ) : null}
       <button className="link" type="button" onClick={() => void signOut()} disabled={signingOut}>
         {signingOut ? 'Signing out…' : 'Sign out'}
       </button>

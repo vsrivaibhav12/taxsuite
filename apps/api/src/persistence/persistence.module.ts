@@ -3,6 +3,7 @@ import {
   CaseReadinessService,
   ClientService,
   ComputationService,
+  ControlPlaneService,
   DocumentService,
   ExtractionService,
   FirmMemberService,
@@ -36,6 +37,7 @@ import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion
 import {
   PgClientRepository,
   PgComputationRepository,
+  PgControlPlaneRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
   PgAuditLog,
@@ -68,6 +70,7 @@ export const SENSITIVE_FIELD_PROTECTOR = 'SENSITIVE_FIELD_PROTECTOR';
 export const WORKFLOW_REPOSITORY = 'WORKFLOW_REPOSITORY';
 export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
 export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
+export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export const JOB_QUEUE = 'JOB_QUEUE';
 export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
@@ -190,6 +193,16 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       provide: COMPUTATION_REPOSITORY,
       useFactory: (pg: Pool): ComputationRepository => new PgComputationRepository(pg),
       inject: [PG_POOL],
+    },
+    {
+      provide: CONTROL_PLANE_REPOSITORY,
+      useFactory: (pg: Pool) => new PgControlPlaneRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: ControlPlaneService,
+      useFactory: (repository, audit: AuditLog) => new ControlPlaneService(repository, audit),
+      inject: [CONTROL_PLANE_REPOSITORY, 'AUDIT_LOG'],
     },
     {
       provide: SessionService,
@@ -403,10 +416,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     TaxInputService,
     ImportReconciliationService,
     ComputationService,
+    ControlPlaneService,
     CaseReadinessService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,
+    CONTROL_PLANE_REPOSITORY,
     'RETURN_PACKAGE_REPOSITORY',
     'AUDIT_LOG',
     SENSITIVE_FIELD_PROTECTOR,

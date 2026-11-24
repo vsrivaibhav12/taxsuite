@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 export { PgAuditLog, insertAuditEvent } from './audit';
 export { PgClientRepository } from './client-repository';
 export { PgComputationRepository } from './pg-computation-repository';
+export { PgControlPlaneRepository } from './pg-control-plane-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';
 export { PgIdentityRepository } from './identity-repository';
 export { PgReturnPackageRepository } from './return-package-repository';

@@ -1328,6 +1328,219 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/control-plane/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stage 0B evidence and recovery readiness
+         * @description Computes source-evidence, CA-decision, golden-case and recovery-control readiness from persisted records. It never marks Stage 0B ready while required evidence is missing.
+         */
+        get: operations["getControlPlaneReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/source-artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable legal-source evidence records */
+        get: operations["listSourceArtifacts"];
+        put?: never;
+        /**
+         * Record source evidence
+         * @description Records a hash-addressed source artefact. A later revision is a new artefact linked with supersedesArtifactId; bytes and hashes are never overwritten.
+         */
+        post: operations["createSourceArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/source-artifacts/{artifactId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark source evidence as archived */
+        post: operations["archiveSourceArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/source-artifacts/{artifactId}/identity-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm source identity from the archived bytes */
+        post: operations["confirmSourceArtifactIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/source-artifacts/{artifactId}/ca-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm source evidence for CA use */
+        post: operations["confirmSourceArtifactForCa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/ca-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List CA decision questions and outcomes */
+        get: operations["listCaDecisions"];
+        put?: never;
+        /** Create a CA decision request */
+        post: operations["createCaDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/ca-decisions/{decisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an independent CA decision */
+        post: operations["decideCaDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/golden-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List golden-case intake and approval records */
+        get: operations["listGoldenCaseIntakes"];
+        put?: never;
+        /** Create an authorised golden-case intake */
+        post: operations["createGoldenCaseIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/golden-cases/{intakeId}/expected-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record independently derived expected results */
+        post: operations["recordGoldenCaseExpectedResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/golden-cases/{intakeId}/ca-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a golden case independently */
+        post: operations["decideGoldenCaseIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/recovery-controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List OPS-001 and runtime recovery controls */
+        get: operations["listRecoveryControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-plane/recovery-controls/{controlId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update recovery-control evidence and status */
+        patch: operations["updateRecoveryControl"];
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -1412,6 +1625,234 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        ControlPlaneTrack: "ACT_1961" | "ACT_2025" | "BOTH";
+        SourceArtifactCreate: {
+            sourceKey: string;
+            title: string;
+            track: components["schemas"]["ControlPlaneTrack"];
+            instrumentNumber?: string | null;
+            gazetteId?: string | null;
+            /** Format: date */
+            publicationDate?: string | null;
+            officialUrl: string;
+            localPath?: string | null;
+            sha256: string;
+            byteSize: number;
+            retrievalRoute: string;
+            /** Format: date-time */
+            retrievedAt: string;
+            applicabilitySummary?: string;
+            /** Format: uuid */
+            supersedesArtifactId?: string | null;
+        };
+        SourceArtifact: {
+            /** Format: uuid */
+            id: string;
+            sourceKey: string;
+            title: string;
+            track: components["schemas"]["ControlPlaneTrack"];
+            instrumentNumber?: string | null;
+            gazetteId?: string | null;
+            /** Format: date */
+            publicationDate?: string | null;
+            officialUrl: string;
+            localPath?: string | null;
+            sha256: string;
+            byteSize: number;
+            retrievalRoute: string;
+            /** Format: date-time */
+            retrievedAt: string;
+            /** Format: uuid */
+            retrievedBy: string;
+            /** Format: uuid */
+            identityCheckedBy?: string | null;
+            /** Format: date-time */
+            identityCheckedAt?: string | null;
+            /** @enum {string} */
+            caStatus: "NOT_CONFIRMED" | "CA_CONFIRMED";
+            /** Format: uuid */
+            caCheckedBy?: string | null;
+            /** Format: date-time */
+            caCheckedAt?: string | null;
+            applicabilitySummary: string;
+            /** @enum {string} */
+            status: "RESEARCH_RETRIEVED" | "ARCHIVED" | "IDENTITY_CONFIRMED" | "CA_CONFIRMED" | "SUPERSEDED";
+            /** Format: uuid */
+            supersedesArtifactId?: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SourceArtifactPage: {
+            items: components["schemas"]["SourceArtifact"][];
+        };
+        SourceArtifactTransitionRequest: {
+            version: number;
+        };
+        CaDecisionCreate: {
+            decisionCode: string;
+            track: components["schemas"]["ControlPlaneTrack"];
+            title: string;
+            question: string;
+            proposedAnswer?: string;
+            sourceArtifactIds?: string[];
+        };
+        CaDecision: {
+            /** Format: uuid */
+            id: string;
+            decisionCode: string;
+            track: components["schemas"]["ControlPlaneTrack"];
+            title: string;
+            question: string;
+            proposedAnswer: string;
+            /** @enum {string} */
+            status: "OPEN" | "ANSWERED" | "DISPUTED" | "SUPERSEDED";
+            sourceArtifactIds: string[];
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            decidedBy?: string | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            rationale: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CaDecisionPage: {
+            items: components["schemas"]["CaDecision"][];
+        };
+        CaDecisionRequest: {
+            version: number;
+            /** @enum {string} */
+            status: "ANSWERED" | "DISPUTED" | "SUPERSEDED";
+            rationale?: string;
+        };
+        GoldenCaseIntakeCreate: {
+            fixtureId: string;
+            caseLabel: string;
+            /** @enum {string} */
+            framework: "ACT_1961" | "ACT_2025";
+            periodCode: string;
+            formCode: string;
+            authorizationReference: string;
+            anonymisationAttestation: string;
+            sourceLineage?: string;
+            expectedValues?: {
+                [key: string]: unknown;
+            };
+        };
+        GoldenCaseIntake: {
+            /** Format: uuid */
+            id: string;
+            fixtureId: string;
+            caseLabel: string;
+            /** @enum {string} */
+            framework: "ACT_1961" | "ACT_2025";
+            periodCode: string;
+            formCode: string;
+            authorizationReference: string;
+            anonymisationAttestation: string;
+            sourceLineage: string;
+            /** @enum {string} */
+            expectedResultStatus: "NOT_RECORDED" | "INDEPENDENTLY_DERIVED";
+            expectedValues: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "INTAKE" | "ANONYMISED" | "EXPECTED_RECORDED" | "CA_APPROVED" | "REJECTED";
+            /** Format: uuid */
+            submittedBy: string;
+            /** Format: uuid */
+            caCheckedBy?: string | null;
+            /** Format: date-time */
+            caCheckedAt?: string | null;
+            caNote: string;
+            payloadHash: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GoldenCaseIntakePage: {
+            items: components["schemas"]["GoldenCaseIntake"][];
+        };
+        GoldenCaseExpectedResultsRequest: {
+            version: number;
+            expectedValues: {
+                [key: string]: unknown;
+            };
+        };
+        GoldenCaseDecisionRequest: {
+            version: number;
+            /** @enum {string} */
+            status: "CA_APPROVED" | "REJECTED";
+            note?: string;
+        };
+        RecoveryControl: {
+            /** Format: uuid */
+            id: string;
+            controlKey: string;
+            title: string;
+            description: string;
+            /** @enum {string} */
+            requiredStatus: "NOT_STARTED" | "IN_PROGRESS" | "PASSED" | "BLOCKED";
+            evidenceReference: string;
+            /** Format: uuid */
+            testedBy?: string | null;
+            /** Format: date-time */
+            testedAt?: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RecoveryControlPage: {
+            items: components["schemas"]["RecoveryControl"][];
+        };
+        RecoveryControlPatch: {
+            version: number;
+            /** @enum {string} */
+            requiredStatus: "NOT_STARTED" | "IN_PROGRESS" | "PASSED" | "BLOCKED";
+            evidenceReference?: string;
+        };
+        ControlPlaneReadiness: {
+            sources: {
+                total: number;
+                researchOnly: number;
+                archived: number;
+                identityConfirmed: number;
+                caConfirmed: number;
+            };
+            decisions: {
+                total: number;
+                open: number;
+                answered: number;
+                disputed: number;
+            };
+            goldenCases: {
+                total: number;
+                expectedRecorded: number;
+                caApproved: number;
+            };
+            recovery: {
+                total: number;
+                notStarted: number;
+                inProgress: number;
+                passed: number;
+                blocked: number;
+            };
+            /** @enum {string} */
+            stage0bStatus: "READY" | "BLOCKED";
+            blockers: string[];
+        };
         /** @enum {string} */
         CaseStatus: "DRAFT" | "COLLECTING" | "PROCESSING" | "CLARIFICATION" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "APPROVED" | "RETURN_PREPARED" | "FILED" | "CLOSED" | "ON_HOLD" | "CANCELLED";
         ClientCreate: {
@@ -2781,6 +3222,10 @@ export interface components {
         DocumentId: string;
         PackageId: string;
         JobId: string;
+        ArtifactId: string;
+        DecisionId: string;
+        IntakeId: string;
+        ControlId: string;
         ItemId: string;
         RunId: string;
         /** @description Optimistic concurrency token returned as ETag. */
@@ -5435,6 +5880,419 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getControlPlaneReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stage 0B readiness summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneReadiness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listSourceArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Source evidence records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceArtifactPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createSourceArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceArtifactCreate"];
+            };
+        };
+        responses: {
+            /** @description Source evidence recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceArtifact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    archiveSourceArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: components["parameters"]["ArtifactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceArtifactTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Source evidence archived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceArtifact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    confirmSourceArtifactIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: components["parameters"]["ArtifactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceArtifactTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Source identity confirmed by a named person */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceArtifact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    confirmSourceArtifactForCa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: components["parameters"]["ArtifactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceArtifactTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Source confirmed for CA use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceArtifact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listCaDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CA decisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaDecisionPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createCaDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaDecisionCreate"];
+            };
+        };
+        responses: {
+            /** @description CA decision request created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    decideCaDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description CA decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listGoldenCaseIntakes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Golden-case intakes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoldenCaseIntakePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createGoldenCaseIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoldenCaseIntakeCreate"];
+            };
+        };
+        responses: {
+            /** @description Golden-case intake created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoldenCaseIntake"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    recordGoldenCaseExpectedResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intakeId: components["parameters"]["IntakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoldenCaseExpectedResultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Independent expected results recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoldenCaseIntake"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    decideGoldenCaseIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intakeId: components["parameters"]["IntakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoldenCaseDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Golden case approved or rejected by CA */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoldenCaseIntake"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listRecoveryControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recovery controls */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryControlPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateRecoveryControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                controlId: components["parameters"]["ControlId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["RecoveryControlPatch"];
+            };
+        };
+        responses: {
+            /** @description Recovery control updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryControl"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     beginLogin: {

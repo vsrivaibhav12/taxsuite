@@ -2115,6 +2115,297 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Job' }
+  /control-plane/readiness:
+    get:
+      tags: [Control Plane]
+      operationId: getControlPlaneReadiness
+      summary: Stage 0B evidence and recovery readiness
+      description: >-
+        Computes source-evidence, CA-decision, golden-case and recovery-control readiness from
+        persisted records. It never marks Stage 0B ready while required evidence is missing.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Stage 0B readiness summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlaneReadiness' }
+  /control-plane/source-artifacts:
+    get:
+      tags: [Control Plane]
+      operationId: listSourceArtifacts
+      summary: List immutable legal-source evidence records
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Source evidence records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceArtifactPage' }
+    post:
+      tags: [Control Plane]
+      operationId: createSourceArtifact
+      summary: Record source evidence
+      description: >-
+        Records a hash-addressed source artefact. A later revision is a new artefact linked with
+        supersedesArtifactId; bytes and hashes are never overwritten.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceArtifactCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Source evidence recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceArtifact' }
+  /control-plane/source-artifacts/{artifactId}/archive:
+    post:
+      tags: [Control Plane]
+      operationId: archiveSourceArtifact
+      summary: Mark source evidence as archived
+      parameters:
+        - { $ref: '#/components/parameters/ArtifactId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceArtifactTransitionRequest' }
+      responses:
+        '200':
+          description: Source evidence archived
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceArtifact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /control-plane/source-artifacts/{artifactId}/identity-confirmation:
+    post:
+      tags: [Control Plane]
+      operationId: confirmSourceArtifactIdentity
+      summary: Confirm source identity from the archived bytes
+      parameters:
+        - { $ref: '#/components/parameters/ArtifactId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceArtifactTransitionRequest' }
+      responses:
+        '200':
+          description: Source identity confirmed by a named person
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceArtifact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /control-plane/source-artifacts/{artifactId}/ca-confirmation:
+    post:
+      tags: [Control Plane]
+      operationId: confirmSourceArtifactForCa
+      summary: Confirm source evidence for CA use
+      parameters:
+        - { $ref: '#/components/parameters/ArtifactId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceArtifactTransitionRequest' }
+      responses:
+        '200':
+          description: Source confirmed for CA use
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceArtifact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /control-plane/ca-decisions:
+    get:
+      tags: [Control Plane]
+      operationId: listCaDecisions
+      summary: List CA decision questions and outcomes
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: CA decisions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaDecisionPage' }
+    post:
+      tags: [Control Plane]
+      operationId: createCaDecision
+      summary: Create a CA decision request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaDecisionCreate' }
+      responses:
+        '201':
+          description: CA decision request created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /control-plane/ca-decisions/{decisionId}:
+    post:
+      tags: [Control Plane]
+      operationId: decideCaDecision
+      summary: Record an independent CA decision
+      parameters:
+        - { $ref: '#/components/parameters/DecisionId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaDecisionRequest' }
+      responses:
+        '200':
+          description: CA decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /control-plane/golden-cases:
+    get:
+      tags: [Control Plane]
+      operationId: listGoldenCaseIntakes
+      summary: List golden-case intake and approval records
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Golden-case intakes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoldenCaseIntakePage' }
+    post:
+      tags: [Control Plane]
+      operationId: createGoldenCaseIntake
+      summary: Create an authorised golden-case intake
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoldenCaseIntakeCreate' }
+      responses:
+        '201':
+          description: Golden-case intake created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoldenCaseIntake' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /control-plane/golden-cases/{intakeId}/expected-results:
+    post:
+      tags: [Control Plane]
+      operationId: recordGoldenCaseExpectedResults
+      summary: Record independently derived expected results
+      parameters:
+        - { $ref: '#/components/parameters/IntakeId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoldenCaseExpectedResultsRequest' }
+      responses:
+        '200':
+          description: Independent expected results recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoldenCaseIntake' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /control-plane/golden-cases/{intakeId}/ca-decision:
+    post:
+      tags: [Control Plane]
+      operationId: decideGoldenCaseIntake
+      summary: Approve or reject a golden case independently
+      parameters:
+        - { $ref: '#/components/parameters/IntakeId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoldenCaseDecisionRequest' }
+      responses:
+        '200':
+          description: Golden case approved or rejected by CA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoldenCaseIntake' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /control-plane/recovery-controls:
+    get:
+      tags: [Control Plane]
+      operationId: listRecoveryControls
+      summary: List OPS-001 and runtime recovery controls
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Recovery controls
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryControlPage' }
+  /control-plane/recovery-controls/{controlId}:
+    patch:
+      tags: [Control Plane]
+      operationId: updateRecoveryControl
+      summary: Update recovery-control evidence and status
+      parameters:
+        - { $ref: '#/components/parameters/ControlId' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/RecoveryControlPatch' }
+      responses:
+        '200':
+          description: Recovery control updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryControl' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /auth/login:
     get:
       tags: [Authentication]
@@ -2263,6 +2554,26 @@ components:
       name: jobId
       required: true
       schema: { type: string, format: uuid }
+    ArtifactId:
+      in: path
+      name: artifactId
+      required: true
+      schema: { type: string, format: uuid }
+    DecisionId:
+      in: path
+      name: decisionId
+      required: true
+      schema: { type: string, format: uuid }
+    IntakeId:
+      in: path
+      name: intakeId
+      required: true
+      schema: { type: string, format: uuid }
+    ControlId:
+      in: path
+      name: controlId
+      required: true
+      schema: { type: string, format: uuid }
     ItemId:
       in: path
       name: itemId
@@ -2324,6 +2635,246 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ApiError' }
   schemas:
+    ControlPlaneTrack:
+      type: string
+      enum: [ACT_1961, ACT_2025, BOTH]
+    SourceArtifactCreate:
+      type: object
+      additionalProperties: false
+      required: [sourceKey, title, track, officialUrl, sha256, byteSize, retrievalRoute, retrievedAt]
+      properties:
+        sourceKey: { type: string, minLength: 2, maxLength: 80 }
+        title: { type: string, minLength: 1, maxLength: 240 }
+        track: { $ref: '#/components/schemas/ControlPlaneTrack' }
+        instrumentNumber: { type: [string, 'null'], maxLength: 120 }
+        gazetteId: { type: [string, 'null'], maxLength: 120 }
+        publicationDate: { type: [string, 'null'], format: date }
+        officialUrl: { type: string, minLength: 8, maxLength: 1000 }
+        localPath: { type: [string, 'null'], maxLength: 500 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        byteSize: { type: integer, minimum: 1 }
+        retrievalRoute: { type: string, minLength: 3, maxLength: 500 }
+        retrievedAt: { type: string, format: date-time }
+        applicabilitySummary: { type: string, maxLength: 4000 }
+        supersedesArtifactId: { type: [string, 'null'], format: uuid }
+    SourceArtifact:
+      type: object
+      required: [id, sourceKey, title, track, officialUrl, sha256, byteSize, retrievalRoute, retrievedAt, retrievedBy, caStatus, applicabilitySummary, status, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        sourceKey: { type: string }
+        title: { type: string }
+        track: { $ref: '#/components/schemas/ControlPlaneTrack' }
+        instrumentNumber: { type: [string, 'null'] }
+        gazetteId: { type: [string, 'null'] }
+        publicationDate: { type: [string, 'null'], format: date }
+        officialUrl: { type: string }
+        localPath: { type: [string, 'null'] }
+        sha256: { type: string }
+        byteSize: { type: integer }
+        retrievalRoute: { type: string }
+        retrievedAt: { type: string, format: date-time }
+        retrievedBy: { type: string, format: uuid }
+        identityCheckedBy: { type: [string, 'null'], format: uuid }
+        identityCheckedAt: { type: [string, 'null'], format: date-time }
+        caStatus: { type: string, enum: [NOT_CONFIRMED, CA_CONFIRMED] }
+        caCheckedBy: { type: [string, 'null'], format: uuid }
+        caCheckedAt: { type: [string, 'null'], format: date-time }
+        applicabilitySummary: { type: string }
+        status:
+          type: string
+          enum: [RESEARCH_RETRIEVED, ARCHIVED, IDENTITY_CONFIRMED, CA_CONFIRMED, SUPERSEDED]
+        supersedesArtifactId: { type: [string, 'null'], format: uuid }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SourceArtifactPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SourceArtifact' } }
+    SourceArtifactTransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+    CaDecisionCreate:
+      type: object
+      additionalProperties: false
+      required: [decisionCode, track, title, question]
+      properties:
+        decisionCode: { type: string, minLength: 2, maxLength: 60 }
+        track: { $ref: '#/components/schemas/ControlPlaneTrack' }
+        title: { type: string, minLength: 1, maxLength: 240 }
+        question: { type: string, minLength: 1, maxLength: 4000 }
+        proposedAnswer: { type: string, maxLength: 8000 }
+        sourceArtifactIds:
+          type: array
+          uniqueItems: true
+          items: { type: string, format: uuid }
+    CaDecision:
+      type: object
+      required: [id, decisionCode, track, title, question, proposedAnswer, status, sourceArtifactIds, createdBy, rationale, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        decisionCode: { type: string }
+        track: { $ref: '#/components/schemas/ControlPlaneTrack' }
+        title: { type: string }
+        question: { type: string }
+        proposedAnswer: { type: string }
+        status: { type: string, enum: [OPEN, ANSWERED, DISPUTED, SUPERSEDED] }
+        sourceArtifactIds:
+          type: array
+          items: { type: string, format: uuid }
+        createdBy: { type: string, format: uuid }
+        decidedBy: { type: [string, 'null'], format: uuid }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        rationale: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CaDecisionPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CaDecision' } }
+    CaDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [version, status]
+      properties:
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [ANSWERED, DISPUTED, SUPERSEDED] }
+        rationale: { type: string, maxLength: 8000 }
+    GoldenCaseIntakeCreate:
+      type: object
+      additionalProperties: false
+      required: [fixtureId, caseLabel, framework, periodCode, formCode, authorizationReference, anonymisationAttestation]
+      properties:
+        fixtureId: { type: string, minLength: 4, maxLength: 120 }
+        caseLabel: { type: string, minLength: 1, maxLength: 240 }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        periodCode: { type: string, minLength: 4, maxLength: 24 }
+        formCode: { type: string, minLength: 2, maxLength: 20 }
+        authorizationReference: { type: string, minLength: 3, maxLength: 500 }
+        anonymisationAttestation: { type: string, minLength: 3, maxLength: 4000 }
+        sourceLineage: { type: string, maxLength: 4000 }
+        expectedValues: { type: object, additionalProperties: true }
+    GoldenCaseIntake:
+      type: object
+      required: [id, fixtureId, caseLabel, framework, periodCode, formCode, authorizationReference, anonymisationAttestation, sourceLineage, expectedResultStatus, expectedValues, status, submittedBy, caNote, payloadHash, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        fixtureId: { type: string }
+        caseLabel: { type: string }
+        framework: { type: string, enum: [ACT_1961, ACT_2025] }
+        periodCode: { type: string }
+        formCode: { type: string }
+        authorizationReference: { type: string }
+        anonymisationAttestation: { type: string }
+        sourceLineage: { type: string }
+        expectedResultStatus: { type: string, enum: [NOT_RECORDED, INDEPENDENTLY_DERIVED] }
+        expectedValues: { type: object, additionalProperties: true }
+        status: { type: string, enum: [INTAKE, ANONYMISED, EXPECTED_RECORDED, CA_APPROVED, REJECTED] }
+        submittedBy: { type: string, format: uuid }
+        caCheckedBy: { type: [string, 'null'], format: uuid }
+        caCheckedAt: { type: [string, 'null'], format: date-time }
+        caNote: { type: string }
+        payloadHash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    GoldenCaseIntakePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/GoldenCaseIntake' } }
+    GoldenCaseExpectedResultsRequest:
+      type: object
+      additionalProperties: false
+      required: [version, expectedValues]
+      properties:
+        version: { type: integer, minimum: 1 }
+        expectedValues: { type: object, additionalProperties: true }
+    GoldenCaseDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [version, status]
+      properties:
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [CA_APPROVED, REJECTED] }
+        note: { type: string, maxLength: 4000 }
+    RecoveryControl:
+      type: object
+      required: [id, controlKey, title, description, requiredStatus, evidenceReference, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        controlKey: { type: string }
+        title: { type: string }
+        description: { type: string }
+        requiredStatus: { type: string, enum: [NOT_STARTED, IN_PROGRESS, PASSED, BLOCKED] }
+        evidenceReference: { type: string }
+        testedBy: { type: [string, 'null'], format: uuid }
+        testedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecoveryControlPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecoveryControl' } }
+    RecoveryControlPatch:
+      type: object
+      additionalProperties: false
+      required: [version, requiredStatus]
+      properties:
+        version: { type: integer, minimum: 1 }
+        requiredStatus: { type: string, enum: [NOT_STARTED, IN_PROGRESS, PASSED, BLOCKED] }
+        evidenceReference: { type: string, maxLength: 1000 }
+    ControlPlaneReadiness:
+      type: object
+      additionalProperties: false
+      required: [sources, decisions, goldenCases, recovery, stage0bStatus, blockers]
+      properties:
+        sources:
+          type: object
+          required: [total, researchOnly, archived, identityConfirmed, caConfirmed]
+          properties:
+            total: { type: integer }
+            researchOnly: { type: integer }
+            archived: { type: integer }
+            identityConfirmed: { type: integer }
+            caConfirmed: { type: integer }
+        decisions:
+          type: object
+          required: [total, open, answered, disputed]
+          properties:
+            total: { type: integer }
+            open: { type: integer }
+            answered: { type: integer }
+            disputed: { type: integer }
+        goldenCases:
+          type: object
+          required: [total, expectedRecorded, caApproved]
+          properties:
+            total: { type: integer }
+            expectedRecorded: { type: integer }
+            caApproved: { type: integer }
+        recovery:
+          type: object
+          required: [total, notStarted, inProgress, passed, blocked]
+          properties:
+            total: { type: integer }
+            notStarted: { type: integer }
+            inProgress: { type: integer }
+            passed: { type: integer }
+            blocked: { type: integer }
+        stage0bStatus: { type: string, enum: [READY, BLOCKED] }
+        blockers:
+          type: array
+          items: { type: string }
     CaseStatus:
       type: string
       enum: [DRAFT, COLLECTING, PROCESSING, CLARIFICATION, READY_FOR_REVIEW, UNDER_REVIEW, APPROVED, RETURN_PREPARED, FILED, CLOSED, ON_HOLD, CANCELLED]

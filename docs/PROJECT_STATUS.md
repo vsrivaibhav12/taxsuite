@@ -1,6 +1,6 @@
 # SVMD TaxSuite — Project status
 
-**Authoritative status document. Last verified: 2026-11-22.**
+**Authoritative status document. Last verified: 2026-11-24.**
 Where this document conflicts with an older report, this document wins for current state.
 Historical checkpoint reports remain in `docs/` as dated evidence and are not rewritten.
 
@@ -8,7 +8,9 @@ Historical checkpoint reports remain in `docs/` as dated evidence and are not re
 
 **What this is.** Internal CA-firm platform for Indian income-tax preparation and manual filing. Target
 season: Tax Year 2026-27 (income FY 2026-27, Income-tax Act, 2025), ITR-1 first. AY 2026-27 remains
-under the Income-tax Act, 1961 with Finance Act 2025 rates; the two frameworks are never mixed.
+under the Income-tax Act, 1961; Finance Act 2026 s.2/Part I-A is the recorded AY 2026-27 annual-rate
+source pending CA approval, with Finance Act 2025 retained as amendment provenance. The two frameworks
+are never mixed.
 
 **Where it stands.** The platform, document workflow, guided case workspace and computation pipeline are
 built and runtime-verified against synthetic data and an engineering-test release. **No statutory tax
@@ -636,3 +638,15 @@ returns the superseded version (migration `013`); identity writes, server-side d
 approvals are audited without values; the field protector supports a current key id plus retired keys, and an unavailable
 protector answers 503; the package list no longer decrypts payloads; the schema folder is found by searching upward or
 `ITR_SCHEMA_DIR`. Open: key custody, escrow, rotation tooling and recovery drills (OPS-001, exit checklist B5).
+
+## Phase 11: Stage 0B evidence and release control plane (24 November 2026)
+
+Built the Stage 0B control-plane foundation without adding statutory tax logic. Migration `014_stage0b_control_plane` adds firm-scoped, forced-RLS tables for source evidence, CA decisions and linked sources, golden-case intakes and recovery controls. The application service enforces state order, optimistic versions, maker-checker separation and role authority; the API exposes typed OpenAPI operations; `/control` provides the source vault, CA decision register, golden-case intake, readiness summary and OPS-001 evidence controls.
+
+Key protections: source evidence moves `RESEARCH_RETRIEVED → ARCHIVED → IDENTITY_CONFIRMED → CA_CONFIRMED`; a changed source is a new superseding artefact, never an overwrite. CA requesters cannot answer their own questions. Golden-case submitters cannot approve their own intake; approval requires independently derived expected values and a payload hash. Recovery controls cannot be marked passed without evidence.
+
+Node 22.12.0 headed PDF investigation passed in 807 ms with the existing timeout unchanged. This is recorded separately in `docs/STAGE0B_CONTROL_PLANE.md`; it does not replace the full runtime-matrix records.
+
+Verification: full `pnpm verify` passed on Node 26.13.0 / pnpm 12.21.0 after migration `014`; **834 unit/integration tests passed with 1 skipped**, and **96 browser tests passed with 1 headed-only skip**. The browser suite includes the new `/control` readiness test. Generated screenshot side effects were restored.
+
+Not done and not claimed: owner/CA source intake, Q1–Q20 decisions, five real CA-approved golden cases, actual OPS-001 backups/restore drill, off-machine repository approval, production storage/queue/IdP, ERI, statutory release, export or filing compatibility.

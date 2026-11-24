@@ -2,6 +2,7 @@ export * from './audit-log';
 export * from './canonical';
 export * from './clients';
 export * from './computations';
+export * from './control-plane';
 export * from './document-workflow';
 export * from './documents';
 export * from './election-definitions';
