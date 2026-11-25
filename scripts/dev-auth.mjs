@@ -18,6 +18,7 @@ import {
   openSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -171,7 +172,31 @@ const SERVICE_MARKERS = {
   web: 'next',
 };
 
-function commandLine(pid) {
+function windowsProcessFallback(pid, pidFilePath) {
+  const result = spawnSync(
+    'powershell',
+    [
+      '-NoProfile',
+      '-Command',
+      `$p = Get-Process -Id ${pid} -ErrorAction Stop; Write-Output ($p.ProcessName + '|' + $p.StartTime.ToUniversalTime().ToString('o'))`,
+    ],
+    { encoding: 'utf8' },
+  );
+  if (result.status !== 0) return false;
+  const [processName, startedIso] = (result.stdout ?? '').trim().split('|');
+  if (!processName || processName.toLowerCase() !== 'node' || !startedIso) return false;
+  const startedMs = Date.parse(startedIso);
+  if (!Number.isFinite(startedMs)) return false;
+  try {
+    const pidMtimeMs = statSync(pidFilePath).mtimeMs;
+    return Math.abs(startedMs - pidMtimeMs) <= 30_000;
+  } catch {
+    return false;
+  }
+}
+
+/** A reused PID must never be treated as (or killed as) one of our services. */
+function ownsPid(name, pid) {
   if (process.platform === 'win32') {
     const result = spawnSync(
       'powershell',
@@ -182,19 +207,18 @@ function commandLine(pid) {
       ],
       { encoding: 'utf8' },
     );
-    return (result.stdout ?? '').trim();
+    if (result.status === 0) {
+      const line = (result.stdout ?? '').trim();
+      return line.length > 0 && line.includes(SERVICE_MARKERS[name]);
+    }
+    return windowsProcessFallback(pid, pidPath(name));
   }
   try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim();
+    const line = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim();
+    return line.length > 0 && line.includes(SERVICE_MARKERS[name]);
   } catch {
-    return '';
+    return false;
   }
-}
-
-/** A reused PID must never be treated as (or killed as) one of our services. */
-function ownsPid(name, pid) {
-  const line = commandLine(pid);
-  return line.length > 0 && line.includes(SERVICE_MARKERS[name]);
 }
 
 function runningPid(name) {

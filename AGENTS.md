@@ -58,6 +58,12 @@ A rule file lives at `packages/tax-rules/rules/<rule_id>.yml` and is validated b
 
 Next.js/React with Zustand, React Hook Form, Zod, TanStack Query where useful; NestJS with Express adapter (TypeScript); PostgreSQL with composite firm/client/case constraints and SQL-first migrations; Redis + BullMQ with a separate worker process; MinIO/S3-compatible object storage; AJV against exact official JSON Schema; `decimal.js` or equivalent; pnpm + Turborepo modular monolith.
 
+## UI & Workspace Design
+
+- `docs/design/03-single-canvas-luxury-redesign.md` is the controlling UI/UX design specification for `apps/web` (Single-Canvas Luxury Redesign: top command bar with Quick-Entry + client switcher + 1-click contextual drawers, slim conditional left anchor strip, one continuous inline-editable computation sheet, and live right consequence/governance rail).
+- `docs/design/02-end-to-end-workspace-blueprint.md` and `docs/design/01-winman-gap-and-domain-audit.md` hold the full Winman-parity module inventory, gap analysis, and R1–R15 UX guardrails.
+- `docs/design/prototype/` (`index.html`, `styles.css`, `data.js`, `core.js`, `modules.js`) is the clickable visual, CSS token, and interaction reference. When rewiring `apps/web`, keep all visual choices subordinate to R1–R15 (no fake rule-pack approvals, no unconfirmed OCR/AIS truth, no raw PAN leaks in multi-client views, no ERI auto-submission, and strict `@taxsuite/api-client` types from `api/openapi.yaml`).
+
 ## Workspace layout and commands
 
 - `apps/web` (Next.js 16), `apps/api` (NestJS 12, ESM), `apps/worker` (BullMQ shell with no processors).
