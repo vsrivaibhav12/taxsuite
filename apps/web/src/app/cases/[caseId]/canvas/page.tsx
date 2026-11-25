@@ -1,6 +1,7 @@
 import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './canvas.css';
 import './canvas-chrome.css';
+import './rows/rows.css';
 import { CanvasWorkspace } from './canvas-workspace';
 
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-jakarta' });

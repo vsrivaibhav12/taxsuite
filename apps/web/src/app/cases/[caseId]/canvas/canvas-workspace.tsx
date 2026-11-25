@@ -94,6 +94,33 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     document.getElementById(`sheet-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
+  /**
+   * Scrolls to and focuses a sheet address: an input with a matching `data-field`
+   * (for example `deduction.SEC_80D.claimedAmount`) or a whole card (`section:<id>`).
+   * The slide-over closes first; the target gets a short highlight. Returns false when
+   * nothing on the sheet carries that address, so callers can say so.
+   */
+  const focusField = useCallback((key: string): boolean => {
+    const target = key.startsWith('section:')
+      ? document.getElementById(`sheet-${key.slice('section:'.length)}`)
+      : document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"]`);
+    if (!target) return false;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (target instanceof HTMLInputElement) target.focus({ preventScroll: true });
+    target.classList.add('flash-highlight');
+    window.setTimeout(() => target.classList.remove('flash-highlight'), 900);
+    return true;
+  }, []);
+  const pendingFocus = useRef<string | null>(null);
+
+  // After a quick-entry reload, flash the cell that was written.
+  useEffect(() => {
+    if (!data || !pendingFocus.current) return;
+    const key = pendingFocus.current;
+    pendingFocus.current = null;
+    window.setTimeout(() => focusField(key), 100);
+  }, [data, focusField]);
+
   useEffect(() => {
     if (!data) return;
     const scrollFromHash = () => {
@@ -169,6 +196,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
         setHint(null);
         setCommand('');
         setStale(true);
+        pendingFocus.current = result.fieldKey ?? null;
         setToast(`${result.message} Tax figures are stale until you recompute from Explain.`);
         setReloadKey((key) => key + 1);
       } else {
@@ -424,6 +452,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
               }}
               onOpenDrawer={showDrawer}
               onJumpToSection={scrollToSection}
+              onFocusField={(key) => {
+                if (!focusField(key)) setHint('No sheet field carries that address.');
+              }}
             />
           </aside>
         ) : null}
@@ -452,6 +483,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             }}
             onOpenDrawer={showDrawer}
             onJumpToSection={scrollToSection}
+            onFocusField={(key) => {
+              if (!focusField(key)) setHint('No sheet field carries that address.');
+            }}
           />
         </div>
       ) : null}

@@ -1,0 +1,112 @@
+/* Inline sheet rows (docs/design/03 section 6.3). */
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-table th {
+  padding: 7px 14px;
+  background: var(--soft);
+  color: var(--cmuted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.sheet-table td,
+.sheet-table tfoot th {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--cline);
+  vertical-align: middle;
+}
+.sheet-table .r {
+  text-align: right;
+}
+.sheet-table tfoot th {
+  background: var(--paper);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sheet-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.sheet-in {
+  width: 128px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: right;
+}
+.sheet-in:hover:not(:disabled) {
+  border-color: var(--cline2);
+  background: var(--soft);
+}
+.sheet-in:focus {
+  border-color: var(--ind);
+  background: var(--paper);
+  outline: 2px solid var(--ind50);
+}
+.sheet-in[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.sheet-state {
+  font-size: 11px;
+  color: var(--cmuted);
+}
+.sheet-state-bad {
+  color: var(--bad);
+}
+.sheet-add td {
+  background: var(--soft);
+}
+.sheet-add select {
+  height: 30px;
+  max-width: 100%;
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+}
+.sheet-add .sheet-in {
+  border-color: var(--cline2);
+  background: var(--paper);
+}
+.sheet-add-btn {
+  height: 30px;
+  margin-left: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.sheet-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.flash-highlight {
+  animation: sheet-flash 900ms ease-out;
+}
+@keyframes sheet-flash {
+  0% {
+    box-shadow: 0 0 0 3px var(--ind);
+    background: var(--ind50);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}

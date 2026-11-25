@@ -20,7 +20,13 @@ export interface EntryContext {
   credits: TaxCredit[];
 }
 
-export type EntryResult = { ok: true; message: string } | { ok: false; message: string };
+export type EntryResult =
+  | {
+      ok: true;
+      message: string;
+      /** Sheet address to focus after the reload, when known. */ fieldKey?: string;
+    }
+  | { ok: false; message: string };
 
 const API = '/api/v1';
 const JSON_HEADERS = { 'content-type': 'application/json' };
@@ -111,7 +117,11 @@ export async function applyQuickEntry(raw: string, context: EntryContext): Promi
     }
     return failure
       ? { ok: false, message: failure }
-      : { ok: true, message: `${target.label} claimed amount set to ${amount}.` };
+      : {
+          ok: true,
+          message: `${target.label} claimed amount set to ${amount}.`,
+          fieldKey: `deduction.${target.provisionCode}.claimedAmount`,
+        };
   }
 
   const existing = context.credits.filter((item) => item.creditType === target.creditType);

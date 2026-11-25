@@ -6,6 +6,7 @@ import { ImportsReconciliation } from '../../../../components/imports-reconcilia
 import { CaseProgress } from '../../../../components/case-progress';
 import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
+import { PortalIssues } from './canvas-portal-issues';
 import { CanvasPackageReview } from './canvas-package-review';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
@@ -83,6 +84,7 @@ export function CanvasDrawer({
   onCaseAdvanced,
   onOpenDrawer,
   onJumpToSection,
+  onFocusField,
 }: {
   id: DrawerId;
   data: CanvasData;
@@ -93,6 +95,8 @@ export function CanvasDrawer({
   onCaseAdvanced?: () => void;
   onOpenDrawer?: (drawer: DrawerId) => void;
   onJumpToSection?: (sectionId: string) => void;
+  /** Scroll to and focus a sheet field or section (`section:<id>`); see focusField in the workspace. */
+  onFocusField?: (focusKey: string) => void;
 }) {
   const { taxCase } = data;
   const clientsById = new Map(data.clients.map((client) => [client.id, client]));
@@ -233,6 +237,14 @@ export function CanvasDrawer({
             here once a package has been validated.
           </p>
         ) : null}
+        <PortalIssues
+          caseId={taxCase.id}
+          runId={latestRunWithOutput(data.runs)?.id ?? null}
+          onJump={(focusKey) => {
+            onClose();
+            onFocusField?.(focusKey);
+          }}
+        />
         <h3>Freeze and review</h3>
         <CanvasPackageReview
           key={taxCase.id}

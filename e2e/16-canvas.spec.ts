@@ -383,6 +383,59 @@ test.describe('single-canvas workspace', () => {
     await expect(factButton('EMPLOYER_TAN')).toContainText('REJECTED');
   });
 
+  test('adds a deduction inline, edits it in the cell and keeps the decimal value across a reload', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const card = page.locator('#sheet-deductions');
+    await card.getByLabel('Provision to claim').selectOption('SEC_80E');
+    await card.getByLabel('New claim amount').fill('12000');
+    await card.getByRole('button', { name: 'Add', exact: true }).click();
+
+    const cell = page.locator('[data-field="deduction.SEC_80E.claimedAmount"]');
+    await expect(cell).toHaveValue('12000.00');
+    await cell.fill('13000');
+    await expect(card.getByText('Saved', { exact: true }).first()).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('[data-field="deduction.SEC_80E.claimedAmount"]')).toHaveValue(
+      '13000.00',
+    );
+  });
+
+  test('refuses an invalid inline amount without saving it', async ({ page }) => {
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const cell = page.locator('[data-field="deduction.SEC_80E.claimedAmount"]');
+    await cell.fill('12abc');
+    await expect(page.locator('#sheet-deductions').getByText('Not a valid amount')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-field="deduction.SEC_80E.claimedAmount"]')).toHaveValue(
+      '13000.00',
+    );
+  });
+
+  test('lists draft schema issues in Portal JSON with a jump to the sheet or an honest "no sheet field"', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    await page.getByRole('button', { name: /^Portal JSON/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Portal JSON' });
+    await expect(dialog.getByText('Schema validation of the latest draft')).toBeVisible();
+    const rows = dialog
+      .locator('table')
+      .filter({ has: page.getByRole('columnheader', { name: 'Section' }) })
+      .locator('tbody tr');
+    const count = await rows.count();
+    for (let index = 0; index < count; index += 1) {
+      await expect(rows.nth(index).getByText(/Jump to sheet|no sheet field/)).toBeVisible();
+    }
+    const jump = dialog.getByRole('button', { name: 'Jump to sheet' }).first();
+    if (await jump.count()) {
+      await jump.click();
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
     page,
   }) => {

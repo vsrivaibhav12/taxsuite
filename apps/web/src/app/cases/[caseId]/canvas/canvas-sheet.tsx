@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CreditSchedule } from '../../../../components/credit-schedule';
+import { InlineCredits, InlineDeductions, InlineOtherSources } from './rows/inline-tables';
 import { DeductionSchedule } from '../../../../components/deduction-schedule';
 import { ElectionsEditor } from '../../../../components/election-editor';
 import { OtherSourcesSchedule } from '../../../../components/other-sources-schedule';
@@ -265,13 +266,22 @@ export function CanvasSheet({
         subtitle={trackB ? undefined : 'Sections 56–59'}
         tone={tone('other-sources')}
       >
-        <OtherSourcesSchedule
+        <InlineOtherSources
           caseId={taxCase.id}
           items={data.income}
-          documents={data.documents}
           locked={locked}
           onChanged={onChanged}
         />
+        <details className="canvas-details">
+          <summary>Full schedule (add, evidence, history, remove)</summary>
+          <OtherSourcesSchedule
+            caseId={taxCase.id}
+            items={data.income}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
+        </details>
       </Card>
 
       <Card
@@ -295,13 +305,23 @@ export function CanvasSheet({
         subtitle="Claims as recorded; limits are applied by the released rules"
         tone={tone('deductions')}
       >
-        <DeductionSchedule
+        <InlineDeductions
           caseId={taxCase.id}
           items={data.deductions}
-          documents={data.documents}
+          framework={taxCase.framework}
           locked={locked}
           onChanged={onChanged}
         />
+        <details className="canvas-details">
+          <summary>Full schedule (evidence, history, remove)</summary>
+          <DeductionSchedule
+            caseId={taxCase.id}
+            items={data.deductions}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
+        </details>
       </Card>
 
       <Card
@@ -310,13 +330,22 @@ export function CanvasSheet({
         subtitle="A claimed credit is not a confirmed fact"
         tone={tone('taxes-credits')}
       >
-        <CreditSchedule
+        <InlineCredits
           caseId={taxCase.id}
           items={data.credits}
-          documents={data.documents}
           locked={locked}
           onChanged={onChanged}
         />
+        <details className="canvas-details">
+          <summary>Full schedule (deductor, challan, evidence, history, remove)</summary>
+          <CreditSchedule
+            caseId={taxCase.id}
+            items={data.credits}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
+        </details>
       </Card>
     </main>
   );
