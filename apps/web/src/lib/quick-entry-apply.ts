@@ -1,0 +1,106 @@
+import type { components } from '@taxsuite/api-client';
+import { apiFetch } from './api';
+import { parseEntry } from './quick-entry';
+import { problemText } from './workbench';
+
+type DeductionClaim = components['schemas']['DeductionClaim'];
+type TaxCredit = components['schemas']['TaxCredit'];
+
+export interface EntryContext {
+  caseId: string;
+  locked: boolean;
+  deductions: DeductionClaim[];
+  credits: TaxCredit[];
+}
+
+export type EntryResult = { ok: true; message: string } | { ok: false; message: string };
+
+const API = '/api/v1';
+const JSON_HEADERS = { 'content-type': 'application/json' };
+
+async function send(
+  url: string,
+  method: 'POST' | 'PATCH',
+  body: unknown,
+  version?: number,
+): Promise<string | null> {
+  const response = await apiFetch(url, {
+    method,
+    headers: version === undefined ? JSON_HEADERS : { ...JSON_HEADERS, 'if-match': `"${version}"` },
+    body: JSON.stringify(body),
+  });
+  if (response.ok) return null;
+  if (response.status === 412) {
+    return 'This record changed in another session, so nothing was saved. The sheet will reload.';
+  }
+  return problemText(response);
+}
+
+/**
+ * Executes one Quick-Entry command through the same versioned endpoints the
+ * schedules use: PATCH with If-Match for an existing record, POST for a new one.
+ * It never overwrites on a conflict and never touches a locked case. A claim is
+ * recorded as the preparer states it, with evidence NOT_REVIEWED; recording it is
+ * not a confirmation.
+ */
+export async function applyQuickEntry(raw: string, context: EntryContext): Promise<EntryResult> {
+  const parsed = parseEntry(raw);
+  if (!parsed.ok) return { ok: false, message: parsed.reason };
+  if (context.locked) {
+    return { ok: false, message: 'This case is locked; the entry was not saved.' };
+  }
+  const { target, amount } = parsed;
+
+  if (target.kind === 'deduction') {
+    const existing = context.deductions.filter(
+      (item) => item.provisionCode === target.provisionCode,
+    );
+    if (existing.length > 1) {
+      return {
+        ok: false,
+        message: `More than one ${target.label} claim exists; edit it in the sheet.`,
+      };
+    }
+    const [current] = existing;
+    const failure = current
+      ? await send(
+          `${API}/tax-cases/${context.caseId}/deductions/${current.id}`,
+          'PATCH',
+          { claimedAmount: amount },
+          current.version,
+        )
+      : await send(`${API}/tax-cases/${context.caseId}/deductions`, 'POST', {
+          provisionCode: target.provisionCode,
+          claimedAmount: amount,
+          evidenceStatus: 'NOT_REVIEWED',
+          sourceReference: 'Manual entry',
+        });
+    return failure
+      ? { ok: false, message: failure }
+      : { ok: true, message: `${target.label} claimed amount set to ${amount}.` };
+  }
+
+  const existing = context.credits.filter((item) => item.creditType === target.creditType);
+  if (existing.length > 1) {
+    return {
+      ok: false,
+      message: `More than one ${target.label} credit exists; edit it in the sheet.`,
+    };
+  }
+  const [current] = existing;
+  const failure = current
+    ? await send(
+        `${API}/tax-cases/${context.caseId}/tax-credits/${current.id}`,
+        'PATCH',
+        { amountClaimed: amount },
+        current.version,
+      )
+    : await send(`${API}/tax-cases/${context.caseId}/tax-credits`, 'POST', {
+        creditType: target.creditType,
+        amountClaimed: amount,
+        sourceReference: 'Manual entry',
+      });
+  return failure
+    ? { ok: false, message: failure }
+    : { ok: true, message: `${target.label} credit claimed set to ${amount}.` };
+}

@@ -12,6 +12,7 @@ import {
   type DrawerId,
 } from '../../../../lib/canvas';
 import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
+import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
 import { CanvasDrawer } from './canvas-drawers';
 import { CanvasRail } from './canvas-rail';
 import { CanvasSheet } from './canvas-sheet';
@@ -115,7 +116,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [openDrawer]);
 
-  function runCommand() {
+  async function runCommand() {
     const parsed = parseNavCommand(command);
     if (parsed.kind === 'drawer') {
       openDrawer(parsed.drawer);
@@ -123,8 +124,23 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     } else if (parsed.kind === 'section') {
       scrollToSection(parsed.sectionId);
       setCommand('');
-    } else if (parsed.kind === 'entry') {
-      setHint('Value entry from the command bar is not wired yet. Nothing was changed.');
+    } else if (parsed.kind === 'entry' && data) {
+      const result = await applyQuickEntry(command, {
+        caseId,
+        locked: LOCKED.has(data.taxCase.status),
+        deductions: data.deductions,
+        credits: data.credits,
+      });
+      if (result.ok) {
+        setHint(null);
+        setCommand('');
+        setStale(true);
+        setToast(`${result.message} Tax figures are stale until you recompute from Explain.`);
+        setReloadKey((key) => key + 1);
+      } else {
+        setHint(result.message);
+        setReloadKey((key) => key + 1);
+      }
     } else if (command.trim()) {
       setHint('Command not recognised. Nothing was changed.');
     }
@@ -229,11 +245,11 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             id="quick-cmd-input"
             className="canvas-cmd"
             value={command}
-            placeholder='Jump to: "portal", "salary", "explain"  (entry like "80d 25000" is not wired yet)'
+            placeholder='Jump or enter: "portal", "salary", "80d 25k", "adv 25000"'
             aria-label="Quick entry and jump"
             onChange={(event) => setCommand(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') runCommand();
+              if (event.key === 'Enter') void runCommand();
             }}
           />
           <kbd>/</kbd>
