@@ -1,0 +1,343 @@
+/* Single-canvas workspace (docs/design/03). Tokens are scoped to .canvas-shell so existing screens keep theirs. */
+body:has(.canvas-shell) .session-bar {
+  display: none;
+}
+.canvas-shell {
+  --bg: #f8f9fc;
+  --paper: #ffffff;
+  --soft: #f3f5f9;
+  --ink: #0f172a;
+  --ink2: #334155;
+  --cmuted: #64748b;
+  --faint: #94a3b8;
+  --cline: rgba(15, 23, 42, 0.08);
+  --cline2: rgba(15, 23, 42, 0.14);
+  --brand: #131836;
+  --ind: #3730a3;
+  --ind50: #eef2ff;
+  --amb: #b45309;
+  --amb50: #fffbeb;
+  --bad: #be123c;
+  --bad50: #fff1f2;
+  --h-sal: #3730a3;
+  --h-biz: #0f766e;
+  --h-hp: #c2410c;
+  --h-cg: #a21caf;
+  --h-oth: #4d7c0f;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr);
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    13px/1.45 'Plus Jakarta Sans',
+    'Geist',
+    'Inter',
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+.canvas-center {
+  place-items: center;
+  grid-template-rows: 1fr;
+}
+.canvas-mono {
+  font:
+    500 11.5px/1.4 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+}
+.canvas-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.canvas-faint {
+  color: var(--cmuted);
+}
+.canvas-small {
+  font-size: 12px;
+}
+.canvas-warn {
+  color: var(--amb);
+  font-weight: 600;
+}
+.canvas-eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cmuted);
+}
+.canvas-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--cline);
+  min-width: 0;
+}
+.canvas-brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--brand);
+}
+.canvas-switcher {
+  position: relative;
+  flex: none;
+}
+.canvas-switcher-btn,
+.canvas-drawer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.canvas-drawer-btn[aria-pressed='true'] {
+  background: var(--brand);
+  color: #fff;
+}
+.canvas-drawer-btn[aria-disabled='true'] {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.canvas-switcher-btn:focus-visible,
+.canvas-drawer-btn:focus-visible,
+.canvas-cmd:focus-visible,
+.canvas-anchor button:focus-visible {
+  outline: 2px solid var(--ind);
+  outline-offset: 1px;
+}
+.canvas-menu {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  z-index: 70;
+  min-width: 320px;
+  max-height: 360px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--cline2);
+  border-radius: 12px;
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.06),
+    0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.canvas-menu a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.canvas-menu a:hover {
+  background: var(--ind50);
+}
+.canvas-cmd {
+  flex: 1 1 200px;
+  min-width: 120px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  background: var(--soft);
+  font: inherit;
+  color: var(--ink);
+}
+.canvas-drawers {
+  display: flex;
+  gap: 6px;
+}
+.canvas-body {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr) 312px;
+  min-height: 0;
+}
+.canvas-shell[data-split='true'] .canvas-body {
+  grid-template-columns: 0 minmax(0, 1fr) 408px 312px;
+}
+@media (min-width: 1440px) {
+  .canvas-shell[data-split='true'] .canvas-body {
+    grid-template-columns: 0 minmax(0, 1fr) 420px 312px;
+  }
+}
+.canvas-anchor {
+  padding: 18px 14px;
+  border-right: 1px solid var(--cline);
+  overflow: auto;
+}
+/* Stays in the grid at 0 width so the sheet, dock and rail keep their columns. */
+.canvas-anchor[data-collapsed='true'] {
+  visibility: hidden;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+.canvas-anchor ul {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.canvas-anchor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.canvas-anchor button:hover {
+  background: var(--ind50);
+}
+.canvas-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--cmuted);
+}
+.canvas-dot-sal {
+  background: var(--h-sal);
+}
+.canvas-dot-biz {
+  background: var(--h-biz);
+}
+.canvas-dot-hp {
+  background: var(--h-hp);
+}
+.canvas-dot-cg {
+  background: var(--h-cg);
+}
+.canvas-dot-oth {
+  background: var(--h-oth);
+}
+.canvas-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px 64px;
+  overflow: auto;
+  min-width: 0;
+}
+.canvas-card {
+  padding: 16px 20px;
+  background: var(--paper);
+  border: 1px solid var(--cline);
+  border-left: 3px solid var(--cline2);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.canvas-card h2,
+.canvas-rail h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.canvas-head-sal {
+  border-left-color: var(--h-sal);
+}
+.canvas-head-biz {
+  border-left-color: var(--h-biz);
+}
+.canvas-head-hp {
+  border-left-color: var(--h-hp);
+}
+.canvas-head-cg {
+  border-left-color: var(--h-cg);
+}
+.canvas-head-oth {
+  border-left-color: var(--h-oth);
+}
+.canvas-hint,
+.canvas-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--amb50);
+  color: var(--amb);
+}
+.canvas-banner-bad {
+  background: var(--bad50);
+  color: var(--bad);
+}
+.canvas-dock,
+.canvas-rail {
+  padding: 18px 16px;
+  background: var(--paper);
+  border-left: 1px solid var(--cline);
+  overflow: auto;
+}
+.canvas-rail p,
+.canvas-rail dl {
+  margin: 0 0 10px;
+}
+.canvas-kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+}
+.canvas-kv dt {
+  color: var(--cmuted);
+}
+.canvas-kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+.canvas-gov {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink2);
+}
+.canvas-overlay {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(840px, calc(100vw - 64px));
+  padding: 18px 20px;
+  background: var(--paper);
+  border-left: 1px solid var(--cline2);
+  box-shadow: -16px 0 44px rgba(15, 23, 42, 0.14);
+  overflow: auto;
+}
+.canvas-drawer-body header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.canvas-drawer-body h2 {
+  margin: 0;
+  font-size: 13.5px;
+}
+@media (max-width: 1199px) {
+  .canvas-body,
+  .canvas-shell[data-split='true'] .canvas-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .canvas-anchor {
+    display: none;
+  }
+}

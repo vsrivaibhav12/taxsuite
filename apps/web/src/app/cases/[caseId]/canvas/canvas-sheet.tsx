@@ -1,0 +1,290 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { CreditSchedule } from '../../../../components/credit-schedule';
+import { DeductionSchedule } from '../../../../components/deduction-schedule';
+import { ElectionsEditor } from '../../../../components/election-editor';
+import { OtherSourcesSchedule } from '../../../../components/other-sources-schedule';
+import { SalarySchedule } from '../../../../components/salary-schedule';
+import { TaxpayerProfileForm } from '../../../../components/taxpayer-profile-form';
+import { sectionTone, type AnchorSection } from '../../../../lib/canvas';
+import { latestRunWithOutput, traceAmount, type CanvasData } from '../../../../lib/canvas-data';
+import { formatInr } from '../../../../lib/format-inr';
+
+function Card({
+  section,
+  title,
+  subtitle,
+  tone,
+  actions,
+  children,
+}: {
+  section: AnchorSection | { id: string; head?: AnchorSection['head'] };
+  title: string;
+  subtitle?: string;
+  tone: ReturnType<typeof sectionTone>;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={`sheet-${section.id}`}
+      className={`canvas-card${section.head ? ` canvas-head-${section.head}` : ''}`}
+    >
+      <header className="canvas-card-head">
+        <i className="canvas-status" data-tone={tone ?? 'none'} aria-hidden="true" />
+        <div>
+          <h2>{title}</h2>
+          {subtitle ? <p className="canvas-faint canvas-small">{subtitle}</p> : null}
+        </div>
+        {actions ? <div className="canvas-card-actions">{actions}</div> : null}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: string | undefined; note?: string }) {
+  return (
+    <div className="canvas-stat">
+      <span className="canvas-faint canvas-small">{label}</span>
+      <strong className="canvas-num">{formatInr(value, true)}</strong>
+      {note ? <span className="canvas-faint canvas-small">{note}</span> : null}
+    </div>
+  );
+}
+
+function Gated({ children }: { children: ReactNode }) {
+  return <p className="canvas-gated">{children}</p>;
+}
+
+/**
+ * The continuous return sheet. Entry reuses the existing autosaving schedules,
+ * so every save keeps its own version, If-Match and 412 handling. Figures in the
+ * stat strips are read from the latest stored run, never derived here (R6).
+ */
+export function CanvasSheet({
+  data,
+  sections,
+  locked,
+  onChanged,
+  onProfileSaved,
+  onOpenDock,
+  hint,
+}: {
+  data: CanvasData;
+  sections: AnchorSection[];
+  locked: boolean;
+  onChanged: () => void;
+  onProfileSaved: (profile: CanvasData['profile'], etag: string | null) => void;
+  onOpenDock: () => void;
+  hint: string | null;
+}) {
+  const { taxCase, client, readiness } = data;
+  const run = latestRunWithOutput(data.runs);
+  const tone = (id: string) => sectionTone(id, readiness?.items);
+  const trackB = taxCase.framework === 'ACT_2025';
+  const shown = new Set(sections.map((section) => section.id));
+  const find = (id: string) => sections.find((section) => section.id === id) ?? { id };
+
+  return (
+    <main className="canvas-sheet" aria-label="Return sheet">
+      <div className="canvas-title">
+        <div>
+          <h1>
+            {client?.displayName ?? 'Client'}{' '}
+            <span className="canvas-chip">
+              {taxCase.itrFormCode ?? 'ITR —'} · {taxCase.periodCode}
+            </span>
+          </h1>
+          <p className="canvas-faint">
+            {taxCase.purpose} · {trackB ? 'Income-tax Act, 2025' : 'Income-tax Act, 1961'}
+            {taxCase.dueDate ? ` · Due ${taxCase.dueDate}` : ''}
+          </p>
+        </div>
+        <button type="button" className="canvas-drawer-btn canvas-primary" onClick={onOpenDock}>
+          Split AIS / Docs
+        </button>
+      </div>
+
+      {data.failed.length > 0 ? (
+        <p className="canvas-banner canvas-banner-bad" role="alert">
+          Could not load: {data.failed.join(', ')}. Those sections may be incomplete; they are not
+          empty.
+        </p>
+      ) : null}
+      {hint ? (
+        <p className="canvas-hint" role="status">
+          {hint}
+        </p>
+      ) : null}
+      {trackB ? (
+        <p className="canvas-banner canvas-banner-bad" role="note">
+          Track B · Income-tax Act, 2025 (TY 2026-27). Kept separate from Act 1961 workflows (R3).
+          Statutory JSON export stays blocked until notified schemas are verified (R10).
+        </p>
+      ) : null}
+      {locked ? (
+        <p className="canvas-banner" role="note">
+          This case is locked by its status; schedules are read only.
+        </p>
+      ) : null}
+
+      <Card
+        section={find('assessee')}
+        title="Assessee and filing basis"
+        subtitle={`Part A-General · ${trackB ? 'Income-tax Act, 2025' : 'Income-tax Act, 1961'}`}
+        tone={tone('assessee')}
+      >
+        <dl className="canvas-fields">
+          <div>
+            <dt>Legal name</dt>
+            <dd>{client?.legalName ?? client?.displayName ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>PAN</dt>
+            <dd className="canvas-mono">{client?.panMasked ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>Filing</dt>
+            <dd>{taxCase.purpose}</dd>
+          </div>
+          <div>
+            <dt>Regime election</dt>
+            <dd>{taxCase.selectedRegimeCode ?? 'not recorded'}</dd>
+          </div>
+        </dl>
+        <details className="canvas-details">
+          <summary>Edit taxpayer profile</summary>
+          <TaxpayerProfileForm
+            clientId={taxCase.clientId}
+            profile={data.profile}
+            etag={data.profileEtag}
+            showMeta
+            onSaved={onProfileSaved}
+            onReload={onChanged}
+          />
+        </details>
+        <p className="canvas-faint canvas-small">
+          Refund bank account and identity documents are managed on the{' '}
+          <a href={`/clients/${taxCase.clientId}/taxpayer-identity`}>taxpayer identity</a> page,
+          where the full PAN is never shown here (R15).
+        </p>
+      </Card>
+
+      <Card
+        section={find('salary')}
+        title="Income from salary and HRA"
+        subtitle="Sections 15–17, s.10(13A) and s.16"
+        tone={tone('salary')}
+      >
+        <div className="canvas-stats">
+          <Stat label="Gross salary" value={traceAmount(run, 'SALARY.GROSS')} />
+          <Stat label="Standard deduction" value={traceAmount(run, 'SALARY.STANDARD_DEDUCTION')} />
+          <Stat label="Professional tax" value={traceAmount(run, 'SALARY.PROFESSIONAL_TAX')} />
+          <Stat label="Income from salary" value={traceAmount(run, 'SALARY.INCOME')} />
+        </div>
+        <p className="canvas-faint canvas-small">
+          {run
+            ? `Figures above are from stored run #${run.runSequence}.`
+            : 'Figures appear after a preview run.'}
+        </p>
+        <SalarySchedule
+          caseId={taxCase.id}
+          items={data.income}
+          documents={data.documents}
+          locked={locked}
+          onChanged={onChanged}
+        />
+        <Gated>
+          HRA Rule 2A working (least of three) is not shown. The salary specification is awaiting CA
+          review, so an exemption entered above is recorded only and is not computed.
+        </Gated>
+      </Card>
+
+      {shown.has('house-property') ? (
+        <Card section={find('house-property')} title="House property" tone={null}>
+          <Gated>
+            House property is not available in this phase: its scope and legal requirements are not
+            approved, so no entry is offered.
+          </Gated>
+        </Card>
+      ) : null}
+      {shown.has('capital-gains') ? (
+        <Card section={find('capital-gains')} title="Capital gains" tone={null}>
+          <Gated>
+            Capital gains are not available in this phase. Sections 111A, 112A and 55(2)(ac) have no
+            approved rule release, so no working is shown.
+          </Gated>
+        </Card>
+      ) : null}
+      {shown.has('business') ? (
+        <Card section={find('business')} title="Business and profession" tone={null}>
+          <Gated>
+            Business income, Tally mapping and Form 3CD are not available in this phase.
+          </Gated>
+        </Card>
+      ) : null}
+
+      <Card
+        section={find('other-sources')}
+        title="Income from other sources"
+        subtitle="Sections 56–59"
+        tone={tone('other-sources')}
+      >
+        <OtherSourcesSchedule
+          caseId={taxCase.id}
+          items={data.income}
+          documents={data.documents}
+          locked={locked}
+          onChanged={onChanged}
+        />
+      </Card>
+
+      <Card
+        section={find('elections')}
+        title="Regime and elections"
+        subtitle="Recorded as declared; never chosen for the lower tax"
+        tone={tone('elections')}
+      >
+        <ElectionsEditor
+          caseId={taxCase.id}
+          framework={taxCase.framework ?? ''}
+          items={data.elections}
+          locked={locked}
+          onChanged={onChanged}
+        />
+      </Card>
+
+      <Card
+        section={find('deductions')}
+        title="Chapter VI-A deductions"
+        subtitle="Claims as recorded; limits are applied by the released rules"
+        tone={tone('deductions')}
+      >
+        <DeductionSchedule
+          caseId={taxCase.id}
+          items={data.deductions}
+          documents={data.documents}
+          locked={locked}
+          onChanged={onChanged}
+        />
+      </Card>
+
+      <Card
+        section={find('taxes-credits')}
+        title="Taxes paid, TDS and challans"
+        subtitle="A claimed credit is not a confirmed fact"
+        tone={tone('taxes-credits')}
+      >
+        <CreditSchedule
+          caseId={taxCase.id}
+          items={data.credits}
+          documents={data.documents}
+          locked={locked}
+          onChanged={onChanged}
+        />
+      </Card>
+    </main>
+  );
+}

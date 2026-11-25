@@ -1,0 +1,176 @@
+'use client';
+
+import type { components } from '@taxsuite/api-client';
+import { runsByRegime, latestRunWithOutput } from '../../../../lib/canvas-data';
+import { formatInr } from '../../../../lib/format-inr';
+import { READINESS_STATE_LABELS, type CaseReadiness } from '../../../../lib/readiness';
+
+type CalculationRun = components['schemas']['CalculationRun'];
+type TaxCase = components['schemas']['TaxCase'];
+
+function regimeName(code: string): string {
+  const upper = code.toUpperCase();
+  if (upper.startsWith('OLD')) return 'Old regime';
+  if (upper.startsWith('NEW')) return 'New regime (115BAC)';
+  return code;
+}
+
+/** One waterfall row; a value the run does not carry shows a dash, never zero. */
+function Row({ label, value, strong }: { label: string; value?: string; strong?: boolean }) {
+  return (
+    <div className={`canvas-wf-row${strong ? ' canvas-wf-strong' : ''}`}>
+      <span>{label}</span>
+      <span className="canvas-num">{formatInr(value)}</span>
+    </div>
+  );
+}
+
+/**
+ * Right rail. Everything shown is read from stored runs and the server's
+ * readiness; nothing is computed in the browser (R6). A recompute is a new
+ * immutable snapshot plus run, so it is user-triggered from Explain.
+ */
+export function CanvasRail({
+  taxCase,
+  runs,
+  readiness,
+  stale,
+  onExplain,
+}: {
+  taxCase: TaxCase;
+  runs: CalculationRun[];
+  readiness: CaseReadiness | null;
+  stale: boolean;
+  onExplain: () => void;
+}) {
+  const run = latestRunWithOutput(runs);
+  const output = run?.output ?? null;
+  const regimes = runsByRegime(runs);
+  const preview = run?.resultStatus === 'NOT_A_TAX_RESULT';
+  const interestOk = output?.interest.status === 'COMPUTED';
+  const heads = output ? Object.entries(output.incomeByHead) : [];
+  const issues =
+    readiness?.items.filter((item) =>
+      ['BLOCKING', 'REVIEW_REQUIRED', 'WARNING'].includes(item.classification),
+    ) ?? [];
+
+  return (
+    <aside className="canvas-rail" aria-label="Live consequence and governance">
+      <section className="canvas-rail-card">
+        <h2>Regime comparison</h2>
+        {regimes.size === 0 ? (
+          <p className="canvas-faint">No stored run yet.</p>
+        ) : (
+          <div className="canvas-regimes">
+            {[...regimes.entries()].map(([code, candidate]) => (
+              <div
+                key={code}
+                className="canvas-regime"
+                data-active={candidate.id === run?.id ? 'true' : 'false'}
+              >
+                <span className="canvas-faint canvas-small">{regimeName(code)}</span>
+                <strong className="canvas-num">
+                  {formatInr(candidate.output?.grossTaxLiability, true)}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="canvas-faint canvas-small">
+          Shows only regimes that have a stored run. The applied regime comes from the recorded
+          election, never from the lower tax.
+        </p>
+      </section>
+
+      <section className="canvas-rail-card">
+        <header className="canvas-rail-head">
+          <h2>Tax waterfall{output ? ` (${regimeName(output.selectedRegimeCode)})` : ''}</h2>
+          <button type="button" className="canvas-link" onClick={onExplain}>
+            Explain →
+          </button>
+        </header>
+        {!output ? (
+          <p className="canvas-faint">
+            No stored computation. Figures appear after a preview run from Explain.
+          </p>
+        ) : (
+          <>
+            {preview ? (
+              <p className="canvas-warn canvas-small">Engineering preview, not a tax result</p>
+            ) : null}
+            {stale ? (
+              <p className="canvas-hint" role="status">
+                Inputs changed after this run. Figures are stale until you recompute from Explain.
+              </p>
+            ) : null}
+            {heads.map(([head, amount]) => (
+              <Row key={head} label={head.replaceAll('_', ' ').toLowerCase()} value={amount} />
+            ))}
+            <Row label="Gross total income" value={output.grossTotalIncome} />
+            <Row label="Less deductions" value={output.deductionsAllowed} />
+            <Row label="Total income" value={output.totalIncome} strong />
+            <Row label="Tax at normal rates" value={output.normalRateTax} />
+            <Row label="Tax at special rates" value={output.specialRateTax} />
+            <Row label="Rebate" value={output.rebate} />
+            <Row label="Surcharge" value={output.surcharge} />
+            <Row label="Health & education cess" value={output.cess} />
+            <Row label="Total tax liability" value={output.grossTaxLiability} strong />
+            <Row label="Less credits (TDS etc.)" value={output.taxCreditsAllowed} />
+            <div className="canvas-result" data-ok={interestOk ? 'true' : 'false'}>
+              <span>Payable or refund</span>
+              <strong className="canvas-num">{formatInr(output.netPayableOrRefund, true)}</strong>
+            </div>
+            {!interestOk ? (
+              <p className="canvas-faint canvas-small">
+                Not asserted: interest is{' '}
+                {output.interest.status.replaceAll('_', ' ').toLowerCase()}.
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      <section className="canvas-rail-card">
+        <h2>Readiness</h2>
+        <p className="canvas-small">
+          {readiness ? READINESS_STATE_LABELS[readiness.overall] : 'Unavailable'}
+        </p>
+        <ul className="canvas-check">
+          {issues.slice(0, 6).map((item) => (
+            <li key={item.id} data-tone={item.classification === 'BLOCKING' ? 'bad' : 'amb'}>
+              {item.title}
+            </li>
+          ))}
+          {readiness && issues.length === 0 ? <li data-tone="ok">Nothing pending</li> : null}
+        </ul>
+        {issues.length > 6 ? (
+          <p className="canvas-faint canvas-small">and {issues.length - 6} more in Review.</p>
+        ) : null}
+      </section>
+
+      <section className="canvas-rail-card">
+        <h2>Governance</h2>
+        <ul className="canvas-gov">
+          <li>
+            {taxCase.framework === 'ACT_2025'
+              ? 'Track B · Income-tax Act, 2025'
+              : 'Track A · Income-tax Act, 1961'}
+          </li>
+          <li>
+            Rule pack:{' '}
+            {run
+              ? `${run.ruleReleaseCode}${preview ? ' · PREVIEW, awaiting CA sign-off (R7/R9)' : ''}`
+              : 'no run'}
+          </li>
+          <li>
+            Payload hash (R13):{' '}
+            <span className="canvas-mono" title={output?.snapshotSha256}>
+              {output ? `${output.snapshotSha256.slice(0, 12)}…` : '—'}
+            </span>
+          </li>
+          <li>Filing: manual JSON export only; ERI disabled (R11/R14)</li>
+        </ul>
+      </section>
+    </aside>
+  );
+}

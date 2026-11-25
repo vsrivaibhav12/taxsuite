@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SVMD TaxSuite — Single-Canvas CA Return Workspace (AY 2026-27 / TY 2026-27)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Sleek 56px Top Command Bar -->
+    <header id="top-bar" class="topbar" aria-label="Primary command bar"></header>
+
+    <!-- Single Workflow Management Workspace -->
+    <div id="workspace" class="workspace">
+      <nav id="anchor-rail" class="anchor-rail" aria-label="Applicable return sections"></nav>
+
+      <main id="sheet-scroll" class="sheet-scroll" aria-label="Continuous return sheet">
+        <div id="sheet-content" class="sheet-content"></div>
+      </main>
+
+      <!-- Split-Canvas Dock (e.g. AIS / Evidence side-by-side) -->
+      <aside id="split-dock" class="split-dock hide" aria-label="Contextual evidence dock"></aside>
+
+      <!-- Right Live Consequence, Regime Switcher & Governance Rail (312px) -->
+      <aside id="right-rail" class="right-rail" aria-label="Live tax computation and governance"></aside>
+    </div>
+  </div>
+
+  <!-- Wide Slide-Over Drawer (Queue, Books/3CD, Notices, Portal JSON, Review, Ops, Explain) -->
+  <div id="drawer-backdrop" class="drawer-backdrop hide"></div>
+  <aside id="wide-drawer" class="wide-drawer hide" role="dialog" aria-modal="true" aria-labelledby="wide-drawer-title">
+    <div class="wd-head">
+      <div class="wd-head-meta">
+        <div id="wide-drawer-title" class="wd-title">Panel</div>
+        <div id="wide-drawer-sub" class="wd-sub"></div>
+      </div>
+      <div class="wd-head-actions">
+        <kbd class="kbd">ESC</kbd>
+        <button id="wide-drawer-close" class="btn sm" type="button" aria-label="Close drawer">Close</button>
+      </div>
+    </div>
+    <div id="wide-drawer-body" class="wd-body"></div>
+  </aside>
+
+  <!-- Lightweight Modal (Add Head, Form 16 OCR Proposal Inspector, Shortcuts) -->
+  <div id="modal-backdrop" class="modal-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-head">
+        <div id="modal-title" class="modal-title">Details</div>
+        <button id="modal-close" class="btn sm" type="button" aria-label="Close modal">Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast region -->
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="core.js"></script>
+  <script src="modules.js"></script>
+</body>
+</html>
