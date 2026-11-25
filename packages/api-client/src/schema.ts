@@ -2771,6 +2771,13 @@ export interface components {
             severity: "INFO" | "WARNING" | "BLOCKER";
             factCodes?: string[];
         };
+        RegimeComparisonEntry: {
+            regimeCode: string;
+            /** @description True for exactly one entry. */
+            applied: boolean;
+            totalIncome: components["schemas"]["DecimalString"];
+            taxBeforeInterest: components["schemas"]["DecimalString"];
+        };
         TaxComputationOutput: {
             /** Format: uuid */
             caseId: string;
@@ -2787,6 +2794,8 @@ export interface components {
              */
             disclaimer?: "NOT A TAX RESULT";
             selectedRegimeCode: string;
+            /** @description Every regime the release evaluates, in release order, with the tax before interest (after rebate, surcharge and cess). Interest is computed only for the applied regime, so no entry includes it. Absent on runs stored before this field existed. The applied regime comes from the recorded election or the released default, never from the lower tax. */
+            regimeComparison?: components["schemas"]["RegimeComparisonEntry"][];
             incomeByHead: {
                 [key: string]: components["schemas"]["DecimalString"];
             };

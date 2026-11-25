@@ -46,6 +46,7 @@ export function CanvasRail({
   const run = latestRunWithOutput(runs);
   const output = run?.output ?? null;
   const regimes = runsByRegime(runs);
+  const comparison = run?.output?.regimeComparison ?? null;
   const preview = run?.resultStatus === 'NOT_A_TAX_RESULT';
   const interestOk = output?.interest.status === 'COMPUTED';
   const heads = output ? Object.entries(output.incomeByHead) : [];
@@ -58,28 +59,56 @@ export function CanvasRail({
     <aside className="canvas-rail" aria-label="Live consequence and governance">
       <section className="canvas-rail-card">
         <h2>Regime comparison</h2>
-        {regimes.size === 0 ? (
+        {comparison ? (
+          <>
+            <div className="canvas-regimes">
+              {comparison.map((entry) => (
+                <div
+                  key={entry.regimeCode}
+                  className="canvas-regime"
+                  data-active={entry.applied ? 'true' : 'false'}
+                >
+                  <span className="canvas-faint canvas-small">
+                    {regimeName(entry.regimeCode)}
+                    {entry.applied ? ' · applied' : ''}
+                  </span>
+                  <strong className="canvas-num">{formatInr(entry.taxBeforeInterest, true)}</strong>
+                  <span className="canvas-faint canvas-small canvas-num">
+                    on {formatInr(entry.totalIncome, true)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="canvas-faint canvas-small">
+              Tax before interest, from the same run. Interest is computed only for the applied
+              regime. The applied regime comes from the recorded election or the released default,
+              never from the lower tax.
+            </p>
+          </>
+        ) : regimes.size === 0 ? (
           <p className="canvas-faint">No stored run yet.</p>
         ) : (
-          <div className="canvas-regimes">
-            {[...regimes.entries()].map(([code, candidate]) => (
-              <div
-                key={code}
-                className="canvas-regime"
-                data-active={candidate.id === run?.id ? 'true' : 'false'}
-              >
-                <span className="canvas-faint canvas-small">{regimeName(code)}</span>
-                <strong className="canvas-num">
-                  {formatInr(candidate.output?.grossTaxLiability, true)}
-                </strong>
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="canvas-regimes">
+              {[...regimes.entries()].map(([code, candidate]) => (
+                <div
+                  key={code}
+                  className="canvas-regime"
+                  data-active={candidate.id === run?.id ? 'true' : 'false'}
+                >
+                  <span className="canvas-faint canvas-small">{regimeName(code)}</span>
+                  <strong className="canvas-num">
+                    {formatInr(candidate.output?.grossTaxLiability, true)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <p className="canvas-faint canvas-small">
+              This run predates the structured comparison, so only regimes with their own stored run
+              are shown. Recompute from Explain to see both.
+            </p>
+          </>
         )}
-        <p className="canvas-faint canvas-small">
-          Shows only regimes that have a stored run. The applied regime comes from the recorded
-          election, never from the lower tax.
-        </p>
       </section>
 
       <section className="canvas-rail-card">

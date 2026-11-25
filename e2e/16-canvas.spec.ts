@@ -31,6 +31,10 @@ test.describe('single-canvas workspace', () => {
       rail.getByText('manual JSON export only; ERI disabled', { exact: false }),
     ).toBeVisible();
     await expect(rail.getByText('Payload hash (R13)')).toBeVisible();
+    // Both evaluated regimes come from one run's structured comparison; one is marked applied.
+    await expect(rail.getByText(/Old regime/).first()).toBeVisible();
+    await expect(rail.getByText(/New regime/).first()).toBeVisible();
+    await expect(rail.getByText(/· applied/)).toHaveCount(1);
     // Gated drawers are disabled with a reason, never mocked.
     await expect(page.getByRole('button', { name: 'Notices' })).toHaveAttribute(
       'aria-disabled',

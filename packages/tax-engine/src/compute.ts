@@ -331,6 +331,12 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     snapshotSha256,
     ...(mode === 'PREVIEW' ? { disclaimer: 'NOT A TAX RESULT' as const } : {}),
     selectedRegimeCode: chosen.regime,
+    regimeComparison: results.map((result) => ({
+      regimeCode: result.regime,
+      applied: result.regime === chosen.regime,
+      totalIncome: formatDecimal(result.totalIncome),
+      taxBeforeInterest: formatDecimal(result.liability),
+    })),
     incomeByHead,
     grossTotalIncome: formatDecimal(chosen.grossTotalIncome),
     deductionsAllowed: formatDecimal(chosen.deductionsAllowed),

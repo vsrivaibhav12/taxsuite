@@ -266,6 +266,19 @@ export interface InterestSummary {
   components: InterestComponentResult[];
 }
 
+/**
+ * One regime as evaluated for comparison. `taxBeforeInterest` is the tax after
+ * rebate, surcharge and cess, rounded at the TAX_PAYABLE stage; interest is
+ * computed only for the applied regime, so no comparison figure includes it.
+ */
+export interface RegimeComparisonEntry {
+  regimeCode: string;
+  /** True for exactly one entry: the regime applied by election or released default. */
+  applied: boolean;
+  totalIncome: DecimalString;
+  taxBeforeInterest: DecimalString;
+}
+
 export interface TaxComputationOutput {
   caseId: UUID;
   ruleRelease: RuleReleaseRef;
@@ -276,6 +289,12 @@ export interface TaxComputationOutput {
   /** `NOT A TAX RESULT` is present exactly when computationMode is PREVIEW. */
   disclaimer?: 'NOT A TAX RESULT';
   selectedRegimeCode: string;
+  /**
+   * Every regime the release evaluates, in release order. Absent on runs stored
+   * before this field existed; consumers must not infer a regime from its absence.
+   * The applied regime never depends on which entry has the lower tax.
+   */
+  regimeComparison?: RegimeComparisonEntry[];
   incomeByHead: Record<string, DecimalString>;
   grossTotalIncome: DecimalString;
   deductionsAllowed: DecimalString;

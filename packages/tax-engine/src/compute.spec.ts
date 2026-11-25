@@ -208,6 +208,27 @@ describe('computeTaxCase', () => {
     expect(resolution?.explanation).toContain('applied OLD by election');
   });
 
+  it('publishes a structured comparison of every evaluated regime', () => {
+    const input = syntheticInput();
+    input.case.selectedRegimeCode = 'OLD';
+    const output = computeTaxCase(syntheticRequest({ input }));
+    const comparison = output.regimeComparison ?? [];
+    expect(comparison.map((entry) => entry.regimeCode).sort()).toEqual(['NEW', 'OLD']);
+    // Exactly one entry is applied, and it is the elected regime, not the cheaper one.
+    expect(comparison.filter((entry) => entry.applied).map((entry) => entry.regimeCode)).toEqual([
+      'OLD',
+    ]);
+    const applied = comparison.find((entry) => entry.applied);
+    expect(applied?.totalIncome).toBe(output.totalIncome);
+    // The structured figures agree with the existing trace explanation, line for line.
+    const traced = output.trace.find((line) => line.lineCode === 'REGIME.COMPARISON');
+    for (const entry of comparison) {
+      expect(traced?.explanation).toContain(`${entry.regimeCode}: ${entry.taxBeforeInterest}`);
+    }
+    // Same snapshot and release give the same comparison.
+    expect(computeTaxCase(syntheticRequest({ input })).regimeComparison).toEqual(comparison);
+  });
+
   it('applies a recorded regime election instead of the lower liability', () => {
     const input = syntheticInput({ elections: [regimeElection('OLD_REGIME')] });
     const output = computeTaxCase(syntheticRequest({ input }));

@@ -3875,6 +3875,14 @@ components:
         message: { type: string }
         severity: { type: string, enum: [INFO, WARNING, BLOCKER] }
         factCodes: { type: array, items: { type: string } }
+    RegimeComparisonEntry:
+      type: object
+      required: [regimeCode, applied, totalIncome, taxBeforeInterest]
+      properties:
+        regimeCode: { type: string }
+        applied: { type: boolean, description: True for exactly one entry. }
+        totalIncome: { $ref: '#/components/schemas/DecimalString' }
+        taxBeforeInterest: { $ref: '#/components/schemas/DecimalString' }
     TaxComputationOutput:
       type: object
       required: [caseId, ruleRelease, engineVersion, computationMode, snapshotId, snapshotSha256, selectedRegimeCode, incomeByHead, grossTotalIncome, deductionsAllowed, totalIncome, normalRateTax, specialRateTax, rebate, surcharge, cess, interest, trace, warnings, computedAt]
@@ -3890,6 +3898,14 @@ components:
           enum: [NOT A TAX RESULT]
           description: Present exactly when computationMode is PREVIEW.
         selectedRegimeCode: { type: string }
+        regimeComparison:
+          type: array
+          description: >-
+            Every regime the release evaluates, in release order, with the tax before interest
+            (after rebate, surcharge and cess). Interest is computed only for the applied regime,
+            so no entry includes it. Absent on runs stored before this field existed. The applied
+            regime comes from the recorded election or the released default, never from the lower tax.
+          items: { $ref: '#/components/schemas/RegimeComparisonEntry' }
         incomeByHead:
           type: object
           additionalProperties: { $ref: '#/components/schemas/DecimalString' }
