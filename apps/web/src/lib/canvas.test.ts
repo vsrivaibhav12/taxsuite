@@ -66,3 +66,13 @@ describe('sectionTone', () => {
     expect(sectionTone('salary', null)).toBeNull();
   });
 });
+
+describe('sectionTone not-started work', () => {
+  it('never shows not-started work as green', () => {
+    expect(
+      sectionTone('salary', [
+        { section: 'income', classification: 'INFORMATION', workState: 'NOT_STARTED' },
+      ]),
+    ).toBe('amb');
+  });
+});

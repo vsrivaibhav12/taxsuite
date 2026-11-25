@@ -134,6 +134,7 @@ suite('database schema and tenant isolation', () => {
       '012_return_package_reviews',
       '013_return_package_refreeze',
       '014_stage0b_control_plane',
+      '015_capital_losses_concurrency_and_revisions',
     ]);
   });
 

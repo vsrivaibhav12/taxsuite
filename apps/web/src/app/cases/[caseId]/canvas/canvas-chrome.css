@@ -407,3 +407,141 @@
 .canvas-dock {
   min-width: 0;
 }
+.canvas-advance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+.canvas-advance .canvas-hint {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.canvas-addheads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.canvas-addheads .canvas-drawer-btn {
+  justify-content: flex-start;
+  height: 30px;
+  font-size: 12px;
+}
+.canvas-factreview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.canvas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.canvas-dock .canvas-field input,
+.canvas-dock .canvas-field select,
+.canvas-dock .canvas-field textarea,
+.canvas-overlay .canvas-field input,
+.canvas-overlay .canvas-field select,
+.canvas-overlay .canvas-field textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 7px 10px;
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.canvas-factlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cline);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.canvas-factrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--cline);
+  background: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.canvas-factrow:last-child {
+  border-bottom: 0;
+}
+.canvas-factrow:hover {
+  background: var(--soft);
+}
+.canvas-factrow.selected {
+  background: var(--ind50);
+}
+.canvas-factform {
+  padding: 12px;
+  border: 1px solid var(--cline2);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.canvas-factform fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.canvas-decision {
+  display: flex;
+  gap: 12px;
+}
+.canvas-decision label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.canvas-pagepreview {
+  width: 100%;
+  height: 320px;
+  margin: 8px 0;
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.canvas-package-detail h4 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cmuted);
+}
+.canvas-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--cline2);
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.canvas-session {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}

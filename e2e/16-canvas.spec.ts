@@ -1,5 +1,197 @@
-import { test, expect } from '@playwright/test';
-import { capture, state, storageState } from './helpers';
+import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { capture, csrfToken, state, storageState } from './helpers';
+
+const RUN = randomBytes(3).toString('hex').toUpperCase();
+
+async function createDraftCase(
+  request: APIRequestContext,
+  csrf: string,
+  options: { label: string; reviewerId?: string; heads?: string[] },
+): Promise<string> {
+  const clientRes = await request.post('/api/v1/clients', {
+    headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+    data: {
+      clientKind: 'INDIVIDUAL',
+      displayName: `${options.label} ${RUN}`,
+    },
+  });
+  expect(clientRes.status()).toBe(201);
+  const client = (await clientRes.json()) as { id: string };
+
+  const caseRes = await request.post('/api/v1/tax-cases', {
+    headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+    data: {
+      clientId: client.id,
+      periodCode: 'FY2025-26',
+      purpose: 'ORIGINAL',
+      ...(options.reviewerId ? { assignedReviewerId: options.reviewerId } : {}),
+      caseSetup: {
+        schemaVersion: 1,
+        incomeSourceCategories: options.heads ?? ['SALARY', 'OTHER_SOURCES'],
+      },
+    },
+  });
+  expect(caseRes.status()).toBe(201);
+  const taxCase = (await caseRes.json()) as { id: string };
+  return taxCase.id;
+}
+
+async function uploadForm16ToCase(
+  request: APIRequestContext,
+  csrf: string,
+  caseId: string,
+): Promise<string> {
+  const pdf = readFileSync(state.fixtures.form16Path);
+  const intentRes = await request.post(`/api/v1/tax-cases/${caseId}/documents/upload-intents`, {
+    headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+    data: {
+      filename: 'form16-canvas-e2e.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: pdf.length,
+      documentType: 'FORM_16',
+    },
+  });
+  expect(intentRes.status()).toBe(201);
+  const intent = (await intentRes.json()) as {
+    documentId: string;
+    uploadUrl: string;
+    uploadToken: string;
+  };
+
+  const uploadRes = await request.put(intent.uploadUrl, {
+    headers: { 'x-csrf-token': csrf, 'content-type': 'application/octet-stream' },
+    data: pdf,
+  });
+  expect(uploadRes.status()).toBe(200);
+  const stored = (await uploadRes.json()) as { sha256: string };
+
+  const regRes = await request.post(`/api/v1/tax-cases/${caseId}/documents`, {
+    headers: {
+      'x-csrf-token': csrf,
+      'content-type': 'application/json',
+      'idempotency-key': `canvas-doc-${RUN}-${randomBytes(3).toString('hex')}`,
+    },
+    data: {
+      documentType: 'FORM_16',
+      filename: 'form16-canvas-e2e.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: pdf.length,
+      uploadToken: intent.uploadToken,
+      sha256: stored.sha256,
+    },
+  });
+  expect(regRes.status()).toBe(202);
+  return intent.documentId;
+}
+
+async function createPreviewCaseForPackage(page: Page): Promise<{ caseId: string }> {
+  const csrf = await csrfToken(page);
+  const membersRes = await page.request.get('/api/v1/firm-members');
+  expect(membersRes.ok()).toBe(true);
+  const members = ((await membersRes.json()) as { items: Array<{ userId: string; role: string }> })
+    .items;
+  const reviewer = members.find((m) => m.role === 'REVIEWER');
+  expect(reviewer).toBeTruthy();
+
+  const caseId = await createDraftCase(page.request, csrf, {
+    label: 'Canvas Package Client',
+    reviewerId: reviewer!.userId,
+  });
+  const documentId = await uploadForm16ToCase(page.request, csrf, caseId);
+
+  const extraction = (await (
+    await page.request.get(`/api/v1/documents/${documentId}/extraction`)
+  ).json()) as { runs: Array<{ facts: Array<{ id: string; factCode: string }> }> };
+  for (const code of ['TDS_DEDUCTED', 'SALARY_TAXABLE']) {
+    const fact = extraction.runs[0]?.facts.find((f) => f.factCode === code);
+    expect(fact).toBeTruthy();
+    const rev = await page.request.post(
+      `/api/v1/documents/${documentId}/extracted-facts/${fact!.id}/review`,
+      {
+        headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+        data: { decision: 'ACCEPT', note: 'Verified against synthetic Form 16' },
+      },
+    );
+    expect(rev.status()).toBe(201);
+  }
+
+  expect(
+    (
+      await page.request.post(`/api/v1/tax-cases/${caseId}/income-items`, {
+        headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+        data: {
+          headCode: 'SALARY',
+          sourceName: 'Synthetic Canvas Employer',
+          grossAmount: '1500000.00',
+          exemptAmount: '0.00',
+          sourceDocumentId: documentId,
+          sourceReference: 'Form 16',
+        },
+      })
+    ).status(),
+  ).toBe(201);
+
+  expect(
+    (
+      await page.request.post(`/api/v1/tax-cases/${caseId}/tax-credits`, {
+        headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+        data: {
+          creditType: 'TDS',
+          deductorOrBank: 'Synthetic Canvas Employer',
+          amountClaimed: '100000.00',
+          sourceDocumentId: documentId,
+        },
+      })
+    ).status(),
+  ).toBe(201);
+
+  expect(
+    (
+      await page.request.post(`/api/v1/tax-cases/${caseId}/elections`, {
+        headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+        data: { electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' },
+      })
+    ).status(),
+  ).toBe(201);
+
+  for (const [factCode, value] of [
+    ['ITR_DUE_DATE', '2026-07-31'],
+    ['ITR_FILING_DATE', '2026-07-31'],
+  ]) {
+    const fRes = await page.request.post(`/api/v1/tax-cases/${caseId}/facts`, {
+      headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+      data: { factCode, value, valueType: 'DATE' },
+    });
+    expect(fRes.status()).toBe(201);
+    const createdFact = (await fRes.json()) as { id: string };
+    expect(
+      (
+        await page.request.post(`/api/v1/tax-cases/${caseId}/facts/${createdFact.id}/confirm`, {
+          headers: { 'x-csrf-token': csrf },
+        })
+      ).status(),
+    ).toBe(201);
+  }
+
+  const snapRes = await page.request.post(`/api/v1/tax-cases/${caseId}/input-snapshots`, {
+    headers: { 'x-csrf-token': csrf },
+  });
+  expect(snapRes.status()).toBe(201);
+  const snapshot = (await snapRes.json()) as { id: string };
+
+  const calcRes = await page.request.post(`/api/v1/tax-cases/${caseId}/calculations`, {
+    headers: { 'x-csrf-token': csrf, 'content-type': 'application/json' },
+    data: {
+      ruleReleaseCode: 'ENGINE-TEST-NON-STATUTORY',
+      snapshotId: snapshot.id,
+      mode: 'PREVIEW',
+    },
+  });
+  expect(calcRes.status()).toBe(201);
+  return { caseId };
+}
 
 test.describe('single-canvas workspace', () => {
   test.use({ storageState: storageState('dev-preparer') });
@@ -21,6 +213,30 @@ test.describe('single-canvas workspace', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     }
     await capture(page, '50-canvas-1440.png', { fullPage: false });
+  });
+
+  test('navigates between dashboard Canvas/Workspace links and legacy Open canvas button', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const row = page
+      .getByRole('region', { name: 'My assigned cases' })
+      .getByRole('row')
+      .filter({ hasText: 'DEV-0001' });
+    await expect(row.getByRole('link', { name: 'Canvas' })).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Workspace' })).toBeVisible();
+
+    await row.getByRole('link', { name: 'Canvas' }).click();
+    await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+\/canvas$/);
+    await expect(page.getByRole('main', { name: 'Return sheet' })).toBeVisible();
+
+    const caseId = page.url().split('/').at(-2)!;
+    await page.goto(`/cases/${caseId}`);
+    const openCanvas = page.getByRole('link', { name: 'Open canvas' });
+    await expect(openCanvas).toBeVisible();
+    await openCanvas.click();
+    await expect(page).toHaveURL(`/cases/${caseId}/canvas`);
+    await expect(page.getByRole('main', { name: 'Return sheet' })).toBeVisible();
   });
 
   test('shows stored-run figures and governance honestly', async ({ page }) => {
@@ -77,5 +293,181 @@ test.describe('single-canvas workspace', () => {
     await command.press('Enter');
     await expect(page.getByText(/80D claimed amount set to 25000\.00/)).toBeVisible();
     await expect(page.getByText(/Tax figures are stale until you recompute/)).toBeVisible();
+  });
+
+  test('advances case status, points blocked submit to Review & Sign, and jumps to sheet sections', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, { label: 'Canvas Advance Client' });
+
+    await page.goto(`/cases/${caseId}/canvas`);
+    const advance = page.getByRole('group', { name: 'Case status and next step' });
+    await expect(advance.getByText('Draft')).toBeVisible();
+
+    await advance.getByRole('button', { name: 'Start collecting information' }).click();
+    await expect(advance.getByText('Collecting')).toBeVisible();
+
+    await advance.getByRole('button', { name: 'Mark information collected' }).click();
+    await expect(advance.getByText('Processing')).toBeVisible();
+
+    const blockedBtn = advance.getByRole('button', { name: 'Submit for review — blocked' });
+    await expect(blockedBtn).toBeVisible();
+    await blockedBtn.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Review & Sign' });
+    await expect(dialog).toBeVisible();
+    const blockedBox = dialog.getByTestId('submission-blocked');
+    await expect(blockedBox).toBeVisible();
+    await expect(blockedBox).toContainText('Not ready to submit.');
+
+    // Clicking an in-sheet blocker link closes the overlay and jumps to the section.
+    const sheetLink = blockedBox.locator('a[href^="#sheet-"]').first();
+    await expect(sheetLink).toBeVisible();
+    await sheetLink.click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/cases/${caseId}/canvas#sheet-`));
+  });
+
+  test('reviews extracted facts (Accept/Correct/Reject) and toggles PDF page preview inside AIS / Docs dock', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, { label: 'Canvas Fact Client' });
+    await uploadForm16ToCase(page.request, csrf, caseId);
+
+    await page.goto(`/cases/${caseId}/canvas`);
+    await page.getByRole('button', { name: /^AIS \/ Docs/ }).click();
+    const dock = page.locator('aside.canvas-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock.getByText(/10 extracted fields · 10 awaiting a decision/)).toBeVisible();
+
+    // Toggle embedded PDF page preview on and off.
+    await dock.getByRole('button', { name: /^Show page \d+/ }).click();
+    const frame = dock.locator('iframe[title="Original PDF page"]');
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute('src', /\/content#page=\d+&zoom=page-width$/);
+    await dock.getByRole('button', { name: /^Hide page \d+/ }).click();
+    await expect(frame).toHaveCount(0);
+
+    const factButton = (code: string) =>
+      dock.locator('button.canvas-factrow').filter({ hasText: code });
+
+    // Accept
+    await factButton('TDS_DEDUCTED').click();
+    await dock
+      .getByLabel('Reason (required for rejections and corrections)')
+      .fill('Matches Part B');
+    await dock.getByRole('button', { name: 'Record accept' }).click();
+    await expect(factButton('TDS_DEDUCTED')).toContainText('ACCEPTED');
+
+    // Correct
+    await factButton('SALARY_TAXABLE').click();
+    await dock.getByRole('radio', { name: 'correct' }).check();
+    await dock.getByLabel('Corrected value').fill('1500000.00');
+    await dock
+      .getByLabel('Reason (required for rejections and corrections)')
+      .fill('Part B verified');
+    await dock.getByRole('button', { name: 'Record correct' }).click();
+    await expect(factButton('SALARY_TAXABLE')).toContainText('CORRECTED');
+
+    // Reject
+    await factButton('EMPLOYER_TAN').click();
+    await dock.getByRole('radio', { name: 'reject' }).check();
+    await dock
+      .getByLabel('Reason (required for rejections and corrections)')
+      .fill('Not required here');
+    await dock.getByRole('button', { name: 'Record reject' }).click();
+    await expect(factButton('EMPLOYER_TAN')).toContainText('REJECTED');
+  });
+
+  test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, {
+      label: 'Canvas Sheet Client',
+      heads: ['SALARY', 'OTHER_SOURCES'],
+    });
+
+    await page.goto(`/cases/${caseId}/canvas#sheet-deductions`);
+    await expect(page.locator('#sheet-deductions')).toBeVisible();
+
+    // Open taxpayer profile details so consecutive sheet inputs are visible for traversal.
+    await page.locator('#sheet-assessee summary').click();
+    const category = page.locator('#profile-category');
+    const residential = page.locator('#profile-status');
+    const citizenship = page.locator('#profile-citizenship');
+    await category.focus();
+    await expect(category).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(residential).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(citizenship).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(residential).toBeFocused();
+    await page.keyboard.press('Shift+Enter');
+    await expect(category).toBeFocused();
+
+    // Add a conditional income head from the left anchor strip.
+    const anchor = page.getByRole('navigation', { name: 'Return sections' });
+    const addHp = anchor.getByRole('button', { name: '+ House property' });
+    await expect(addHp).toBeVisible();
+    await addHp.click();
+    await expect(page.getByText('House property added to the case setup.')).toBeVisible();
+    await expect(page.locator('#sheet-house-property')).toBeVisible();
+    await expect(anchor.getByRole('button', { name: '+ House property' })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator('#sheet-house-property')).toBeVisible();
+  });
+
+  test('freezes a return package in Portal JSON, blocks self-review, and records independent reviewer hash sign-off', async ({
+    page,
+    browser,
+  }) => {
+    await page.goto('/');
+    const { caseId } = await createPreviewCaseForPackage(page);
+
+    await page.goto(`/cases/${caseId}/canvas`);
+    await page.getByRole('button', { name: /^Portal JSON/ }).click();
+    const portal = page.getByRole('dialog', { name: 'Portal JSON' });
+    await expect(portal).toBeVisible();
+    await expect(portal.getByText('ERI submission is disabled (R11/R14)')).toBeVisible();
+
+    await portal.getByRole('button', { name: /Freeze draft from run #1/ }).click();
+    await expect(portal.getByText('Frozen as version 1.')).toBeVisible();
+    await expect(portal.getByText('Release gates')).toBeVisible();
+    await expect(portal.getByText('Gate A', { exact: false })).toBeVisible();
+    await expect(portal.locator('dt', { hasText: 'Payload SHA-256' })).toBeVisible();
+
+    // Preparer cannot review their own frozen package (R13).
+    await portal.getByLabel('Note').fill('Self review should be refused');
+    await portal.getByRole('button', { name: 'Record review' }).click();
+    await expect(portal.getByRole('alert')).toContainText(/cannot perform package:approve/i);
+
+    // Independent reviewer opens Review & Sign on the same case and acknowledges against the payload hash.
+    const reviewerContext = await browser.newContext({
+      storageState: storageState('dev-reviewer'),
+    });
+    const reviewerPage = await reviewerContext.newPage();
+    try {
+      await reviewerPage.goto(`/cases/${caseId}/canvas`);
+      await reviewerPage.getByRole('button', { name: /^Review & Sign/ }).click();
+      const reviewDialog = reviewerPage.getByRole('dialog', { name: 'Review & Sign' });
+      await expect(reviewDialog).toBeVisible();
+      await expect(reviewDialog.getByText('Payload SHA-256')).toBeVisible();
+      await reviewDialog.getByLabel('Note').fill('Verified frozen payload hash on canvas');
+      await reviewDialog.getByRole('button', { name: 'Record review' }).click();
+      await expect(
+        reviewDialog.getByText('Review recorded against the payload hash.'),
+      ).toBeVisible();
+      await expect(reviewDialog.getByText(/Acknowledged —/)).toBeVisible();
+    } finally {
+      await reviewerContext.close();
+    }
   });
 });

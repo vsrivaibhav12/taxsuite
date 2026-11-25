@@ -1,6 +1,6 @@
 import type { components } from '@taxsuite/api-client';
 
-type IncomeHead = components['schemas']['IncomeHead'];
+export type IncomeHead = components['schemas']['IncomeHead'];
 
 /** Drawers of the single-canvas workspace. `ais` docks beside the sheet; the rest slide over it. */
 export type DrawerId =
@@ -86,6 +86,21 @@ export function anchorSections(heads: readonly IncomeHead[] | null | undefined):
   return [...ALWAYS_BEFORE, ...conditional, ...ALWAYS_AFTER];
 }
 
+/** Human label for a conditional income head, for quick-add buttons. */
+export const CONDITIONAL_HEAD_LABELS: Readonly<Partial<Record<IncomeHead, string>>> = Object.freeze(
+  {
+    HOUSE_PROPERTY: 'House property',
+    CAPITAL_GAINS: 'Capital gains',
+    BUSINESS_PROFESSION: 'Business & profession',
+  },
+);
+
+/** Conditional heads not yet recorded in the case setup, in display order. */
+export function addableHeads(heads: readonly IncomeHead[] | null | undefined): IncomeHead[] {
+  const enabled = new Set(heads ?? []);
+  return CONDITIONAL.filter((entry) => !enabled.has(entry.head)).map((entry) => entry.head);
+}
+
 export type NavCommand =
   | { kind: 'drawer'; drawer: DrawerId }
   | { kind: 'section'; sectionId: string }
@@ -153,7 +168,10 @@ export type SectionTone = 'bad' | 'amb' | 'ok';
  */
 export function sectionTone(
   sectionId: string,
-  items: ReadonlyArray<{ section: string; classification: string }> | null | undefined,
+  items:
+    | ReadonlyArray<{ section: string; classification: string; workState?: string | null }>
+    | null
+    | undefined,
 ): SectionTone | null {
   if (!items) return null;
   const sections = SECTION_READINESS[sectionId] ?? [];
@@ -165,5 +183,7 @@ export function sectionTone(
     )
   )
     return 'amb';
+  // Work that has not started is not done; never show it as green.
+  if (relevant.some((item) => item.workState === 'NOT_STARTED')) return 'amb';
   return 'ok';
 }

@@ -216,7 +216,13 @@ export interface LossBalanceRecord {
   verifiedStatus: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
 }
 
-export const REVISION_ENTITY_TYPES = ['INCOME_ITEM', 'DEDUCTION_CLAIM', 'TAX_CREDIT'] as const;
+export const REVISION_ENTITY_TYPES = [
+  'INCOME_ITEM',
+  'DEDUCTION_CLAIM',
+  'TAX_CREDIT',
+  'CAPITAL_TRANSACTION',
+  'LOSS_BALANCE',
+] as const;
 export type RevisionEntityType = (typeof REVISION_ENTITY_TYPES)[number];
 
 export interface RevisionFieldChange {

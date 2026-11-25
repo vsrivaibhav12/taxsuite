@@ -68,8 +68,10 @@ BEGIN
       SELECT t
         FROM unnest(ARRAY[
           'income_items',
+          'capital_transactions',
           'deduction_claims',
           'tax_credits',
+          'loss_balances',
           'tax_elections',
           'extracted_facts'
         ]) AS t

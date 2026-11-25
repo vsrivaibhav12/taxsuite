@@ -1,4 +1,11 @@
 import { Module } from '@nestjs/common';
+import { CapitalLossesService, type WorkflowRepository } from '@taxsuite/application';
+import { WORKFLOW_REPOSITORY } from '../persistence/persistence.module.js';
+import {
+  CapitalTransactionsController,
+  LossesController,
+  PgCapitalLossesRepository,
+} from './capital-losses.controller.js';
 import {
   DeductionClaimsController,
   IncomeItemsController,
@@ -16,6 +23,8 @@ import {
 @Module({
   controllers: [
     IncomeItemsController,
+    CapitalTransactionsController,
+    LossesController,
     InputRevisionsController,
     DeductionClaimsController,
     TaxCreditsController,
@@ -24,6 +33,15 @@ import {
     InputSnapshotsController,
     CaseReadinessController,
     ReconciliationsController,
+  ],
+  providers: [
+    PgCapitalLossesRepository,
+    {
+      provide: CapitalLossesService,
+      useFactory: (repository: PgCapitalLossesRepository, workflow: WorkflowRepository) =>
+        new CapitalLossesService(repository, workflow),
+      inject: [PgCapitalLossesRepository, WORKFLOW_REPOSITORY],
+    },
   ],
 })
 export class TaxInputsModule {}

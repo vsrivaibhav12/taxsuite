@@ -133,7 +133,7 @@ test.describe('preparer: set up the case', () => {
   test.use({ storageState: storageState('dev-preparer') });
 
   test('creates a synthetic client and a tax case through the wizard', async ({ page }) => {
-    await page.goto('/cases/new');
+    await page.goto('/cases/new/wizard');
     await expect(page.getByLabel('Search client masters')).toBeEditable();
     await page.getByRole('button', { name: 'Create a new client master' }).click();
     await page.getByLabel('Display name (required)').fill(CLIENT_NAME);
@@ -673,7 +673,7 @@ test.describe('reviewer: independent review', () => {
     await page.getByLabel('Assignment role').selectOption('reviewer');
     const row = page.getByRole('row').filter({ hasText: CLIENT_NAME });
     await expect(row).toContainText('Ready for review');
-    await row.getByRole('link').click();
+    await row.getByRole('link', { name: 'Workspace' }).click();
     await page.waitForURL(caseUrl());
 
     const area = page.getByRole('region', { name: 'Calculation runs' });

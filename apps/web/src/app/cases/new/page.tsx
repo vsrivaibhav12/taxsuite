@@ -1,5 +1,5 @@
-import { NewCaseWizard } from './new-case-wizard';
+import { RapidCaseCreation } from './rapid-case-creation';
 
 export default function NewCasePage() {
-  return <NewCaseWizard />;
+  return <RapidCaseCreation />;
 }

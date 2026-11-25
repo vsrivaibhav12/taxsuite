@@ -1,5 +1,6 @@
 export * from './audit-log';
 export * from './canonical';
+export * from './capital-losses';
 export * from './clients';
 export * from './computations';
 export * from './control-plane';

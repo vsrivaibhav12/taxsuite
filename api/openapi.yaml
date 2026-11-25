@@ -913,7 +913,7 @@ paths:
         - in: query
           name: entityType
           required: true
-          schema: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT] }
+          schema: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT, CAPITAL_TRANSACTION, LOSS_BALANCE] }
         - in: query
           name: entityId
           required: true
@@ -3461,42 +3461,47 @@ components:
       required: [assetClass, transactionType, transferExpenses, improvementCost, sttAmount]
       properties:
         assetClass: { type: string }
-        assetIdentifier: { type: string }
+        assetIdentifier: { type: [string, 'null'] }
         transactionType: { type: string, enum: [ACQUISITION, TRANSFER, CORPORATE_ACTION, OTHER] }
-        acquisitionDate: { type: string, format: date }
-        transferDate: { type: string, format: date }
-        quantity: { $ref: '#/components/schemas/DecimalString' }
-        grossConsideration: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionDate: { type: [string, 'null'], format: date }
+        transferDate: { type: [string, 'null'], format: date }
+        quantity: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        grossConsideration: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
         transferExpenses: { $ref: '#/components/schemas/DecimalString' }
-        acquisitionCost: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionCost: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
         improvementCost: { $ref: '#/components/schemas/DecimalString' }
         sttAmount: { $ref: '#/components/schemas/DecimalString' }
-        sourceDocumentId: { type: string, format: uuid }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
         details: { type: object, additionalProperties: true }
     CapitalTransactionPatch:
       type: object
       additionalProperties: false
       properties:
         assetClass: { type: string }
-        assetIdentifier: { type: string }
+        assetIdentifier: { type: [string, 'null'] }
         transactionType: { type: string, enum: [ACQUISITION, TRANSFER, CORPORATE_ACTION, OTHER] }
-        acquisitionDate: { type: string, format: date }
-        transferDate: { type: string, format: date }
-        quantity: { $ref: '#/components/schemas/DecimalString' }
-        grossConsideration: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionDate: { type: [string, 'null'], format: date }
+        transferDate: { type: [string, 'null'], format: date }
+        quantity: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
+        grossConsideration: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
         transferExpenses: { $ref: '#/components/schemas/DecimalString' }
-        acquisitionCost: { $ref: '#/components/schemas/DecimalString' }
+        acquisitionCost: { anyOf: [{ $ref: '#/components/schemas/DecimalString' }, { type: 'null' }] }
         improvementCost: { $ref: '#/components/schemas/DecimalString' }
         sttAmount: { $ref: '#/components/schemas/DecimalString' }
-        sourceDocumentId: { type: string, format: uuid }
+        sourceDocumentId: { type: [string, 'null'], format: uuid }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
         details: { type: object, additionalProperties: true }
     CapitalTransaction:
       allOf:
         - $ref: '#/components/schemas/CapitalTransactionInput'
         - type: object
-          required: [id, updatedAt]
+          required: [id, caseId, version, createdAt, updatedAt]
           properties:
             id: { type: string, format: uuid }
+            caseId: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
     CapitalTransactionPage:
       type: object
@@ -3596,7 +3601,7 @@ components:
       required: [id, entityType, entityId, action, version, occurredAt, actor, changes]
       properties:
         id: { type: string, format: uuid }
-        entityType: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT] }
+        entityType: { type: string, enum: [INCOME_ITEM, DEDUCTION_CLAIM, TAX_CREDIT, CAPITAL_TRANSACTION, LOSS_BALANCE] }
         entityId: { type: string, format: uuid }
         action: { type: string, enum: [CREATE, UPDATE, DELETE] }
         version: { type: [integer, 'null'] }
@@ -3637,8 +3642,9 @@ components:
         openingAmount: { $ref: '#/components/schemas/DecimalString' }
         utilisedAmount: { $ref: '#/components/schemas/DecimalString' }
         closingAmount: { $ref: '#/components/schemas/DecimalString' }
-        carryForwardExpiryDate: { type: string, format: date }
+        carryForwardExpiryDate: { type: [string, 'null'], format: date }
         verifiedStatus: { type: string, enum: [UNVERIFIED, VERIFIED, DISPUTED] }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
         details: { type: object, additionalProperties: true }
     LossBalancePatch:
       type: object
@@ -3647,16 +3653,20 @@ components:
         openingAmount: { $ref: '#/components/schemas/DecimalString' }
         utilisedAmount: { $ref: '#/components/schemas/DecimalString' }
         closingAmount: { $ref: '#/components/schemas/DecimalString' }
-        carryForwardExpiryDate: { type: string, format: date }
+        carryForwardExpiryDate: { type: [string, 'null'], format: date }
         verifiedStatus: { type: string, enum: [UNVERIFIED, VERIFIED, DISPUTED] }
+        sourceReference: { type: [string, 'null'], maxLength: 300 }
         details: { type: object, additionalProperties: true }
     LossBalance:
       allOf:
         - $ref: '#/components/schemas/LossBalanceInput'
         - type: object
-          required: [id, updatedAt]
+          required: [id, version, createdAt, updatedAt]
           properties:
             id: { type: string, format: uuid }
+            sourceCaseId: { type: [string, 'null'], format: uuid }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
     LossBalancePage:
       type: object

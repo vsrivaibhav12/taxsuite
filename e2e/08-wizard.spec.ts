@@ -8,7 +8,7 @@ function alert(page: Page, text: string | RegExp) {
 }
 
 async function openWizard(page: Page): Promise<void> {
-  await page.goto('/cases/new');
+  await page.goto('/cases/new/wizard');
   await expect(page.getByRole('heading', { name: 'New tax case' })).toBeVisible();
   await expect(page.getByLabel('Search client masters')).toBeEditable();
 }
@@ -312,7 +312,7 @@ test.describe('new-case wizard', () => {
     test.use({ storageState: storageState('dev-reviewer') });
 
     test('cannot open the new-case form', async ({ page }) => {
-      await page.goto('/cases/new');
+      await page.goto('/cases/new/wizard');
       await expect(
         page.getByRole('heading', { name: 'Your role cannot create cases' }),
       ).toBeVisible();

@@ -3,18 +3,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../../../lib/api';
 import {
+  addableHeads,
   anchorSections,
+  CONDITIONAL_HEAD_LABELS,
   DRAWER_AVAILABILITY,
   DRAWER_LABELS,
   DRAWER_MODE,
   parseNavCommand,
   sectionTone,
   type DrawerId,
+  type IncomeHead,
 } from '../../../../lib/canvas';
 import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
 import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
+import { problemText } from '../../../../lib/workbench';
+import { CanvasCaseAdvance } from './canvas-case-advance';
 import { CanvasDrawer } from './canvas-drawers';
 import { CanvasRail } from './canvas-rail';
+import { CanvasSession } from './canvas-session';
 import { CanvasSheet } from './canvas-sheet';
 
 const TOP_DRAWERS: DrawerId[] = ['queue', 'ais', 'notices', 'portal', 'review', 'ops'];
@@ -35,8 +41,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [command, setCommand] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
+  const [addingHead, setAddingHead] = useState(false);
   const commandRef = useRef<HTMLInputElement>(null);
+  const switcherRef = useRef<HTMLDivElement>(null);
   const lastRunId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -72,18 +79,44 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     setReloadKey((key) => key + 1);
   }, []);
 
-  const openDrawer = useCallback((id: DrawerId) => {
+  const openDrawer = useCallback((id: DrawerId, toggle = true) => {
     if (!DRAWER_AVAILABILITY[id].ready) {
       setHint(`${DRAWER_LABELS[id]}: ${DRAWER_AVAILABILITY[id].reason}`);
       return;
     }
     setHint(null);
-    setDrawer((current) => (current === id ? null : id));
+    setDrawer((current) => (toggle && current === id ? null : id));
   }, []);
+
+  const showDrawer = useCallback((id: DrawerId) => openDrawer(id, false), [openDrawer]);
 
   const scrollToSection = useCallback((id: string) => {
     document.getElementById(`sheet-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
+
+  useEffect(() => {
+    if (!data) return;
+    const scrollFromHash = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith('#sheet-')) {
+        scrollToSection(hash.slice('#sheet-'.length));
+      }
+    };
+    scrollFromHash();
+    window.addEventListener('hashchange', scrollFromHash);
+    return () => window.removeEventListener('hashchange', scrollFromHash);
+  }, [data, scrollToSection]);
+
+  useEffect(() => {
+    if (!switcherOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (switcherRef.current && !switcherRef.current.contains(event.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [switcherOpen]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -119,7 +152,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   async function runCommand() {
     const parsed = parseNavCommand(command);
     if (parsed.kind === 'drawer') {
-      openDrawer(parsed.drawer);
+      showDrawer(parsed.drawer);
       setCommand('');
     } else if (parsed.kind === 'section') {
       scrollToSection(parsed.sectionId);
@@ -127,6 +160,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     } else if (parsed.kind === 'entry' && data) {
       const result = await applyQuickEntry(command, {
         caseId,
+        framework: data.taxCase.framework,
         locked: LOCKED.has(data.taxCase.status),
         deductions: data.deductions,
         credits: data.credits,
@@ -146,14 +180,40 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     }
   }
 
-  async function signOut() {
-    setSigningOut(true);
+  async function addHead(head: IncomeHead) {
+    if (!data || locked || addingHead) return;
+    setAddingHead(true);
     try {
-      await apiFetch('/api/v1/auth/logout', { method: 'POST', redirectOnUnauthorized: false });
-    } catch {
-      // An expired cookie still ends on the sign-in page.
+      const current = data.taxCase.caseSetup?.incomeSourceCategories ?? [];
+      const response = await apiFetch(`/api/v1/tax-cases/${caseId}/case-setup`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+          ...(data.taxCaseEtag ? { 'if-match': data.taxCaseEtag } : {}),
+        },
+        body: JSON.stringify({
+          schemaVersion: 1,
+          incomeSourceCategories: [...new Set([...current, head])],
+        }),
+      });
+      if (!response.ok) {
+        setHint(
+          response.status === 412
+            ? 'The case changed since it loaded. Retry the add.'
+            : response.status === 409
+              ? 'This case is locked; case setup cannot change.'
+              : await problemText(response),
+        );
+        return;
+      }
+      setHint(null);
+      setToast(`${CONDITIONAL_HEAD_LABELS[head]} added to the case setup.`);
+      setReloadKey((key) => key + 1);
+    } catch (failure) {
+      setHint(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setAddingHead(false);
     }
-    window.location.assign('/sign-in?loggedOut=1');
   }
 
   const sections = useMemo(
@@ -197,7 +257,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           ✓
         </div>
         <strong className="canvas-brand">TaxSuite</strong>
-        <div className="canvas-switcher">
+        <div className="canvas-switcher" ref={switcherRef}>
           <button
             type="button"
             className="canvas-switcher-btn"
@@ -254,6 +314,17 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           />
           <kbd>/</kbd>
         </div>
+        <CanvasCaseAdvance
+          caseId={taxCase.id}
+          status={taxCase.status}
+          etag={data.taxCaseEtag}
+          submission={data.readiness?.submission ?? null}
+          onAdvanced={() => {
+            setToast(null);
+            setReloadKey((key) => key + 1);
+          }}
+          onShowBlockers={() => showDrawer('review')}
+        />
         <nav className="canvas-drawers" aria-label="Drawers">
           {TOP_DRAWERS.map((id) => {
             const available = DRAWER_AVAILABILITY[id];
@@ -282,14 +353,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             Explain
           </button>
         </nav>
-        <button
-          type="button"
-          className="canvas-drawer-btn"
-          onClick={() => void signOut()}
-          disabled={signingOut}
-        >
-          {signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
+        <CanvasSession />
       </header>
 
       <div className="canvas-body">
@@ -317,6 +381,21 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           <p className="canvas-faint canvas-small">
             Heads come from the recorded case setup. Adding a head is a case-setup change.
           </p>
+          {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).length > 0 ? (
+            <div className="canvas-addheads">
+              {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).map((head) => (
+                <button
+                  key={head}
+                  type="button"
+                  className="canvas-drawer-btn"
+                  disabled={locked || addingHead}
+                  onClick={() => void addHead(head)}
+                >
+                  + {CONDITIONAL_HEAD_LABELS[head]}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </nav>
 
         <CanvasSheet
@@ -328,7 +407,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           onProfileSaved={(profile, etag) =>
             setData((current) => (current ? { ...current, profile, profileEtag: etag } : current))
           }
-          onOpenDock={() => openDrawer('ais')}
+          onOpenDock={() => showDrawer('ais')}
         />
 
         {split && drawer ? (
@@ -339,6 +418,12 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
               locked={locked}
               onClose={() => setDrawer(null)}
               onChanged={onChanged}
+              onCaseAdvanced={() => {
+                setToast(null);
+                setReloadKey((key) => key + 1);
+              }}
+              onOpenDrawer={showDrawer}
+              onJumpToSection={scrollToSection}
             />
           </aside>
         ) : null}
@@ -348,7 +433,8 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           runs={data.runs}
           readiness={readiness}
           stale={stale}
-          onExplain={() => openDrawer('explain')}
+          packages={data.packages}
+          onExplain={() => showDrawer('explain')}
         />
       </div>
 
@@ -360,6 +446,12 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             locked={locked}
             onClose={() => setDrawer(null)}
             onChanged={onChanged}
+            onCaseAdvanced={() => {
+              setToast(null);
+              setReloadKey((key) => key + 1);
+            }}
+            onOpenDrawer={showDrawer}
+            onJumpToSection={scrollToSection}
           />
         </div>
       ) : null}

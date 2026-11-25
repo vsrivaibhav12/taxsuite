@@ -7,6 +7,7 @@ import { READINESS_STATE_LABELS, type CaseReadiness } from '../../../../lib/read
 
 type CalculationRun = components['schemas']['CalculationRun'];
 type TaxCase = components['schemas']['TaxCase'];
+type ReturnReviewPackage = components['schemas']['ReturnReviewPackage'];
 
 function regimeName(code: string): string {
   const upper = code.toUpperCase();
@@ -35,18 +36,24 @@ export function CanvasRail({
   runs,
   readiness,
   stale,
+  packages,
   onExplain,
 }: {
   taxCase: TaxCase;
   runs: CalculationRun[];
   readiness: CaseReadiness | null;
   stale: boolean;
+  packages: ReturnReviewPackage[];
   onExplain: () => void;
 }) {
   const run = latestRunWithOutput(runs);
   const output = run?.output ?? null;
   const regimes = runsByRegime(runs);
   const comparison = run?.output?.regimeComparison ?? null;
+  const reviewPackage = packages.find((item) => item.current) ?? packages[0] ?? null;
+  // Staleness comes from the server (readiness compares the latest snapshot with the current inputs).
+  const serverStale = readiness?.snapshot?.state === 'STALE';
+  const isStale = stale || serverStale;
   const preview = run?.resultStatus === 'NOT_A_TAX_RESULT';
   const interestOk = output?.interest.status === 'COMPUTED';
   const heads = output ? Object.entries(output.incomeByHead) : [];
@@ -127,7 +134,7 @@ export function CanvasRail({
             {preview ? (
               <p className="canvas-warn canvas-small">Engineering preview, not a tax result</p>
             ) : null}
-            {stale ? (
+            {isStale ? (
               <p className="canvas-hint" role="status">
                 Inputs changed after this run. Figures are stale until you recompute from Explain.
               </p>
@@ -192,9 +199,15 @@ export function CanvasRail({
               : 'no run'}
           </li>
           <li>
-            Payload hash (R13):{' '}
+            Input snapshot hash:{' '}
             <span className="canvas-mono" title={output?.snapshotSha256}>
               {output ? `${output.snapshotSha256.slice(0, 12)}…` : '—'}
+            </span>
+          </li>
+          <li>
+            Approval payload hash (R13):{' '}
+            <span className="canvas-mono" title={reviewPackage?.payloadSha256}>
+              {reviewPackage ? `${reviewPackage.payloadSha256.slice(0, 12)}…` : 'no package frozen'}
             </span>
           </li>
           <li>Filing: manual JSON export only; ERI disabled (R11/R14)</li>

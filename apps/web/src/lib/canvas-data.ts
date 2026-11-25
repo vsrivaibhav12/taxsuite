@@ -17,6 +17,7 @@ type ReturnReviewPackage = components['schemas']['ReturnReviewPackage'];
 
 export interface CanvasData {
   taxCase: TaxCase;
+  taxCaseEtag: string | null;
   client: Client | null;
   profile: TaxpayerProfile | null;
   profileEtag: string | null;
@@ -49,7 +50,7 @@ async function json<T>(url: string): Promise<{ value: T; etag: string | null }> 
  * is computed here; a failed section is reported by name, never shown as empty.
  */
 export async function loadCanvasData(caseId: string): Promise<CanvasData> {
-  const { value: taxCase } = await json<TaxCase>(`${API}/tax-cases/${caseId}`);
+  const { value: taxCase, etag: taxCaseEtag } = await json<TaxCase>(`${API}/tax-cases/${caseId}`);
   const failed: string[] = [];
   const settle = async <T>(label: string, url: string, fallback: T): Promise<T> => {
     try {
@@ -102,6 +103,7 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
 
   return {
     taxCase,
+    taxCaseEtag,
     client,
     profile: profile?.value ?? null,
     profileEtag: profile?.etag ?? null,

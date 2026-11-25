@@ -196,6 +196,7 @@ export function Dashboard() {
                   <th scope="col">Status</th>
                   <th scope="col">Due</th>
                   <th scope="col">My role</th>
+                  <th scope="col">Open</th>
                 </tr>
               </thead>
               <tbody>
@@ -211,7 +212,9 @@ export function Dashboard() {
                         )}
                       </td>
                       <td>
-                        <a href={`/cases/${item.id}`}>{caseLabel(item.caseReference, item.id)}</a>
+                        <a href={`/cases/${item.id}/canvas`}>
+                          {caseLabel(item.caseReference, item.id)}
+                        </a>
                       </td>
                       <td>
                         <div>{item.periodCode}</div>
@@ -228,6 +231,11 @@ export function Dashboard() {
                           assignedPreparerId: item.assignedPreparerId ?? null,
                           assignedReviewerId: item.assignedReviewerId ?? null,
                         })}
+                      </td>
+                      <td>
+                        <a href={`/cases/${item.id}/canvas`}>Canvas</a>{' '}
+                        <span className="muted small">·</span>{' '}
+                        <a href={`/cases/${item.id}`}>Workspace</a>
                       </td>
                     </tr>
                   );

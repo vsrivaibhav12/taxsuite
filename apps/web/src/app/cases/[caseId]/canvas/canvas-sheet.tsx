@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CreditSchedule } from '../../../../components/credit-schedule';
 import { DeductionSchedule } from '../../../../components/deduction-schedule';
 import { ElectionsEditor } from '../../../../components/election-editor';
@@ -58,6 +59,37 @@ function Gated({ children }: { children: ReactNode }) {
   return <p className="canvas-gated">{children}</p>;
 }
 
+const TRAVERSABLE_SELECTOR =
+  'input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit])';
+
+/**
+ * Spreadsheet-style traversal: Enter or ArrowDown moves to the next cell input,
+ * ArrowUp (or Shift+Enter) to the previous one, in sheet order. Only plain
+ * text/number inputs take part; selects, textareas, radio groups and modified
+ * keystrokes keep their native behaviour. Blur-driven autosave in the
+ * schedules means a move is also a save, like a real sheet.
+ */
+function traverseSheet(event: ReactKeyboardEvent<HTMLElement>) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const forward = event.key === 'Enter' ? !event.shiftKey : event.key === 'ArrowDown';
+  const backward = event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey);
+  if (!forward && !backward) return;
+  const target = event.target as HTMLElement;
+  if (target.tagName !== 'INPUT') return;
+  const root = event.currentTarget;
+  const cells = Array.from(root.querySelectorAll<HTMLInputElement>(TRAVERSABLE_SELECTOR)).filter(
+    (cell) => !cell.disabled && cell.getClientRects().length > 0,
+  );
+  const index = cells.indexOf(target as HTMLInputElement);
+  if (index < 0) return;
+  const next = cells[forward ? index + 1 : index - 1];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+  next.select?.();
+  next.scrollIntoView({ block: 'nearest' });
+}
+
 /**
  * The continuous return sheet. Entry reuses the existing autosaving schedules,
  * so every save keeps its own version, If-Match and 412 handling. Figures in the
@@ -88,7 +120,7 @@ export function CanvasSheet({
   const find = (id: string) => sections.find((section) => section.id === id) ?? { id };
 
   return (
-    <main className="canvas-sheet" aria-label="Return sheet">
+    <main className="canvas-sheet" aria-label="Return sheet" onKeyDown={traverseSheet}>
       <div className="canvas-title">
         <div>
           <h1>
@@ -133,7 +165,7 @@ export function CanvasSheet({
       <Card
         section={find('assessee')}
         title="Assessee and filing basis"
-        subtitle={`Part A-General · ${trackB ? 'Income-tax Act, 2025' : 'Income-tax Act, 1961'}`}
+        subtitle={trackB ? 'Income-tax Act, 2025' : 'Part A-General · Income-tax Act, 1961'}
         tone={tone('assessee')}
       >
         <dl className="canvas-fields">
@@ -157,6 +189,7 @@ export function CanvasSheet({
         <details className="canvas-details">
           <summary>Edit taxpayer profile</summary>
           <TaxpayerProfileForm
+            key={`${taxCase.clientId}:${data.profileEtag ?? data.profile?.updatedAt ?? 'none'}`}
             clientId={taxCase.clientId}
             profile={data.profile}
             etag={data.profileEtag}
@@ -175,7 +208,7 @@ export function CanvasSheet({
       <Card
         section={find('salary')}
         title="Income from salary and HRA"
-        subtitle="Sections 15–17, s.10(13A) and s.16"
+        subtitle={trackB ? undefined : 'Sections 15–17, s.10(13A) and s.16'}
         tone={tone('salary')}
       >
         <div className="canvas-stats">
@@ -229,7 +262,7 @@ export function CanvasSheet({
       <Card
         section={find('other-sources')}
         title="Income from other sources"
-        subtitle="Sections 56–59"
+        subtitle={trackB ? undefined : 'Sections 56–59'}
         tone={tone('other-sources')}
       >
         <OtherSourcesSchedule
@@ -258,7 +291,7 @@ export function CanvasSheet({
 
       <Card
         section={find('deductions')}
-        title="Chapter VI-A deductions"
+        title={trackB ? 'Deductions' : 'Chapter VI-A deductions'}
         subtitle="Claims as recorded; limits are applied by the released rules"
         tone={tone('deductions')}
       >

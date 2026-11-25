@@ -1,5 +1,10 @@
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from './api';
+import { creditScheduleSchema, buildCreditSchedulePayload } from './credit-schedule-schemas';
+import {
+  deductionScheduleSchema,
+  buildDeductionSchedulePayload,
+} from './deduction-schedule-schemas';
 import { parseEntry } from './quick-entry';
 import { problemText } from './workbench';
 
@@ -8,6 +13,8 @@ type TaxCredit = components['schemas']['TaxCredit'];
 
 export interface EntryContext {
   caseId: string;
+  /** Track decides the statutory catalogue; Act 1961 codes are never applied to an Act 2025 case (R3). */
+  framework: string | null | undefined;
   locked: boolean;
   deductions: DeductionClaim[];
   credits: TaxCredit[];
@@ -36,12 +43,20 @@ async function send(
   return problemText(response);
 }
 
+function invalid(error: { issues: Array<{ message: string }> }): EntryResult {
+  return {
+    ok: false,
+    message: `${error.issues[0]?.message ?? 'Value not accepted.'} Nothing was saved.`,
+  };
+}
+
 /**
- * Executes one Quick-Entry command through the same versioned endpoints the
- * schedules use: PATCH with If-Match for an existing record, POST for a new one.
- * It never overwrites on a conflict and never touches a locked case. A claim is
- * recorded as the preparer states it, with evidence NOT_REVIEWED; recording it is
- * not a confirmation.
+ * Executes one Quick-Entry command through the same schemas and versioned
+ * endpoints the schedules use: values are validated with the schedule schema,
+ * then PATCH with If-Match for an existing record or POST for a new one. It never
+ * overwrites on a conflict, never touches a locked case, and never applies the
+ * Act 1961 deduction catalogue to an Act 2025 case. A claim is recorded as the
+ * preparer states it, with evidence NOT_REVIEWED; recording it is not a confirmation.
  */
 export async function applyQuickEntry(raw: string, context: EntryContext): Promise<EntryResult> {
   const parsed = parseEntry(raw);
@@ -52,6 +67,13 @@ export async function applyQuickEntry(raw: string, context: EntryContext): Promi
   const { target, amount } = parsed;
 
   if (target.kind === 'deduction') {
+    if (context.framework === 'ACT_2025') {
+      return {
+        ok: false,
+        message:
+          'Deduction codes for the Income-tax Act, 2025 are not available yet, and Act 1961 section codes are not applied to a 2025 case. Nothing was changed.',
+      };
+    }
     const existing = context.deductions.filter(
       (item) => item.provisionCode === target.provisionCode,
     );
@@ -62,19 +84,31 @@ export async function applyQuickEntry(raw: string, context: EntryContext): Promi
       };
     }
     const [current] = existing;
-    const failure = current
-      ? await send(
-          `${API}/tax-cases/${context.caseId}/deductions/${current.id}`,
-          'PATCH',
-          { claimedAmount: amount },
-          current.version,
-        )
-      : await send(`${API}/tax-cases/${context.caseId}/deductions`, 'POST', {
-          provisionCode: target.provisionCode,
-          claimedAmount: amount,
-          evidenceStatus: 'NOT_REVIEWED',
-          sourceReference: 'Manual entry',
-        });
+    let failure: string | null;
+    if (current) {
+      const checked = deductionScheduleSchema.shape.claimedAmount.safeParse(amount);
+      if (!checked.success) return invalid(checked.error);
+      failure = await send(
+        `${API}/tax-cases/${context.caseId}/deductions/${current.id}`,
+        'PATCH',
+        { claimedAmount: checked.data },
+        current.version,
+      );
+    } else {
+      const checked = deductionScheduleSchema.safeParse({
+        provisionCode: target.provisionCode,
+        claimedAmount: amount,
+        evidenceStatus: 'NOT_REVIEWED',
+        sourceDocumentId: '',
+        sourceReference: '',
+      });
+      if (!checked.success) return invalid(checked.error);
+      failure = await send(
+        `${API}/tax-cases/${context.caseId}/deductions`,
+        'POST',
+        buildDeductionSchedulePayload(checked.data),
+      );
+    }
     return failure
       ? { ok: false, message: failure }
       : { ok: true, message: `${target.label} claimed amount set to ${amount}.` };
@@ -88,18 +122,33 @@ export async function applyQuickEntry(raw: string, context: EntryContext): Promi
     };
   }
   const [current] = existing;
-  const failure = current
-    ? await send(
-        `${API}/tax-cases/${context.caseId}/tax-credits/${current.id}`,
-        'PATCH',
-        { amountClaimed: amount },
-        current.version,
-      )
-    : await send(`${API}/tax-cases/${context.caseId}/tax-credits`, 'POST', {
-        creditType: target.creditType,
-        amountClaimed: amount,
-        sourceReference: 'Manual entry',
-      });
+  let failure: string | null;
+  if (current) {
+    const checked = creditScheduleSchema.shape.amountClaimed.safeParse(amount);
+    if (!checked.success) return invalid(checked.error);
+    failure = await send(
+      `${API}/tax-cases/${context.caseId}/tax-credits/${current.id}`,
+      'PATCH',
+      { amountClaimed: checked.data },
+      current.version,
+    );
+  } else {
+    const checked = creditScheduleSchema.safeParse({
+      creditType: target.creditType,
+      amountClaimed: amount,
+      deductorOrBank: '',
+      challanOrReference: '',
+      paymentDate: '',
+      sourceDocumentId: '',
+      sourceReference: '',
+    });
+    if (!checked.success) return invalid(checked.error);
+    failure = await send(
+      `${API}/tax-cases/${context.caseId}/tax-credits`,
+      'POST',
+      buildCreditSchedulePayload(checked.data),
+    );
+  }
   return failure
     ? { ok: false, message: failure }
     : { ok: true, message: `${target.label} credit claimed set to ${amount}.` };

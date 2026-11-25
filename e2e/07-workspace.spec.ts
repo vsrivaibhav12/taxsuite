@@ -31,7 +31,9 @@ test.describe('work dashboard', () => {
       await page.goto('/');
       await page
         .getByRole('region', { name: 'My assigned cases' })
-        .getByRole('link', { name: 'DEV-0001' })
+        .getByRole('row')
+        .filter({ hasText: 'DEV-0001' })
+        .getByRole('link', { name: 'Workspace' })
         .click();
       await expect(page.getByRole('heading', { name: 'DEV-0001' })).toBeVisible();
       await expect(page.getByText('Preparation workspace.')).toBeVisible();
@@ -163,7 +165,9 @@ test.describe('work dashboard', () => {
       await page.goto('/');
       await page
         .getByRole('region', { name: 'My assigned cases' })
-        .getByRole('link', { name: 'DEV-0001' })
+        .getByRole('row')
+        .filter({ hasText: 'DEV-0001' })
+        .getByRole('link', { name: 'Workspace' })
         .click();
       await expect(page.getByRole('heading', { level: 1, name: 'DEV-0001' })).toBeVisible();
 

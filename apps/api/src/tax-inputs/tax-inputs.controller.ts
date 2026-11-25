@@ -140,7 +140,13 @@ function versioned<T extends { id: string; version: number }>(
 
 const RevisionQuery = z
   .object({
-    entityType: z.enum(['INCOME_ITEM', 'DEDUCTION_CLAIM', 'TAX_CREDIT']),
+    entityType: z.enum([
+      'INCOME_ITEM',
+      'DEDUCTION_CLAIM',
+      'TAX_CREDIT',
+      'CAPITAL_TRANSACTION',
+      'LOSS_BALANCE',
+    ]),
     entityId: Uuid,
     limit: z.coerce.number().int().min(1).max(200).optional(),
   })

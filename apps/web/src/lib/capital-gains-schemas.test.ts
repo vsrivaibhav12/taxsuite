@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CAPITAL_ASSET_CATEGORIES,
+  CAPITAL_TRANSACTION_TYPES,
+  MANUAL_ENTRY_REFERENCE,
+  ZERO_AMOUNT,
+  buildCapitalTransactionPayload,
+  capitalTransactionFormSchema,
+  capitalTransactionPatchForChanges,
+  capitalTransactionProvenance,
+  formatPaise,
+  isCalendarDate,
+  sumOptionalAmountPaise,
+  type CapitalTransactionFormValues,
+} from './capital-gains-schemas';
+
+const baseForm: CapitalTransactionFormValues = {
+  assetClass: 'LISTED_EQUITY',
+  transactionType: 'TRANSFER',
+  assetDescription: 'Reliance Industries Ltd',
+  assetIdentifier: 'INE002A01018',
+  acquisitionDate: '2017-06-15',
+  transferDate: '2025-11-10',
+  quantity: '100.0000',
+  grossConsideration: '295000.00',
+  acquisitionCost: '140000.00',
+  improvementCost: '0.00',
+  transferExpenses: '450.25',
+  sttAmount: '295.00',
+  fmv31Jan2018: '962.00',
+  sourceDocumentId: '',
+  sourceReference: 'Zerodha Tax P&L FY25-26',
+  note: 'Pre-31-Jan-2018 lot',
+};
+
+describe('capital gains form schema', () => {
+  it('accepts all six asset categories and transaction types', () => {
+    for (const category of CAPITAL_ASSET_CATEGORIES) {
+      expect(
+        capitalTransactionFormSchema.safeParse({ ...baseForm, assetClass: category.code }).success,
+      ).toBe(true);
+    }
+    for (const txType of CAPITAL_TRANSACTION_TYPES) {
+      expect(
+        capitalTransactionFormSchema.safeParse({
+          ...baseForm,
+          transactionType: txType.code,
+        }).success,
+      ).toBe(true);
+    }
+    expect(CAPITAL_ASSET_CATEGORIES.map((c) => c.code)).toEqual([
+      'LISTED_EQUITY',
+      'EQUITY_MF',
+      'DEBT_OTHER_MF',
+      'IMMOVABLE_PROPERTY',
+      'UNLISTED_SHARES',
+      'VDA_CRYPTO',
+    ]);
+  });
+
+  it('rejects impossible calendar dates and transfer dates earlier than acquisition date', () => {
+    expect(isCalendarDate('2025-02-29')).toBe(false);
+    expect(isCalendarDate('2024-02-29')).toBe(true);
+
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...baseForm, acquisitionDate: '2025-02-30' })
+        .success,
+    ).toBe(false);
+    expect(
+      capitalTransactionFormSchema.safeParse({
+        ...baseForm,
+        acquisitionDate: '2025-12-01',
+        transferDate: '2025-11-01',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('requires grossConsideration for TRANSFER transactions and allows omitting it for ACQUISITION', () => {
+    expect(
+      capitalTransactionFormSchema.safeParse({
+        ...baseForm,
+        transactionType: 'TRANSFER',
+        grossConsideration: '',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      capitalTransactionFormSchema.safeParse({
+        ...baseForm,
+        transactionType: 'ACQUISITION',
+        grossConsideration: '',
+        transferDate: '',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('validates quantity up to 8 decimals and money up to 2 decimals without separators', () => {
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...baseForm, quantity: '12.34567890' }).success,
+    ).toBe(true);
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...baseForm, quantity: '12.345678901' }).success,
+    ).toBe(false);
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...baseForm, grossConsideration: '2,95,000.00' })
+        .success,
+    ).toBe(false);
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...baseForm, fmv31Jan2018: '962.123' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('capital transaction payload builder', () => {
+  it('builds a full payload and keeps FMV 31-Jan-2018 for listed equity / equity MF', () => {
+    const payload = buildCapitalTransactionPayload(baseForm);
+    expect(payload).toEqual({
+      assetClass: 'LISTED_EQUITY',
+      assetIdentifier: 'INE002A01018',
+      transactionType: 'TRANSFER',
+      acquisitionDate: '2017-06-15',
+      transferDate: '2025-11-10',
+      quantity: '100.0000',
+      grossConsideration: '295000.00',
+      acquisitionCost: '140000.00',
+      improvementCost: '0.00',
+      transferExpenses: '450.25',
+      sttAmount: '295.00',
+      sourceDocumentId: null,
+      sourceReference: 'Zerodha Tax P&L FY25-26',
+      details: {
+        assetDescription: 'Reliance Industries Ltd',
+        fmv31Jan2018: '962.00',
+        note: 'Pre-31-Jan-2018 lot',
+      },
+    });
+  });
+
+  it('defaults blank required fee fields to 0.00 and omits FMV for non-grandfathered assets', () => {
+    const payload = buildCapitalTransactionPayload({
+      ...baseForm,
+      assetClass: 'IMMOVABLE_PROPERTY',
+      assetIdentifier: '',
+      quantity: '',
+      improvementCost: '',
+      transferExpenses: '',
+      sttAmount: '',
+      sourceReference: '',
+      note: '',
+    });
+    expect(payload.transferExpenses).toBe(ZERO_AMOUNT);
+    expect(payload.improvementCost).toBe(ZERO_AMOUNT);
+    expect(payload.sttAmount).toBe(ZERO_AMOUNT);
+    expect(payload.sourceReference).toBe(MANUAL_ENTRY_REFERENCE);
+    expect('assetIdentifier' in payload).toBe(false);
+    expect('quantity' in payload).toBe(false);
+    expect(payload.details).toEqual({ assetDescription: 'Reliance Industries Ltd' });
+  });
+});
+
+describe('capital transaction autosave patch', () => {
+  it('returns null when nothing changed', () => {
+    expect(capitalTransactionPatchForChanges(baseForm, { ...baseForm })).toBeNull();
+  });
+
+  it('sends only changed fields', () => {
+    expect(
+      capitalTransactionPatchForChanges(baseForm, {
+        ...baseForm,
+        grossConsideration: '300000.00',
+      }),
+    ).toEqual({ grossConsideration: '300000.00' });
+  });
+
+  it('resends full details when FMV or assetClass changes', () => {
+    expect(
+      capitalTransactionPatchForChanges(baseForm, {
+        ...baseForm,
+        assetClass: 'VDA_CRYPTO',
+      }),
+    ).toEqual({
+      assetClass: 'VDA_CRYPTO',
+      details: {
+        assetDescription: 'Reliance Industries Ltd',
+        note: 'Pre-31-Jan-2018 lot',
+      },
+    });
+  });
+
+  it('sends explicit null when optional fields are cleared and 0.00 when expenses are cleared', () => {
+    expect(
+      capitalTransactionPatchForChanges(baseForm, {
+        ...baseForm,
+        assetIdentifier: '',
+        transferExpenses: '',
+        sourceReference: '',
+      }),
+    ).toEqual({
+      assetIdentifier: null,
+      transferExpenses: '0.00',
+      sourceReference: MANUAL_ENTRY_REFERENCE,
+    });
+  });
+});
+
+describe('capital gains provenance and exact totals', () => {
+  it('resolves provenance from document/reference cleanly', () => {
+    expect(
+      capitalTransactionProvenance({ sourceDocumentId: 'doc-1', sourceReference: 'CAMS CAS' }),
+    ).toBe('CAMS CAS');
+    expect(capitalTransactionProvenance({ sourceDocumentId: 'doc-1', sourceReference: null })).toBe(
+      'Linked source document',
+    );
+    expect(capitalTransactionProvenance({ sourceDocumentId: null, sourceReference: null })).toBe(
+      MANUAL_ENTRY_REFERENCE,
+    );
+  });
+
+  it('sums decimal strings in exact BigInt paise without floating point', () => {
+    const total = sumOptionalAmountPaise(['0.10', '0.20', null, undefined, '295000.00']);
+    expect(formatPaise(total)).toBe('295000.30');
+  });
+});

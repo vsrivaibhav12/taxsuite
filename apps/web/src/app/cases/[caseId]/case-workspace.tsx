@@ -418,6 +418,9 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
           </p>
         </div>
         <div className="workspace-refresh">
+          <a className="button-link primary" href={`/cases/${caseId}/canvas`}>
+            Open canvas
+          </a>
           <button
             type="button"
             className="secondary"

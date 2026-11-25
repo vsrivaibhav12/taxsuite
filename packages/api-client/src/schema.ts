@@ -2387,42 +2387,44 @@ export interface components {
         };
         CapitalTransactionInput: {
             assetClass: string;
-            assetIdentifier?: string;
+            assetIdentifier?: string | null;
             /** @enum {string} */
             transactionType: "ACQUISITION" | "TRANSFER" | "CORPORATE_ACTION" | "OTHER";
             /** Format: date */
-            acquisitionDate?: string;
+            acquisitionDate?: string | null;
             /** Format: date */
-            transferDate?: string;
-            quantity?: components["schemas"]["DecimalString"];
-            grossConsideration?: components["schemas"]["DecimalString"];
+            transferDate?: string | null;
+            quantity?: components["schemas"]["DecimalString"] | null;
+            grossConsideration?: components["schemas"]["DecimalString"] | null;
             transferExpenses: components["schemas"]["DecimalString"];
-            acquisitionCost?: components["schemas"]["DecimalString"];
+            acquisitionCost?: components["schemas"]["DecimalString"] | null;
             improvementCost: components["schemas"]["DecimalString"];
             sttAmount: components["schemas"]["DecimalString"];
             /** Format: uuid */
-            sourceDocumentId?: string;
+            sourceDocumentId?: string | null;
+            sourceReference?: string | null;
             details?: {
                 [key: string]: unknown;
             };
         };
         CapitalTransactionPatch: {
             assetClass?: string;
-            assetIdentifier?: string;
+            assetIdentifier?: string | null;
             /** @enum {string} */
             transactionType?: "ACQUISITION" | "TRANSFER" | "CORPORATE_ACTION" | "OTHER";
             /** Format: date */
-            acquisitionDate?: string;
+            acquisitionDate?: string | null;
             /** Format: date */
-            transferDate?: string;
-            quantity?: components["schemas"]["DecimalString"];
-            grossConsideration?: components["schemas"]["DecimalString"];
+            transferDate?: string | null;
+            quantity?: components["schemas"]["DecimalString"] | null;
+            grossConsideration?: components["schemas"]["DecimalString"] | null;
             transferExpenses?: components["schemas"]["DecimalString"];
-            acquisitionCost?: components["schemas"]["DecimalString"];
+            acquisitionCost?: components["schemas"]["DecimalString"] | null;
             improvementCost?: components["schemas"]["DecimalString"];
             sttAmount?: components["schemas"]["DecimalString"];
             /** Format: uuid */
-            sourceDocumentId?: string;
+            sourceDocumentId?: string | null;
+            sourceReference?: string | null;
             details?: {
                 [key: string]: unknown;
             };
@@ -2430,6 +2432,11 @@ export interface components {
         CapitalTransaction: components["schemas"]["CapitalTransactionInput"] & {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            caseId: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -2531,7 +2538,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT";
+            entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT" | "CAPITAL_TRANSACTION" | "LOSS_BALANCE";
             /** Format: uuid */
             entityId: string;
             /** @enum {string} */
@@ -2565,9 +2572,10 @@ export interface components {
             utilisedAmount: components["schemas"]["DecimalString"];
             closingAmount: components["schemas"]["DecimalString"];
             /** Format: date */
-            carryForwardExpiryDate?: string;
+            carryForwardExpiryDate?: string | null;
             /** @enum {string} */
             verifiedStatus?: "UNVERIFIED" | "VERIFIED" | "DISPUTED";
+            sourceReference?: string | null;
             details?: {
                 [key: string]: unknown;
             };
@@ -2577,9 +2585,10 @@ export interface components {
             utilisedAmount?: components["schemas"]["DecimalString"];
             closingAmount?: components["schemas"]["DecimalString"];
             /** Format: date */
-            carryForwardExpiryDate?: string;
+            carryForwardExpiryDate?: string | null;
             /** @enum {string} */
             verifiedStatus?: "UNVERIFIED" | "VERIFIED" | "DISPUTED";
+            sourceReference?: string | null;
             details?: {
                 [key: string]: unknown;
             };
@@ -2587,6 +2596,11 @@ export interface components {
         LossBalance: components["schemas"]["LossBalanceInput"] & {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            sourceCaseId?: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -4268,7 +4282,7 @@ export interface operations {
     listInputRevisions: {
         parameters: {
             query: {
-                entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT";
+                entityType: "INCOME_ITEM" | "DEDUCTION_CLAIM" | "TAX_CREDIT" | "CAPITAL_TRANSACTION" | "LOSS_BALANCE";
                 entityId: string;
                 limit?: number;
             };

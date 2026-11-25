@@ -1,9 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { ImportsReconciliation } from '../../../../components/imports-reconciliation';
+import { CaseProgress } from '../../../../components/case-progress';
 import { PreviewPanel } from '../../../../components/preview-panel';
+import { CanvasFactReview } from './canvas-fact-review';
+import { CanvasPackageReview } from './canvas-package-review';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { utcTimestamp } from '../../../../lib/workbench';
@@ -41,21 +44,78 @@ function runDecision(run: CalculationRun): string {
   return run.resultStatus === 'NOT_A_TAX_RESULT' ? 'engineering preview' : 'statutory result';
 }
 
+/**
+ * Where a readiness section lives on the canvas. Sections the sheet carries
+ * deep-link to their card; AIS/Explain sections link to their drawers; the rest
+ * fall back to the legacy workspace anchor.
+ */
+function canvasSectionLink(
+  caseId: string,
+  clientId: string,
+  section: string,
+  targetId?: string,
+): string {
+  if (section === 'profile') return `/clients/${clientId}/taxpayer-profile`;
+  if (section === 'documents' && targetId) return `/review/${targetId}`;
+  if (section === 'documents' || section === 'facts' || section === 'reconciliations') {
+    return '#drawer-ais';
+  }
+  if (section === 'runs') return '#drawer-explain';
+  const anchor: Record<string, string> = {
+    'case-setup': 'assessee',
+    'case-details': 'assessee',
+    income: 'salary',
+    deductions: 'deductions',
+    credits: 'taxes-credits',
+    elections: 'elections',
+  };
+  const sheetSection = anchor[section];
+  if (sheetSection) return `#sheet-${sheetSection}`;
+  return `/cases/${caseId}`;
+}
+
 export function CanvasDrawer({
   id,
   data,
   locked,
   onClose,
   onChanged,
+  onCaseAdvanced,
+  onOpenDrawer,
+  onJumpToSection,
 }: {
   id: DrawerId;
   data: CanvasData;
   locked: boolean;
   onClose: () => void;
   onChanged: () => void;
+  /** Non-input mutations (status, freeze, package review, recompute) reload without marking figures stale. */
+  onCaseAdvanced?: () => void;
+  onOpenDrawer?: (drawer: DrawerId) => void;
+  onJumpToSection?: (sectionId: string) => void;
 }) {
   const { taxCase } = data;
   const clientsById = new Map(data.clients.map((client) => [client.id, client]));
+  const refreshWithoutStale = onCaseAdvanced ?? onChanged;
+
+  function handleReadinessLinkClick(event: MouseEvent<HTMLElement>) {
+    const anchor = (event.target as HTMLElement | null)?.closest('a');
+    const href = anchor?.getAttribute('href');
+    if (!href) return;
+    if (href.startsWith('#sheet-')) {
+      event.preventDefault();
+      const sectionId = href.slice('#sheet-'.length);
+      onClose();
+      onJumpToSection?.(sectionId);
+      window.history.replaceState(null, '', href);
+    } else if (href === '#drawer-ais') {
+      event.preventDefault();
+      onOpenDrawer?.('ais');
+    } else if (href === '#drawer-explain') {
+      event.preventDefault();
+      onOpenDrawer?.('explain');
+    }
+  }
 
   if (id === 'ais') {
     return (
@@ -64,17 +124,14 @@ export function CanvasDrawer({
           Extracted and imported values are proposals. Each needs a preparer decision; nothing is
           bulk-accepted.
         </p>
-        <ul className="canvas-list">
-          {data.documents.map((document) => (
-            <li key={document.id}>
-              <span>{document.filename}</span>
-              <a href={`/review/${document.id}`}>Review facts</a>
-            </li>
-          ))}
-          {data.documents.length === 0 ? (
-            <li className="canvas-faint">No documents uploaded for this case.</li>
-          ) : null}
-        </ul>
+        <h3>Fact review</h3>
+        <CanvasFactReview
+          key={taxCase.id}
+          documents={data.documents}
+          locked={locked}
+          onChanged={onChanged}
+        />
+        <h3>Import reconciliation</h3>
         <ImportsReconciliation
           caseId={taxCase.id}
           documents={data.documents}
@@ -176,6 +233,15 @@ export function CanvasDrawer({
             here once a package has been validated.
           </p>
         ) : null}
+        <h3>Freeze and review</h3>
+        <CanvasPackageReview
+          key={taxCase.id}
+          caseId={taxCase.id}
+          packages={data.packages}
+          runs={data.runs}
+          locked={locked}
+          onChanged={refreshWithoutStale}
+        />
       </Frame>
     );
   }
@@ -187,6 +253,17 @@ export function CanvasDrawer({
         subtitle="Approval is recorded against a payload hash; any later change invalidates it (R13)"
         onClose={onClose}
       >
+        <h3>Case status</h3>
+        <div onClick={handleReadinessLinkClick}>
+          <CaseProgress
+            caseId={taxCase.id}
+            status={taxCase.status}
+            etag={data.taxCaseEtag}
+            submission={data.readiness?.submission ?? null}
+            sectionLink={(section) => canvasSectionLink(taxCase.id, taxCase.clientId, section)}
+            onChanged={refreshWithoutStale}
+          />
+        </div>
         <h3>Calculation runs</h3>
         <ul className="canvas-list">
           {data.runs.slice(0, 8).map((run) => (
@@ -200,23 +277,18 @@ export function CanvasDrawer({
           {data.runs.length === 0 ? <li className="canvas-faint">No runs yet.</li> : null}
         </ul>
         <h3>Return packages</h3>
-        <ul className="canvas-list">
-          {data.packages.map((pkg) => (
-            <li key={pkg.id}>
-              <span>
-                v{pkg.version} · {pkg.kind.toLowerCase().replace('_', ' ')} ·{' '}
-                <span className="canvas-mono">{pkg.payloadSha256.slice(0, 12)}…</span>
-              </span>
-              <a href={`/cases/${taxCase.id}/return-packages/${pkg.id}`}>Review and sign</a>
-            </li>
-          ))}
-          {data.packages.length === 0 ? (
-            <li className="canvas-faint">No package has been frozen for review.</li>
-          ) : null}
-        </ul>
+        <CanvasPackageReview
+          key={taxCase.id}
+          caseId={taxCase.id}
+          packages={data.packages}
+          runs={data.runs}
+          locked={locked}
+          onChanged={refreshWithoutStale}
+        />
         <p className="canvas-faint canvas-small">
-          Approvals are made on the run and package pages, where the reviewer role and the hash are
-          checked by the server.
+          Approval is recorded against a payload hash; any later change invalidates it and requires
+          a new sign-off (R13). The server refuses a filing approval while any release gate is open,
+          so no approve action is offered here.
         </p>
       </Frame>
     );
@@ -272,7 +344,7 @@ export function CanvasDrawer({
             taxCredits: data.credits,
             taxElections: data.elections,
           }}
-          onRan={onChanged}
+          onRan={refreshWithoutStale}
         />
       </Frame>
     );

@@ -1,0 +1,762 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { components } from '@taxsuite/api-client';
+import { apiFetch } from '../lib/api';
+import { useItemAutosave } from '../lib/use-item-autosave';
+import { RevisionHistory } from './revision-history';
+import { problemText } from '../lib/workbench';
+import {
+  CAPITAL_ASSET_CATEGORIES,
+  CAPITAL_TRANSACTION_TYPES,
+  MANUAL_ENTRY_REFERENCE,
+  assetCategoryOf,
+  buildCapitalTransactionPayload,
+  capitalTransactionFormSchema,
+  capitalTransactionPatchForChanges,
+  capitalTransactionProvenance,
+  formatPaise,
+  sumOptionalAmountPaise,
+  transactionTypeLabel,
+  type CapitalTransactionFormValues,
+} from '../lib/capital-gains-schemas';
+
+type CapitalTransaction = components['schemas']['CapitalTransaction'];
+type SourceDocument = components['schemas']['SourceDocument'];
+
+const API = '/api/v1';
+
+function textOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function detail(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormValues {
+  const matchedClass = assetCategoryOf(item?.assetClass)?.code ?? 'LISTED_EQUITY';
+  return {
+    assetClass: matchedClass,
+    transactionType: item?.transactionType ?? 'TRANSFER',
+    assetDescription: detail(item?.details?.assetDescription) || item?.assetIdentifier || '',
+    assetIdentifier: item?.assetIdentifier ?? '',
+    acquisitionDate: item?.acquisitionDate ?? '',
+    transferDate: item?.transferDate ?? '',
+    quantity: item?.quantity ?? '',
+    grossConsideration: item?.grossConsideration ?? '',
+    acquisitionCost: item?.acquisitionCost ?? '',
+    improvementCost: item?.improvementCost ?? '0.00',
+    transferExpenses: item?.transferExpenses ?? '0.00',
+    sttAmount: item?.sttAmount ?? '0.00',
+    fmv31Jan2018: detail(item?.details?.fmv31Jan2018),
+    sourceDocumentId: item?.sourceDocumentId ?? '',
+    sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
+    note: detail(item?.details?.note),
+  };
+}
+
+function normalized(values: CapitalTransactionFormValues): CapitalTransactionFormValues {
+  return {
+    assetClass: values.assetClass,
+    transactionType: values.transactionType,
+    assetDescription: values.assetDescription.trim(),
+    assetIdentifier: values.assetIdentifier.trim(),
+    acquisitionDate: values.acquisitionDate.trim(),
+    transferDate: values.transferDate.trim(),
+    quantity: values.quantity.trim(),
+    grossConsideration: values.grossConsideration.trim(),
+    acquisitionCost: values.acquisitionCost.trim(),
+    improvementCost: values.improvementCost.trim(),
+    transferExpenses: values.transferExpenses.trim(),
+    sttAmount: values.sttAmount.trim(),
+    fmv31Jan2018: values.fmv31Jan2018.trim(),
+    sourceDocumentId: values.sourceDocumentId.trim(),
+    sourceReference: values.sourceReference.trim(),
+    note: values.note.trim(),
+  };
+}
+
+function saveError(status: number, response: Response): Promise<string> {
+  if (status === 412) {
+    return Promise.resolve(
+      'This capital transaction changed in another session. Reload the workspace before saving again.',
+    );
+  }
+  if (status === 409) {
+    return Promise.resolve('This case is locked; capital transactions cannot change.');
+  }
+  return problemText(response);
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+  wide,
+}: {
+  id: string;
+  label: string;
+  error?: string | undefined;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <label className={wide ? 'field field-wide' : 'field'} htmlFor={id}>
+      {label}
+      {children}
+      {error ? (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
+function CapitalTransactionForm({
+  caseId,
+  item,
+  documents,
+  onSaved,
+  onAutosaved,
+  onCancel,
+}: {
+  caseId: string;
+  item: CapitalTransaction | null;
+  documents: SourceDocument[];
+  onSaved: (message: string) => void;
+  onAutosaved: () => void;
+  onCancel: () => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    getValues,
+    formState: { errors },
+  } = useForm<CapitalTransactionFormValues>({
+    resolver: zodResolver(capitalTransactionFormSchema),
+    defaultValues: defaultsFor(item),
+  });
+  const selectedDocumentId = watch('sourceDocumentId');
+  const selectedCategory = assetCategoryOf(watch('assetClass'));
+  const itemId = item?.id ?? null;
+
+  const { saveState, saveMessage, version, flush, settle } =
+    useItemAutosave<CapitalTransactionFormValues>({
+      collectionUrl: `${API}/tax-cases/${caseId}/capital-transactions`,
+      itemId,
+      initialVersion: item?.version ?? 0,
+      initialValues: item ? normalized(defaultsFor(item)) : null,
+      getValues: () => getValues(),
+      parse: (values) => {
+        const parsed = capitalTransactionFormSchema.safeParse(values);
+        return parsed.success ? { success: true, data: parsed.data } : { success: false };
+      },
+      patchFor: capitalTransactionPatchForChanges,
+      subscribe: (listener) => {
+        const subscription = watch(() => listener());
+        return () => subscription.unsubscribe();
+      },
+      onAutosaved,
+      conflictMessage:
+        'This capital transaction changed in another session, so the change was not saved.',
+      lockedMessage: 'This case is locked; the change was not saved.',
+    });
+
+  async function persist(values: CapitalTransactionFormValues): Promise<void> {
+    if (itemId) {
+      await settle();
+      return;
+    }
+    if (creating) return;
+    setCreating(true);
+    setServerError(null);
+    try {
+      const response = await apiFetch(`${API}/tax-cases/${caseId}/capital-transactions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(buildCapitalTransactionPayload(values)),
+      });
+      if (!response.ok) {
+        setServerError(await saveError(response.status, response));
+        return;
+      }
+      onSaved('Capital transaction added.');
+    } catch (failure) {
+      setServerError(textOf(failure));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function cancel(): Promise<void> {
+    if (!itemId) {
+      onCancel();
+      return;
+    }
+    if (await settle()) onCancel();
+  }
+
+  return (
+    <form
+      className="wizard-form income-form"
+      onSubmit={handleSubmit(persist)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+      aria-label={item ? 'Edit capital transaction' : 'Add capital transaction'}
+    >
+      <div className="income-form-grid">
+        <Field id="cg-asset-class" label="Asset category" error={errors.assetClass?.message}>
+          <select id="cg-asset-class" {...register('assetClass')}>
+            {CAPITAL_ASSET_CATEGORIES.map((category) => (
+              <option key={category.code} value={category.code}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field id="cg-tx-type" label="Transaction type" error={errors.transactionType?.message}>
+          <select id="cg-tx-type" {...register('transactionType')}>
+            {CAPITAL_TRANSACTION_TYPES.map((tx) => (
+              <option key={tx.code} value={tx.code}>
+                {tx.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          id="cg-asset-description"
+          label="Asset description"
+          error={errors.assetDescription?.message}
+        >
+          <input
+            id="cg-asset-description"
+            autoFocus
+            maxLength={200}
+            placeholder="Reliance Industries Ltd / Plot 12, Pune"
+            aria-invalid={Boolean(errors.assetDescription)}
+            {...register('assetDescription')}
+          />
+        </Field>
+        <Field
+          id="cg-asset-identifier"
+          label="ISIN / folio / property ref (optional)"
+          error={errors.assetIdentifier?.message}
+        >
+          <input
+            id="cg-asset-identifier"
+            maxLength={120}
+            placeholder="INE002A01018"
+            aria-invalid={Boolean(errors.assetIdentifier)}
+            {...register('assetIdentifier')}
+          />
+        </Field>
+        <Field
+          id="cg-acq-date"
+          label="Acquisition date (YYYY-MM-DD)"
+          error={errors.acquisitionDate?.message}
+        >
+          <input
+            id="cg-acq-date"
+            placeholder="2017-06-15"
+            aria-invalid={Boolean(errors.acquisitionDate)}
+            {...register('acquisitionDate')}
+          />
+        </Field>
+        <Field
+          id="cg-transfer-date"
+          label="Transfer date (YYYY-MM-DD)"
+          error={errors.transferDate?.message}
+        >
+          <input
+            id="cg-transfer-date"
+            placeholder="2025-11-10"
+            aria-invalid={Boolean(errors.transferDate)}
+            {...register('transferDate')}
+          />
+        </Field>
+        <Field
+          id="cg-quantity"
+          label="Quantity / units (optional)"
+          error={errors.quantity?.message}
+        >
+          <input
+            id="cg-quantity"
+            inputMode="decimal"
+            placeholder="100.0000"
+            aria-invalid={Boolean(errors.quantity)}
+            {...register('quantity')}
+          />
+        </Field>
+        <Field
+          id="cg-consideration"
+          label="Full value of consideration"
+          error={errors.grossConsideration?.message}
+        >
+          <input
+            id="cg-consideration"
+            inputMode="decimal"
+            placeholder="295000.00"
+            aria-invalid={Boolean(errors.grossConsideration)}
+            {...register('grossConsideration')}
+          />
+        </Field>
+        <Field id="cg-acq-cost" label="Cost of acquisition" error={errors.acquisitionCost?.message}>
+          <input
+            id="cg-acq-cost"
+            inputMode="decimal"
+            placeholder="140000.00"
+            aria-invalid={Boolean(errors.acquisitionCost)}
+            {...register('acquisitionCost')}
+          />
+        </Field>
+        <Field id="cg-imp-cost" label="Cost of improvement" error={errors.improvementCost?.message}>
+          <input
+            id="cg-imp-cost"
+            inputMode="decimal"
+            placeholder="0.00"
+            aria-invalid={Boolean(errors.improvementCost)}
+            {...register('improvementCost')}
+          />
+        </Field>
+        <Field
+          id="cg-transfer-expenses"
+          label="Transfer / brokerage expenses"
+          error={errors.transferExpenses?.message}
+        >
+          <input
+            id="cg-transfer-expenses"
+            inputMode="decimal"
+            placeholder="0.00"
+            aria-invalid={Boolean(errors.transferExpenses)}
+            {...register('transferExpenses')}
+          />
+        </Field>
+        <Field id="cg-stt" label="STT paid" error={errors.sttAmount?.message}>
+          <input
+            id="cg-stt"
+            inputMode="decimal"
+            placeholder="0.00"
+            aria-invalid={Boolean(errors.sttAmount)}
+            {...register('sttAmount')}
+          />
+        </Field>
+        {selectedCategory?.supportsGrandfatheringFmv ? (
+          <Field
+            id="cg-fmv-2018"
+            label="FMV on 31-Jan-2018 (s.55(2)(ac), per unit or total as documented)"
+            error={errors.fmv31Jan2018?.message}
+          >
+            <input
+              id="cg-fmv-2018"
+              inputMode="decimal"
+              placeholder="962.00"
+              aria-invalid={Boolean(errors.fmv31Jan2018)}
+              {...register('fmv31Jan2018')}
+            />
+            <span className="small muted">
+              Recorded for pre-31-Jan-2018 acquisitions; deemed cost and s.112A exemption await CA
+              rule release.
+            </span>
+          </Field>
+        ) : null}
+        <Field id="cg-document" label="Source document" error={errors.sourceDocumentId?.message}>
+          <select id="cg-document" {...register('sourceDocumentId')}>
+            <option value="">No source document — manual entry</option>
+            {documents.map((document) => (
+              <option key={document.id} value={document.id}>
+                {document.filename} · {document.documentType} · {document.status}
+              </option>
+            ))}
+          </select>
+          <span className="small muted">
+            {selectedDocumentId
+              ? 'The transaction cites this document; the document is not confirmed here.'
+              : 'No document selected: recorded as a manual entry.'}
+          </span>
+        </Field>
+        <Field id="cg-reference" label="Source reference" error={errors.sourceReference?.message}>
+          <input
+            id="cg-reference"
+            maxLength={300}
+            aria-invalid={Boolean(errors.sourceReference)}
+            {...register('sourceReference')}
+          />
+        </Field>
+        <Field id="cg-note" label="Note" error={errors.note?.message} wide>
+          <input
+            id="cg-note"
+            maxLength={500}
+            aria-invalid={Boolean(errors.note)}
+            {...register('note')}
+          />
+        </Field>
+      </div>
+      <p className="small muted">
+        {item
+          ? 'Edits save automatically about a second after you stop typing, through the versioned API; Save now forces an immediate save. Gain/loss, indexation, and s.112A exemption are never computed in the browser.'
+          : 'Values are recorded as entered. Gain/loss, s.55(2)(ac) deemed cost, and s.112A exemption await an approved CA rule release.'}
+      </p>
+      {itemId ? (
+        <div className="autosave-status">
+          {saveState === 'pending' ? (
+            <p className="small muted" role="status">
+              Changes pending save…
+            </p>
+          ) : null}
+          {saveState === 'saving' ? (
+            <p className="small muted" role="status">
+              Saving…
+            </p>
+          ) : null}
+          {saveState === 'saved' ? (
+            <p className="state state-accepted" role="status">
+              All changes saved at version {version}.
+            </p>
+          ) : null}
+          {saveState === 'invalid' ? (
+            <p className="problem" role="alert">
+              {saveMessage}
+            </p>
+          ) : null}
+          {saveState === 'conflict' ? (
+            <p className="problem" role="alert">
+              {saveMessage}{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  onCancel();
+                  onAutosaved();
+                }}
+              >
+                Reload workspace
+              </button>
+            </p>
+          ) : null}
+          {saveState === 'error' ? (
+            <p className="problem" role="alert">
+              {saveMessage}{' '}
+              <button type="button" className="link" onClick={() => void flush()}>
+                Retry save
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {serverError ? (
+        <p className="problem" role="alert">
+          {serverError}
+        </p>
+      ) : null}
+      <div className="wizard-inline-actions">
+        <button type="submit" className="primary" disabled={creating || saveState === 'saving'}>
+          {item ? 'Save now' : creating ? 'Adding…' : 'Add transaction'}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void cancel()}
+          disabled={creating}
+        >
+          {item ? 'Close' : 'Cancel'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function CapitalGainsSchedule({
+  caseId,
+  items,
+  documents,
+  locked,
+  onChanged,
+}: {
+  caseId: string;
+  items: CapitalTransaction[];
+  documents: SourceDocument[];
+  locked: boolean;
+  onChanged: () => void;
+}) {
+  const [editor, setEditor] = useState<{ item: CapitalTransaction | null } | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const withoutDocument = items.filter((item) => !item.sourceDocumentId);
+  const documentName = (id: string | null | undefined) =>
+    documents.find((document) => document.id === id)?.filename ?? null;
+
+  async function remove(item: CapitalTransaction): Promise<void> {
+    if (deletingId) return;
+    setDeletingId(item.id);
+    setRowError(null);
+    try {
+      const response = await apiFetch(
+        `${API}/tax-cases/${caseId}/capital-transactions/${item.id}`,
+        {
+          method: 'DELETE',
+          headers: { 'if-match': `"${item.version}"` },
+        },
+      );
+      if (!response.ok) {
+        setRowError(await saveError(response.status, response));
+        return;
+      }
+      setConfirmDeleteId(null);
+      setNotice('Capital transaction removed.');
+      onChanged();
+    } catch (failure) {
+      setRowError(textOf(failure));
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  return (
+    <div className="income-editor">
+      <div className="income-editor-head">
+        <div>
+          <h3>Capital gains schedule</h3>
+          <p className="small muted">
+            Record each capital asset transaction with dates, full consideration,
+            acquisition/improvement costs, transfer expenses, 31-Jan-2018 FMV (where applicable),
+            and provenance.
+          </p>
+        </div>
+        {!locked && !editor ? (
+          <button type="button" className="secondary" onClick={() => setEditor({ item: null })}>
+            Add transaction
+          </button>
+        ) : null}
+      </div>
+
+      <p className="notice" role="note">
+        <strong>Awaiting approved Capital Gains rule release (R2 / R7):</strong> Holding-period
+        classification (STCG/LTCG), s.55(2)(ac) grandfathering, s.111A/112A rates and ₹1.25L
+        exemption, s.115BBH VDA treatment, and s.70/74 set-off are not computed here or in the
+        engine. Recording capital transactions causes computation runs to raise a{' '}
+        <code>CAPITAL_GAINS_UNSUPPORTED</code> blocker until a CA-approved rule release exists.
+      </p>
+
+      {locked ? (
+        <p className="notice">This case is locked; capital transactions are read-only.</p>
+      ) : null}
+
+      {items.length === 0 ? (
+        <p className="muted">
+          No capital transactions recorded yet. An empty schedule records no transactions rather
+          than confirming nil capital gains.
+        </p>
+      ) : (
+        <>
+          {withoutDocument.length > 0 ? (
+            <p className="notice">
+              {withoutDocument.length === 1
+                ? 'One capital transaction has no linked document and is recorded as a manual entry.'
+                : `${withoutDocument.length} capital transactions have no linked document and are recorded as manual entries.`}
+            </p>
+          ) : null}
+          <div className="table-scroll">
+            <table className="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Asset &amp; category</th>
+                  <th scope="col">Type &amp; dates</th>
+                  <th scope="col">Consideration</th>
+                  <th scope="col">Cost / Imp / Exp</th>
+                  <th scope="col">31-Jan-18 FMV</th>
+                  <th scope="col">Gain / 112A status</th>
+                  <th scope="col">Provenance</th>
+                  {!locked ? <th scope="col">Actions</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => {
+                  const categoryLabel = assetCategoryOf(item.assetClass)?.label ?? item.assetClass;
+                  const description = detail(item.details?.assetDescription);
+                  const fmv = detail(item.details?.fmv31Jan2018);
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <div>{description || item.assetIdentifier || '—'}</div>
+                        <div className="small muted">
+                          {categoryLabel}
+                          {item.assetIdentifier && description ? ` · ${item.assetIdentifier}` : ''}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{transactionTypeLabel(item.transactionType)}</div>
+                        <div className="small muted">
+                          {item.acquisitionDate || '—'} → {item.transferDate || '—'}
+                        </div>
+                      </td>
+                      <td className="numeric">{item.grossConsideration ?? '—'}</td>
+                      <td className="numeric">
+                        <div>Acq: {item.acquisitionCost ?? '—'}</div>
+                        <div className="small muted">
+                          Imp: {item.improvementCost} · Exp: {item.transferExpenses}
+                        </div>
+                      </td>
+                      <td className="numeric">{fmv || '—'}</td>
+                      <td>Awaiting CA rule release</td>
+                      <td>
+                        {capitalTransactionProvenance(item)}
+                        {documentName(item.sourceDocumentId)
+                          ? ` · ${documentName(item.sourceDocumentId)}`
+                          : ''}
+                      </td>
+                      {!locked ? (
+                        <td>
+                          {confirmDeleteId === item.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => void remove(item)}
+                                disabled={deletingId === item.id}
+                              >
+                                {deletingId === item.id ? 'Removing…' : 'Confirm remove'}
+                              </button>{' '}
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => setHistoryId(historyId === item.id ? null : item.id)}
+                                aria-expanded={historyId === item.id}
+                              >
+                                History
+                              </button>{' '}
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => setEditor({ item })}
+                                disabled={editor !== null}
+                              >
+                                Edit
+                              </button>{' '}
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => setConfirmDeleteId(item.id)}
+                                disabled={editor !== null}
+                              >
+                                Remove
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <ul
+            className="small muted"
+            aria-label="Recorded capital transaction figures (uncomputed)"
+          >
+            <li>
+              Recorded gross consideration:{' '}
+              {formatPaise(sumOptionalAmountPaise(items.map((item) => item.grossConsideration)))}{' '}
+              across {items.length} {items.length === 1 ? 'transaction' : 'transactions'}
+            </li>
+            <li>
+              Recorded acquisition cost:{' '}
+              {formatPaise(sumOptionalAmountPaise(items.map((item) => item.acquisitionCost)))} (gain
+              and 112A exemption awaiting CA rule release)
+            </li>
+          </ul>
+        </>
+      )}
+
+      {historyId
+        ? (() => {
+            const historyItem = items.find((entry) => entry.id === historyId);
+            return historyItem ? (
+              <RevisionHistory
+                caseId={caseId}
+                entityType="CAPITAL_TRANSACTION"
+                entityId={historyItem.id}
+                heading={
+                  detail(historyItem.details?.assetDescription) ||
+                  historyItem.assetIdentifier ||
+                  'capital transaction'
+                }
+                onClose={() => setHistoryId(null)}
+              />
+            ) : null;
+          })()
+        : null}
+
+      {notice ? (
+        <p className="state state-accepted" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {rowError ? (
+        <p className="problem" role="alert">
+          {rowError}
+        </p>
+      ) : null}
+
+      {editor ? (
+        <CapitalTransactionForm
+          key={editor.item?.id ?? 'new'}
+          caseId={caseId}
+          item={editor.item}
+          documents={documents}
+          onAutosaved={onChanged}
+          onCancel={() => setEditor(null)}
+          onSaved={(message) => {
+            setEditor(null);
+            setNotice(message);
+            onChanged();
+          }}
+        />
+      ) : null}
+
+      <div className="wizard-subsection">
+        <h3>What this schedule does not compute</h3>
+        <ul>
+          <li>
+            <strong>Holding period &amp; STCG / LTCG split</strong> — asset-class holding thresholds
+            and post-Finance-Act-2024 rate cutoffs await an approved Capital Gains rule release.
+          </li>
+          <li>
+            <strong>Grandfathering &amp; s.112A exemption</strong> — s.55(2)(ac) deemed cost and the
+            ₹1,25,000 LTCG exemption are never calculated in the browser.
+          </li>
+          <li>
+            <strong>VDA (s.115BBH) &amp; set-off</strong> — deduction restrictions and capital loss
+            set-off rules are not evaluated here.
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
