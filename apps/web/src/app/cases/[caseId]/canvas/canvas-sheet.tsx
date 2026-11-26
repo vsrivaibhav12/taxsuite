@@ -18,6 +18,7 @@ function Card({
   title,
   subtitle,
   tone,
+  hidden,
   actions,
   children,
 }: {
@@ -25,9 +26,12 @@ function Card({
   title: string;
   subtitle?: string;
   tone: ReturnType<typeof sectionTone>;
+  /** Review-only mode hides sections the server reports nothing pending for. */
+  hidden?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  if (hidden) return null;
   return (
     <section
       id={`sheet-${section.id}`}
@@ -104,6 +108,7 @@ export function CanvasSheet({
   onProfileSaved,
   onOpenDock,
   hint,
+  exceptionsOnly,
 }: {
   data: CanvasData;
   sections: AnchorSection[];
@@ -112,9 +117,12 @@ export function CanvasSheet({
   onProfileSaved: (profile: CanvasData['profile'], etag: string | null) => void;
   onOpenDock: () => void;
   hint: string | null;
+  exceptionsOnly: boolean;
 }) {
   const { taxCase, client, readiness } = data;
   const run = latestRunWithOutput(data.runs);
+  // A section with no readiness signal (tone null) is never hidden; only confirmed-clear ones are.
+  const visible = (id: string) => !(exceptionsOnly && tone(id) === 'ok');
   const tone = (id: string) => sectionTone(id, readiness?.items);
   const trackB = taxCase.framework === 'ACT_2025';
   const shown = new Set(sections.map((section) => section.id));
@@ -168,6 +176,7 @@ export function CanvasSheet({
         title="Assessee and filing basis"
         subtitle={trackB ? 'Income-tax Act, 2025' : 'Part A-General · Income-tax Act, 1961'}
         tone={tone('assessee')}
+        hidden={!visible('assessee')}
       >
         <dl className="canvas-fields">
           <div>
@@ -211,6 +220,7 @@ export function CanvasSheet({
         title="Income from salary and HRA"
         subtitle={trackB ? undefined : 'Sections 15–17, s.10(13A) and s.16'}
         tone={tone('salary')}
+        hidden={!visible('salary')}
       >
         <div className="canvas-stats">
           <Stat label="Gross salary" value={traceAmount(run, 'SALARY.GROSS')} />
@@ -265,6 +275,7 @@ export function CanvasSheet({
         title="Income from other sources"
         subtitle={trackB ? undefined : 'Sections 56–59'}
         tone={tone('other-sources')}
+        hidden={!visible('other-sources')}
       >
         <InlineOtherSources
           caseId={taxCase.id}
@@ -289,6 +300,7 @@ export function CanvasSheet({
         title="Regime and elections"
         subtitle="Recorded as declared; never chosen for the lower tax"
         tone={tone('elections')}
+        hidden={!visible('elections')}
       >
         <ElectionsEditor
           caseId={taxCase.id}
@@ -304,6 +316,7 @@ export function CanvasSheet({
         title={trackB ? 'Deductions' : 'Chapter VI-A deductions'}
         subtitle="Claims as recorded; limits are applied by the released rules"
         tone={tone('deductions')}
+        hidden={!visible('deductions')}
       >
         <InlineDeductions
           caseId={taxCase.id}
@@ -329,6 +342,7 @@ export function CanvasSheet({
         title="Taxes paid, TDS and challans"
         subtitle="A claimed credit is not a confirmed fact"
         tone={tone('taxes-credits')}
+        hidden={!visible('taxes-credits')}
       >
         <InlineCredits
           caseId={taxCase.id}

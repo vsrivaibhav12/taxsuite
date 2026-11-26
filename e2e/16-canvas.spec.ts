@@ -287,7 +287,9 @@ test.describe('single-canvas workspace', () => {
 
     await command.fill('rent 40k/mo');
     await command.press('Enter');
-    await expect(page.getByText('has no safe write path yet')).toBeVisible();
+    await expect(
+      page.locator('.canvas-hint').getByText('has no safe write path yet'),
+    ).toBeVisible();
 
     await command.fill('80d 25k');
     await command.press('Enter');
@@ -434,6 +436,45 @@ test.describe('single-canvas workspace', () => {
       await jump.click();
       await expect(dialog).toHaveCount(0);
     }
+  });
+
+  test('previews what Enter would do and never promises a refused write', async ({ page }) => {
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const command = page.getByLabel('Quick entry and jump');
+    const chip = page.getByTestId('command-preview');
+
+    await command.fill('80d 25k');
+    await expect(chip).toContainText('80D');
+    await expect(chip).toContainText('₹25,000.00');
+    await expect(chip).toContainText('not confirmed');
+
+    await command.fill('rent 40k/mo');
+    await expect(chip).toContainText('no safe write path');
+
+    await command.fill('portal');
+    await expect(chip).toHaveText('Open Portal JSON');
+
+    await command.press('Escape');
+    await expect(chip).toHaveCount(0);
+  });
+
+  test('Review only (Alt+F) hides sections the server reports clear and restores them', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    const toggle = page.getByRole('button', { name: /Review only/ });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const clearBefore = await page.locator('.canvas-card .canvas-status[data-tone="ok"]').count();
+    const cardsBefore = await page.locator('.canvas-card').count();
+
+    await page.keyboard.press('Alt+f');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.canvas-card .canvas-status[data-tone="ok"]')).toHaveCount(0);
+    await expect(page.locator('.canvas-card')).toHaveCount(cardsBefore - clearBefore);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.canvas-card')).toHaveCount(cardsBefore);
   });
 
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({

@@ -15,6 +15,7 @@ import {
   type IncomeHead,
 } from '../../../../lib/canvas';
 import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
+import { previewCommand } from '../../../../lib/command-preview';
 import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
 import { problemText } from '../../../../lib/workbench';
 import { CanvasCaseAdvance } from './canvas-case-advance';
@@ -40,6 +41,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [command, setCommand] = useState('');
   const [hint, setHint] = useState<string | null>(null);
+  const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [addingHead, setAddingHead] = useState(false);
   const commandRef = useRef<HTMLInputElement>(null);
@@ -167,6 +169,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       } else if (event.altKey && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         openDrawer('ais');
+      } else if (event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setExceptionsOnly((current) => !current);
       } else if (event.altKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         openDrawer('explain');
@@ -243,6 +248,8 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       setAddingHead(false);
     }
   }
+
+  const commandPreview = previewCommand(command, data?.taxCase.framework);
 
   const sections = useMemo(
     () => anchorSections(data?.taxCase.caseSetup?.incomeSourceCategories),
@@ -341,6 +348,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             }}
           />
           <kbd>/</kbd>
+          {commandPreview ? (
+            <p
+              className={`canvas-preview canvas-preview-${commandPreview.tone}`}
+              role="status"
+              data-testid="command-preview"
+            >
+              {commandPreview.text}
+            </p>
+          ) : null}
         </div>
         <CanvasCaseAdvance
           caseId={taxCase.id}
@@ -390,6 +406,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           <p className="canvas-faint canvas-small">
             Readiness: {readiness ? readiness.overall.replaceAll('_', ' ').toLowerCase() : '—'}
           </p>
+          <button
+            type="button"
+            className="canvas-toggle"
+            aria-pressed={exceptionsOnly}
+            title="Show only sections that need attention (Alt+F)"
+            onClick={() => setExceptionsOnly((current) => !current)}
+          >
+            Review only <span>{exceptionsOnly ? 'ON' : 'OFF'}</span>
+          </button>
           <ul>
             {sections.map((section) => {
               const tone = sectionTone(section.id, readiness?.items);
@@ -431,6 +456,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           sections={sections}
           locked={locked}
           hint={hint}
+          exceptionsOnly={exceptionsOnly}
           onChanged={onChanged}
           onProfileSaved={(profile, etag) =>
             setData((current) => (current ? { ...current, profile, profileEtag: etag } : current))
