@@ -503,6 +503,43 @@ test.describe('single-canvas workspace', () => {
     await expect(team).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
 
+  test('records house property, capital gains and loss entries on the canvas and says they are not computed', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, {
+      label: 'Canvas Heads Client',
+      heads: ['SALARY', 'HOUSE_PROPERTY', 'CAPITAL_GAINS'],
+    });
+    await page.goto(`/cases/${caseId}/canvas`);
+
+    const hp = page.locator('#sheet-house-property');
+    await expect(hp).toBeVisible();
+    await expect(hp.locator('.canvas-gated').getByText('UNSUPPORTED_INCOME_HEAD')).toBeVisible();
+    await hp.getByRole('button', { name: 'Add property' }).click();
+    await hp.locator('#hp-property-name').fill('Flat 402');
+    await hp.locator('#hp-gross').fill('240000');
+    await hp.getByRole('button', { name: 'Add property' }).click();
+    await expect(hp.getByText('Flat 402')).toBeVisible();
+
+    await expect(
+      page.locator('#sheet-capital-gains .canvas-gated').getByText('CAPITAL_GAINS_UNSUPPORTED'),
+    ).toBeVisible();
+    await expect(
+      page.locator('#sheet-losses .canvas-gated').getByText('LOSSES_UNSUPPORTED'),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Return sections' })
+        .getByRole('button', { name: /Losses/ }),
+    ).toBeVisible();
+
+    // The honest consequence: with a house-property entry the preview cannot compute.
+    await page.reload();
+    await expect(page.locator('#sheet-house-property').getByText('Flat 402')).toBeVisible();
+  });
+
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
     page,
   }) => {

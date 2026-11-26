@@ -260,10 +260,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   const commandPreview = previewCommand(command, data?.taxCase.framework);
 
-  const sections = useMemo(
-    () => anchorSections(data?.taxCase.caseSetup?.incomeSourceCategories),
-    [data],
-  );
+  const sections = useMemo(() => {
+    const heads = data?.taxCase.caseSetup?.incomeSourceCategories;
+    // Loss balances apply across heads: show the card when any is recorded or a head that can
+    // produce a loss is enabled.
+    const showLosses =
+      (data?.losses.length ?? 0) > 0 ||
+      Boolean(heads?.some((head) => head === 'CAPITAL_GAINS' || head === 'HOUSE_PROPERTY'));
+    return anchorSections(heads, { showLosses });
+  }, [data]);
   const clientsById = useMemo(
     () => new Map((data?.clients ?? []).map((item) => [item.id, item])),
     [data],

@@ -2,7 +2,10 @@
 
 import type { ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { CapitalGainsSchedule } from '../../../../components/capital-gains-schedule';
 import { CreditSchedule } from '../../../../components/credit-schedule';
+import { HousePropertySchedule } from '../../../../components/house-property-schedule';
+import { LossBalancesSchedule } from '../../../../components/loss-balances-schedule';
 import { InlineCredits, InlineDeductions, InlineOtherSources } from './rows/inline-tables';
 import { DeductionSchedule } from '../../../../components/deduction-schedule';
 import { ElectionsEditor } from '../../../../components/election-editor';
@@ -255,17 +258,47 @@ export function CanvasSheet({
 
       {shown.has('house-property') ? (
         <Card section={find('house-property')} title="House property" tone={null}>
+          <HousePropertySchedule
+            caseId={taxCase.id}
+            items={data.income}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
           <Gated>
-            House property is not available in this phase: its scope and legal requirements are not
-            approved, so no entry is offered.
+            Recorded for the return and not computed. This release has no approved house-property
+            rule, so a computation run is blocked (UNSUPPORTED_INCOME_HEAD) while a house-property
+            entry exists.
           </Gated>
         </Card>
       ) : null}
       {shown.has('capital-gains') ? (
         <Card section={find('capital-gains')} title="Capital gains" tone={null}>
+          <CapitalGainsSchedule
+            caseId={taxCase.id}
+            items={data.capitalTransactions}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
           <Gated>
-            Capital gains are not available in this phase. Sections 111A, 112A and 55(2)(ac) have no
-            approved rule release, so no working is shown.
+            Recorded for the return and not computed. Gains, exemptions and rates need an approved
+            capital-gains rule release, so a computation run is blocked (CAPITAL_GAINS_UNSUPPORTED)
+            while a transaction exists.
+          </Gated>
+        </Card>
+      ) : null}
+      {shown.has('losses') ? (
+        <Card section={find('losses')} title="Losses and set-off" tone={null}>
+          <LossBalancesSchedule
+            caseId={taxCase.id}
+            items={data.losses}
+            locked={locked}
+            onChanged={onChanged}
+          />
+          <Gated>
+            Balances are recorded only. Set-off and carry-forward need an approved loss rule, so a
+            computation run is blocked (LOSSES_UNSUPPORTED) while a balance exists.
           </Gated>
         </Card>
       ) : null}

@@ -15,6 +15,8 @@ type CalculationRun = components['schemas']['CalculationRun'];
 type TaxpayerProfile = components['schemas']['TaxpayerProfile'];
 type ReturnReviewPackage = components['schemas']['ReturnReviewPackage'];
 type FirmMember = components['schemas']['FirmMember'];
+type CapitalTransaction = components['schemas']['CapitalTransaction'];
+type LossBalance = components['schemas']['LossBalance'];
 
 export interface CanvasData {
   taxCase: TaxCase;
@@ -28,6 +30,8 @@ export interface CanvasData {
   credits: TaxCredit[];
   deductions: DeductionClaim[];
   elections: TaxElection[];
+  capitalTransactions: CapitalTransaction[];
+  losses: LossBalance[];
   runs: CalculationRun[];
   packages: ReturnReviewPackage[];
   readiness: CaseReadiness | null;
@@ -76,6 +80,8 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     credits,
     deductions,
     elections,
+    capitalTransactions,
+    losses,
     runs,
     packages,
     readiness,
@@ -94,6 +100,8 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     items<TaxCredit>('Tax credits', 'tax-credits'),
     items<DeductionClaim>('Deductions', 'deductions'),
     items<TaxElection>('Elections', 'elections'),
+    items<CapitalTransaction>('Capital transactions', 'capital-transactions'),
+    items<LossBalance>('Loss balances', 'losses'),
     items<CalculationRun>('Calculation runs', 'calculations?limit=25'),
     items<ReturnReviewPackage>('Return packages', 'return-packages'),
     settle<CaseReadiness | null>('Readiness', `${API}/tax-cases/${caseId}/readiness`, null),
@@ -118,6 +126,8 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     credits,
     deductions,
     elections,
+    capitalTransactions,
+    losses,
     runs,
     packages,
     readiness,

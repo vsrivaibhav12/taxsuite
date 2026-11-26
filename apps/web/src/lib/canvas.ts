@@ -78,12 +78,18 @@ const CONDITIONAL: ReadonlyArray<{ head: IncomeHead; section: AnchorSection }> =
  * Sections shown in the anchor strip. Conditional heads render only when the
  * case setup (recorded by the preparer) lists them; nothing is inferred.
  */
-export function anchorSections(heads: readonly IncomeHead[] | null | undefined): AnchorSection[] {
+export function anchorSections(
+  heads: readonly IncomeHead[] | null | undefined,
+  options: { showLosses?: boolean } = {},
+): AnchorSection[] {
   const enabled = new Set(heads ?? []);
   const conditional = CONDITIONAL.filter((entry) => enabled.has(entry.head)).map(
     (entry) => entry.section,
   );
-  return [...ALWAYS_BEFORE, ...conditional, ...ALWAYS_AFTER];
+  const losses: AnchorSection[] = options.showLosses
+    ? [{ id: 'losses', label: 'Losses & set-off' }]
+    : [];
+  return [...ALWAYS_BEFORE, ...conditional, ...losses, ...ALWAYS_AFTER];
 }
 
 /** Human label for a conditional income head, for quick-add buttons. */

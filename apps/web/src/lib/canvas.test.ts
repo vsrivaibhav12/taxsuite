@@ -26,6 +26,15 @@ describe('anchorSections', () => {
   });
 });
 
+describe('losses section', () => {
+  it('appears only when asked for', () => {
+    expect(anchorSections(['SALARY']).some((s) => s.id === 'losses')).toBe(false);
+    expect(anchorSections(['SALARY'], { showLosses: true }).some((s) => s.id === 'losses')).toBe(
+      true,
+    );
+  });
+});
+
 describe('parseNavCommand', () => {
   it('opens drawers and sections', () => {
     expect(parseNavCommand('portal')).toEqual({ kind: 'drawer', drawer: 'portal' });
