@@ -477,6 +477,32 @@ test.describe('single-canvas workspace', () => {
     await expect(page.locator('.canvas-card')).toHaveCount(cardsBefore);
   });
 
+  test('readiness items in the rail take you to the sheet section or drawer behind them', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    const rail = page.getByLabel('Live consequence and governance');
+    const links = rail.locator('.canvas-check-link');
+    await expect(links.first()).toBeVisible();
+    const before = await page.locator('.canvas-sheet').evaluate((el) => el.scrollTop);
+    const title = (await links.first().textContent()) ?? '';
+    await links.first().click();
+    // Either a drawer opened or the sheet scrolled to a card; both are a navigation.
+    const dialogOpen = await page.getByRole('dialog').count();
+    const dockOpen = await page.locator('.canvas-dock').count();
+    const highlighted = await page.locator('.flash-highlight').count();
+    const after = await page.locator('.canvas-sheet').evaluate((el) => el.scrollTop);
+    expect(dialogOpen + dockOpen + highlighted > 0 || after !== before, title).toBe(true);
+  });
+
+  test('shows the case team in the anchor strip without exposing raw ids', async ({ page }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    const team = page.getByRole('group', { name: 'Case team' }).or(page.locator('dl.canvas-team'));
+    await expect(team).toContainText('Preparer');
+    await expect(team).toContainText('Reviewer');
+    await expect(team).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  });
+
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
     page,
   }) => {

@@ -16,6 +16,7 @@ import {
 } from '../../../../lib/canvas';
 import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
 import { previewCommand } from '../../../../lib/command-preview';
+import { memberName } from '../../../../lib/wizard';
 import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
 import { problemText } from '../../../../lib/workbench';
 import { CanvasCaseAdvance } from './canvas-case-advance';
@@ -249,6 +250,14 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     }
   }
 
+  // A raw user id is never shown: if the member list could not be read, say only that someone is assigned.
+  const teamName = (userId: string | null | undefined) =>
+    data && data.members.length > 0
+      ? memberName(data.members, userId ?? null)
+      : userId
+        ? 'Assigned'
+        : 'Unassigned';
+
   const commandPreview = previewCommand(command, data?.taxCase.framework);
 
   const sections = useMemo(
@@ -431,6 +440,16 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
               );
             })}
           </ul>
+          <dl className="canvas-team" aria-label="Case team">
+            <div>
+              <dt>Preparer</dt>
+              <dd>{teamName(taxCase.assignedPreparerId)}</dd>
+            </div>
+            <div>
+              <dt>Reviewer</dt>
+              <dd>{teamName(taxCase.assignedReviewerId)}</dd>
+            </div>
+          </dl>
           <p className="canvas-faint canvas-small">
             Heads come from the recorded case setup. Adding a head is a case-setup change.
           </p>
@@ -462,6 +481,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
             setData((current) => (current ? { ...current, profile, profileEtag: etag } : current))
           }
           onOpenDock={() => showDrawer('ais')}
+          onOpenExplain={() => showDrawer('explain')}
         />
 
         {split && drawer ? (
@@ -492,6 +512,14 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           stale={stale}
           packages={data.packages}
           onExplain={() => showDrawer('explain')}
+          onNavigate={(target) => {
+            if (target.kind === 'drawer') {
+              showDrawer(target.drawer);
+              return;
+            }
+            setDrawer(null);
+            focusField(`section:${target.sectionId}`);
+          }}
         />
       </div>
 

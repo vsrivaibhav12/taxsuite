@@ -187,3 +187,39 @@ export function sectionTone(
   if (relevant.some((item) => item.workState === 'NOT_STARTED')) return 'amb';
   return 'ok';
 }
+
+export type ReadinessTarget =
+  { kind: 'section'; sectionId: string } | { kind: 'drawer'; drawer: DrawerId };
+
+/**
+ * Where a readiness item should take the preparer on the canvas. Entry sections
+ * jump to their sheet card; evidence, run and approval sections open the drawer
+ * that holds them. A section with no home on the canvas returns null so the item
+ * stays plain text instead of linking somewhere misleading.
+ */
+export function readinessTarget(section: string): ReadinessTarget | null {
+  switch (section) {
+    case 'profile':
+    case 'case-setup':
+    case 'case-details':
+      return { kind: 'section', sectionId: 'assessee' };
+    case 'income':
+      return { kind: 'section', sectionId: 'salary' };
+    case 'elections':
+      return { kind: 'section', sectionId: 'elections' };
+    case 'deductions':
+      return { kind: 'section', sectionId: 'deductions' };
+    case 'credits':
+      return { kind: 'section', sectionId: 'taxes-credits' };
+    case 'documents':
+    case 'facts':
+    case 'reconciliations':
+      return { kind: 'drawer', drawer: 'ais' };
+    case 'runs':
+      return { kind: 'drawer', drawer: 'explain' };
+    case 'approval':
+      return { kind: 'drawer', drawer: 'review' };
+    default:
+      return null;
+  }
+}

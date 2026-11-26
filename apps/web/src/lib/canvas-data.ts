@@ -14,6 +14,7 @@ type TaxElection = components['schemas']['TaxElection'];
 type CalculationRun = components['schemas']['CalculationRun'];
 type TaxpayerProfile = components['schemas']['TaxpayerProfile'];
 type ReturnReviewPackage = components['schemas']['ReturnReviewPackage'];
+type FirmMember = components['schemas']['FirmMember'];
 
 export interface CanvasData {
   taxCase: TaxCase;
@@ -32,6 +33,8 @@ export interface CanvasData {
   readiness: CaseReadiness | null;
   assignedCases: TaxCase[];
   clients: Client[];
+  /** Active firm members, for preparer and reviewer names; empty when the list could not be read. */
+  members: FirmMember[];
   /** Names of the sections that failed to load; the sheet says so instead of showing an empty list. */
   failed: string[];
   loadedAt: string;
@@ -78,6 +81,7 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     readiness,
     assigned,
     clients,
+    members,
   ] = await Promise.all([
     settle<Client | null>('Client', `${API}/clients/${taxCase.clientId}`, null),
     json<TaxpayerProfile>(`${API}/clients/${taxCase.clientId}/taxpayer-profile`).catch(() => {
@@ -99,6 +103,7 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
       { items: [] },
     ),
     settle<{ items: Client[] }>('Clients', `${API}/clients?limit=100`, { items: [] }),
+    settle<{ items: FirmMember[] }>('Firm members', `${API}/firm-members`, { items: [] }),
   ]);
 
   return {
@@ -118,6 +123,7 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     readiness,
     assignedCases: assigned.items,
     clients: clients.items,
+    members: members.items,
     failed,
     loadedAt: new Date().toISOString(),
   };

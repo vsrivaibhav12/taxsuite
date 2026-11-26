@@ -107,6 +107,7 @@ export function CanvasSheet({
   onChanged,
   onProfileSaved,
   onOpenDock,
+  onOpenExplain,
   hint,
   exceptionsOnly,
 }: {
@@ -116,6 +117,7 @@ export function CanvasSheet({
   onChanged: () => void;
   onProfileSaved: (profile: CanvasData['profile'], etag: string | null) => void;
   onOpenDock: () => void;
+  onOpenExplain: () => void;
   hint: string | null;
   exceptionsOnly: boolean;
 }) {
@@ -143,9 +145,14 @@ export function CanvasSheet({
             {taxCase.dueDate ? ` · Due ${taxCase.dueDate}` : ''}
           </p>
         </div>
-        <button type="button" className="canvas-drawer-btn canvas-primary" onClick={onOpenDock}>
-          Split AIS / Docs
-        </button>
+        <div className="canvas-title-actions">
+          <button type="button" className="canvas-drawer-btn" onClick={onOpenExplain}>
+            Explain
+          </button>
+          <button type="button" className="canvas-drawer-btn canvas-primary" onClick={onOpenDock}>
+            Split AIS / Docs
+          </button>
+        </div>
       </div>
 
       {data.failed.length > 0 ? (

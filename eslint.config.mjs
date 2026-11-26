@@ -6,6 +6,8 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       'docs/design/prototype/**',
+      'playwright-report/**',
+      'test-results/**',
       '**/dist/**',
       '**/.next/**',
       '**/.turbo/**',

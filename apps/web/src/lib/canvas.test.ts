@@ -76,3 +76,22 @@ describe('sectionTone not-started work', () => {
     ).toBe('amb');
   });
 });
+
+import { readinessTarget } from './canvas';
+
+describe('readinessTarget', () => {
+  it('sends entry sections to their sheet card', () => {
+    expect(readinessTarget('deductions')).toEqual({ kind: 'section', sectionId: 'deductions' });
+    expect(readinessTarget('credits')).toEqual({ kind: 'section', sectionId: 'taxes-credits' });
+    expect(readinessTarget('profile')).toEqual({ kind: 'section', sectionId: 'assessee' });
+  });
+  it('sends evidence, runs and approval to the drawer that holds them', () => {
+    expect(readinessTarget('facts')).toEqual({ kind: 'drawer', drawer: 'ais' });
+    expect(readinessTarget('runs')).toEqual({ kind: 'drawer', drawer: 'explain' });
+    expect(readinessTarget('approval')).toEqual({ kind: 'drawer', drawer: 'review' });
+  });
+  it('does not link a section that has no home on the canvas', () => {
+    expect(readinessTarget('readiness')).toBeNull();
+    expect(readinessTarget('unknown')).toBeNull();
+  });
+});

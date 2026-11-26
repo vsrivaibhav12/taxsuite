@@ -3,6 +3,7 @@
 import type { components } from '@taxsuite/api-client';
 import { runsByRegime, latestRunWithOutput } from '../../../../lib/canvas-data';
 import { formatInr } from '../../../../lib/format-inr';
+import { readinessTarget, type ReadinessTarget } from '../../../../lib/canvas';
 import { READINESS_STATE_LABELS, type CaseReadiness } from '../../../../lib/readiness';
 
 type CalculationRun = components['schemas']['CalculationRun'];
@@ -38,6 +39,7 @@ export function CanvasRail({
   stale,
   packages,
   onExplain,
+  onNavigate,
 }: {
   taxCase: TaxCase;
   runs: CalculationRun[];
@@ -45,6 +47,8 @@ export function CanvasRail({
   stale: boolean;
   packages: ReturnReviewPackage[];
   onExplain: () => void;
+  /** Take the preparer to the sheet section or drawer behind a readiness item. */
+  onNavigate: (target: ReadinessTarget) => void;
 }) {
   const run = latestRunWithOutput(runs);
   const output = run?.output ?? null;
@@ -172,15 +176,38 @@ export function CanvasRail({
           {readiness ? READINESS_STATE_LABELS[readiness.overall] : 'Unavailable'}
         </p>
         <ul className="canvas-check">
-          {issues.slice(0, 6).map((item) => (
-            <li key={item.id} data-tone={item.classification === 'BLOCKING' ? 'bad' : 'amb'}>
-              {item.title}
-            </li>
-          ))}
+          {issues.slice(0, 6).map((item) => {
+            const target = readinessTarget(item.section);
+            return (
+              <li key={item.id} data-tone={item.classification === 'BLOCKING' ? 'bad' : 'amb'}>
+                {target ? (
+                  <button
+                    type="button"
+                    className="canvas-link canvas-check-link"
+                    title={item.detail}
+                    onClick={() => onNavigate(target)}
+                  >
+                    {item.title}
+                  </button>
+                ) : (
+                  <span title={item.detail}>{item.title}</span>
+                )}
+              </li>
+            );
+          })}
           {readiness && issues.length === 0 ? <li data-tone="ok">Nothing pending</li> : null}
         </ul>
         {issues.length > 6 ? (
-          <p className="canvas-faint canvas-small">and {issues.length - 6} more in Review.</p>
+          <p className="canvas-faint canvas-small">
+            and {issues.length - 6} more.{' '}
+            <button
+              type="button"
+              className="canvas-link"
+              onClick={() => onNavigate({ kind: 'drawer', drawer: 'review' })}
+            >
+              Open Review
+            </button>
+          </p>
         ) : null}
       </section>
 
