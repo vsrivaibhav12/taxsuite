@@ -73,7 +73,9 @@ BEGIN
           'tax_credits',
           'loss_balances',
           'tax_elections',
-          'extracted_facts'
+          'extracted_facts',
+          'billing_engagements',
+          'udin_entries'
         ]) AS t
        WHERE to_regclass('public.' || t) IS NOT NULL
     LOOP

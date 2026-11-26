@@ -1621,6 +1621,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/practice-ops/billing-engagements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List billing engagements across the firm */
+        get: operations["listBillingEngagements"];
+        put?: never;
+        /** Record a billing engagement (ADMIN or PARTNER) */
+        post: operations["createBillingEngagement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice-ops/billing-engagements/{engagementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engagementId: string;
+            };
+            cookie?: never;
+        };
+        /** Retrieve a billing engagement */
+        get: operations["getBillingEngagement"];
+        put?: never;
+        post?: never;
+        /** Delete a billing engagement with optimistic concurrency */
+        delete: operations["deleteBillingEngagement"];
+        options?: never;
+        head?: never;
+        /** Update a billing engagement with optimistic concurrency */
+        patch: operations["updateBillingEngagement"];
+        trace?: never;
+    };
+    "/practice-ops/filing-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ITR filing register: read-only join of manual filing records, return packages, cases and clients. Acknowledgements are recorded through the existing filing-records endpoints; this view never writes. */
+        get: operations["listFilingRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice-ops/udin-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recorded UDIN entries across the firm */
+        get: operations["listUdinEntries"];
+        put?: never;
+        /** Record a UDIN entry exactly as signed (ADMIN or PARTNER) */
+        post: operations["createUdinEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice-ops/udin-entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        /** Retrieve a UDIN entry */
+        get: operations["getUdinEntry"];
+        put?: never;
+        post?: never;
+        /** Delete a UDIN entry with optimistic concurrency */
+        delete: operations["deleteUdinEntry"];
+        options?: never;
+        head?: never;
+        /** Correct a UDIN entry with optimistic concurrency */
+        patch: operations["updateUdinEntry"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3172,6 +3267,139 @@ export interface components {
                 code: string;
                 message: string;
             }[];
+        };
+        /**
+         * @description Records what the firm did; no payment is collected through the API (R11/R14).
+         * @enum {string}
+         */
+        BillingEngagementStatus: "QUOTED" | "BILLED" | "PARTIALLY_COLLECTED" | "COLLECTED" | "WRITTEN_OFF";
+        BillingEngagement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            caseId?: string | null;
+            clientName: string;
+            /** @description Masked PAN (R15); never the full PAN. */
+            panMasked: string | null;
+            engagementScope: string;
+            invoiceReference?: string | null;
+            quotedAmount: components["schemas"]["DecimalString"];
+            billedAmount: components["schemas"]["DecimalString"];
+            collectedAmount: components["schemas"]["DecimalString"];
+            /** @description Derived server-side as billed - collected (SQL numeric; R6). */
+            outstandingAmount: components["schemas"]["DecimalString"];
+            status: components["schemas"]["BillingEngagementStatus"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BillingEngagementCreate: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            caseId?: string | null;
+            engagementScope: string;
+            invoiceReference?: string | null;
+            quotedAmount?: components["schemas"]["DecimalString"];
+            billedAmount?: components["schemas"]["DecimalString"];
+            collectedAmount?: components["schemas"]["DecimalString"];
+            status?: components["schemas"]["BillingEngagementStatus"];
+        };
+        BillingEngagementPatch: {
+            /** Format: uuid */
+            caseId?: string | null;
+            engagementScope?: string;
+            invoiceReference?: string | null;
+            quotedAmount?: components["schemas"]["DecimalString"];
+            billedAmount?: components["schemas"]["DecimalString"];
+            collectedAmount?: components["schemas"]["DecimalString"];
+            status?: components["schemas"]["BillingEngagementStatus"];
+        };
+        BillingEngagementPage: {
+            items: components["schemas"]["BillingEngagement"][];
+            nextCursor: string | null;
+        };
+        FilingRegisterRow: {
+            /** Format: uuid */
+            filingRecordId: string;
+            /** Format: uuid */
+            returnPackageId: string;
+            packageVersion: number;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            clientId: string;
+            clientName: string;
+            panMasked: string | null;
+            formCode: string;
+            /** @enum {string} */
+            filingStatus: "NOT_SUBMITTED" | "SUBMITTED" | "VERIFICATION_PENDING" | "VERIFIED" | "PROCESSED" | "DEFECTIVE" | "REJECTED" | "UNKNOWN";
+            acknowledgementNumber?: string | null;
+            /** Format: date-time */
+            submittedAt?: string | null;
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FilingRegisterPage: {
+            items: components["schemas"]["FilingRegisterRow"][];
+            nextCursor: string | null;
+        };
+        /** @enum {string} */
+        UdinAuditForm: "FORM_3CA" | "FORM_3CB" | "FORM_3CD";
+        UdinEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            caseId?: string | null;
+            clientName: string;
+            panMasked: string | null;
+            /** @description Recorded exactly as the firm typed it; no statutory format is asserted (R2). */
+            udin: string;
+            auditForm: components["schemas"]["UdinAuditForm"];
+            /** Format: date */
+            signedOn: string;
+            /** Format: uuid */
+            partnerUserId: string;
+            partnerName: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UdinEntryCreate: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            caseId?: string | null;
+            udin: string;
+            auditForm: components["schemas"]["UdinAuditForm"];
+            /** Format: date */
+            signedOn: string;
+            /** Format: uuid */
+            partnerUserId: string;
+        };
+        UdinEntryPatch: {
+            /** Format: uuid */
+            caseId?: string | null;
+            udin?: string;
+            auditForm?: components["schemas"]["UdinAuditForm"];
+            /** Format: date */
+            signedOn?: string;
+            /** Format: uuid */
+            partnerUserId?: string;
+        };
+        UdinEntryPage: {
+            items: components["schemas"]["UdinEntry"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -6426,6 +6654,313 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listBillingEngagements: {
+        parameters: {
+            query?: {
+                clientId?: string;
+                status?: components["schemas"]["BillingEngagementStatus"];
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Billing engagement page (PANs masked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingEngagementPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBillingEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingEngagementCreate"];
+            };
+        };
+        responses: {
+            /** @description Billing engagement recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingEngagement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getBillingEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engagementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Billing engagement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingEngagement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteBillingEngagement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                engagementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateBillingEngagement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                engagementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["BillingEngagementPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated billing engagement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingEngagement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFilingRegister: {
+        parameters: {
+            query?: {
+                clientId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filing register page (PANs masked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingRegisterPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUdinEntries: {
+        parameters: {
+            query?: {
+                clientId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UDIN entry page (PANs masked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UdinEntryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createUdinEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UdinEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description UDIN entry recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UdinEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getUdinEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UDIN entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UdinEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteUdinEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateUdinEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["UdinEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated UDIN entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UdinEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
 }

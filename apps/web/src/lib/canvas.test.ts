@@ -45,7 +45,7 @@ describe('drawer availability', () => {
     expect(DRAWER_AVAILABILITY.queue.ready).toBe(true);
     expect(DRAWER_AVAILABILITY.notices.ready).toBe(false);
     expect(DRAWER_AVAILABILITY.books.ready).toBe(false);
-    expect(DRAWER_AVAILABILITY.ops.ready).toBe(false);
+    expect(DRAWER_AVAILABILITY.ops.ready).toBe(true);
   });
 });
 

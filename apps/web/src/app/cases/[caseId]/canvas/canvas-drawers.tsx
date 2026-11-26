@@ -6,6 +6,7 @@ import { ImportsReconciliation } from '../../../../components/imports-reconcilia
 import { CaseProgress } from '../../../../components/case-progress';
 import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
+import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
@@ -346,6 +347,14 @@ export function CanvasDrawer({
           }}
           onRan={refreshWithoutStale}
         />
+      </Frame>
+    );
+  }
+
+  if (id === 'ops') {
+    return (
+      <Frame id={id} subtitle="Billing, registers and governance (firm-wide)" onClose={onClose}>
+        <CanvasOpsDrawer data={data} />
       </Frame>
     );
   }

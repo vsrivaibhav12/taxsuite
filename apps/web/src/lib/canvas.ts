@@ -27,7 +27,7 @@ export const DRAWER_AVAILABILITY: Readonly<Record<DrawerId, { ready: boolean; re
     review: { ready: true, reason: '' },
     explain: { ready: true, reason: '' },
     books: { ready: false, reason: 'No books/Tally/3CD endpoint exists in the API yet.' },
-    ops: { ready: false, reason: 'No practice-operations endpoint exists in the API yet.' },
+    ops: { ready: true, reason: '' },
   });
 
 export const DRAWER_LABELS: Readonly<Record<DrawerId, string>> = Object.freeze({
