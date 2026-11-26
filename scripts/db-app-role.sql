@@ -84,6 +84,21 @@ BEGIN
       EXECUTE format('GRANT SELECT, INSERT, DELETE ON login_attempts TO %I', role_name);
     END IF;
 
+    -- Migration 003 grants these only when taxsuite_app already exists at migration time. A fresh
+    -- database migrates first and creates the roles afterwards, so the grants are restated here;
+    -- without them every session lookup fails with "permission denied for function".
+    IF role_name = 'taxsuite_app' THEN
+      IF to_regprocedure('app_user_active_memberships(uuid)') IS NOT NULL THEN
+        GRANT EXECUTE ON FUNCTION app_user_active_memberships(uuid) TO taxsuite_app;
+      END IF;
+      IF to_regprocedure('app_session_by_token_hash(text)') IS NOT NULL THEN
+        GRANT EXECUTE ON FUNCTION app_session_by_token_hash(text) TO taxsuite_app;
+      END IF;
+      IF to_regclass('public.user_sessions') IS NOT NULL THEN
+        GRANT DELETE ON user_sessions TO taxsuite_app;
+      END IF;
+    END IF;
+
     EXECUTE format('ALTER ROLE %I SET search_path = public', role_name);
   END LOOP;
 END $$;
