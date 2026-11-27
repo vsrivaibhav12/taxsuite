@@ -87,6 +87,16 @@ describe('assessImportIdentity (advisory case-association guard)', () => {
     expect(findings.every((finding) => !finding.blocking)).toBe(true);
   });
 
+  it('only flags a declared year when the case has no assessment year (Tax Year case)', () => {
+    const findings = assessImportIdentity(
+      protector,
+      { ...context, assessmentYearLabel: null },
+      structured,
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ kind: 'AY_NOT_COMPARABLE', blocking: false });
+  });
+
   it('does not block when the client has no PAN, and does not block without a declared PAN', () => {
     const noPan = assessImportIdentity(
       protector,

@@ -11,7 +11,11 @@ import {
 } from './import-identity';
 import type { SensitiveFieldProtector } from '@taxsuite/security';
 
-/** Fact code of the preparer-facing flag raised for an OCR/PDF identity discrepancy (R12). */
+/**
+ * Fact-code family of the preparer-facing flag raised for an identity discrepancy (R12); the
+ * finding kind is appended so flags of different kinds coexist. A flag is not tax data:
+ * reconciliation ignores the `IDENTITY.` family.
+ */
 export const IDENTITY_FLAG_FACT_CODE = 'IDENTITY.MISMATCH_FLAG';
 /** Failure code recorded when a structured import belongs to another client or year. */
 export const IMPORT_IDENTITY_MISMATCH = 'IMPORT_IDENTITY_MISMATCH';
@@ -72,7 +76,7 @@ function stripIdentity(outcome: ExtractionOutcome): ExtractionOutcome {
 
 function identityFlag(finding: IdentityFinding): ExtractionCandidate {
   return {
-    factCode: IDENTITY_FLAG_FACT_CODE,
+    factCode: `${IDENTITY_FLAG_FACT_CODE}.${finding.kind}`,
     value: { kind: finding.kind, message: finding.message },
     // A flag is a prompt to look, not a measurement: low confidence, and like every
     // candidate it stays PENDING until a preparer reviews it (R12).

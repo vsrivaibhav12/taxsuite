@@ -333,6 +333,7 @@ export class ImportReconciliationService {
         )[0];
       for (const raw of latest?.facts ?? []) {
         if (raw.factCode.startsWith('IMPORT.SOURCE')) continue;
+        if (raw.factCode.startsWith('IDENTITY.')) continue;
         if (raw.reviewState === 'REJECTED' && !includeRejected) continue;
         loaded.push({
           raw,

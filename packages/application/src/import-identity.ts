@@ -5,8 +5,11 @@ import type { SensitiveFieldProtector } from '@taxsuite/security';
  * prefill download carries the taxpayer PAN. The PAN is never stored in an
  * imported fact (the adapters reject PAN-shaped values); instead the identifier
  * is compared with the client's protected record through the keyed fingerprint
- * the client PAN already uses, and discarded. The outcome never contains the PAN,
- * a fragment of it, or the fingerprint.
+ * the client PAN already uses, and discarded. `checkImportIdentity` never returns the
+ * PAN, a fragment of it, or the fingerprint. `assessImportIdentity` builds the
+ * messages that may be stored or shown, and by design they carry the file's PAN
+ * masked to its last four characters (`maskPan`) so a preparer can see which file
+ * was wrong; nothing else of the PAN leaves the comparison.
  */
 export type ImportIdentityOutcome =
   'MATCH' | 'MISMATCH' | 'NOT_PROVIDED' | 'CLIENT_HAS_NO_PAN' | 'MALFORMED';
@@ -66,7 +69,7 @@ export interface ImportIdentityContextProvider {
 }
 
 export type IdentityFindingKind =
-  'PAN_MISMATCH' | 'AY_MISMATCH' | 'CLIENT_HAS_NO_PAN' | 'PAN_UNVERIFIABLE';
+  'PAN_MISMATCH' | 'AY_MISMATCH' | 'AY_NOT_COMPARABLE' | 'CLIENT_HAS_NO_PAN' | 'PAN_UNVERIFIABLE';
 
 export interface IdentityFinding {
   kind: IdentityFindingKind;
@@ -89,6 +92,15 @@ export function assessImportIdentity(
   const findings: IdentityFinding[] = [];
   const caseYear = normaliseAssessmentYear(context.assessmentYearLabel);
 
+  if (caseYear === null && declared.assessmentYears.length > 0) {
+    // A Tax Year (2025 Act) case has no assessment year (R3): the year cannot be compared, so say so.
+    findings.push({
+      kind: 'AY_NOT_COMPARABLE',
+      blocking: false,
+      message:
+        'The file declares an assessment year, but this case has no assessment year (it is not a 1961-Act assessment-year case), so the year could not be checked',
+    });
+  }
   if (caseYear !== null) {
     for (const year of declared.assessmentYears) {
       const normalised = normaliseAssessmentYear(year);

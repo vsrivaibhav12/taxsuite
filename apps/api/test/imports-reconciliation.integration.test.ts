@@ -871,10 +871,24 @@ suite('imports, reconciliation and reviewer decisions against PostgreSQL', () =>
       );
       expect(outcome.registered.body.job.status).toBe('SUCCEEDED');
       const bundle = await extractionOf(outcome.documentId);
-      const flag = bundle.runs[0]?.facts.find((fact) => fact.factCode === 'IDENTITY.MISMATCH_FLAG');
+      const flag = bundle.runs[0]?.facts.find((fact) => fact.factCode.startsWith('IDENTITY.MISMATCH_FLAG.'));
       expect(flag?.reviewState).toBe('PENDING');
       expect(JSON.stringify(bundle)).not.toContain(OTHER_PAN);
       expect(await confirmedFacts(target)).toHaveLength(0);
+
+      // A flag is not tax data: reconciliation ignores it, and the preparer can dismiss it.
+      const baseline = await as('preparer')
+        .post(`/api/v1/tax-cases/${target}/reconciliations`)
+        .send({ reconciliationType: 'IMPORTS_VS_ENTERED', sourceA: 'ENTERED', sourceB: 'IMPORTS' });
+      expect(baseline.status).toBe(201);
+      expect(baseline.body.summary.importedFactCount).toBe(
+        (bundle.runs[0]?.facts.length ?? 0) - 2, // the source fact and the flag are not records
+      );
+      const flagId = (flag as unknown as { id: string }).id;
+      const dismissed = await as('preparer')
+        .post(`/api/v1/documents/${outcome.documentId}/extracted-facts/${flagId}/review`)
+        .send({ decision: 'REJECT', note: 'Checked: the file is right for this client' });
+      expect(dismissed.status).toBe(201);
     });
   });
 });

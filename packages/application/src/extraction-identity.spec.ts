@@ -92,8 +92,11 @@ describe('ExtractionService association guard', () => {
       candidates: Array<{ factCode: string; confidence: number }>;
       result: { warnings: string[] };
     };
-    const flags = completed.candidates.filter((c) => c.factCode === IDENTITY_FLAG_FACT_CODE);
+    const flags = completed.candidates.filter((c) =>
+      c.factCode.startsWith(IDENTITY_FLAG_FACT_CODE),
+    );
     expect(flags).toHaveLength(2);
+    expect(new Set(flags.map((flag) => flag.factCode)).size).toBe(2);
     expect(flags.every((flag) => flag.confidence < 0.9)).toBe(true);
     expect(completed.candidates.some((c) => c.factCode === 'A.B')).toBe(true);
     expect(JSON.stringify(calls)).not.toContain(OTHER_PAN);

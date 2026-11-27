@@ -3,9 +3,18 @@ import { AIS, FORM26AS } from './import-fixtures';
 import { importFile, section } from './import-helpers';
 import { csrfToken, storageState } from './helpers';
 
-// Synthetic identifiers only.
-const CLIENT_PAN = 'KLMNP4321Q';
-const OTHER_PAN = 'WXYZA9876B';
+// Synthetic identifiers only, random per run: a retry must not collide with the per-firm PAN
+// uniqueness a previous attempt left behind.
+const letters = (count: number) =>
+  Array.from({ length: count }, () =>
+    String.fromCharCode(65 + Math.floor(Math.random() * 26)),
+  ).join('');
+const digits = (count: number) =>
+  Array.from({ length: count }, () => Math.floor(Math.random() * 10)).join('');
+const syntheticPan = () => `${letters(5)}${digits(4)}${letters(1)}`;
+const CLIENT_PAN = syntheticPan();
+const OTHER_PAN = syntheticPan();
+const masked = (pan: string) => `XXXXXX${pan.slice(-4)}`;
 
 test.describe('import association guard', () => {
   test.use({ storageState: storageState('dev-preparer') });
@@ -44,7 +53,7 @@ test.describe('import association guard', () => {
       body: JSON.stringify({ ...AIS, source: { ...AIS.source, taxpayerPan: OTHER_PAN } }),
     });
     await expect(area.getByText('does not match this case')).toBeVisible();
-    await expect(area.getByText('XXXXXX876B')).toBeVisible();
+    await expect(area.getByText(masked(OTHER_PAN))).toBeVisible();
     await expect(area.getByText('No records were proposed.')).toBeVisible();
     await expect(page.locator('body')).not.toContainText(OTHER_PAN);
     await expect(page.locator('body')).not.toContainText(CLIENT_PAN);
