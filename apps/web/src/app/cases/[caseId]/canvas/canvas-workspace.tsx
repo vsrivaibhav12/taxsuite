@@ -25,7 +25,17 @@ import { CanvasRail } from './canvas-rail';
 import { CanvasSession } from './canvas-session';
 import { CanvasSheet } from './canvas-sheet';
 
-const TOP_DRAWERS: DrawerId[] = ['queue', 'ais', 'notices', 'portal', 'review', 'ops'];
+const TOP_DRAWERS: DrawerId[] = ['ais', 'portal', 'review', 'queue', 'notices', 'ops'];
+const SHORT_DRAWER_LABELS: Readonly<Record<DrawerId, string>> = Object.freeze({
+  ais: 'Evidence',
+  portal: 'Portal',
+  review: 'Review',
+  queue: 'Queue',
+  notices: 'Notices',
+  ops: 'Ops',
+  explain: 'Explain',
+  books: 'Books',
+});
 const LOCKED = new Set(['APPROVED', 'RETURN_PREPARED', 'FILED', 'CLOSED', 'CANCELLED']);
 
 function initials(name: string | undefined): string {
@@ -405,10 +415,11 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
                 className="canvas-drawer-btn"
                 aria-pressed={drawer === id}
                 aria-disabled={!available.ready}
+                aria-label={DRAWER_LABELS[id]}
                 title={available.ready ? DRAWER_LABELS[id] : available.reason}
                 onClick={() => openDrawer(id)}
               >
-                {DRAWER_LABELS[id]}
+                <span aria-hidden="true">{SHORT_DRAWER_LABELS[id]}</span>
                 {count ? <span className="canvas-count">{count}</span> : null}
               </button>
             );
@@ -540,7 +551,12 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       </div>
 
       {wide && drawer ? (
-        <div className="canvas-overlay" role="dialog" aria-label={DRAWER_LABELS[drawer]}>
+        <div
+          className="canvas-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={DRAWER_LABELS[drawer]}
+        >
           <CanvasDrawer
             id={drawer}
             data={data}

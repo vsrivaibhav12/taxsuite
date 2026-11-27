@@ -612,3 +612,32 @@
   color: var(--bad);
   border-color: var(--bad);
 }
+
+/* Keep every command reachable on dense desktop widths without clipping the shell. */
+.canvas-drawers {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.canvas-drawer-btn {
+  flex: none;
+}
+
+.canvas-advance,
+.canvas-session {
+  flex: none;
+}
+
+.canvas-regimes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.canvas-regime {
+  min-width: 0;
+}
+
+.canvas-regime strong {
+  font-size: 16px;
+}

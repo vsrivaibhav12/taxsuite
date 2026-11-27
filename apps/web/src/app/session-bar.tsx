@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { safeReturnTo } from '../lib/return-to';
 import { sessionViewState, type SessionDescriptor } from '../lib/session-state';
+import { canCreateCase } from '../lib/wizard';
 
 interface SessionInfo extends SessionDescriptor {
   roles: string[];
@@ -11,9 +12,16 @@ interface SessionInfo extends SessionDescriptor {
 
 type LoadState = 'checking' | 'loaded';
 
+const CONTROL_ROLES = ['ADMIN', 'PARTNER', 'REVIEWER', 'TAX_PREPARER'];
+
+function initials(roles: string[]): string {
+  const first = roles[0]?.replace(/[^A-Z]/gi, '') ?? 'U';
+  return first.slice(0, 2).toUpperCase();
+}
+
 /**
- * Session indicator and the only sign-out control. It never renders on the
- * sign-in page, and it keeps the current path as the post-login destination.
+ * Unified application chrome and the only sign-out control. The canvas keeps its
+ * own case chrome, so this shell is hidden there by CSS.
  */
 export function SessionBar() {
   const [path, setPath] = useState('');
@@ -27,11 +35,7 @@ export function SessionBar() {
     void apiFetch('/api/v1/auth/me', { redirectOnUnauthorized: false })
       .then(async (response) => {
         if (cancelled) return;
-        if (response.ok) {
-          setSession((await response.json()) as SessionInfo);
-        } else {
-          setSession(null);
-        }
+        setSession(response.ok ? ((await response.json()) as SessionInfo) : null);
         setLoadState('loaded');
       })
       .catch(() => {
@@ -62,40 +66,83 @@ export function SessionBar() {
 
   if (!session) {
     return (
-      <nav className="session-bar" aria-label="Session">
-        <a href={`/sign-in?returnTo=${encodeURIComponent(safeReturnTo(path))}`}>Sign in</a>
+      <nav className="app-topbar session-bar" aria-label="Session">
+        <a className="app-brand" href="/">
+          <span className="app-logo" aria-hidden="true">
+            S
+          </span>
+          <span>TaxSuite</span>
+        </a>
+        <span className="app-topbar-spacer" />
+        <a
+          className="primary button-link"
+          href={`/sign-in?returnTo=${encodeURIComponent(safeReturnTo(path))}`}
+        >
+          Sign in
+        </a>
       </nav>
     );
   }
 
-  if (sessionViewState(session) === 'mfa_required') {
-    return (
-      <nav className="session-bar session-bar-warning" aria-label="Session">
-        <span role="status">
-          MFA required — signed in as {session.roles.join(', ')}. Restricted actions stay blocked
-          until this session satisfies multi-factor authentication.
+  const mfaRequired = sessionViewState(session) === 'mfa_required';
+  const canOpenControl = session.roles.some((role) => CONTROL_ROLES.includes(role));
+  const showNewCase = canCreateCase(session.roles) && !path.startsWith('/cases/new');
+
+  return (
+    <>
+      <nav className="app-topbar session-bar" aria-label="Session">
+        <a className="app-brand" href="/">
+          <span className="app-logo" aria-hidden="true">
+            S
+          </span>
+          <span>TaxSuite</span>
+        </a>
+        <span className="app-nav-group">
+          <a className="app-nav-link" href="/">
+            Work
+          </a>
+          {canOpenControl ? (
+            <a className="app-nav-link" href="/control">
+              Control plane
+            </a>
+          ) : null}
         </span>
-        <button className="link" type="button" onClick={() => void signOut()} disabled={signingOut}>
+        <span className="app-topbar-spacer" />
+        <span
+          className={mfaRequired ? 'app-session-status app-session-warning' : 'app-session-status'}
+          role={mfaRequired ? 'status' : undefined}
+          title={
+            mfaRequired
+              ? 'Restricted actions stay blocked until this session satisfies multi-factor authentication.'
+              : undefined
+          }
+        >
+          {mfaRequired ? 'MFA required · ' : ''}
+          {session.roles.join(', ')}
+        </span>
+        <span className="app-avatar" title={session.roles.join(', ')}>
+          {initials(session.roles)}
+        </span>
+        {showNewCase ? (
+          <a className="primary button-link" href="/cases/new">
+            + New tax case
+          </a>
+        ) : null}
+        <button
+          className="secondary"
+          type="button"
+          onClick={() => void signOut()}
+          disabled={signingOut}
+        >
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       </nav>
-    );
-  }
-
-  return (
-    <nav className="session-bar" aria-label="Session">
-      <span>
-        Signed in as {session.roles.join(', ')}
-        {session.mfaRequired ? ' · MFA' : ''}
-      </span>
-      {session.roles.some((role) =>
-        ['ADMIN', 'PARTNER', 'REVIEWER', 'TAX_PREPARER'].includes(role),
-      ) ? (
-        <a href="/control">Control plane</a>
+      {mfaRequired ? (
+        <p className="app-mfa-banner" role="status">
+          Multi-factor authentication is required for this role. Restricted actions remain blocked
+          for this session.
+        </p>
       ) : null}
-      <button className="link" type="button" onClick={() => void signOut()} disabled={signingOut}>
-        {signingOut ? 'Signing out…' : 'Sign out'}
-      </button>
-    </nav>
+    </>
   );
 }

@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch, type ApiFetchOptions } from '../lib/api';
-import { canCreateCase } from '../lib/wizard';
 import {
   assignmentRoleLabel,
   caseLabel,
@@ -121,11 +120,6 @@ export function Dashboard() {
           </p>
         </div>
         <div className="header-actions">
-          {data && canCreateCase(data.roles) ? (
-            <a className="primary button-link" href="/cases/new">
-              New tax case
-            </a>
-          ) : null}
           <label className="page-control" htmlFor="assignment-scope">
             Assignment role
             <select
