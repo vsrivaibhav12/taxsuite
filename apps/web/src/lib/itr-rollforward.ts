@@ -291,24 +291,23 @@ function firstNonZeroAmount(node: unknown, names: readonly string[]): string | n
   return found;
 }
 
-/** The first non-zero numeric leaf below `node`: presence evidence for a schedule. */
-function firstNonZeroLeaf(node: unknown): string | null {
-  if (Array.isArray(node)) {
-    for (const item of node) {
-      const hit = firstNonZeroLeaf(item);
-      if (hit !== null) return hit;
-    }
-    return null;
-  }
+/**
+ * Keys that never hold a money amount: addresses, identifiers, codes, dates and names. A schedule
+ * is tested for presence only below keys that are not one of these, so a PIN code, a state code
+ * or a TAN is never read as income.
+ */
+const NON_MONEY_KEY =
+  /address|pin|state|country|code|phone|mobile|^tan|^pan|date|name|district|city|town|locality|area|road|street|flat|door|premises|residence|nature|desc|year|email|ifsc|account|number|status|type|sno|serial/i;
+
+/** True when a non-zero money-like leaf exists below `node`, ignoring address and identifier keys. */
+function hasMoneyLeaf(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasMoneyLeaf);
   if (isRecord(node)) {
-    for (const child of Object.values(node)) {
-      const hit = firstNonZeroLeaf(child);
-      if (hit !== null) return hit;
-    }
-    return null;
+    return Object.entries(node).some(
+      ([key, child]) => !NON_MONEY_KEY.test(key) && hasMoneyLeaf(child),
+    );
   }
-  const amount = amountText(node);
-  return isNonZero(amount) ? amount : null;
+  return isNonZero(amountText(node));
 }
 
 const HEAD_PRESENCE: ReadonlyArray<{
@@ -321,7 +320,7 @@ const HEAD_PRESENCE: ReadonlyArray<{
     head: 'SALARY',
     label: 'Salary',
     schedules: ['ScheduleSalary', 'ScheduleS'],
-    amountKeys: ['GrossSalary', 'IncomeFromSal'],
+    amountKeys: ['GrossSalary', 'Salary', 'IncomeFromSal'],
   },
   {
     head: 'HOUSE_PROPERTY',
@@ -396,10 +395,11 @@ export function extractPriorYearItems(raw: unknown): PriorYearItem[] {
 
   for (const entry of HEAD_PRESENCE) {
     const schedule = findValue(raw, entry.schedules);
+    // The amount shown is only ever read from a head-specific key. A schedule that holds money
+    // but no recognised amount key is reported without an amount rather than with a guess.
     const amount =
-      (schedule !== undefined ? firstNonZeroLeaf(schedule) : null) ??
-      firstNonZeroAmount(raw, entry.amountKeys);
-    if (amount !== null) {
+      firstNonZeroAmount(schedule, entry.amountKeys) ?? firstNonZeroAmount(raw, entry.amountKeys);
+    if (amount !== null || (schedule !== undefined && hasMoneyLeaf(schedule))) {
       items.push({
         kind: 'INCOME_HEAD',
         code: entry.head,

@@ -190,6 +190,34 @@ describe('findMissingItems (prior-year missing-item alert)', () => {
     );
   });
 
+  it('never reads an address or identifier number as a prior amount', () => {
+    const scheduleS = {
+      ScheduleS: {
+        Salaries: [
+          {
+            NameOfEmployer: 'Synthetic Employer',
+            TANofEmployer: 'SYNE12345A',
+            AddressDetail: { PinCode: 560038, StateCode: '15', CityOrTownOrDistrict: 'Bengaluru' },
+            Salarys: { GrossSalary: '900000' },
+          },
+        ],
+      },
+    };
+    const [salary] = findMissingItems(scheduleS, none).alerts;
+    expect(salary).toMatchObject({ code: 'SALARY', priorAmount: '900000' });
+    // Only address numbers inside the schedule: no money, so no alert and no invented amount.
+    const addressOnly = {
+      ScheduleS: { Salaries: [{ AddressDetail: { PinCode: 560038, StateCode: '15' } }] },
+    };
+    expect(findMissingItems(addressOnly, none).alerts).toEqual([]);
+    // Money present under an unrecognised key: reported, but without an amount.
+    const unknownKey = { ScheduleHP: { AddressDetail: { PinCode: 560038 }, NetRent: '120000' } };
+    expect(findMissingItems(unknownKey, none).alerts[0]).toMatchObject({
+      code: 'HOUSE_PROPERTY',
+      priorAmount: null,
+    });
+  });
+
   it('is pure and silent on an unrecognised document: nothing is invented', () => {
     const input = structuredClone(PRIOR);
     findMissingItems(input, none);
