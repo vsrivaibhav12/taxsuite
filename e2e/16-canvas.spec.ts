@@ -251,9 +251,8 @@ test.describe('single-canvas workspace', () => {
     await expect(rail.getByText(/Old regime/).first()).toBeVisible();
     await expect(rail.getByText(/New regime/).first()).toBeVisible();
     await expect(rail.getByText(/· applied/)).toHaveCount(1);
-    // Gated drawers are disabled with a reason, never mocked; Ops is backed by
-    // the practice-ops API and is no longer gated.
-    await expect(page.getByRole('button', { name: 'Notices' })).toHaveAttribute(
+    // Notices and Ops are backed by their APIs and are no longer gated.
+    await expect(page.getByRole('button', { name: 'Notices' })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     );

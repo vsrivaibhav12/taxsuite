@@ -9,6 +9,7 @@ import {
   FirmMemberService,
   ImportReconciliationService,
   InlineJobQueue,
+  NoticeService,
   ServiceError,
   SessionService,
   TaxCaseService,
@@ -32,6 +33,7 @@ import {
   type ExtractionExecutor,
   type FirmMemberRepository,
   type ClientRepository,
+  type NoticeRepository,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
@@ -40,6 +42,7 @@ import {
   PgControlPlaneRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
+  PgNoticeRepository,
   PgAuditLog,
   PgReturnPackageRepository,
   PgSessionRepository,
@@ -71,6 +74,7 @@ export const WORKFLOW_REPOSITORY = 'WORKFLOW_REPOSITORY';
 export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
 export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
+export const NOTICE_REPOSITORY = 'NOTICE_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export const JOB_QUEUE = 'JOB_QUEUE';
 export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
@@ -198,6 +202,16 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       provide: CONTROL_PLANE_REPOSITORY,
       useFactory: (pg: Pool) => new PgControlPlaneRepository(pg),
       inject: [PG_POOL],
+    },
+    {
+      provide: NOTICE_REPOSITORY,
+      useFactory: (pg: Pool): NoticeRepository => new PgNoticeRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: NoticeService,
+      useFactory: (repository: NoticeRepository) => new NoticeService(repository),
+      inject: [NOTICE_REPOSITORY],
     },
     {
       provide: ControlPlaneService,
@@ -418,10 +432,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     ComputationService,
     ControlPlaneService,
     CaseReadinessService,
+    NoticeService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,
     CONTROL_PLANE_REPOSITORY,
+    NOTICE_REPOSITORY,
     'RETURN_PACKAGE_REPOSITORY',
     'AUDIT_LOG',
     SENSITIVE_FIELD_PROTECTOR,

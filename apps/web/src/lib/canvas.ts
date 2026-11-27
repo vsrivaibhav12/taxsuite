@@ -22,7 +22,7 @@ export const DRAWER_AVAILABILITY: Readonly<Record<DrawerId, { ready: boolean; re
   Object.freeze({
     ais: { ready: true, reason: '' },
     queue: { ready: true, reason: '' },
-    notices: { ready: false, reason: 'No notice (143(1)) endpoint exists in the API yet.' },
+    notices: { ready: true, reason: '' },
     portal: { ready: true, reason: '' },
     review: { ready: true, reason: '' },
     explain: { ready: true, reason: '' },

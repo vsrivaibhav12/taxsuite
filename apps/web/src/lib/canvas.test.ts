@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorSections, parseNavCommand, DRAWER_AVAILABILITY } from './canvas';
+import { anchorSections, parseNavCommand, DRAWER_AVAILABILITY, DRAWER_LABELS } from './canvas';
 
 describe('anchorSections', () => {
   it('hides conditional heads unless the case setup lists them', () => {
@@ -38,6 +38,7 @@ describe('losses section', () => {
 describe('parseNavCommand', () => {
   it('opens drawers and sections', () => {
     expect(parseNavCommand('portal')).toEqual({ kind: 'drawer', drawer: 'portal' });
+    expect(parseNavCommand('notices')).toEqual({ kind: 'drawer', drawer: 'notices' });
     expect(parseNavCommand(' HRA ')).toEqual({ kind: 'section', sectionId: 'salary' });
   });
   it('flags value-writing commands instead of executing them', () => {
@@ -52,9 +53,10 @@ describe('parseNavCommand', () => {
 describe('drawer availability', () => {
   it('does not claim endpoints that do not exist', () => {
     expect(DRAWER_AVAILABILITY.queue.ready).toBe(true);
-    expect(DRAWER_AVAILABILITY.notices.ready).toBe(false);
+    expect(DRAWER_AVAILABILITY.notices.ready).toBe(true);
     expect(DRAWER_AVAILABILITY.books.ready).toBe(false);
     expect(DRAWER_AVAILABILITY.ops.ready).toBe(true);
+    expect(DRAWER_LABELS.notices).toBe('Notices');
   });
 });
 

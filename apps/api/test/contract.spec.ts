@@ -10,7 +10,9 @@ type ApiError = components['schemas']['ApiError'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const ID = '11111111-1111-4111-8111-111111111111';
-const DOCUMENT_WORKFLOW_ROUTES: Array<[method: 'get' | 'post' | 'put' | 'patch', url: string]> = [
+const DOCUMENT_WORKFLOW_ROUTES: Array<
+  [method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string]
+> = [
   ['get', '/api/v1/tax-periods'],
   ['get', `/api/v1/tax-cases/${ID}/documents`],
   ['post', `/api/v1/tax-cases/${ID}/documents/upload-intents`],
@@ -51,6 +53,11 @@ const DOCUMENT_WORKFLOW_ROUTES: Array<[method: 'get' | 'post' | 'put' | 'patch',
   ['post', `/api/v1/tax-cases/${ID}/calculations`],
   ['get', `/api/v1/tax-cases/${ID}/calculations/${ID}`],
   ['post', `/api/v1/tax-cases/${ID}/calculations/${ID}/approvals`],
+  ['get', `/api/v1/tax-cases/${ID}/notices`],
+  ['post', `/api/v1/tax-cases/${ID}/notices`],
+  ['get', `/api/v1/tax-cases/${ID}/notices/${ID}`],
+  ['patch', `/api/v1/tax-cases/${ID}/notices/${ID}`],
+  ['delete', `/api/v1/tax-cases/${ID}/notices/${ID}`],
 ];
 
 describe('HTTP contract', () => {

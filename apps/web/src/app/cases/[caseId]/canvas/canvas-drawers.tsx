@@ -9,6 +9,7 @@ import { CanvasFactReview } from './canvas-fact-review';
 import { PortalIssues } from './canvas-portal-issues';
 import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
+import { CanvasNoticesDrawer } from './canvas-notices-drawer';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { utcTimestamp } from '../../../../lib/workbench';
@@ -370,6 +371,8 @@ export function CanvasDrawer({
       </Frame>
     );
   }
+
+  if (id === 'notices') return <CanvasNoticesDrawer data={data} onClose={onClose} />;
 
   return (
     <Frame id={id} subtitle="Not available" onClose={onClose}>
