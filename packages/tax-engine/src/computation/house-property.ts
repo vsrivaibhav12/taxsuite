@@ -41,8 +41,17 @@ export interface BroughtForwardLossLine {
   closing: Decimal;
 }
 
+/** A brought-forward loss that is too old to set off (s.71B: eight assessment years). */
+export interface LapsedLossLine {
+  lossId: UUID;
+  originPeriodCode: string;
+  amount: Decimal;
+}
+
 export interface HousePropertyComputation {
   lines: HousePropertyLine[];
+  /** Losses beyond the carry-forward limit: not set off and not carried forward. */
+  lapsedLosses: LapsedLossLine[];
   /**
    * The balances behind `broughtForwardSetOff`, oldest first. The earliest loss is set off first
    * (assumption A-037); the return reports each year's loss separately.
@@ -65,6 +74,14 @@ export interface HousePropertyComputation {
  * The workspace's house property schedule stores some figures under its own names; both spellings
  * are read so an entry made on the canvas computes without a translation step.
  */
+const INCOME_YEAR_CODE = /^FY(\d{4})-\d{2}$/;
+
+/** First calendar year of an income-year code such as FY2023-24, or undefined. */
+function incomeYearStart(code: string): number | undefined {
+  const match = INCOME_YEAR_CODE.exec(code);
+  return match ? Number(match[1]) : undefined;
+}
+
 const DETAIL_ALIASES: Readonly<Record<string, readonly string[]>> = {
   propertyType: ['occupancyType'],
   interestOnBorrowedCapital: ['housingLoanInterest'],
@@ -116,6 +133,7 @@ export function computeHouseProperty(args: {
   const items = input.incomeItems.filter((item) => item.headCode === 'HOUSE_PROPERTY');
   const empty: HousePropertyComputation = {
     lines: [],
+    lapsedLosses: [],
     broughtForwardLines: [],
     incomeBeforeSetOff: ZERO,
     broughtForwardSetOff: ZERO,
@@ -124,7 +142,7 @@ export function computeHouseProperty(args: {
     contribution: ZERO,
     sourceItemIds: [],
   };
-  const balances = input.losses
+  const recorded = input.losses
     .filter((loss) => loss.lossHeadCode === 'HOUSE_PROPERTY')
     .map((loss) => ({
       lossId: loss.id,
@@ -132,8 +150,41 @@ export function computeHouseProperty(args: {
       opening: safeMoney(loss.closingAmount, `losses[${loss.id}].closingAmount`, issues),
     }))
     .sort((a, b) => a.originPeriodCode.localeCompare(b.originPeriodCode));
+
+  // s.71B: a loss is carried forward for the eight assessment years that follow the year it
+  // arose in, so an income year more than that many years before this one has lapsed.
+  const lapsedLosses: LapsedLossLine[] = [];
+  const balances: typeof recorded = [];
+  if (recorded.length > 0) {
+    const limit = parseMoney(reader.decimal('HP.LOSS_CARRY_FORWARD_YEARS')).toNumber();
+    const current = incomeYearStart(input.case.taxPeriod.periodCode);
+    for (const balance of recorded) {
+      const origin = incomeYearStart(balance.originPeriodCode);
+      if (current === undefined || origin === undefined) {
+        issues.blocker(
+          'LOSS_YEAR_UNREADABLE',
+          `the age of brought-forward loss ${balance.lossId} cannot be read from period codes ${balance.originPeriodCode} and ${input.case.taxPeriod.periodCode}`,
+          `losses[${balance.lossId}].originPeriodCode`,
+        );
+        balances.push(balance);
+      } else if (current - origin > limit) {
+        lapsedLosses.push({
+          lossId: balance.lossId,
+          originPeriodCode: balance.originPeriodCode,
+          amount: balance.opening,
+        });
+        issues.warning(
+          'HP_LOSS_LAPSED',
+          `brought-forward house property loss of ${balance.originPeriodCode} is older than ${limit} assessment years and cannot be set off (s.71B)`,
+          `losses[${balance.lossId}]`,
+        );
+      } else {
+        balances.push(balance);
+      }
+    }
+  }
   const broughtForward = balances.reduce((total, balance) => total.plus(balance.opening), ZERO);
-  if (items.length === 0 && broughtForward.isZero()) return empty;
+  if (items.length === 0 && broughtForward.isZero()) return { ...empty, lapsedLosses };
 
   const standardRate = parseMoney(reader.decimal('HP.STANDARD_DEDUCTION_RATE'));
   const selfOccupiedCap = parseMoney(reader.decimal(`HP.SELF_OCCUPIED_INTEREST_CAP.${regime}`));
@@ -267,6 +318,7 @@ export function computeHouseProperty(args: {
 
   return {
     lines,
+    lapsedLosses,
     broughtForwardLines,
     incomeBeforeSetOff,
     broughtForwardSetOff,

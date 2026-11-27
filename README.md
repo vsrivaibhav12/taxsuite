@@ -1,15 +1,21 @@
 # SVMD TaxSuite
 
 Indian income-tax preparation and filing platform for internal CA-firm use (multi-firm
-eventually). It is being built source-first: statutory sources, approved rule releases and
-CA-verified expected results come before any computation code.
+eventually). It is built source-first: every rule cites its statutory source. Since the
+[2026-11-27 direction reset](docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md), modules are
+built end to end and the owner verifies them afterwards in the
+[Verification Register](docs/VERIFICATION_REGISTER.md).
 
 **Try it:** [`docs/RUNBOOK_CLIENT_TO_FINALIZATION.md`](docs/RUNBOOK_CLIENT_TO_FINALIZATION.md) walks one synthetic case from client creation to reviewer sign-off (`pnpm dev:auth`, then `pnpm demo:journey`).
 
 **Current status:** the engineering platform, database privilege separation and
-document-to-confirmed-data workflow are implemented and verified; **no statutory tax provisions, return adapters or approved golden cases exist yet; computation runs on synthetic engineering parameters only and is never a tax result.** See
-[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for the authoritative status, evidence and
-Wave 2 plan.
+document-to-confirmed-data workflow are implemented and verified. AY 2026-27 rule release
+`ACT1961.AY2026-27.R1` (salary, other sources, house property, presumptive income, Chapter VI-A,
+slabs, rebate, surcharge, cess, ss.234A–234C) and ITR-1, ITR-2 and ITR-4 JSON export exist, but
+**no module is owner-verified yet, so no output is a verified tax result.** Golden fixtures are
+engineering-derived (`owner_verified: false`). Open assumptions are in
+[`docs/ASSUMPTION_REGISTER.md`](docs/ASSUMPTION_REGISTER.md); older status and evidence are in
+[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 ## Requirements
 
@@ -101,20 +107,22 @@ Secrets belong in environment-specific configuration, never in the repository.
 
 ## Repository layout
 
-| Path                                                                                         | Contents                                                                 |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `apps/web`                                                                                   | Next.js 16 review workspace (`/review/[documentId]`)                     |
-| `apps/api`                                                                                   | NestJS 12 API under `/api/v1`                                            |
-| `apps/worker`                                                                                | BullMQ worker entry points (`document.extract`)                          |
-| `packages/application`                                                                       | Services: clients, cases, documents, extraction, tax inputs              |
-| `packages/security`                                                                          | OIDC, sessions, RBAC, field protection, scanners                         |
-| `packages/database`                                                                          | Pool factory, migrations, tenant helpers, role guard                     |
-| `packages/document-ingestion`                                                                | Extractor registry, production factory, Form 16 PDF parser               |
-| `packages/tax-engine`                                                                        | Decimal money, trace, routing, synthetic-parameter computation (not law) |
-| `packages/tax-rules`, `packages/qa-fixtures`, `packages/validation`, `packages/itr-adapters` | Contracts only; intentionally empty of rules, cases and adapters         |
-| `database/`                                                                                  | Migrations `001`–`013`                                                   |
-| `api/openapi.yaml`                                                                           | OpenAPI 3.1 contract                                                     |
-| `knowledge-base/`                                                                            | Authoritative project knowledge base                                     |
+| Path                                         | Contents                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| `apps/web`                                   | Next.js 16 workspace: dashboard, case intake, single-canvas case sheet  |
+| `apps/api`                                   | NestJS 12 API under `/api/v1`                                           |
+| `apps/worker`                                | BullMQ worker entry points (`document.extract`)                         |
+| `packages/application`                       | Services: clients, cases, documents, extraction, tax inputs             |
+| `packages/security`                          | OIDC, sessions, RBAC, field protection, scanners                        |
+| `packages/database`                          | Pool factory, migrations, tenant helpers, role guard                    |
+| `packages/document-ingestion`                | Extractor registry, production factory, Form 16 PDF parser              |
+| `packages/tax-engine`                        | Pure decimal engine, trace, routing, AY 2026-27 release R1 (unverified) |
+| `packages/itr-adapters`                      | ITR-1, ITR-2, ITR-4 AY 2026-27 JSON drafts and portal rule checks       |
+| `packages/validation`                        | Pinned schema releases, structural and business validators              |
+| `packages/tax-rules`, `packages/qa-fixtures` | Rule/release metadata contracts; golden fixtures and reference diffs    |
+| `database/`                                  | Migrations `001`–`021`                                                  |
+| `api/openapi.yaml`                           | OpenAPI 3.1 contract                                                    |
+| `knowledge-base/`                            | Authoritative project knowledge base                                    |
 
 ## Ground rules
 
@@ -130,10 +138,11 @@ Secrets belong in environment-specific configuration, never in the repository.
 
 ## Documentation
 
-- [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) — authoritative status and Wave 2 plan
+- [`docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md`](docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md) — current operating model (build, then owner verifies)
+- [`docs/VERIFICATION_REGISTER.md`](docs/VERIFICATION_REGISTER.md) and [`docs/ASSUMPTION_REGISTER.md`](docs/ASSUMPTION_REGISTER.md) — what is verified and what is assumed
+- [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) — status, evidence and plan up to the direction reset
 - [`docs/BACKLOG_RECONCILIATION.md`](docs/BACKLOG_RECONCILIATION.md) — ticket-by-ticket evidence
 - [`docs/RBAC.md`](docs/RBAC.md) — roles, permissions and endpoint authorisation
-- [`docs/ITR1_VERTICAL_SLICE_PLAN.md`](docs/ITR1_VERTICAL_SLICE_PLAN.md) — first ITR-1 slice
 - [`docs/CA_GOLDEN_CASE_SUBMISSION_PACK.md`](docs/CA_GOLDEN_CASE_SUBMISSION_PACK.md) — CA intake
 - [`docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md`](docs/WAVE1.5_DOCUMENT_INTELLIGENCE_CHECKPOINT_2026-11-21.md)
   — dated runtime evidence

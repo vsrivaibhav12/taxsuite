@@ -24,7 +24,7 @@ import {
   shortId,
   utcTimestamp,
 } from '../../../../lib/workbench';
-import { memberName } from '../../../../lib/wizard';
+import { memberName } from '../../../../lib/case-intake';
 import type { CanvasData } from '../../../../lib/canvas-data';
 
 type CalculationRun = components['schemas']['CalculationRun'];

@@ -1,6 +1,6 @@
 import Ajv, { type ErrorObject } from 'ajv';
 import addFormats from 'ajv-formats';
-import { isEffectiveOn, parseIsoDate } from '@taxsuite/tax-engine';
+import { isEffectiveOn } from '@taxsuite/tax-engine';
 import type { SVMDTaxSuiteRuleRelease as RuleRelease } from './rule-release.generated';
 import schema from './rule-release.schema.json';
 
@@ -267,13 +267,6 @@ export function assertRuleRelease(value: unknown, context?: ReleaseValidationCon
 /** True when the period of the release covers the supplied date. */
 export function releaseCovers(release: RuleRelease, asOf: string): boolean {
   return isEffectiveOn(asOf, release.effective_from, release.effective_to ?? undefined);
-}
-
-export function assertReleaseDate(release: RuleRelease, asOf: string): void {
-  parseIsoDate(asOf, 'asOf');
-  if (!releaseCovers(release, asOf)) {
-    throw new Error(`Release ${release.release_code} is not effective on ${asOf}`);
-  }
 }
 
 function checkParameterValue(kind: string, value: unknown): string | undefined {

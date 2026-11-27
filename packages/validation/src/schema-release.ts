@@ -137,6 +137,3 @@ export function candidatePinForForm(formCode: string): SchemaReleasePin | undefi
 export function candidatePinForSha(sha256: string): SchemaReleasePin | undefined {
   return CANDIDATE_SCHEMA_PINS.find((pin) => pin.schemaSha256 === sha256);
 }
-
-/** Populated only after the CA reviewer approves an exact release combination. */
-export const PINNED_SCHEMA_RELEASES: readonly SchemaReleasePin[] = Object.freeze([]);

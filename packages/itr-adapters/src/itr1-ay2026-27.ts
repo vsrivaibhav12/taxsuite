@@ -1,5 +1,6 @@
 import type { TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
 import { formatDecimal, parseMoney } from '@taxsuite/tax-engine';
+import { add, netOfRelief, settle, toNumber } from './rupee';
 
 /**
  * ITR-1 (AY 2026-27, income FY 2025-26, Income-tax Act 1961) draft mapper.
@@ -43,7 +44,7 @@ export interface MappingEntry {
 
 export type SupportedForm = 'ITR-1' | 'ITR-2' | 'ITR-4';
 
-export interface Itr1DraftResult {
+export interface ItrDraftResult {
   adapterVersion: string;
   formCode: SupportedForm;
   assessmentYear: '2026-27';
@@ -91,7 +92,7 @@ export interface Itr1IdentityInput {
   } | null;
 }
 
-export interface Itr1DraftInput {
+export interface ItrDraftInput {
   input: TaxCaseInput;
   computation: TaxComputationOutput;
   /** Whether the run's rule release is the non-statutory engineering release. */
@@ -207,6 +208,11 @@ export function traceAmount(
 
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, '');
+}
+
+/** A six-digit Indian PIN as the number the schema wants, or undefined when it is not one. */
+export function pinCodeNumber(pin: string | undefined): number | undefined {
+  return pin && /^[1-9]\d{5}$/.test(pin) ? Number(pin) : undefined;
 }
 
 /** Whole national number, or null when the stored mobile cannot be read unambiguously. */
@@ -466,10 +472,11 @@ export function mapHouseProperty(
         'MAPPED_DIRECT',
         'income item details.address',
       );
-      if (pin && /^[1-9]\d{5}$/.test(pin)) {
+      const pinNumber = pinCodeNumber(pin);
+      if (pinNumber !== undefined) {
         b.set(
           `${path}/AddressDetailWithZipCode/PinCode`,
-          Number(pin),
+          pinNumber,
           'MAPPED_DIRECT',
           'income item details.address',
         );
@@ -1032,9 +1039,9 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
     }
   }
   const section89 = payloadNumber(b.payload, `${tax}/Section89`) ?? 0;
-  const gross = afterRebate + cess;
-  const net = Math.max(0, gross - section89);
-  const totalWithInterest = net + interest;
+  const gross = toNumber(add(afterRebate, cess));
+  const net = netOfRelief(gross, section89);
+  const totalWithInterest = toNumber(add(net, interest));
   const replace = (pointer: string, value: number, source: string): void => {
     const before = payloadNumber(b.payload, pointer);
     b.override(
@@ -1055,20 +1062,17 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
   );
   const totalPaid = payloadNumber(b.payload, `${base}/TaxPaid/TaxesPaid/TotalTaxesPaid`);
   if (totalPaid !== undefined) {
+    const { balance, refund } = settle(totalWithInterest, totalPaid);
     replace(
       `${base}/TaxPaid/BalTaxPayable`,
-      Math.max(0, totalWithInterest - totalPaid),
+      balance,
       'TotTaxPlusIntrstPay - TotalTaxesPaid (rule 106)',
     );
-    replace(
-      `${base}/Refund/RefundDue`,
-      Math.max(0, totalPaid - totalWithInterest),
-      'TotalTaxesPaid - TotTaxPlusIntrstPay (rule 105)',
-    );
+    replace(`${base}/Refund/RefundDue`, refund, 'TotalTaxesPaid - TotTaxPlusIntrstPay (rule 105)');
   }
 }
 
-export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
+export function buildItr1Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult {
   return buildDraft(request, 'ITR-1');
 }
 
@@ -1076,11 +1080,11 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
  * ITR-4 (Sugam) for AY 2026-27: the same personal, salary, house property, Chapter VI-A,
  * tax and refund mapping as ITR-1, plus Schedule BP for presumptive income.
  */
-export function buildItr4Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
+export function buildItr4Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult {
   return buildDraft(request, 'ITR-4');
 }
 
-function buildDraft(request: Itr1DraftInput, form: SupportedForm): Itr1DraftResult {
+function buildDraft(request: ItrDraftInput, form: SupportedForm): ItrDraftResult {
   const { input, computation } = request;
   const b = new DraftBuilder(request.wholeRupeeRounding === true);
   const isItr4 = form === 'ITR-4';

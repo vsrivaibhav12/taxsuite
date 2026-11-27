@@ -19,13 +19,13 @@ import {
   incomeCategoryLabel,
   type FirmMember,
   type IncomeHead,
-} from '../../../lib/wizard';
+} from '../../../lib/case-intake';
 import {
   CLIENT_KIND_VALUES,
   clientFormSchema,
   type ClientFormValues,
   type ClientKind,
-} from '../../../lib/wizard-schemas';
+} from '../../../lib/case-intake-schemas';
 import { frameworkLabel, periodLabel, problemText } from '../../../lib/workbench';
 
 type Client = components['schemas']['Client'];

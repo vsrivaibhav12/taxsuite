@@ -7,33 +7,6 @@ export type TaxCaseCreate = components['schemas']['TaxCaseCreate'];
 export type CasePurpose = TaxCaseCreate['purpose'];
 export type IncomeHead = components['schemas']['IncomeHead'];
 
-export interface WizardStep {
-  key: string;
-  title: string;
-  hint: string;
-}
-
-export const WIZARD_STEPS: readonly WizardStep[] = Object.freeze([
-  { key: 'client', title: 'Client', hint: 'Select an existing client master or create one.' },
-  {
-    key: 'profile',
-    title: 'Taxpayer profile',
-    hint: 'Client-level reference information shared across tax periods.',
-  },
-  { key: 'period', title: 'Tax period', hint: 'One open period under one law framework.' },
-  { key: 'setup', title: 'Case setup', hint: 'Purpose and permitted preparer/reviewer.' },
-  {
-    key: 'income',
-    title: 'Income sources',
-    hint: 'Record the categories expected on this case. No amounts are entered here.',
-  },
-  {
-    key: 'review',
-    title: 'Review and create',
-    hint: 'Check every selection, then create the case.',
-  },
-]);
-
 export const CASE_PURPOSES: readonly CasePurpose[] = Object.freeze([
   'ORIGINAL',
   'BELATED',
@@ -72,7 +45,7 @@ export interface IncomeCategory {
 }
 
 /**
- * Head codes accepted by the income-item API. Selecting one in the wizard only
+ * Head codes accepted by the income-item API. Selecting one at intake only
  * records intent for the preparer; it creates no income item, amount or fact.
  */
 export const INCOME_CATEGORIES: readonly IncomeCategory[] = Object.freeze([
@@ -104,7 +77,7 @@ export interface ProfileDraft {
   profileJson: Record<string, unknown>;
 }
 
-export const EMPTY_PROFILE_DRAFT: ProfileDraft = Object.freeze({
+const EMPTY_PROFILE_DRAFT: ProfileDraft = Object.freeze({
   taxpayerCategory: '',
   residentialStatusDefault: '',
   citizenshipCountry: '',

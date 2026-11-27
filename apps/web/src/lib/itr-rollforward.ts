@@ -4,7 +4,7 @@ import {
   categoryForItem,
   type OtherSourceCategoryCode,
 } from './other-sources-schemas';
-import type { IncomeHead } from './wizard';
+import type { IncomeHead } from './case-intake';
 
 /**
  * Prior-year official ITR JSON roll-forward. The parser reads an export of the

@@ -279,4 +279,49 @@ describe('brought-forward house property loss by year', () => {
     ]);
     expect(amounts(result)).toMatchObject({ bf: '138000.00', carried: '12000.00' });
   });
+
+  describe('s.71B eight-year carry-forward limit (A-026)', () => {
+    const letOut = [
+      property(1, 'LET_OUT', '360000.00', {
+        localTaxes: '20000.00',
+        interestOnBorrowedCapital: '100000.00',
+      }),
+    ];
+    const loss = (n: number, originPeriodCode: string, amount: string): LossBalance =>
+      ({
+        id: ID(n),
+        lossHeadCode: 'HOUSE_PROPERTY',
+        lossTypeCode: 'HP_LOSS',
+        originPeriodCode,
+        openingAmount: amount,
+        utilisedAmount: '0.00',
+        closingAmount: amount,
+        verified: true,
+      }) as LossBalance;
+
+    it('still sets off a loss of the eighth earlier year (FY2017-18 for FY2025-26)', () => {
+      const { result, issues } = run('NEW', letOut, {
+        losses: [loss(93, 'FY2017-18', '50000.00')],
+      });
+      expect(amounts(result)).toMatchObject({ bf: '50000.00', carried: '0.00' });
+      expect(result.lapsedLosses).toEqual([]);
+      expect(issues.list().map((issue) => issue.code)).not.toContain('HP_LOSS_LAPSED');
+    });
+
+    it('lapses a loss of the ninth earlier year: not set off, not carried forward', () => {
+      const { result, issues } = run('NEW', letOut, {
+        losses: [loss(94, 'FY2016-17', '50000.00'), loss(95, 'FY2023-24', '20000.00')],
+      });
+      expect(amounts(result)).toMatchObject({ bf: '20000.00', carried: '0.00' });
+      expect(result.lapsedLosses.map((l) => [l.originPeriodCode, l.amount.toFixed(2)])).toEqual([
+        ['FY2016-17', '50000.00'],
+      ]);
+      expect(issues.list().map((issue) => issue.code)).toContain('HP_LOSS_LAPSED');
+    });
+
+    it('blocks instead of guessing when the loss year cannot be read', () => {
+      const { issues } = run('NEW', letOut, { losses: [loss(96, '2019', '10000.00')] });
+      expect(issues.list().map((issue) => issue.code)).toContain('LOSS_YEAR_UNREADABLE');
+    });
+  });
 });

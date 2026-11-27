@@ -5,7 +5,7 @@ import type { components } from '@taxsuite/api-client';
 import { TaxpayerProfileForm } from '../../../../components/taxpayer-profile-form';
 import { apiFetch } from '../../../../lib/api';
 import { problemText } from '../../../../lib/workbench';
-import type { TaxpayerProfile } from '../../../../lib/wizard';
+import type { TaxpayerProfile } from '../../../../lib/case-intake';
 
 type Client = components['schemas']['Client'];
 

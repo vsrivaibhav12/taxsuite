@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { safeReturnTo } from '../lib/return-to';
 import { sessionViewState, type SessionDescriptor } from '../lib/session-state';
-import { canCreateCase } from '../lib/wizard';
+import { canCreateCase } from '../lib/case-intake';
 
 interface SessionInfo extends SessionDescriptor {
   roles: string[];

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { components } from '@taxsuite/api-client';
-import { PREPARER_ROLES } from './wizard';
+import { PREPARER_ROLES } from './case-intake';
 
 export type NoticeStatus = components['schemas']['NoticeStatus'];
 export type CaseNotice = components['schemas']['CaseNotice'];

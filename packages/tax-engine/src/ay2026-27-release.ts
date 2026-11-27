@@ -98,6 +98,7 @@ const P: Record<string, unknown> = {
   'HP.SELF_OCCUPIED_INTEREST_CAP.NEW': '0.00',
   'HP.LOSS_SETOFF_CAP.OLD': '200000.00',
   'HP.LOSS_SETOFF_CAP.NEW': '0.00',
+  'HP.LOSS_CARRY_FORWARD_YEARS': '8',
   'DEDUCTION.ALLOWED.OLD': ['80C', '80D', '80TTA'],
   'DEDUCTION.ALLOWED.NEW': ['80CCD2'],
   'DEDUCTION.80C.CAP': '150000.00',
@@ -428,6 +429,14 @@ const SOURCES: Record<string, RuleParameterSource> = {
     A(
       'A-026',
       'No set-off of a house property loss against other heads in the new regime (portal rule 160); the loss is carried forward.',
+    ),
+  ),
+  'HP.LOSS_CARRY_FORWARD_YEARS': cite(
+    's.71B',
+    ITA,
+    A(
+      'A-026',
+      'A house property loss is carried forward for eight assessment years immediately following the year it was first computed; an older balance lapses (warning HP_LOSS_LAPSED).',
     ),
   ),
   'ROUNDING.POLICIES': cite(

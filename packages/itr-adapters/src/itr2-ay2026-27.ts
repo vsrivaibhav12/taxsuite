@@ -5,10 +5,12 @@ import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   mapHouseProperty,
   mapIdentity,
+  pinCodeNumber,
   text,
-  type Itr1DraftInput,
-  type Itr1DraftResult,
+  type ItrDraftInput,
+  type ItrDraftResult,
 } from './itr1-ay2026-27';
+import { add, settle, toNumber } from './rupee';
 import { ITR2_ZERO_SKELETON } from './itr2-skeleton.generated';
 
 /**
@@ -53,7 +55,7 @@ const CFL_KEYS = [
   'LossCFFromPrev8thYearFromAY',
 ] as const;
 
-export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
+export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult {
   const { input, computation } = request;
   const b = new DraftBuilder(request.wholeRupeeRounding === true);
   const base = '/ITR/ITR2';
@@ -257,11 +259,11 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
           'MAPPED_DIRECT',
           'salary item details.employerAddress',
         );
-        const pin = text(address['pinCode']);
-        if (pin)
+        const pin = pinCodeNumber(text(address['pinCode']));
+        if (pin !== undefined)
           b.set(
             `${row}/AddressDetail/PinCode`,
-            Number(pin),
+            pin,
             'MAPPED_DIRECT',
             'salary item details.employerAddress',
           );
@@ -934,7 +936,7 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'no relief under sections 89, 90, 91',
     );
     if (interestParts.every((value) => value !== undefined)) {
-      const interest = (interestParts as number[]).reduce((t, v) => t + v, 0);
+      const interest = toNumber(add(...(interestParts as number[])));
       b.set(
         `${comp}/IntrstPay/TotalIntrstPay`,
         interest,
@@ -943,21 +945,22 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       );
       b.set(
         `${comp}/AggregateTaxInterestLiability`,
-        gross + interest,
+        toNumber(add(gross, interest)),
         'MAPPED_DERIVED',
         'net tax + interest and fee',
       );
       const totalPaid = numberAt(`${paid}/TotalTaxesPaid`);
       if (totalPaid !== undefined) {
+        const { balance, refund } = settle(add(gross, interest), totalPaid);
         b.set(
           `${tti}/TaxPaid/BalTaxPayable`,
-          Math.max(0, gross + interest - totalPaid),
+          balance,
           'MAPPED_DERIVED',
           'aggregate liability - taxes paid',
         );
         b.set(
           `${tti}/Refund/RefundDue`,
-          Math.max(0, totalPaid - gross - interest),
+          refund,
           'MAPPED_DERIVED',
           'taxes paid - aggregate liability',
         );
@@ -1000,9 +1003,9 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
 
 function result(
   b: DraftBuilder,
-  request: Itr1DraftInput,
+  request: ItrDraftInput,
   computation: TaxComputationOutput,
-): Itr1DraftResult {
+): ItrDraftResult {
   return {
     adapterVersion: ITR2_AY2026_27_ADAPTER_VERSION,
     formCode: 'ITR-2',

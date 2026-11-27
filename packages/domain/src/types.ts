@@ -44,7 +44,6 @@ export type IncomeHead =
   | 'OTHER';
 export type TaxCreditType =
   'TDS' | 'TCS' | 'ADVANCE_TAX' | 'SELF_ASSESSMENT_TAX' | 'FOREIGN_TAX_CREDIT' | 'OTHER';
-export type JobStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'DEAD_LETTER';
 
 export interface TaxPeriod {
   id: UUID;

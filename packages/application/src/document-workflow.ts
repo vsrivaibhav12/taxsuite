@@ -89,27 +89,6 @@ export interface WorkflowJobRecord {
   contentSha256: string | null;
 }
 
-export interface WorkflowJobView {
-  id: UUID;
-  jobType: string;
-  status: WorkflowJobRecord['status'];
-  progressPercent: number;
-  attemptsMade: number;
-  maxAttempts: number;
-  correlationId: UUID;
-  queuedAt: string;
-  startedAt: string | null;
-  completedAt: string | null;
-  errorCode: string | null;
-  errorMessage: string | null;
-  result: unknown;
-  heartbeatAt: string | null;
-  leaseExpiresAt: string | null;
-  timeoutMs: number;
-  replayCount: number;
-  parentJobId: UUID | null;
-}
-
 export interface ExtractionRunRecord {
   id: UUID;
   documentId: UUID;

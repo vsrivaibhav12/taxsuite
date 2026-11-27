@@ -2518,8 +2518,7 @@ paths:
                       server-side MFA guard until the session satisfies it.
                   expiresAt: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
-# ─── PRACTICE OPS BLOCK (agent C, brief: docs/briefs/practice-ops-agent-brief.md) ───
-# Firm-level practice workflow. Amounts are decimal strings (R6); outstanding is
+# Practice Ops: firm-level practice workflow. Amounts are decimal strings (R6); outstanding is
 # derived server-side in SQL, never stored. Status fields record what a human
 # did; nothing is transmitted (R11/R14). PANs are masked in every list (R15).
 # Not offered: advance-tax calendar (statutory; LEGAL_SOURCE_REQUIRED), client
@@ -2743,7 +2742,6 @@ paths:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-# ─── END PRACTICE OPS BLOCK ───
   /tax-cases/{caseId}/notices:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4842,7 +4840,7 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/CaseNotice' } }
         nextCursor: { type: [string, 'null'] }
-# ─── PRACTICE OPS SCHEMAS (agent C) ───
+# Practice Ops schemas
     BillingEngagementStatus:
       type: string
       enum: [QUOTED, BILLED, PARTIALLY_COLLECTED, COLLECTED, WRITTEN_OFF]
@@ -4978,4 +4976,3 @@ components:
           type: array
           items: { $ref: '#/components/schemas/UdinEntry' }
         nextCursor: { type: [string, 'null'] }
-# ─── END PRACTICE OPS SCHEMAS ───

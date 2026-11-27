@@ -13,8 +13,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { apiFetch } from '../lib/api';
 import { problemText, utcTimestamp } from '../lib/workbench';
-import { profileDraftFrom, profilePayload, type TaxpayerProfile } from '../lib/wizard';
-import { profileFormSchema, type ProfileFormValues } from '../lib/wizard-schemas';
+import { profileDraftFrom, profilePayload, type TaxpayerProfile } from '../lib/case-intake';
+import { profileFormSchema, type ProfileFormValues } from '../lib/case-intake-schemas';
 
 export interface TaxpayerProfileFormHandle {
   save: () => Promise<boolean>;

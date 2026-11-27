@@ -1,3 +1,15 @@
+import {
+  add,
+  differs,
+  percentOf,
+  roundRupee,
+  settle,
+  shareExceeds,
+  subFloorZero,
+  sumKeys,
+  type Amt,
+} from './rupee';
+
 /**
  * Portal business rules for ITR-1 AY 2026-27 that can be checked from the payload alone.
  *
@@ -132,11 +144,11 @@ function checkArithmetic(
     rule: number,
     pointer: string,
     actual: number | undefined,
-    expected: number | undefined,
+    expected: Amt | undefined,
     message: string,
   ): void => {
     if (actual === undefined || expected === undefined) return;
-    if (Math.abs(actual - expected) > tolerance) {
+    if (differs(actual, expected, tolerance)) {
       violations.push({
         rule,
         pointer,
@@ -208,13 +220,13 @@ function checkArithmetic(
 
   // 17 / 18: Chapter VI-A totals.
   if (vi) {
-    const sum = DEDUCTION_SECTIONS.reduce((total, key) => total + (num(vi, key) ?? 0), 0);
+    const sum = sumKeys(vi, DEDUCTION_SECTIONS);
     if (viTotal !== undefined) {
       equal(
         17,
         `${incomePath}/DeductUndChapVIA/TotalChapVIADeductions`,
         viTotal,
-        gti === undefined ? sum : Math.min(sum, gti),
+        gti === undefined || sum.lessThanOrEqualTo(gti) ? sum : gti,
         'Total Chapter VI-A deductions equal the sum of sections, restricted to gross total income',
       );
       if (gti !== undefined && viTotal > gti) {
@@ -261,11 +273,11 @@ function checkArithmetic(
   // 24: total income.
   const totalIncome = num(inc, 'TotalIncome');
   if (gti !== undefined && viTotal !== undefined && totalIncome !== undefined) {
-    const expected = Math.max(0, gti - viTotal);
+    const expected = subFloorZero(gti, viTotal);
     // s.288A rounds total income to a multiple of ten; the portal text states rule 24 as an
     // exact difference. A result that is a multiple of ten and within 5 of the exact figure is
     // the statutory rounding and is accepted here (assumption A-021, to be confirmed on the portal).
-    const statutoryRounding = totalIncome % 10 === 0 && Math.abs(totalIncome - expected) <= 5;
+    const statutoryRounding = totalIncome % 10 === 0 && !differs(totalIncome, expected, 5);
     if (!statutoryRounding) {
       equal(
         24,
@@ -306,7 +318,7 @@ function checkArithmetic(
           46,
           `${at}/BalanceALV`,
           num(rent, 'BalanceALV'),
-          Math.max(0, alv - reduction),
+          subFloorZero(alv, reduction),
           'Annual value is gross rent less unrealised rent and local taxes',
         );
       }
@@ -316,7 +328,7 @@ function checkArithmetic(
           43,
           `${at}/ThirtyPercentOfBalance`,
           num(rent, 'ThirtyPercentOfBalance'),
-          owned * 0.3,
+          percentOf(owned, '30'),
           'Standard deduction is 30% of annual value',
         );
       }
@@ -336,7 +348,7 @@ function checkArithmetic(
           47,
           `${at}/TotalDeduct`,
           num(rent, 'TotalDeduct'),
-          thirty + interestPaid,
+          add(thirty, interestPaid),
           'Total deduction is 30% of annual value plus interest',
         );
       }
@@ -396,10 +408,12 @@ function checkArithmetic(
   const totalInterest =
     num(tax, 'TotalIntrstPay') ??
     (isItr4 && interestBlock
-      ? ['IntrstPayUs234A', 'IntrstPayUs234B', 'IntrstPayUs234C', 'LateFilingFee234F'].reduce(
-          (total, key) => total + (num(interestBlock, key) ?? 0),
-          0,
-        )
+      ? sumKeys(interestBlock, [
+          'IntrstPayUs234A',
+          'IntrstPayUs234B',
+          'IntrstPayUs234C',
+          'LateFilingFee234F',
+        ]).toNumber()
       : undefined);
   const totalWithInterest = num(tax, 'TotTaxPlusIntrstPay');
   if (totalTaxPayable !== undefined && rebate !== undefined) {
@@ -407,7 +421,7 @@ function checkArithmetic(
       25,
       `${taxPath}/TaxPayableOnRebate`,
       afterRebate,
-      Math.max(0, totalTaxPayable - rebate),
+      subFloorZero(totalTaxPayable, rebate),
       'Tax after rebate is tax payable less the section 87A rebate',
     );
   }
@@ -416,7 +430,7 @@ function checkArithmetic(
       26,
       `${taxPath}/GrossTaxLiability`,
       grossTax,
-      afterRebate + cess,
+      add(afterRebate, cess),
       'Total tax and cess is tax after rebate plus cess',
     );
   }
@@ -425,18 +439,18 @@ function checkArithmetic(
       27,
       `${taxPath}/NetTaxLiability`,
       netTax,
-      Math.max(0, grossTax - section89),
+      subFloorZero(grossTax, section89),
       'Balance tax after relief is total tax and cess less section 89 relief',
     );
   }
   const interest = node(tax?.['IntrstPay']);
   if (interest && totalInterest !== undefined) {
-    const parts = [
+    const parts = sumKeys(interest, [
       'IntrstPayUs234A',
       'IntrstPayUs234B',
       'IntrstPayUs234C',
       'LateFilingFee234F',
-    ].reduce((total, key) => total + (num(interest, key) ?? 0), 0);
+    ]);
     equal(
       28,
       `${taxPath}/TotalIntrstPay`,
@@ -450,7 +464,7 @@ function checkArithmetic(
       140,
       `${taxPath}/TotTaxPlusIntrstPay`,
       totalWithInterest,
-      netTax + totalInterest,
+      add(netTax, totalInterest),
       'Total tax, fee and interest is balance tax after relief plus interest and fee',
     );
   }
@@ -458,10 +472,7 @@ function checkArithmetic(
   // 104-106: taxes paid and balance.
   const totalPaid = num(taxesPaid, 'TotalTaxesPaid');
   if (taxesPaid && totalPaid !== undefined) {
-    const parts = ['AdvanceTax', 'TDS', 'TCS', 'SelfAssessmentTax'].reduce(
-      (total, key) => total + (num(taxesPaid, key) ?? 0),
-      0,
-    );
+    const parts = sumKeys(taxesPaid, ['AdvanceTax', 'TDS', 'TCS', 'SelfAssessmentTax']);
     equal(
       104,
       `${base}/TaxPaid/TaxesPaid/TotalTaxesPaid`,
@@ -471,18 +482,19 @@ function checkArithmetic(
     );
   }
   if (totalWithInterest !== undefined && totalPaid !== undefined) {
+    const settled = settle(totalWithInterest, totalPaid);
     equal(
       106,
       `${base}/TaxPaid/BalTaxPayable`,
       num(paid, 'BalTaxPayable'),
-      Math.max(0, totalWithInterest - totalPaid),
+      settled.balance,
       'Tax payable is total tax and interest less total taxes paid',
     );
     equal(
       105,
       `${base}/Refund/RefundDue`,
       num(refund, 'RefundDue'),
-      Math.max(0, totalPaid - totalWithInterest),
+      settled.refund,
       'Refund is total taxes paid less total tax and interest',
     );
   }
@@ -553,11 +565,7 @@ function checkItr4Presumptive(
   if (business !== undefined && business > 0 && !ad && !ada && !ae) {
     flag(1, `${bpPath}`, 'Business income is reported but Schedule BP is not filled');
   }
-  if (
-    business !== undefined &&
-    (ad || ada || ae) &&
-    Math.abs(business - scheduleTotal) > tolerance
-  ) {
+  if (business !== undefined && (ad || ada || ae) && differs(business, scheduleTotal, tolerance)) {
     flag(
       2,
       `${incomePath}/IncomeFromBusinessProf`,
@@ -590,14 +598,14 @@ function checkItr4Presumptive(
     ]);
     const totalLiabilities = num(fin, 'TotCapLiabilities');
     const totalAssets = num(fin, 'TotalAssets');
-    if (totalLiabilities !== undefined && Math.abs(totalLiabilities - liabilities) > tolerance) {
+    if (totalLiabilities !== undefined && differs(totalLiabilities, liabilities, tolerance)) {
       flag(
         3,
         `${bpPath}/FinanclPartclrOfBusiness/TotCapLiabilities`,
         'Total capital and liabilities is the sum of its lines',
       );
     }
-    if (totalAssets !== undefined && Math.abs(totalAssets - assets) > tolerance) {
+    if (totalAssets !== undefined && differs(totalAssets, assets, tolerance)) {
       flag(
         4,
         `${bpPath}/FinanclPartclrOfBusiness/TotalAssets`,
@@ -624,7 +632,7 @@ function checkItr4Presumptive(
     const total = num(ad, 'GrsTotalTrnOver');
     const income = num(ad, 'TotPersumptiveInc44AD');
     // 240: the three receipt buckets make up the turnover.
-    if (total !== undefined && Math.abs(total - (bank + cash + other)) > tolerance) {
+    if (total !== undefined && differs(total, add(bank, cash, other), tolerance)) {
       flag(
         240,
         `${bpPath}/PersumptiveInc44AD/GrsTotalTrnOver`,
@@ -633,12 +641,12 @@ function checkItr4Presumptive(
     }
     if (income !== undefined) {
       // 5-7: not less than 6% of digital and 8% of other receipts (a higher figure is allowed).
-      const floor = bank * 0.06 + (cash + other) * 0.08;
-      if (income < Math.round(floor) - 1) {
+      const floor = roundRupee(add(percentOf(bank, '6'), percentOf(add(cash, other), '8')));
+      if (income < floor - 1) {
         flag(
           7,
           `${bpPath}/PersumptiveInc44AD/TotPersumptiveInc44AD`,
-          `Presumptive income ${income} is below 6% of bank receipts plus 8% of other receipts (${Math.round(floor)})`,
+          `Presumptive income ${income} is below 6% of bank receipts plus 8% of other receipts (${floor})`,
         );
       }
       if (total !== undefined && income > total) {
@@ -657,7 +665,7 @@ function checkItr4Presumptive(
       );
     }
     // 237: above Rs 2 crore with cash over 5% needs an audit, so ITR-3.
-    if (total !== undefined && total > 20000000 && total > 0 && (cash + other) / total > 0.05) {
+    if (total !== undefined && total > 20000000 && shareExceeds(add(cash, other), total, '5')) {
       flag(
         237,
         `${bpPath}/PersumptiveInc44AD`,
@@ -672,7 +680,7 @@ function checkItr4Presumptive(
     const cash = num(ada, 'GrsTotalTrnOverInCash44ADA') ?? 0;
     const other = num(ada, 'GrsTrnOverAnyOthMode44ADA') ?? 0;
     const income = num(ada, 'TotPersumptiveInc44ADA');
-    if (receipts !== undefined && Math.abs(receipts - (bank + cash + other)) > tolerance) {
+    if (receipts !== undefined && differs(receipts, add(bank, cash, other), tolerance)) {
       flag(
         239,
         `${bpPath}/PersumptiveInc44ADA/GrsReceipt`,
@@ -680,7 +688,7 @@ function checkItr4Presumptive(
       );
     }
     if (receipts !== undefined && income !== undefined) {
-      if (income < Math.round(receipts * 0.5) - 1) {
+      if (income < roundRupee(percentOf(receipts, '50')) - 1) {
         flag(
           14,
           `${bpPath}/PersumptiveInc44ADA/TotPersumptiveInc44ADA`,
@@ -694,7 +702,7 @@ function checkItr4Presumptive(
           'Presumptive income cannot exceed gross receipts',
         );
       }
-      if (receipts > 5000000 && receipts > 0 && (cash + other) / receipts > 0.05) {
+      if (receipts > 5000000 && shareExceeds(add(cash, other), receipts, '5')) {
         flag(
           238,
           `${bpPath}/PersumptiveInc44ADA`,
@@ -735,7 +743,7 @@ function checkItr4Presumptive(
         );
       }
       const declared = num(ae, 'TotPersumInc44AE');
-      if (declared !== undefined && Math.abs(declared - sum) > tolerance) {
+      if (declared !== undefined && differs(declared, sum, tolerance)) {
         flag(
           136,
           `${bpPath}/PersumptiveInc44AE/TotPersumInc44AE`,
@@ -765,11 +773,11 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
     rule: number,
     pointer: string,
     actual: number | undefined,
-    expected: number | undefined,
+    expected: Amt | undefined,
     message: string,
   ): void => {
     if (actual === undefined || expected === undefined) return;
-    if (Math.abs(actual - expected) > tolerance) {
+    if (differs(actual, expected, tolerance)) {
       flag(rule, pointer, `${message} (expected ${expected}, found ${actual})`);
     }
   };
@@ -889,7 +897,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
         75,
         `${at}/BalanceALV`,
         num(rent, 'BalanceALV'),
-        Math.max(0, alv - reduction),
+        subFloorZero(alv, reduction),
         'Annual value is gross rent less unrealised rent and local taxes',
       );
     }
@@ -900,7 +908,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
         67,
         `${at}/ThirtyPercentOfBalance`,
         thirty,
-        owned * 0.3,
+        percentOf(owned, '30'),
         'Standard deduction is 30% of annual value',
       );
     }
@@ -1022,7 +1030,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
         250,
         `${base}/ScheduleCYLA/TotalCurYr/TotHPlossCurYr`,
         loss,
-        Math.max(0, -hpIncome),
+        subFloorZero(0, hpIncome),
         'The house property loss in CYLA equals Schedule HP',
       );
     }
@@ -1178,9 +1186,9 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
       );
     }
     if (gti !== undefined && via !== undefined && totalIncome !== undefined) {
-      const expected = Math.max(0, gti - via);
+      const expected = subFloorZero(gti, via);
       // s.288A rounds to a multiple of ten; see assumption A-021.
-      if (!(totalIncome % 10 === 0 && Math.abs(totalIncome - expected) <= 5)) {
+      if (!(totalIncome % 10 === 0 && !differs(totalIncome, expected, 5))) {
         equal(
           506,
           `${at}/TotalIncome`,
@@ -1236,7 +1244,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
         524,
         `${at}/TaxPayableOnRebate`,
         afterRebate,
-        Math.max(0, payable - rebate),
+        subFloorZero(payable, rebate),
         'Tax after rebate is tax less the section 87A rebate',
       );
     }
@@ -1247,7 +1255,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
       gross,
       afterRebate === undefined
         ? undefined
-        : afterRebate + (num(comp, 'TotalSurcharge') ?? 0) + (num(comp, 'EducationCess') ?? 0),
+        : add(afterRebate, num(comp, 'TotalSurcharge'), num(comp, 'EducationCess')),
       'Gross tax is tax after rebate plus surcharge and cess',
     );
     const net = num(comp, 'NetTaxLiability');
@@ -1259,7 +1267,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
       net,
       afterCredit === undefined || relief === undefined
         ? undefined
-        : Math.max(0, afterCredit - relief),
+        : subFloorZero(afterCredit, relief),
       'Net tax is tax after credit less relief',
     );
     const payableGross = num(comp, 'GrossTaxPayable');
@@ -1267,13 +1275,13 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
       flag(539, `${at}/GrossTaxPayable`, 'Gross tax payable is not below the gross tax liability');
     }
     const interest = node(comp['IntrstPay']);
-    const parts = [
+    const parts = sumKeys(interest, [
       'IntrstPayUs234A',
       'IntrstPayUs234B',
       'IntrstPayUs234C',
       'LateFilingFee234F',
       'FeeFurnish234I',
-    ].reduce((total, key) => total + (num(interest, key) ?? 0), 0);
+    ]);
     equal(
       529,
       `${at}/IntrstPay/TotalIntrstPay`,
@@ -1286,7 +1294,7 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
       530,
       `${at}/AggregateTaxInterestLiability`,
       aggregate,
-      net === undefined ? undefined : net + (num(interest, 'TotalIntrstPay') ?? 0),
+      net === undefined ? undefined : add(net, num(interest, 'TotalIntrstPay')),
       'Aggregate liability is net tax plus interest and fee',
     );
     const totalPaid = num(paid, 'TotalTaxesPaid');
@@ -1295,26 +1303,24 @@ function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
         531,
         `${base}/PartB_TTI/TaxPaid/TaxesPaid/TotalTaxesPaid`,
         totalPaid,
-        ['AdvanceTax', 'TDS', 'TCS', 'SelfAssessmentTax'].reduce(
-          (total, key) => total + (num(paid, key) ?? 0),
-          0,
-        ),
+        sumKeys(paid, ['AdvanceTax', 'TDS', 'TCS', 'SelfAssessmentTax']),
         'Total taxes paid is the sum of its parts',
       );
     }
     if (aggregate !== undefined && totalPaid !== undefined) {
+      const settled = settle(aggregate, totalPaid);
       equal(
         537,
         `${base}/PartB_TTI/TaxPaid/BalTaxPayable`,
         num(node(tti?.['TaxPaid']), 'BalTaxPayable'),
-        Math.max(0, aggregate - totalPaid),
+        settled.balance,
         'Tax payable is aggregate liability less taxes paid',
       );
       equal(
         536,
         `${base}/PartB_TTI/Refund/RefundDue`,
         num(node(tti?.['Refund']), 'RefundDue'),
-        Math.max(0, totalPaid - aggregate),
+        settled.refund,
         'Refund is taxes paid less aggregate liability',
       );
     }

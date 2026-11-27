@@ -33,6 +33,7 @@
     "dev:auth:status": "node scripts/dev-auth.mjs status",
     "dev:auth:down": "node scripts/dev-auth.mjs down",
     "generate:api": "pnpm --filter @taxsuite/api-client generate",
+    "generate:itr2-skeleton": "node scripts/gen-itr2-skeleton.mjs && prettier --write packages/itr-adapters/src/itr2-skeleton.generated.ts",
     "db:migrate": "pnpm --filter @taxsuite/database migrate",
     "db:dev:up": "node scripts/dev-db.mjs up",
     "db:dev:down": "node scripts/dev-db.mjs down",

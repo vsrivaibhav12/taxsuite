@@ -86,8 +86,6 @@ const vehicleSchema = z.object({
     }),
 });
 
-export type BusinessVehicleValues = z.infer<typeof vehicleSchema>;
-
 export const businessFormSchema = z
   .object({
     scheme: z.enum(SCHEME_CODES, { message: 'Choose the presumptive scheme.' }),

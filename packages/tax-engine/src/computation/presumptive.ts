@@ -181,10 +181,8 @@ export function computePresumptiveIncome(args: {
 
     let declared = presumptive;
     if (declaredRaw !== undefined && declaredRaw !== null && declaredRaw !== '') {
-      declared =
-        typeof declaredRaw === 'string'
-          ? safeMoney(declaredRaw, `incomeItems[${item.id}].details.declaredIncome`, issues)
-          : presumptive;
+      // Read like every other amount: a non-string blocks instead of silently falling back.
+      declared = detailMoney(item, 'declaredIncome', issues);
       if (declared.lessThan(presumptive)) {
         issues.blocker(
           'PRESUMPTIVE_INCOME_BELOW_DEEMED',

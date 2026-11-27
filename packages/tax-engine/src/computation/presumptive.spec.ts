@@ -70,6 +70,13 @@ describe('presumptive income s.44AD', () => {
       'PRESUMPTIVE_INCOME_BELOW_DEEMED',
     );
   });
+
+  it('blocks a declared income that is not a decimal string', () => {
+    const base = { scheme: 'S44AD', receiptsDigital: '1000000.00', receiptsOther: '500000.00' };
+    expect(run([business(1, { ...base, declaredIncome: 150000 })]).codes).toContain(
+      'INVALID_INPUT_AMOUNT',
+    );
+  });
 });
 
 describe('presumptive income s.44ADA', () => {

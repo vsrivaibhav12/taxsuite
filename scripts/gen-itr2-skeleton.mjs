@@ -1,6 +1,6 @@
 // Generates packages/itr-adapters/src/itr2-skeleton.generated.ts from the archived ITR-2 schema:
 // for each listed section, the required numeric fields as 0. Strings, dates and arrays are never
-// invented; the adapter supplies those or reports a gap. Run: node scripts/gen-itr2-skeleton.mjs
+// invented; the adapter supplies those or reports a gap. Run: pnpm generate:itr2-skeleton
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 

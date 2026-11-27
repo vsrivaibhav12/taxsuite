@@ -58,22 +58,11 @@ export interface TaxEngineRequest {
   snapshot: InputSnapshotRef;
 }
 
-/** Pure deterministic function: no database, network, clock or mutable global state. */
-export type ComputeTaxCase = (request: TaxEngineRequest) => TaxComputationOutput;
-
 export interface ReturnAdapterContext {
   input: TaxCaseInput;
   computation: TaxComputationOutput;
   schemaReleaseId: UUID;
   adapterVersion: string;
-}
-
-export interface ReturnAdapter {
-  formCode: string;
-  framework: 'ACT_1961' | 'ACT_2025';
-  taxPeriodCode: string;
-  adapterVersion: string;
-  mapToPayload(context: ReturnAdapterContext): unknown;
 }
 
 export interface ReturnValidator {
@@ -96,14 +85,4 @@ export interface ValidationIssue {
 export interface ValidationResult {
   passed: boolean;
   issues: ValidationIssue[];
-}
-
-export interface CalculationPersistence {
-  persistCalculation(args: {
-    caseId: UUID;
-    ruleReleaseId: UUID;
-    engineVersion: string;
-    inputSnapshot: TaxCaseInput;
-    output: TaxComputationOutput;
-  }): Promise<{ calculationRunId: UUID; inputSha256: string; outputSha256: string }>;
 }

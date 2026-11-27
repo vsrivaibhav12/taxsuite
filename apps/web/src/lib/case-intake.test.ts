@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   INCOME_CATEGORIES,
-  WIZARD_STEPS,
   assignmentProblem,
   buildCasePayload,
   canCreateCase,
@@ -12,7 +11,7 @@ import {
   profileDraftFrom,
   profilePayload,
   type ProfileDraft,
-} from './wizard';
+} from './case-intake';
 
 const draft = (overrides: Partial<ProfileDraft> = {}): ProfileDraft => ({
   taxpayerCategory: 'Individual',
@@ -24,18 +23,7 @@ const draft = (overrides: Partial<ProfileDraft> = {}): ProfileDraft => ({
   ...overrides,
 });
 
-describe('wizard helpers', () => {
-  it('declares the six documented steps in order', () => {
-    expect(WIZARD_STEPS.map((step) => step.key)).toEqual([
-      'client',
-      'profile',
-      'period',
-      'setup',
-      'income',
-      'review',
-    ]);
-  });
-
+describe('case intake helpers', () => {
   it('allows case creation only for preparer, administrator and partner roles', () => {
     expect(canCreateCase(['TAX_PREPARER'])).toBe(true);
     expect(canCreateCase(['ADMIN'])).toBe(true);

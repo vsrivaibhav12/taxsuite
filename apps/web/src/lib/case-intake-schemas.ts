@@ -1,11 +1,5 @@
 import { z } from 'zod';
-import {
-  CASE_PURPOSES,
-  COUNTRY_CODE_MESSAGE,
-  INCOME_CATEGORIES,
-  type CasePurpose,
-  type IncomeHead,
-} from './wizard';
+import { COUNTRY_CODE_MESSAGE } from './case-intake';
 
 export const CLIENT_KIND_VALUES = [
   'INDIVIDUAL',
@@ -62,29 +56,3 @@ export const profileFormSchema = z.object({
 });
 
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;
-
-export const setupFormSchema = z
-  .object({
-    purpose: z.enum(CASE_PURPOSES as readonly [CasePurpose, ...CasePurpose[]]),
-    preparerId: z.string(),
-    reviewerId: z.string(),
-  })
-  .refine((values) => !values.preparerId || values.preparerId !== values.reviewerId, {
-    message: 'The reviewer must be a different person from the preparer.',
-    path: ['reviewerId'],
-  });
-
-export type SetupFormValues = z.infer<typeof setupFormSchema>;
-
-const INCOME_HEAD_VALUES = Object.freeze(INCOME_CATEGORIES.map((category) => category.code)) as [
-  IncomeHead,
-  ...IncomeHead[],
-];
-
-export const incomeFormSchema = z.object({
-  incomeSourceCategories: z
-    .array(z.enum(INCOME_HEAD_VALUES))
-    .min(1, { message: 'Select at least one income source category.' }),
-});
-
-export type IncomeFormValues = z.infer<typeof incomeFormSchema>;

@@ -16,7 +16,7 @@ import {
 } from '../../../../lib/canvas';
 import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
 import { previewCommand } from '../../../../lib/command-preview';
-import { memberName } from '../../../../lib/wizard';
+import { memberName } from '../../../../lib/case-intake';
 import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
 import { problemText } from '../../../../lib/workbench';
 import { CanvasCaseAdvance } from './canvas-case-advance';
