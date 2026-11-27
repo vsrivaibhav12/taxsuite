@@ -17,6 +17,8 @@ import type { UUID } from '@taxsuite/domain';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
+  classifyDraftIssues,
+  type ClassifiedDraftIssue,
   type MappingEntry,
 } from '@taxsuite/itr-adapters';
 import {
@@ -64,11 +66,7 @@ export interface ReturnDraftGate {
   detail: string;
 }
 
-export interface ReturnDraftIssue {
-  code: string;
-  path: string;
-  message: string;
-}
+export type ReturnDraftIssue = ClassifiedDraftIssue;
 
 export type DraftActor = ActorContext & { roles: readonly RoleCode[] };
 
@@ -192,7 +190,15 @@ export interface ReturnDraftView {
   adapterVersion: string;
   schemaRelease: Pick<
     SchemaReleasePin,
-    'schemaReleaseId' | 'schemaFileName' | 'schemaVersion' | 'schemaSha256' | 'approvalStatus'
+    | 'schemaReleaseId'
+    | 'schemaFileName'
+    | 'schemaVersion'
+    | 'schemaSha256'
+    | 'approvalStatus'
+    | 'sourceUrl'
+    | 'retrievedOn'
+    | 'releaseDate'
+    | 'utilityVersion'
   >;
   disclaimer: string;
   payload: Record<string, unknown>;
@@ -201,6 +207,10 @@ export interface ReturnDraftView {
   validation: {
     passed: boolean;
     issueCount: number;
+    /** Issues the schema raises because data is not mapped yet (expected, not a defect). */
+    incompleteMappingCount: number;
+    /** Issues about a value the adapter did write (not expected). */
+    schemaDefectCount: number;
     /** Capped; the count above is the full total. */
     issues: ReturnDraftIssue[];
   };
@@ -285,6 +295,7 @@ export class ReturnDraftService {
       ...(identity ? { identity } : {}),
     });
     const result = this.structuralValidator().validate(draft.payload);
+    const classified = classifyDraftIssues(result.issues, draft.mapping);
     const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
 
     const gates = releaseGates({
@@ -307,6 +318,10 @@ export class ReturnDraftService {
         schemaVersion: pin.schemaVersion,
         schemaSha256: pin.schemaSha256,
         approvalStatus: pin.approvalStatus,
+        sourceUrl: pin.sourceUrl,
+        retrievedOn: pin.retrievedOn,
+        releaseDate: pin.releaseDate,
+        utilityVersion: pin.utilityVersion,
       },
       disclaimer:
         'REVIEW DRAFT - NOT FOR FILING. Candidate mapping on a candidate schema; export is disabled until Gates A, B and C pass.',
@@ -315,12 +330,11 @@ export class ReturnDraftService {
       mapping: draft.mapping,
       validation: {
         passed: result.passed,
-        issueCount: result.issues.length,
-        issues: result.issues.slice(0, ISSUE_CAP).map((issue) => ({
-          code: issue.code,
-          path: issue.path ?? '/',
-          message: issue.message,
-        })),
+        issueCount: classified.length,
+        incompleteMappingCount: classified.filter((i) => i.category === 'INCOMPLETE_MAPPING')
+          .length,
+        schemaDefectCount: classified.filter((i) => i.category === 'SCHEMA_DEFECT').length,
+        issues: classified.slice(0, ISSUE_CAP),
       },
       gates,
       identityIncluded,

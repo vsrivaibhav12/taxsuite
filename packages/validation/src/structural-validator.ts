@@ -28,6 +28,10 @@ function toIssue(error: ErrorObject): ValidationIssue {
     message: error.message ?? 'Schema validation failed',
     severity: 'ERROR',
     source: 'JSON_SCHEMA_DRAFT_04',
+    keyword: error.keyword,
+    ...(error.keyword === 'required' && typeof error.params.missingProperty === 'string'
+      ? { missingProperty: error.params.missingProperty }
+      : {}),
   };
 }
 
