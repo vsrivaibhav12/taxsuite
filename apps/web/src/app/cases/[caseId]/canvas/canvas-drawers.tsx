@@ -17,6 +17,7 @@ import {
 import { PortalIssues } from './canvas-portal-issues';
 import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
+import { canvasSectionHref } from '../../../../lib/readiness';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { utcTimestamp } from '../../../../lib/workbench';
@@ -52,36 +53,6 @@ function Frame({
 
 function runDecision(run: CalculationRun): string {
   return run.resultStatus === 'NOT_A_TAX_RESULT' ? 'engineering preview' : 'statutory result';
-}
-
-/**
- * Where a readiness section lives on the canvas. Sections the sheet carries
- * deep-link to their card; AIS/Explain sections link to their drawers; the rest
- * fall back to the legacy workspace anchor.
- */
-function canvasSectionLink(
-  caseId: string,
-  clientId: string,
-  section: string,
-  targetId?: string,
-): string {
-  if (section === 'profile') return `/clients/${clientId}/taxpayer-profile`;
-  if (section === 'documents' && targetId) return `/review/${targetId}`;
-  if (section === 'documents' || section === 'facts' || section === 'reconciliations') {
-    return '#drawer-ais';
-  }
-  if (section === 'runs') return '#drawer-explain';
-  const anchor: Record<string, string> = {
-    'case-setup': 'assessee',
-    'case-details': 'assessee',
-    income: 'salary',
-    deductions: 'deductions',
-    credits: 'taxes-credits',
-    elections: 'elections',
-  };
-  const sheetSection = anchor[section];
-  if (sheetSection) return `#sheet-${sheetSection}`;
-  return `#sheet-assessee`;
 }
 
 export function CanvasDrawer({
@@ -127,6 +98,9 @@ export function CanvasDrawer({
     } else if (href === '#drawer-explain') {
       event.preventDefault();
       onOpenDrawer?.('explain');
+    } else if (href === '#drawer-review') {
+      event.preventDefault();
+      onOpenDrawer?.('review');
     }
   }
 
@@ -287,7 +261,7 @@ export function CanvasDrawer({
             status={taxCase.status}
             etag={data.taxCaseEtag}
             submission={data.readiness?.submission ?? null}
-            sectionLink={(section) => canvasSectionLink(taxCase.id, taxCase.clientId, section)}
+            sectionLink={(section) => canvasSectionHref(taxCase.clientId, section)}
             onChanged={refreshWithoutStale}
           />
         </div>
@@ -298,9 +272,7 @@ export function CanvasDrawer({
           <div onClick={handleReadinessLinkClick}>
             <CanvasMissingInfo
               items={data.readiness?.items ?? null}
-              hrefFor={(item) =>
-                canvasSectionLink(taxCase.id, taxCase.clientId, item.section, item.targetId)
-              }
+              hrefFor={(item) => canvasSectionHref(taxCase.clientId, item.section, item.targetId)}
             />
           </div>
         </Region>
@@ -312,7 +284,10 @@ export function CanvasDrawer({
           {data.runs.slice(0, 8).map((run) => (
             <li key={run.id}>
               <span>
-                Run #{run.runSequence} · {runDecision(run)} · {utcTimestamp(run.computedAt)}
+                Run #{run.runSequence} · {runDecision(run)} · {run.computationMode} · {run.status}
+                {run.supersededByRunId ? ' · superseded' : ''} ·{' '}
+                <span className="canvas-mono">{run.ruleReleaseCode}</span> ·{' '}
+                {utcTimestamp(run.computedAt)}
               </span>
               <a href={`/cases/${taxCase.id}/calculations/${run.id}`}>Open and decide</a>
             </li>
@@ -376,19 +351,21 @@ export function CanvasDrawer({
           A recompute freezes the current inputs into a new immutable snapshot and runs the released
           rules. It is never started automatically.
         </p>
-        <PreviewPanel
-          key={`${taxCase.id}:${taxCase.version}:${data.loadedAt}`}
-          caseId={taxCase.id}
-          framework={taxCase.framework ?? ''}
-          inputs={{
-            confirmedFacts: data.facts.filter((fact) => fact.status === 'CONFIRMED'),
-            incomeItems: data.income,
-            deductionClaims: data.deductions,
-            taxCredits: data.credits,
-            taxElections: data.elections,
-          }}
-          onRan={refreshWithoutStale}
-        />
+        <div onClick={handleReadinessLinkClick}>
+          <PreviewPanel
+            key={`${taxCase.id}:${taxCase.version}:${data.loadedAt}`}
+            caseId={taxCase.id}
+            framework={taxCase.framework ?? ''}
+            inputs={{
+              confirmedFacts: data.facts.filter((fact) => fact.status === 'CONFIRMED'),
+              incomeItems: data.income,
+              deductionClaims: data.deductions,
+              taxCredits: data.credits,
+              taxElections: data.elections,
+            }}
+            onRan={refreshWithoutStale}
+          />
+        </div>
       </Frame>
     );
   }

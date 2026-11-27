@@ -38,12 +38,13 @@ function Card({
   return (
     <section
       id={`sheet-${section.id}`}
+      aria-labelledby={`sheet-${section.id}-title`}
       className={`canvas-card${section.head ? ` canvas-head-${section.head}` : ''}`}
     >
       <header className="canvas-card-head">
         <i className="canvas-status" data-tone={tone ?? 'none'} aria-hidden="true" />
         <div>
-          <h2>{title}</h2>
+          <h2 id={`sheet-${section.id}-title`}>{title}</h2>
           {subtitle ? <p className="canvas-faint canvas-small">{subtitle}</p> : null}
         </div>
         {actions ? <div className="canvas-card-actions">{actions}</div> : null}
