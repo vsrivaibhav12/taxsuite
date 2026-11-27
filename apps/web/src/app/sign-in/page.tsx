@@ -18,7 +18,7 @@ export default async function SignInPage({
   const loginHref = `/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <main className="shell">
+    <main id="main-content" className="shell">
       <p className="eyebrow">SVMD TaxSuite</p>
       <h1>Sign in</h1>
 

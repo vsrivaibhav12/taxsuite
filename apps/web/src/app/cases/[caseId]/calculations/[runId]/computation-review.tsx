@@ -7,6 +7,7 @@ import { apiFetch } from '../../../../../lib/api';
 import { InputsTable } from '../../../../../components/preview-panel';
 import { loadSnapshotInputs } from '../../../../../lib/preview';
 import { provenanceRows, type InputsPayload } from '../../../../../lib/preview-summary';
+import { formatDateTime } from '../../../../../lib/format-date';
 
 type CalculationRun = components['schemas']['CalculationRun'];
 type CalculationIssue = components['schemas']['CalculationIssue'];
@@ -140,7 +141,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
 
   if (loadError && !run) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <h1>Computation review</h1>
         <p className="problem" role="alert">
           {loadError}
@@ -151,7 +152,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
 
   if (!run) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p>Loading computation run…</p>
       </main>
     );
@@ -164,7 +165,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
   const canDecide = run.status === 'SUCCEEDED' && !superseded;
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">Computation review</p>
@@ -173,7 +174,7 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
           </h1>
           <p className="lede">
             {run.computationMode} · engine {run.engineVersion} · {run.status.toLowerCase()} ·{' '}
-            {new Date(run.computedAt).toLocaleString()}
+            {formatDateTime(run.computedAt)}
           </p>
         </div>
         <span className={engineering ? 'badge badge-danger' : 'badge badge-ok'}>
@@ -428,13 +429,12 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
               <li key={approval.id}>
                 <strong>{approval.decision}</strong> · {approval.approvalKind}
                 <br />
-                by <code>{approval.approverId}</code> at{' '}
-                {new Date(approval.decidedAt).toLocaleString()}
+                by <code>{approval.approverId}</code> at {formatDateTime(approval.decidedAt)}
                 <br />
                 {approval.decisionNote}
                 {approval.invalidatedAt && (
                   <p className="problem">
-                    Invalidated {new Date(approval.invalidatedAt).toLocaleString()}:{' '}
+                    Invalidated {formatDateTime(approval.invalidatedAt)}:{' '}
                     {approval.invalidationReason}
                   </p>
                 )}

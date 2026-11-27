@@ -111,7 +111,7 @@ export function Dashboard() {
   const visiblePeriods = data?.periods.slice(0, MAX_VISIBLE_PERIODS) ?? [];
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">SVMD &amp; Associates</p>

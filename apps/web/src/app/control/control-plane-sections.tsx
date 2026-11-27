@@ -2,6 +2,7 @@
 
 import type { FormEvent } from 'react';
 import type { components } from '@taxsuite/api-client';
+import { formatCount } from '../../lib/format-date';
 
 type SourceArtifact = components['schemas']['SourceArtifact'];
 type SourceArtifactCreate = components['schemas']['SourceArtifactCreate'];
@@ -188,7 +189,7 @@ export function SourcesSection(args: {
                   <td>{source.track.replace('_', ' ')}</td>
                   <td>
                     <code title={source.sha256}>{shortHash(source.sha256)}</code>
-                    <div className="small muted">{source.byteSize.toLocaleString()} bytes</div>
+                    <div className="small muted">{formatCount(source.byteSize)} bytes</div>
                   </td>
                   <td>
                     {source.identityCheckedBy ? (

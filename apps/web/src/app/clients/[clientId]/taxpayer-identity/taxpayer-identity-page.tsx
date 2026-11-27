@@ -122,7 +122,7 @@ export function TaxpayerIdentityPage({ clientId }: { clientId: string }) {
   );
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">SVMD &amp; Associates</p>

@@ -355,7 +355,7 @@ export function RapidCaseCreation() {
 
   if (session && !canCreateCase(session.roles)) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="eyebrow">SVMD &amp; Associates</p>
         <h1>New tax case</h1>
         <section className="panel" aria-labelledby="rapid-denied-heading">
@@ -376,7 +376,7 @@ export function RapidCaseCreation() {
   }
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">Case intake</p>
@@ -498,14 +498,19 @@ export function RapidCaseCreation() {
               </label>
               <label className="field">
                 <span>PAN (optional)</span>
-                <input {...clientForm.register('pan')} placeholder="AAAAA9999A" />
+                <input
+                  {...clientForm.register('pan')}
+                  placeholder="AAAAA9999A"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </label>
               {clientForm.formState.errors.pan ? (
                 <p className="problem">{clientForm.formState.errors.pan.message}</p>
               ) : null}
               <label className="field">
                 <span>Email (optional)</span>
-                <input {...clientForm.register('email')} />
+                <input {...clientForm.register('email')} autoComplete="off" spellCheck={false} />
               </label>
               {clientForm.formState.errors.email ? (
                 <p className="problem">{clientForm.formState.errors.email.message}</p>

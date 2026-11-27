@@ -5,6 +5,7 @@ import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../../lib/api';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { problemText } from '../../../../lib/workbench';
+import { formatDateTime } from '../../../../lib/format-date';
 
 type Package = components['schemas']['ReturnReviewPackage'];
 type Decision = 'APPROVED' | 'REJECTED';
@@ -258,7 +259,7 @@ export function CanvasPackageReview({
                     {review.decision === 'APPROVED' ? 'Acknowledged' : 'Rejected'} — {review.label}
                   </span>
                   <span className="canvas-faint canvas-small">
-                    {new Date(review.decidedAt).toLocaleString()}
+                    {formatDateTime(review.decidedAt)}
                     {review.note ? ` · ${review.note}` : ''}
                   </span>
                 </li>

@@ -148,6 +148,7 @@ export function NewCaseWizard() {
   const [profileSaving, setProfileSaving] = useState(false);
 
   const [stepError, setStepError] = useState<string | null>(null);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [created, setCreated] = useState<TaxCase | null>(null);
   const [createState, setCreateState] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [createError, setCreateError] = useState<string | null>(null);
@@ -295,7 +296,8 @@ export function NewCaseWizard() {
 
   function leaveWizard(event: MouseEvent<HTMLAnchorElement>): void {
     if (!started) return;
-    if (!window.confirm('Discard this new case and leave the wizard?')) event.preventDefault();
+    event.preventDefault();
+    setConfirmingLeave(true);
   }
 
   function chooseExistingClient(client: Client): void {
@@ -464,7 +466,7 @@ export function NewCaseWizard() {
 
   if (booting) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="muted" role="status">
           Preparing the new-case wizard…
         </p>
@@ -474,7 +476,7 @@ export function NewCaseWizard() {
 
   if (bootstrapError || !session) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="eyebrow">SVMD &amp; Associates</p>
         <h1>New tax case</h1>
         <p className="problem" role="alert">
@@ -494,7 +496,7 @@ export function NewCaseWizard() {
 
   if (!canCreateCase(session.roles)) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="eyebrow">SVMD &amp; Associates</p>
         <h1>New tax case</h1>
         <section className="panel" aria-labelledby="wizard-denied-heading">
@@ -519,7 +521,7 @@ export function NewCaseWizard() {
   const incomeError = incomeForm.formState.errors.incomeSourceCategories?.message;
 
   return (
-    <main className="review-shell wizard-shell">
+    <main id="main-content" className="review-shell wizard-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">SVMD &amp; Associates</p>
@@ -533,6 +535,18 @@ export function NewCaseWizard() {
           Back to dashboard
         </a>
       </header>
+
+      {confirmingLeave ? (
+        <div className="problem" role="alert">
+          <p>Discard this new case and leave the wizard?</p>
+          <a href="/" className="link">
+            Discard and leave
+          </a>{' '}
+          <button type="button" onClick={() => setConfirmingLeave(false)}>
+            Keep editing
+          </button>
+        </div>
+      ) : null}
 
       <ol className="wizard-steps" aria-label="New case steps">
         {WIZARD_STEPS.map((item, index) => {
@@ -688,6 +702,7 @@ export function NewCaseWizard() {
                       aria-describedby="new-client-pan-hint"
                       aria-invalid={Boolean(clientForm.formState.errors.pan)}
                       {...clientForm.register('pan')}
+                      spellCheck={false}
                     />
                     <span id="new-client-pan-hint" className="small muted">
                       Stored encrypted and fingerprinted, then shown masked. Never logged or kept in
@@ -703,10 +718,10 @@ export function NewCaseWizard() {
                     Email (optional)
                     <input
                       id="new-client-email"
-                      type="email"
                       maxLength={254}
                       aria-invalid={Boolean(clientForm.formState.errors.email)}
                       {...clientForm.register('email')}
+                      spellCheck={false}
                     />
                     {clientForm.formState.errors.email?.message ? (
                       <span className="field-error" role="alert">

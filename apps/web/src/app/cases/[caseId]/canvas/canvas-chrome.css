@@ -482,8 +482,10 @@
 .canvas-factrow:last-child {
   border-bottom: 0;
 }
-.canvas-factrow:hover {
-  background: var(--soft);
+@media (hover: hover) and (pointer: fine) {
+  .canvas-factrow:hover {
+    background: var(--soft);
+  }
 }
 .canvas-factrow.selected {
   background: var(--ind50);

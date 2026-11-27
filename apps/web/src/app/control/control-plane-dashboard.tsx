@@ -133,7 +133,7 @@ export function ControlPlaneDashboard() {
   const canUpdateRecovery = hasRole(session, ['ADMIN', 'PARTNER']);
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">Stage 0B · Evidence and release control</p>

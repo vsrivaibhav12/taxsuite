@@ -52,7 +52,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
 
   if (loadError) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="problem" role="alert">
           The return draft could not be built: {loadError}
         </p>
@@ -62,7 +62,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
   }
   if (!draft) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p>Building the ITR-1 review draft…</p>
       </main>
     );
@@ -73,7 +73,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
     : draft.mapping.filter((entry) => !isFilled(entry));
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">

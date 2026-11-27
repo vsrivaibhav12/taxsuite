@@ -134,7 +134,12 @@ export function CanvasSheet({
   const find = (id: string) => sections.find((section) => section.id === id) ?? { id };
 
   return (
-    <main className="canvas-sheet" aria-label="Return sheet" onKeyDown={traverseSheet}>
+    <main
+      id="main-content"
+      className="canvas-sheet"
+      aria-label="Return sheet"
+      onKeyDown={traverseSheet}
+    >
       <div className="canvas-title">
         <div>
           <h1>

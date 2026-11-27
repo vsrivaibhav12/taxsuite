@@ -368,7 +368,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
 
   if (loading) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="muted" role="status">
           Loading the case workspace…
         </p>
@@ -378,7 +378,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
 
   if (error || !data) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="eyebrow">Case workspace</p>
         <h1>Case unavailable</h1>
         <p className="problem" role="alert">
@@ -401,7 +401,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
   const engineeringRuns = data.runs.items?.some((run) => run.resultStatus === 'NOT_A_TAX_RESULT');
 
   return (
-    <main className="review-shell case-workspace">
+    <main id="main-content" className="review-shell case-workspace">
       <header className="review-header">
         <div>
           <p className="eyebrow">

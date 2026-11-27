@@ -145,8 +145,10 @@ body:has(.canvas-shell) .session-bar {
   color: var(--ink);
   text-decoration: none;
 }
-.canvas-menu a:hover {
-  background: var(--ind50);
+@media (hover: hover) and (pointer: fine) {
+  .canvas-menu a:hover {
+    background: var(--ind50);
+  }
 }
 .canvas-cmd {
   flex: 1 1 200px;
@@ -207,8 +209,10 @@ body:has(.canvas-shell) .session-bar {
   text-align: left;
   cursor: pointer;
 }
-.canvas-anchor button:hover {
-  background: var(--ind50);
+@media (hover: hover) and (pointer: fine) {
+  .canvas-anchor button:hover {
+    background: var(--ind50);
+  }
 }
 .canvas-dot {
   width: 6px;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../lib/api';
+import { formatDateTime } from '../../../lib/format-date';
 
 type ExtractedFact = components['schemas']['ExtractedFact'];
 type ExtractionBundle = components['schemas']['ExtractionBundle'];
@@ -114,7 +115,7 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
 
   if (error && !bundle) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <h1>Document review</h1>
         <p className="problem" role="alert">
           {error}
@@ -125,14 +126,14 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
 
   if (!bundle) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p>Loading extraction…</p>
       </main>
     );
   }
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">Document review</p>
@@ -289,7 +290,7 @@ export function ReviewWorkspace({ documentId }: { documentId: string }) {
               {history.map((item) => (
                 <li key={item.id}>
                   <strong>{item.actionCode}</strong> by {item.actorUserId ?? 'unknown'} at{' '}
-                  {new Date(item.occurredAt).toLocaleString()} — {item.previousReviewState ?? '—'} →{' '}
+                  {formatDateTime(item.occurredAt)} — {item.previousReviewState ?? '—'} →{' '}
                   {item.newReviewState}
                   {item.note ? ` · ${item.note}` : ''}
                 </li>

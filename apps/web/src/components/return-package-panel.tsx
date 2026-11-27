@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
 import { problemText } from '../lib/workbench';
+import { formatDateTime } from '../lib/format-date';
 
 type Package = components['schemas']['ReturnReviewPackage'];
 
@@ -115,7 +116,7 @@ export function ReturnPackagePanel({
                   <th scope="row">
                     <a href={`/cases/${caseId}/return-packages/${item.id}`}>v{item.version}</a>
                   </th>
-                  <td>{new Date(item.createdAt).toLocaleString()}</td>
+                  <td>{formatDateTime(item.createdAt)}</td>
                   <td>
                     {item.superseded
                       ? 'Superseded'

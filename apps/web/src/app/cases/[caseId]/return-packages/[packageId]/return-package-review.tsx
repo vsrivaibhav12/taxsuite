@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../../../lib/api';
 import { problemText } from '../../../../../lib/workbench';
+import { formatDateTime } from '../../../../../lib/format-date';
 
 type Package = components['schemas']['ReturnReviewPackage'];
 type Decision = 'APPROVED' | 'REJECTED';
@@ -59,7 +60,7 @@ export function ReturnPackageReview({ caseId, packageId }: { caseId: string; pac
 
   if (loadError) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p className="problem" role="alert">
           The review package could not be loaded: {loadError}
         </p>
@@ -68,22 +69,21 @@ export function ReturnPackageReview({ caseId, packageId }: { caseId: string; pac
   }
   if (!pkg) {
     return (
-      <main className="review-shell">
+      <main id="main-content" className="review-shell">
         <p>Loading the review package…</p>
       </main>
     );
   }
 
   return (
-    <main className="review-shell">
+    <main id="main-content" className="review-shell">
       <header className="review-header">
         <div>
           <p className="eyebrow">Frozen review package · {pkg.formCode}</p>
           <h1>Version {pkg.version}</h1>
           <p className="lede">
-            Frozen {new Date(pkg.createdAt).toLocaleString()} · adapter {pkg.adapterVersion} ·
-            schema {pkg.schemaRelease.schemaVersion} (
-            {pkg.schemaRelease.approvalStatus.toLowerCase()})
+            Frozen {formatDateTime(pkg.createdAt)} · adapter {pkg.adapterVersion} · schema{' '}
+            {pkg.schemaRelease.schemaVersion} ({pkg.schemaRelease.approvalStatus.toLowerCase()})
           </p>
         </div>
         <span className="badge badge-danger">NOT FOR FILING</span>
@@ -137,7 +137,7 @@ export function ReturnPackageReview({ caseId, packageId }: { caseId: string; pac
                 {review.label}
                 <br />
                 <span className="muted small">
-                  {new Date(review.decidedAt).toLocaleString()} · {review.note}
+                  {formatDateTime(review.decidedAt)} · {review.note}
                 </span>
               </li>
             ))}
