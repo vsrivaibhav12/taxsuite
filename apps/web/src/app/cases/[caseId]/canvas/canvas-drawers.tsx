@@ -10,6 +10,7 @@ import {
   CanvasCaseDetails,
   Region,
   CanvasMissingInfo,
+  CanvasReadiness,
   CanvasReconciliationRuns,
   CanvasRecordedFacts,
   CanvasReviewDecision,
@@ -118,13 +119,14 @@ export function CanvasDrawer({
           locked={locked}
           onChanged={onChanged}
         />
-        <h3>Import reconciliation</h3>
-        <ImportsReconciliation
-          caseId={taxCase.id}
-          documents={data.documents}
-          locked={locked}
-          onChanged={onChanged}
-        />
+        <Region title="Imports and reconciliation">
+          <ImportsReconciliation
+            caseId={taxCase.id}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
+        </Region>
         <Region title="Recorded facts">
           <CanvasRecordedFacts facts={data.facts} />
         </Region>
@@ -265,6 +267,15 @@ export function CanvasDrawer({
             onChanged={refreshWithoutStale}
           />
         </div>
+        <Region title="Case readiness">
+          <div onClick={handleReadinessLinkClick}>
+            <CanvasReadiness
+              caseId={taxCase.id}
+              clientId={taxCase.clientId}
+              readiness={data.readiness}
+            />
+          </div>
+        </Region>
         <Region title="Case and assignments">
           <CanvasCaseDetails data={data} />
         </Region>
@@ -353,7 +364,7 @@ export function CanvasDrawer({
         </p>
         <div onClick={handleReadinessLinkClick}>
           <PreviewPanel
-            key={`${taxCase.id}:${taxCase.version}:${data.loadedAt}`}
+            key={`${taxCase.id}:${taxCase.version}`}
             caseId={taxCase.id}
             framework={taxCase.framework ?? ''}
             inputs={{

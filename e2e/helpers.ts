@@ -107,3 +107,48 @@ export async function capture(
     fullPage: options.fullPage ?? true,
   });
 }
+
+/** The canvas is the only case workspace; `/cases/<id>` just redirects here. */
+export function canvasUrl(caseId: string): string {
+  return `/cases/${caseId}/canvas`;
+}
+
+/** A canvas sheet card by its heading, for example "Income from salary and HRA". */
+export function sheetCard(page: Page, name: string | RegExp): Locator {
+  return page.getByRole('region', { name });
+}
+
+/** The "Full schedule" details block inside a sheet card, opened. */
+export async function fullSchedule(card: Locator): Promise<Locator> {
+  const details = card.locator('details.canvas-details');
+  if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+  return details;
+}
+
+type WideDrawer = 'Queue' | 'Notices' | 'Portal JSON' | 'Review & Sign' | 'Explain' | 'Ops';
+
+/** Opens a wide drawer from the top bar and returns its dialog. */
+export async function openDrawer(page: Page, name: WideDrawer): Promise<Locator> {
+  const dialog = page.getByRole('dialog', { name });
+  if (!(await dialog.isVisible())) {
+    await page
+      .getByRole('navigation', { name: 'Drawers' })
+      .getByRole('button', { name, exact: true })
+      .click();
+  }
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Opens the AIS / Docs dock (it sits beside the sheet) and returns it. */
+export async function openAisDock(page: Page): Promise<Locator> {
+  const dock = page.getByRole('complementary', { name: 'AIS / Docs' });
+  if (!(await dock.isVisible())) {
+    await page
+      .getByRole('navigation', { name: 'Drawers' })
+      .getByRole('button', { name: /^AIS \/ Docs/ })
+      .click();
+  }
+  await expect(dock).toBeVisible();
+  return dock;
+}

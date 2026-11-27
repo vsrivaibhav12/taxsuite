@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { capture, csrfToken, state, storageState } from './helpers';
+import {
+  canvasUrl,
+  capture,
+  csrfToken,
+  fullSchedule,
+  openAisDock,
+  openDrawer,
+  sheetCard,
+  state,
+  storageState,
+} from './helpers';
 
 test.describe('work dashboard', () => {
   test.describe('preparer', () => {
@@ -27,7 +37,7 @@ test.describe('work dashboard', () => {
       await capture(page, '09-work-dashboard.png');
     });
 
-    test('opens the read-only case workspace from the dashboard', async ({ page }) => {
+    test('opens the case workspace from the dashboard', async ({ page }) => {
       await page.goto('/');
       await page
         .getByRole('region', { name: 'My assigned cases' })
@@ -35,46 +45,51 @@ test.describe('work dashboard', () => {
         .filter({ hasText: 'DEV-0001' })
         .getByRole('link', { name: 'Workspace' })
         .click();
-      await expect(page.getByRole('heading', { name: 'DEV-0001' })).toBeVisible();
-      await expect(page.getByText('Preparation workspace.')).toBeVisible();
-      const evidence = page.getByRole('region', { name: 'Documents and facts' });
-      await expect(evidence).toContainText('No documents recorded');
-      await expect(evidence).toContainText('No tax facts');
-      await expect(page.getByRole('region', { name: 'Reconciliation runs' })).toContainText(
+      await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+\/canvas$/);
+      await expect(page.getByTestId('case-reference')).toHaveText('DEV-0001');
+      await expect(page.getByText('Recording a value is not a confirmation')).toBeVisible();
+
+      const dock = await openAisDock(page);
+      await expect(dock).toContainText('No documents uploaded');
+      await expect(dock.getByRole('region', { name: 'Recorded facts' })).toContainText(
+        'No tax facts',
+      );
+      await expect(dock.getByRole('region', { name: 'Reconciliation runs' })).toContainText(
         'No reconciliation runs',
       );
-      await expect(page.getByRole('region', { name: 'Calculation runs' })).toContainText(
-        'No computation runs',
-      );
       await capture(page, '11-case-workspace-empty.png');
+
+      const review = await openDrawer(page, 'Review & Sign');
+      await expect(review).toContainText('No runs yet.');
     });
 
     test('shows documents, facts and runs for a prepared case', async ({ page }) => {
-      await page.goto(`/cases/${state.computation.caseId}`);
-      await expect(page.getByRole('heading', { level: 1, name: /^Case / })).toBeVisible();
+      await page.goto(canvasUrl(state.computation.caseId));
+      await expect(page.getByTestId('case-reference')).toHaveText(/^Case /);
 
-      const evidence = page.getByRole('region', { name: 'Documents and facts' });
-      await expect(evidence.getByText('form16-e2e.pdf')).toBeVisible();
-      await expect(evidence.getByRole('link', { name: 'Open review' })).toBeVisible();
-      await expect(evidence.getByText('ITR_DUE_DATE')).toBeVisible();
-      await expect(evidence.getByText('CONFIRMED').first()).toBeVisible();
+      const dock = await openAisDock(page);
+      await expect(dock.getByText('form16-e2e.pdf').first()).toBeVisible();
+      const facts = dock.getByRole('region', { name: 'Recorded facts' });
+      await expect(facts.getByText('ITR_DUE_DATE')).toBeVisible();
+      await expect(facts.getByText('CONFIRMED').first()).toBeVisible();
 
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
-      await expect(runs.getByText('Not a tax result').first()).toBeVisible();
-      await expect(runs.getByText('ENGINE-TEST-NON-STATUTORY').first()).toBeVisible();
-      await expect(runs.getByRole('link', { name: 'Open run' })).toHaveCount(2);
+      const review = await openDrawer(page, 'Review & Sign');
+      await expect(review.getByText('engineering preview').first()).toBeVisible();
+      await expect(review.getByText('ENGINE-TEST-NON-STATUTORY').first()).toBeVisible();
+      await expect(review.getByRole('link', { name: 'Open and decide' })).toHaveCount(2);
       await capture(page, '10-case-workspace.png');
 
-      await runs.getByRole('link', { name: 'Open run' }).first().click();
+      await review.getByRole('link', { name: 'Open and decide' }).first().click();
       await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
     });
 
     test('separates readiness dimensions and links each missing item to its panel', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const review = await openDrawer(page, 'Review & Sign');
 
-      const readiness = page.getByRole('region', { name: 'Case readiness' });
+      const readiness = review.getByRole('region', { name: 'Case readiness' });
       const preparation = readiness.getByRole('article', {
         name: 'Preparation progress: Action required',
       });
@@ -90,7 +105,7 @@ test.describe('work dashboard', () => {
         readiness.getByRole('article', { name: 'Approval readiness: Blocked' }),
       ).toContainText('The reviewer rejected the latest run');
 
-      const missing = page.getByRole('region', { name: 'Missing information' });
+      const missing = review.getByRole('region', { name: 'Missing information' });
       const rejection = missing
         .locator('li.missing-item')
         .filter({ hasText: 'Reviewer rejected the computation' });
@@ -112,46 +127,42 @@ test.describe('work dashboard', () => {
 
       await capture(page, '22-readiness-blocked.png');
 
+      // The rejection links to the review decision, which is in the same drawer.
       await rejection.getByRole('link', { name: 'Open' }).click();
-      await expect(page).toHaveURL(/#approval-heading$/);
-      await expect(page.getByRole('region', { name: 'Review decision' })).toContainText(
+      await expect(review.getByRole('region', { name: 'Review decision' })).toContainText(
         'REJECTED · engineering acknowledgement',
       );
     });
 
-    test('persists the typed case-setup selection without creating an income item', async ({
+    test('records an income head in the case setup without creating an income item', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
+      await page.goto(canvasUrl(state.readiness.caseId));
 
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
-      const salaryRow = income.getByRole('row').filter({ hasText: '1500000.00' });
+      const salary = sheetCard(page, 'Income from salary and HRA');
+      const salaryRow = salary.getByRole('row').filter({ hasText: '1500000.00' });
       await expect(salaryRow).toHaveCount(1);
+      await expect(page.getByRole('navigation', { name: 'Return sections' })).not.toContainText(
+        'House property',
+      );
 
-      for (const name of [/^Salary/, /^House property/, /^Capital gains/]) {
-        const checkbox = page.getByRole('checkbox', { name });
-        if (await checkbox.isChecked()) await checkbox.uncheck();
-      }
-      await page.getByRole('checkbox', { name: /^Salary/ }).check();
-      await page.getByRole('checkbox', { name: /^House property/ }).check();
-
-      const save = page.getByRole('button', { name: 'Save case setup' });
-      if (await save.isEnabled()) {
-        await save.click();
-        await expect(
-          page.getByRole('status').filter({ hasText: 'Case setup saved at version' }),
-        ).toBeVisible();
-      }
+      await page.getByRole('button', { name: '+ House property' }).click();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'House property added to the case setup.' }),
+      ).toBeVisible();
 
       await page.reload();
-      await expect(page.getByRole('checkbox', { name: /^Salary/ })).toBeChecked();
-      await expect(page.getByRole('checkbox', { name: /^House property/ })).toBeChecked();
-      await expect(page.getByText('2 categories.')).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Return sections' })).toContainText(
+        'House property',
+      );
+      await expect(page.getByRole('button', { name: '+ House property' })).toHaveCount(0);
+      const review = await openDrawer(page, 'Review & Sign');
       await expect(
-        page
+        review
           .getByRole('region', { name: 'Case readiness' })
           .getByRole('article', { name: 'Preparation progress: Action required' }),
       ).toContainText('4 of 7 preparation steps complete');
+      await page.keyboard.press('Escape');
 
       await expect(salaryRow).toHaveCount(1);
       await expect(page.getByText('Income source categories not selected')).toHaveCount(0);
@@ -159,9 +170,7 @@ test.describe('work dashboard', () => {
       await capture(page, '23-case-setup-persisted.png');
     });
 
-    test('rejects a stale case-setup save and refreshes to the current version', async ({
-      page,
-    }) => {
+    test('rejects a stale case-setup change and succeeds after a reload', async ({ page }) => {
       await page.goto('/');
       await page
         .getByRole('region', { name: 'My assigned cases' })
@@ -169,42 +178,37 @@ test.describe('work dashboard', () => {
         .filter({ hasText: 'DEV-0001' })
         .getByRole('link', { name: 'Workspace' })
         .click();
-      await expect(page.getByRole('heading', { level: 1, name: 'DEV-0001' })).toBeVisible();
+      await expect(page.getByTestId('case-reference')).toHaveText('DEV-0001');
 
-      const caseId = new URL(page.url()).pathname.split('/').pop()!;
+      const caseId = new URL(page.url()).pathname.split('/').at(-2)!;
       const loaded = await page.request.get(`/api/v1/tax-cases/${caseId}`);
       expect(loaded.ok()).toBe(true);
       const etag = loaded.headers()['etag'];
       expect(etag).toBeTruthy();
       const external = await page.request.put(`/api/v1/tax-cases/${caseId}/case-setup`, {
         headers: { 'x-csrf-token': await csrfToken(page), 'if-match': etag },
-        data: { schemaVersion: 1, incomeSourceCategories: ['HOUSE_PROPERTY'] },
+        data: { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
       });
       expect(external.status()).toBe(200);
 
-      await page.getByRole('checkbox', { name: /^Salary/ }).check();
-      await page.getByRole('button', { name: 'Save case setup' }).click();
+      await page.getByRole('button', { name: '+ House property' }).click();
       await expect(
-        page.getByRole('alert').filter({ hasText: 'changed since it was loaded' }),
+        page.getByRole('status').filter({ hasText: 'changed since it loaded' }),
       ).toBeVisible();
       await capture(page, '24-case-setup-stale.png');
 
-      await page.getByRole('button', { name: 'Refresh workspace' }).click();
-      await expect(page.getByRole('checkbox', { name: /^House property/ })).toBeChecked();
-      await expect(page.getByRole('checkbox', { name: /^Salary/ })).not.toBeChecked();
-
-      await page.getByRole('checkbox', { name: /^Salary/ }).check();
-      await page.getByRole('button', { name: 'Save case setup' }).click();
+      await page.reload();
+      await page.getByRole('button', { name: '+ House property' }).click();
       await expect(
-        page.getByRole('status').filter({ hasText: 'Case setup saved at version' }),
+        page.getByRole('status').filter({ hasText: 'House property added to the case setup.' }),
       ).toBeVisible();
     });
 
     test('records a salary item with provenance and rejects a malformed amount', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const income = sheetCard(page, 'Income from salary and HRA');
       await expect(page.getByText('Recording a value is not a confirmation')).toBeVisible();
       await expect(
         income.getByText('Salary components not recorded in this schedule'),
@@ -239,13 +243,15 @@ test.describe('work dashboard', () => {
       await expect(row).toContainText('form16-e2e.pdf');
       await page.reload();
       await expect(
-        income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' }),
+        sheetCard(page, 'Income from salary and HRA')
+          .getByRole('row')
+          .filter({ hasText: 'Synthetic E2E Employer' }),
       ).toHaveCount(1);
     });
 
     test('autosaves an edited salary item through the versioned API', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const income = sheetCard(page, 'Income from salary and HRA');
       const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
       await expect(row).toContainText('1200000.00');
 
@@ -257,20 +263,22 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
       await expect(row).toContainText('1250000.00');
       await capture(page, '25-salary-autosave.png');
-
       await form.getByRole('button', { name: 'Close' }).click();
       await expect(form).not.toBeVisible();
       await page.reload();
       await expect(
-        income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' }),
+        sheetCard(page, 'Income from salary and HRA')
+          .getByRole('row')
+          .filter({ hasText: 'Synthetic E2E Employer' }),
       ).toContainText('1250000.00');
     });
 
     test('records savings, fixed deposit and dividend entries as separate categories', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const card = sheetCard(page, 'Income from other sources');
+      const income = await fullSchedule(card);
       await expect(income.getByText('Other sources schedule')).toBeVisible();
       await expect(income.getByText('No other-source income recorded yet.')).toBeVisible();
 
@@ -329,12 +337,13 @@ test.describe('work dashboard', () => {
       await capture(page, '31-other-sources-schedule.png');
 
       await page.reload();
-      await expect(income.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(4);
+      const reloaded = await fullSchedule(sheetCard(page, 'Income from other sources'));
+      await expect(reloaded.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(4);
     });
 
     test('autosaves an edited other-source entry through the versioned API', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
       const row = income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' });
       await row.getByRole('button', { name: 'Edit' }).click();
       const form = income.getByRole('form', { name: 'Edit other source' });
@@ -353,32 +362,36 @@ test.describe('work dashboard', () => {
       await form.getByLabel('Amount received').fill('5250.00');
       await form.getByRole('button', { name: 'Close' }).click();
       await page.reload();
+      const reloaded = await fullSchedule(sheetCard(page, 'Income from other sources'));
       await expect(
-        income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' }),
+        reloaded.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' }),
       ).toContainText('5250.00');
     });
 
     test('records basic information without confirming any fact', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const basic = page.getByRole('region', { name: 'Basic information' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const basic = sheetCard(page, 'Assessee and filing basis');
       await expect(basic.getByText('Profile not recorded yet')).toBeVisible();
 
-      await basic.getByLabel('Taxpayer category').fill('Individual');
-      await basic.getByLabel('Default residential status').fill('Resident');
-      await basic.getByRole('button', { name: 'Save profile' }).click();
-      await expect(basic.getByText('Profile recorded')).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Documents and facts' })).not.toContainText(
+      const form = await fullSchedule(basic);
+      await form.getByLabel('Taxpayer category').fill('Individual');
+      await form.getByLabel('Default residential status').fill('Resident');
+      await form.getByRole('button', { name: 'Save profile' }).click();
+      await expect(basic.getByText('Profile recorded', { exact: true })).toBeVisible();
+      const dock = await openAisDock(page);
+      await expect(dock.getByRole('region', { name: 'Recorded facts' })).not.toContainText(
         'Profile confirmed',
       );
+      await page.keyboard.press('Escape');
       await capture(page, '26-basic-information.png');
     });
 
     test('records a deduction claim and a tax credit without confirming a fact', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
+      await page.goto(canvasUrl(state.readiness.caseId));
 
-      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      const deductions = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
       await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
       const claimForm = deductions.getByRole('form', { name: 'Add deduction claim' });
       await claimForm.getByLabel('Provision').selectOption('SEC_80C');
@@ -394,7 +407,7 @@ test.describe('work dashboard', () => {
       await expect(claimRow).toContainText('Synthetic premium receipts');
       await expect(claimRow).toContainText('Not determined');
 
-      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      const credits = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
       await credits.getByRole('button', { name: 'Add tax credit' }).click();
       const creditForm = credits.getByRole('form', { name: 'Add tax credit' });
       await creditForm.getByLabel('Amount claimed').fill('50000.00');
@@ -411,13 +424,16 @@ test.describe('work dashboard', () => {
       await expect(creditRow).toContainText('Synthetic Form 16A');
 
       await page.reload();
-      await expect(deductions.getByRole('row').filter({ hasText: 'SEC_80C' })).toHaveCount(1);
-      await expect(credits.getByRole('row').filter({ hasText: 'Synthetic Deductor' })).toHaveCount(
-        1,
-      );
+      const deductionsAgain = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
+      await expect(deductionsAgain.getByRole('row').filter({ hasText: 'SEC_80C' })).toHaveCount(1);
+      const creditsAgain = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
+      await expect(
+        creditsAgain.getByRole('row').filter({ hasText: 'Synthetic Deductor' }),
+      ).toHaveCount(1);
 
-      const facts = page.getByRole('region', { name: 'Documents and facts' });
-      await expect(facts).toContainText('0 proposed facts');
+      const dock = await openAisDock(page);
+      const facts = dock.getByRole('region', { name: 'Recorded facts' });
+      await expect(facts).toContainText('0 proposed');
       await expect(facts).not.toContainText('SEC_80C');
       await expect(facts).not.toContainText('Synthetic Deductor');
     });
@@ -425,8 +441,8 @@ test.describe('work dashboard', () => {
     test('keeps claimed, evidence, approved and allowed amounts distinct and autosaves', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const deductions = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
       await expect(
         deductions.getByText('Not determined: no approved statutory rule release'),
       ).toBeVisible();
@@ -461,7 +477,8 @@ test.describe('work dashboard', () => {
       await capture(page, '32-deduction-schedule-autosave.png');
       await form.getByRole('button', { name: 'Close' }).click();
       await page.reload();
-      await expect(deductions.getByRole('row').filter({ hasText: 'SEC_80D' })).toContainText(
+      const reloaded = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
+      await expect(reloaded.getByRole('row').filter({ hasText: 'SEC_80D' })).toContainText(
         'Partly supported',
       );
     });
@@ -469,8 +486,8 @@ test.describe('work dashboard', () => {
     test('records TDS, TCS, advance tax and self-assessment tax and autosaves an edit', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const credits = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
       await expect(credits.getByText('Taxes paid schedule')).toBeVisible();
 
       const add = async (
@@ -529,14 +546,15 @@ test.describe('work dashboard', () => {
       await capture(page, '33-credit-schedule-autosave.png');
       await form.getByRole('button', { name: 'Close' }).click();
       await page.reload();
-      await expect(credits.getByRole('row').filter({ hasText: 'Advance tax' })).toContainText(
+      const reloaded = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
+      await expect(reloaded.getByRole('row').filter({ hasText: 'Advance tax' })).toContainText(
         '22000.00',
       );
     });
 
     test('creates an engineering preview and labels it not a tax result', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const runs = await openDrawer(page, 'Explain');
 
       await runs.getByRole('button', { name: 'Prepare preview' }).click();
       const release = runs.locator('dl', { hasText: 'Engineering test release' });
@@ -563,9 +581,8 @@ test.describe('work dashboard', () => {
     test('previews after a schedule edit, shows the inputs used and preserves the earlier run', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      let runs = await openDrawer(page, 'Explain');
 
       const createPreview = async () => {
         const start = runs.getByRole('button', { name: /^(Prepare preview|Check again)$/ }).first();
@@ -589,6 +606,8 @@ test.describe('work dashboard', () => {
         .innerText();
 
       // Edit a schedule; the change autosaves through the versioned API.
+      await page.keyboard.press('Escape');
+      const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
       const row = income.getByRole('row').filter({ hasText: 'Synthetic Savings Bank' });
       await row.getByRole('button', { name: 'Edit' }).click();
       const form = income.getByRole('form', { name: 'Edit other source' });
@@ -598,6 +617,7 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
       await form.getByRole('button', { name: 'Close' }).click();
 
+      runs = await openDrawer(page, 'Explain');
       await runs.getByRole('button', { name: 'Check again' }).click();
       await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
       const next = runs.getByRole('table', { name: 'Inputs the next preview will use' });
@@ -607,7 +627,7 @@ test.describe('work dashboard', () => {
       // Any outstanding item links back to the schedule that resolves it.
       const resolve = runs.getByRole('link', { name: /^Resolve in / }).first();
       if (await resolve.isVisible()) {
-        await expect(resolve).toHaveAttribute('href', /^#[a-z]+-heading$/);
+        await expect(resolve).toHaveAttribute('href', /^#(sheet|drawer)-[a-z-]+$/);
       }
       await capture(page, '34-preview-inputs-summary.png');
       await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
@@ -621,16 +641,16 @@ test.describe('work dashboard', () => {
       expect(firstRunText).toMatch(/Preview run #\d+/);
 
       // The earlier run is still listed, now marked superseded; it was not edited or deleted.
-      await expect(runs.getByText(/superseded/).first()).toBeVisible();
+      const review = await openDrawer(page, 'Review & Sign');
+      await expect(review.getByText(/superseded/).first()).toBeVisible();
       await capture(page, '34-preview-run-preserved.png');
     });
 
     test('a record-only exemption claim stops the preview with a blocker and never reduces salary', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const income = sheetCard(page, 'Income from salary and HRA');
 
       const row = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
       await row.getByRole('button', { name: 'Edit' }).click();
@@ -649,6 +669,7 @@ test.describe('work dashboard', () => {
       await expect(row).toContainText('1250000.00');
       await expect(income.getByText('An exemption claim is recorded.')).toBeVisible();
 
+      const runs = await openDrawer(page, 'Explain');
       await runs
         .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
         .first()
@@ -665,10 +686,11 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
       await expect(
         runs.getByRole('link', { name: 'Resolve in Salary and other sources' }).first(),
-      ).toHaveAttribute('href', '#income-heading');
+      ).toHaveAttribute('href', '#sheet-salary');
       await capture(page, '35-preview-blocked-exemption.png');
 
       // Remove the claim again so later scenarios see an unchanged salary item.
+      await page.keyboard.press('Escape');
       await row.getByRole('button', { name: 'Edit' }).click();
       const again = income.getByRole('form', { name: 'Edit salary' });
       await again.getByRole('button', { name: 'Remove claim' }).click();
@@ -682,9 +704,8 @@ test.describe('work dashboard', () => {
     test('a second employer stops the preview with a blocker instead of a warning', async ({
       page,
     }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const income = sheetCard(page, 'Income from salary and HRA');
 
       await income.getByRole('button', { name: 'Add salary' }).click();
       const form = income.getByRole('form', { name: 'Add salary' });
@@ -696,6 +717,7 @@ test.describe('work dashboard', () => {
         income.getByText('No approved rule defines how to aggregate salary'),
       ).toBeVisible();
 
+      const runs = await openDrawer(page, 'Explain');
       await runs
         .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
         .first()
@@ -712,6 +734,7 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
       await capture(page, '35-preview-blocked-employers.png');
 
+      await page.keyboard.press('Escape');
       const second = income.getByRole('row').filter({ hasText: 'Second E2E Employer' });
       await second.getByRole('button', { name: 'Remove' }).click();
       await second.getByRole('button', { name: 'Confirm remove' }).click();
@@ -719,10 +742,10 @@ test.describe('work dashboard', () => {
     });
 
     test('shows a read-only history of each schedule entry', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
+      await page.goto(canvasUrl(state.readiness.caseId));
 
       // Salary: created, then an autosaved gross-salary change.
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const income = sheetCard(page, 'Income from salary and HRA');
       const salary = income.getByRole('row').filter({ hasText: 'Synthetic E2E Employer' });
       await salary.getByRole('button', { name: 'History' }).click();
       const salaryHistory = income.getByRole('table', {
@@ -748,18 +771,19 @@ test.describe('work dashboard', () => {
       await expect(salaryHistory).not.toBeVisible();
 
       // Other sources.
-      const fund = income.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' });
+      const other = await fullSchedule(sheetCard(page, 'Income from other sources'));
+      const fund = other.getByRole('row').filter({ hasText: 'Synthetic Equity Fund' });
       await fund.getByRole('button', { name: 'History' }).click();
       await expect(
-        income
+        other
           .getByRole('table', { name: 'History of Synthetic Equity Fund' })
           .getByRole('row')
           .filter({ hasText: 'Gross amount: 5000.00 → 5250.00' }),
       ).toBeVisible();
-      await income.getByRole('button', { name: 'Close history' }).click();
+      await other.getByRole('button', { name: 'Close history' }).click();
 
       // Deductions.
-      const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+      const deductions = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
       await deductions
         .getByRole('row')
         .filter({ hasText: 'SEC_80D' })
@@ -775,7 +799,7 @@ test.describe('work dashboard', () => {
       await deductions.getByRole('button', { name: 'Close history' }).click();
 
       // Tax credits.
-      const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+      const credits = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
       await credits
         .getByRole('row')
         .filter({ hasText: 'Advance tax' })
@@ -791,8 +815,8 @@ test.describe('work dashboard', () => {
     });
 
     test('records a regime election as declared without confirming a fact', async ({ page }) => {
-      await page.goto(`/cases/${state.readiness.caseId}`);
-      const elections = page.getByRole('region', { name: 'Regime and elections' });
+      await page.goto(canvasUrl(state.readiness.caseId));
+      const elections = sheetCard(page, 'Regime and elections');
       await expect(elections.getByText('Case-declared regime (display only)')).toBeVisible();
       await expect(elections.getByRole('row').filter({ hasText: 'REGIME_PREFERENCE' })).toHaveCount(
         1,
@@ -831,17 +855,19 @@ test.describe('work dashboard', () => {
       await expect(elections.getByRole('row').filter({ hasText: 'REGIME_PREFERENCE' })).toHaveCount(
         1,
       );
-      const facts = page.getByRole('region', { name: 'Documents and facts' });
-      await expect(facts).toContainText('0 proposed facts');
+      const dock = await openAisDock(page);
+      const facts = dock.getByRole('region', { name: 'Recorded facts' });
+      await expect(facts).toContainText('0 proposed');
       await expect(facts).not.toContainText('Synthetic regime declaration');
     });
 
     test('shows an unavailable case instead of data from another firm', async ({ page }) => {
       await page.goto('/cases/00000000-0000-4000-8000-0000000000fe');
+      await expect(page).toHaveURL(/\/canvas$/);
       await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();
       await expect(page.locator('main [role="alert"]')).toContainText('was not found');
-      await expect(page.getByRole('region', { name: 'Case readiness' })).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Documents and facts' })).toHaveCount(0);
+      await expect(page.getByRole('main', { name: 'Return sheet' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Assessee and filing basis' })).toHaveCount(0);
     });
   });
 

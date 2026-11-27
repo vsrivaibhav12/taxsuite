@@ -215,7 +215,7 @@ test.describe('single-canvas workspace', () => {
     await capture(page, '50-canvas-1440.png', { fullPage: false });
   });
 
-  test('navigates between dashboard Canvas/Workspace links and legacy Open canvas button', async ({
+  test('opens the canvas from the dashboard and forwards the bare case URL to it', async ({
     page,
   }) => {
     await page.goto('/');
@@ -223,18 +223,16 @@ test.describe('single-canvas workspace', () => {
       .getByRole('region', { name: 'My assigned cases' })
       .getByRole('row')
       .filter({ hasText: 'DEV-0001' });
-    await expect(row.getByRole('link', { name: 'Canvas' })).toBeVisible();
+    // One workspace link: the canvas is the only case workspace.
     await expect(row.getByRole('link', { name: 'Workspace' })).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Canvas' })).toHaveCount(0);
 
-    await row.getByRole('link', { name: 'Canvas' }).click();
+    await row.getByRole('link', { name: 'Workspace' }).click();
     await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+\/canvas$/);
     await expect(page.getByRole('main', { name: 'Return sheet' })).toBeVisible();
 
     const caseId = page.url().split('/').at(-2)!;
     await page.goto(`/cases/${caseId}`);
-    const openCanvas = page.getByRole('link', { name: 'Open canvas' });
-    await expect(openCanvas).toBeVisible();
-    await openCanvas.click();
     await expect(page).toHaveURL(`/cases/${caseId}/canvas`);
     await expect(page.getByRole('main', { name: 'Return sheet' })).toBeVisible();
   });

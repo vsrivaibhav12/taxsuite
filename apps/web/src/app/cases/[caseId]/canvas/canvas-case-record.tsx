@@ -3,7 +3,16 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../../lib/api';
-import { CLASSIFICATION_LABELS, type ReadinessItem } from '../../../../lib/readiness';
+import {
+  canvasSectionHref,
+  CLASSIFICATION_LABELS,
+  READINESS_STATE_LABELS,
+  snapshotStateLabel,
+  type CaseReadiness,
+  type ReadinessClassification,
+  type ReadinessItem,
+  type ReadinessState,
+} from '../../../../lib/readiness';
 import {
   caseStatusLabel,
   dueDateLabel,
@@ -102,6 +111,148 @@ export function CanvasCaseDetails({ data }: { data: CanvasData }) {
   );
 }
 
+const SEVERITY_CLASSES: Readonly<Record<ReadinessClassification, string>> = Object.freeze({
+  BLOCKING: 'missing-blocker',
+  REVIEW_REQUIRED: 'missing-warning',
+  WARNING: 'missing-warning',
+  INFORMATION: 'missing-not-started',
+  RESOLVED: 'missing-not-started',
+});
+
+const READINESS_CLASSES: Readonly<Record<ReadinessState, string>> = Object.freeze({
+  COMPLETE: 'readiness-complete',
+  ACTION_REQUIRED: 'readiness-action',
+  BLOCKED: 'readiness-blocked',
+  NOT_STARTED: 'readiness-not-started',
+});
+
+function plural(count: number, singular: string): string {
+  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+}
+
+function ReadinessCard({
+  code,
+  title,
+  state,
+  summary,
+  children,
+}: {
+  code: 'preparation' | 'tax-data' | 'approval';
+  title: string;
+  state: ReadinessState;
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <article
+      className="readiness-card"
+      data-readiness={code}
+      data-state={state}
+      aria-label={`${title}: ${READINESS_STATE_LABELS[state]}`}
+    >
+      <h4>{title}</h4>
+      <span className={`readiness-state ${READINESS_CLASSES[state]}`}>
+        {READINESS_STATE_LABELS[state]}
+      </span>
+      <p>{summary}</p>
+      {children}
+    </article>
+  );
+}
+
+/** Overall readiness and its three separate dimensions (ported from the legacy "Case readiness"). */
+export function CanvasReadiness({
+  caseId,
+  clientId,
+  readiness,
+}: {
+  caseId: string;
+  clientId: string;
+  readiness: CaseReadiness | null;
+}) {
+  if (!readiness) {
+    return <p role="alert">Readiness could not be read from the server.</p>;
+  }
+  const { preparation, taxData, approval } = readiness.dimensions;
+  return (
+    <>
+      <p className="canvas-small" data-testid="overall-readiness" data-state={readiness.overall}>
+        Overall: <strong>{READINESS_STATE_LABELS[readiness.overall]}</strong> ·{' '}
+        {plural(readiness.counts.BLOCKING, 'blocking item')} ·{' '}
+        {plural(readiness.counts.REVIEW_REQUIRED, 'reviewer decision')} ·{' '}
+        {plural(readiness.counts.WARNING, 'warning')} · {snapshotStateLabel(readiness.snapshot)}
+      </p>
+      <div className="readiness-grid">
+        <ReadinessCard
+          code="preparation"
+          title="Preparation progress"
+          state={preparation.state}
+          summary={preparation.summary}
+        >
+          <ul className="readiness-steps">
+            {preparation.steps.map((step) => (
+              <li key={step.code} className={step.done ? 'step-done' : 'step-open'}>
+                <span aria-hidden="true">{step.done ? '✓' : '○'}</span>{' '}
+                {step.done ? (
+                  step.label
+                ) : (
+                  <a href={canvasSectionHref(clientId, step.section)}>{step.label}</a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </ReadinessCard>
+        <ReadinessCard
+          code="tax-data"
+          title="Tax-data readiness"
+          state={taxData.state}
+          summary={taxData.summary}
+        >
+          <dl className="readiness-counts">
+            <dt>Genuine blockers</dt>
+            <dd>{taxData.blockerCount}</dd>
+            <dt>Warnings</dt>
+            <dd>{taxData.warningCount}</dd>
+            <dt>Work not started</dt>
+            <dd>{taxData.notStartedCount}</dd>
+          </dl>
+          <p className="canvas-faint canvas-small">
+            {taxData.requirementsAvailable
+              ? `${plural(
+                  taxData.blockerCount + taxData.warningCount + taxData.notStartedCount,
+                  'snapshot requirement',
+                )} unmet.`
+              : 'Snapshot requirements could not be read.'}
+          </p>
+        </ReadinessCard>
+        <ReadinessCard
+          code="approval"
+          title="Approval readiness"
+          state={approval.state}
+          summary={approval.summary}
+        >
+          <p className="canvas-faint canvas-small">
+            {approval.runId
+              ? `Latest live run #${approval.runSequence ?? '?'}.`
+              : 'No live computation run.'}
+          </p>
+          <p>
+            <a
+              href={
+                approval.runId
+                  ? `/cases/${caseId}/calculations/${approval.runId}`
+                  : '#drawer-explain'
+              }
+            >
+              {approval.runId ? 'Open the computation run' : 'Go to computation history'}
+            </a>
+          </p>
+        </ReadinessCard>
+      </div>
+    </>
+  );
+}
+
 /** Every unresolved readiness item, classified and linked (ported from "Missing information"). */
 export function CanvasMissingInfo({
   items,
@@ -116,28 +267,30 @@ export function CanvasMissingInfo({
     return <p role="status">No outstanding items from the current evidence.</p>;
   }
   return (
-    <ul className="canvas-list" aria-label="Missing information">
+    <ul className="missing-list">
       {open.map((item) => (
-        <li key={item.id} data-classification={item.classification}>
-          <span>
-            <strong>{item.title}</strong>{' '}
-            <span className="canvas-faint canvas-small">
-              {item.workState === 'NOT_STARTED' && item.classification !== 'BLOCKING'
-                ? 'Not started'
-                : item.workState === 'NOT_STARTED'
-                  ? 'Not started · blocks submission'
-                  : CLASSIFICATION_LABELS[item.classification]}{' '}
-              ·{' '}
-              {item.dimension === 'preparation'
-                ? 'Preparation'
-                : item.dimension === 'taxData'
-                  ? 'Tax data'
-                  : 'Approval'}
-            </span>
-            <br />
-            <span className="canvas-faint canvas-small">{item.detail}</span>
+        <li key={item.id} className={`missing-item ${SEVERITY_CLASSES[item.classification]}`}>
+          <span className={`readiness-state ${SEVERITY_CLASSES[item.classification]}`}>
+            {item.workState === 'NOT_STARTED' && item.classification !== 'BLOCKING'
+              ? 'Not started'
+              : item.workState === 'NOT_STARTED'
+                ? 'Not started · blocks submission'
+                : CLASSIFICATION_LABELS[item.classification]}
           </span>
-          <a href={hrefFor(item)}>Open</a>
+          <div>
+            <strong>{item.title}</strong>
+            <p className="canvas-faint canvas-small">{item.detail}</p>
+            <p className="canvas-small">
+              <a href={hrefFor(item)}>Open</a>{' '}
+              <span className="canvas-faint">
+                {item.dimension === 'preparation'
+                  ? 'Preparation'
+                  : item.dimension === 'taxData'
+                    ? 'Tax data'
+                    : 'Approval'}
+              </span>
+            </p>
+          </div>
         </li>
       ))}
     </ul>

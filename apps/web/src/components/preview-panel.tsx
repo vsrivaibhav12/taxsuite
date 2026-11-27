@@ -70,9 +70,7 @@ export function InputsTable({
               <tr key={section.id}>
                 <th scope="row">
                   {section.link ? (
-                    <a href={`${caseId ? `/cases/${caseId}` : ''}#${section.link.anchor}`}>
-                      {section.title}
-                    </a>
+                    <a href={`#${section.link.anchor}`}>{section.title}</a>
                   ) : (
                     section.title
                   )}

@@ -271,7 +271,7 @@ export function NewCaseWizard() {
 
   useEffect(() => {
     if (!created) return;
-    const timer = setTimeout(() => router.push(`/cases/${created.id}`), 1400);
+    const timer = setTimeout(() => router.push(`/cases/${created.id}/canvas`), 1400);
     return () => clearTimeout(timer);
   }, [created, router]);
 
@@ -1098,7 +1098,7 @@ export function NewCaseWizard() {
                     {created.periodCode} · {frameworkLabel(created.framework)}
                   </dd>
                 </dl>
-                <a className="primary button-link" href={`/cases/${created.id}`}>
+                <a className="primary button-link" href={`/cases/${created.id}/canvas`}>
                   Open case workspace
                 </a>
               </section>

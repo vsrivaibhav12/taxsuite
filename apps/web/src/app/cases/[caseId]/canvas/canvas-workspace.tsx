@@ -93,6 +93,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   const showDrawer = useCallback((id: DrawerId) => openDrawer(id, false), [openDrawer]);
 
+  // `?drawer=ais` (or review, explain, portal, queue, notices, ops) deep-links straight to a drawer.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (!data || deepLinked.current) return;
+    deepLinked.current = true;
+    const wanted = new URLSearchParams(window.location.search).get('drawer');
+    if (wanted && wanted in DRAWER_LABELS) showDrawer(wanted as DrawerId);
+  }, [data, showDrawer]);
+
   const scrollToSection = useCallback((id: string) => {
     document.getElementById(`sheet-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);

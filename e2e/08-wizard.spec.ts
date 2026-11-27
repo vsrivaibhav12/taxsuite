@@ -105,8 +105,8 @@ test.describe('new-case wizard', () => {
       await page.getByRole('button', { name: 'Create case' }).click();
       await expect(page.getByRole('heading', { name: 'Draft case created' })).toBeVisible();
       await capture(page, '18-wizard-created.png');
-      await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
-      await expect(page.getByText(/Preparation workspace|Case /).first()).toBeVisible();
+      await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
+      await expect(page.getByTestId('case-reference')).toBeVisible();
     });
 
     test('validates the profile country code and keeps selections on back/next', async ({
@@ -269,7 +269,7 @@ test.describe('new-case wizard', () => {
       expect(items).toHaveLength(1);
       expect(items[0]).toMatchObject({ periodCode: 'TY2026-27', status: 'DRAFT' });
 
-      await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
+      await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
     });
   });
 
