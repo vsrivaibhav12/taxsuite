@@ -40,7 +40,7 @@ function textOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** `caseId` makes the section links absolute so the table also works outside the workspace. */
+/** `caseId` makes the section links point at the canvas so the table also works outside the workspace. */
 export function InputsTable({
   title,
   payload,
@@ -70,7 +70,9 @@ export function InputsTable({
               <tr key={section.id}>
                 <th scope="row">
                   {section.link ? (
-                    <a href={`#${section.link.anchor}`}>{section.title}</a>
+                    <a href={`${caseId ? `/cases/${caseId}/canvas` : ''}#${section.link.anchor}`}>
+                      {section.title}
+                    </a>
                   ) : (
                     section.title
                   )}
