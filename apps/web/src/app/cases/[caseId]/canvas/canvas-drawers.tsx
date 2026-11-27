@@ -6,6 +6,13 @@ import { ImportsReconciliation } from '../../../../components/imports-reconcilia
 import { CaseProgress } from '../../../../components/case-progress';
 import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
+import {
+  CanvasCaseDetails,
+  CanvasMissingInfo,
+  CanvasReconciliationRuns,
+  CanvasRecordedFacts,
+  CanvasReviewDecision,
+} from './canvas-case-record';
 import { PortalIssues } from './canvas-portal-issues';
 import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
@@ -73,7 +80,7 @@ function canvasSectionLink(
   };
   const sheetSection = anchor[section];
   if (sheetSection) return `#sheet-${sheetSection}`;
-  return `/cases/${caseId}`;
+  return `#sheet-assessee`;
 }
 
 export function CanvasDrawer({
@@ -143,6 +150,10 @@ export function CanvasDrawer({
           locked={locked}
           onChanged={onChanged}
         />
+        <h3>Recorded facts</h3>
+        <CanvasRecordedFacts facts={data.facts} />
+        <h3>Reconciliation runs</h3>
+        <CanvasReconciliationRuns caseId={taxCase.id} reloadKey={data.loadedAt} />
       </Frame>
     );
   }
@@ -277,6 +288,19 @@ export function CanvasDrawer({
             onChanged={refreshWithoutStale}
           />
         </div>
+        <h3>Case and assignments</h3>
+        <CanvasCaseDetails data={data} />
+        <h3>Missing information</h3>
+        <div onClick={handleReadinessLinkClick}>
+          <CanvasMissingInfo
+            items={data.readiness?.items ?? null}
+            hrefFor={(item) =>
+              canvasSectionLink(taxCase.id, taxCase.clientId, item.section, item.targetId)
+            }
+          />
+        </div>
+        <h3>Review decision</h3>
+        <CanvasReviewDecision data={data} />
         <h3>Calculation runs</h3>
         <ul className="canvas-list">
           {data.runs.slice(0, 8).map((run) => (
