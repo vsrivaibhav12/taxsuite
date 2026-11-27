@@ -32,6 +32,21 @@ function salaryOnly(gross: string) {
 }
 
 describe(AY2026_27_RELEASE_CODE, () => {
+  it('allows no professional-tax deduction in the new regime (s.115BAC(2)(ii), portal rule 168)', () => {
+    const request = salaryOnly('1300000.00');
+    const [item] = request.input.incomeItems;
+    const output = computeTaxCase({
+      ...request,
+      input: {
+        ...request.input,
+        incomeItems: [{ ...item!, details: { ...item!.details, professionalTax: '2400.00' } }],
+      },
+    });
+    // 13,00,000 less the 75,000 standard deduction only; the 2,400 is not deducted.
+    expect(output.totalIncome).toBe('1225000.00');
+    expect(output.selectedRegimeDetail?.professionalTax).toBe('0.00');
+  });
+
   it('is a complete, cited ACT_1961 bundle effective for FY 2025-26', () => {
     const bundle = createAy202627Bundle();
     expect(bundle.release.framework).toBe('ACT_1961');

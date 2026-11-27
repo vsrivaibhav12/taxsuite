@@ -116,8 +116,15 @@ export function computeSalaryIncome(args: {
     );
   }
 
-  const professionalTaxCap = parseMoney(reader.decimal('SALARY.PROFESSIONAL_TAX_CAP'));
-  if (professionalTax.greaterThan(professionalTaxCap)) {
+  // A release may set a per-regime cap (0 where the regime disallows the s.16(iii) deduction).
+  const regimeCapCode = `SALARY.PROFESSIONAL_TAX_CAP.${regime}`;
+  const professionalTaxCapCode = reader.has(regimeCapCode)
+    ? regimeCapCode
+    : 'SALARY.PROFESSIONAL_TAX_CAP';
+  const professionalTaxCap = parseMoney(reader.decimal(professionalTaxCapCode));
+  if (professionalTax.greaterThan(professionalTaxCap) && professionalTaxCap.isZero()) {
+    professionalTax = professionalTaxCap;
+  } else if (professionalTax.greaterThan(professionalTaxCap)) {
     issues.warning(
       'PROFESSIONAL_TAX_CAPPED',
       `professional tax ${formatDecimal(professionalTax)} exceeds the approved cap and was capped`,
@@ -157,7 +164,7 @@ export function computeSalaryIncome(args: {
     amount: formatDecimal(professionalTax),
     method: 'sum of confirmed professional tax, capped by rule parameter',
     legalProvision: 'Section 16(iii)',
-    ruleParameterCode: 'SALARY.PROFESSIONAL_TAX_CAP',
+    ruleParameterCode: professionalTaxCapCode,
     sourceFactIds: sourceItemIds,
     explanation: 'Professional tax actually paid, limited to the approved cap.',
   });

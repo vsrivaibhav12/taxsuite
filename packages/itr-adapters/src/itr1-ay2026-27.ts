@@ -146,6 +146,13 @@ class DraftBuilder {
     this.mapping.push({ path, status, source, ...(note ? { note } : {}) });
   }
 
+  /** Replaces a value already written, keeping one mapping entry per path. */
+  override(path: string, value: unknown, source: string, note?: string): void {
+    const index = this.mapping.findIndex((entry) => entry.path === path);
+    if (index >= 0) this.mapping.splice(index, 1);
+    this.set(path, value, 'MAPPED_DERIVED', source, note);
+  }
+
   gap(
     path: string,
     status: Exclude<MappingStatus, 'MAPPED_DIRECT' | 'MAPPED_DERIVED'>,
@@ -344,6 +351,65 @@ const TAX_PAID_TYPES = {
  * structural errors on the paths listed as NO_SOURCE are expected and are the
  * work list for completing the case, not defects of the mapper.
  */
+function payloadNumber(payload: Json, pointer: string): number | undefined {
+  const value = pointer
+    .split('/')
+    .filter(Boolean)
+    .reduce<unknown>((node, key) => (node as Json | undefined)?.[key], payload);
+  return typeof value === 'number' ? value : undefined;
+}
+
+/**
+ * The portal rejects a return whose tax chain does not add up exactly (validation rules
+ * 25-28, 104-106, 140). The engine rounds the combined tax and cess once (s.288B), so the
+ * separately rounded form fields can differ by a few rupees. After the form fields are
+ * written, the totals are recomputed from them so every identity holds, and any change
+ * from the engine's own figure is recorded on the mapping entry (assumption A-021).
+ */
+function reconcileToPortalRules(b: DraftBuilder, base: string): void {
+  const tax = `${base}/ITR1_TaxComputation`;
+  const afterRebate = payloadNumber(b.payload, `${tax}/TaxPayableOnRebate`);
+  const cess = payloadNumber(b.payload, `${tax}/EducationCess`);
+  const interest = payloadNumber(b.payload, `${tax}/TotalIntrstPay`);
+  if (afterRebate === undefined || cess === undefined || interest === undefined) return;
+
+  const section89 = payloadNumber(b.payload, `${tax}/Section89`) ?? 0;
+  const gross = afterRebate + cess;
+  const net = Math.max(0, gross - section89);
+  const totalWithInterest = net + interest;
+  const replace = (pointer: string, value: number, source: string): void => {
+    const before = payloadNumber(b.payload, pointer);
+    b.override(
+      pointer,
+      value,
+      source,
+      before !== undefined && before !== value
+        ? `Tied to the portal's arithmetic rules; the engine's figure was ${before} (assumption A-021)`
+        : undefined,
+    );
+  };
+  replace(`${tax}/GrossTaxLiability`, gross, 'TaxPayableOnRebate + EducationCess (rule 26)');
+  replace(`${tax}/NetTaxLiability`, net, 'GrossTaxLiability - Section89 (rule 27)');
+  replace(
+    `${tax}/TotTaxPlusIntrstPay`,
+    totalWithInterest,
+    'NetTaxLiability + TotalIntrstPay (rule 140)',
+  );
+  const totalPaid = payloadNumber(b.payload, `${base}/TaxPaid/TaxesPaid/TotalTaxesPaid`);
+  if (totalPaid !== undefined) {
+    replace(
+      `${base}/TaxPaid/BalTaxPayable`,
+      Math.max(0, totalWithInterest - totalPaid),
+      'TotTaxPlusIntrstPay - TotalTaxesPaid (rule 106)',
+    );
+    replace(
+      `${base}/Refund/RefundDue`,
+      Math.max(0, totalPaid - totalWithInterest),
+      'TotalTaxesPaid - TotTaxPlusIntrstPay (rule 105)',
+    );
+  }
+}
+
 export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
   const { input, computation } = request;
   const b = new DraftBuilder(request.wholeRupeeRounding === true);
@@ -822,6 +888,8 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       true,
     );
   }
+
+  if (request.wholeRupeeRounding === true) reconcileToPortalRules(b, base);
 
   return {
     adapterVersion: ITR1_AY2026_27_ADAPTER_VERSION,

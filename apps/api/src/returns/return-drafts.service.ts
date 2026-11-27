@@ -17,6 +17,7 @@ import type { UUID } from '@taxsuite/domain';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
+  checkPortalRules,
   classifyDraftIssues,
   type ClassifiedDraftIssue,
   type MappingEntry,
@@ -322,7 +323,21 @@ export class ReturnDraftService {
       ...softwareIdentityFromEnv(),
     });
     const result = this.structuralValidator().validate(draft.payload);
-    const classified = classifyDraftIssues(result.issues, draft.mapping);
+    // Portal Category A arithmetic rules count as validation issues: a return that breaks one
+    // would be rejected at upload, so it must not become a filing package.
+    const portalViolations = checkPortalRules(draft.payload);
+    const classified = [
+      ...classifyDraftIssues(result.issues, draft.mapping),
+      ...portalViolations.map(
+        (violation): ClassifiedDraftIssue => ({
+          code: `PORTAL_RULE_${violation.rule}`,
+          path: violation.pointer,
+          pointer: violation.pointer,
+          message: `Portal validation rule ${violation.rule}: ${violation.message}`,
+          category: 'SCHEMA_DEFECT',
+        }),
+      ),
+    ];
     const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
 
     const gates = releaseGates({
@@ -351,12 +366,12 @@ export class ReturnDraftService {
         utilityVersion: pin.utilityVersion,
       },
       disclaimer:
-        'REVIEW DRAFT - NOT FOR FILING. Candidate mapping on a candidate schema; export is disabled until Gates A, B and C pass.',
+        'REVIEW DRAFT - NOT FOR FILING. Mapping, schema pairing and golden cases are owner-unverified; a package exports only from a statutory FINAL run with no validation issues, after a second person approves it.',
       payload: maskPayloadForDisplay(draft.payload),
       payloadSha256: sha256Canonical(draft.payload),
       mapping: draft.mapping,
       validation: {
-        passed: result.passed,
+        passed: result.passed && portalViolations.length === 0,
         issueCount: classified.length,
         incompleteMappingCount: classified.filter((i) => i.category === 'INCOMPLETE_MAPPING')
           .length,
@@ -372,7 +387,7 @@ export class ReturnDraftService {
       view,
       rawPayload: draft.payload,
       run: { outputSha256: run.outputSha256, resultStatus: run.resultStatus },
-      validationIssueCount: result.issues.length,
+      validationIssueCount: result.issues.length + portalViolations.length,
     };
   }
 }

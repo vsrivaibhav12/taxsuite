@@ -36,6 +36,8 @@ const P: Record<string, unknown> = {
   'SALARY.STANDARD_DEDUCTION.OLD': '50000.00',
   'SALARY.STANDARD_DEDUCTION.NEW': '75000.00',
   'SALARY.PROFESSIONAL_TAX_CAP': '2500.00',
+  // s.115BAC(2)(ii): the new regime allows no s.16 deduction except the standard deduction.
+  'SALARY.PROFESSIONAL_TAX_CAP.NEW': '0.00',
   // Old regime, individual below 60 (A-011: senior/super-senior thresholds not modelled).
   'TAX.SLABS.OLD': [
     { from: '0', to: '250000', rate: '0' },
@@ -210,6 +212,11 @@ const SOURCES: Record<string, RuleParameterSource> = {
     's.16(ia) with s.115BAC(1A)',
     FA25,
     'Standard deduction, new regime.',
+  ),
+  'SALARY.PROFESSIONAL_TAX_CAP.NEW': cite(
+    's.115BAC(2)(ii)',
+    ITA,
+    'No professional-tax deduction in the new regime (portal rule 168).',
   ),
   'SALARY.PROFESSIONAL_TAX_CAP': cite(
     'Constitution Art.276(2); s.16(iii)',

@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { CANDIDATE_ITR1_SCHEMA_V1_1, Draft04StructuralValidator } from '@taxsuite/validation';
 import { computeTaxCase, createAy202627Bundle } from '@taxsuite/tax-engine';
 import type { TaxCaseInput } from '@taxsuite/domain';
-import { buildItr1Ay2026_27Draft, classifyDraftIssues, type Itr1IdentityInput } from './index';
+import {
+  buildItr1Ay2026_27Draft,
+  checkPortalRules,
+  classifyDraftIssues,
+  type Itr1IdentityInput,
+} from './index';
 
 /**
  * End to end on engineering data: engine (release ACT1961.AY2026-27.R1) to adapter to the
@@ -59,7 +64,7 @@ function validator(): Draft04StructuralValidator {
 
 const CASE_ID = '00000000-0000-4000-8000-0000000000c1';
 
-function caseInput(): TaxCaseInput {
+function caseInput(salary = '1200000.00'): TaxCaseInput {
   const fact = (id: string, factCode: string, value: string) => ({
     id,
     caseId: CASE_ID,
@@ -96,7 +101,7 @@ function caseInput(): TaxCaseInput {
         id: '00000000-0000-4000-8000-0000000000e1',
         headCode: 'SALARY',
         sourceName: 'Employer A',
-        grossAmount: '1200000.00',
+        grossAmount: salary,
         exemptAmount: '0.00',
         currencyCode: 'INR',
         details: { employerName: 'Employer A', professionalTax: '2400.00' },
@@ -128,8 +133,8 @@ function caseInput(): TaxCaseInput {
   } as unknown as TaxCaseInput;
 }
 
-function build(withSoftware: boolean) {
-  const input = caseInput();
+function build(withSoftware: boolean, salary?: string) {
+  const input = caseInput(salary);
   const request = {
     input,
     rules: createAy202627Bundle(),
@@ -174,6 +179,16 @@ describe('ITR-1 AY 2026-27: engine to adapter to official schema', () => {
     expect(draft.mapping.filter((entry) => !entry.status.startsWith('MAPPED'))).toEqual([]);
   });
 
+  it('satisfies the portal Category A arithmetic rules exactly', () => {
+    const { draft } = build(true);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+
+  it('keeps the portal arithmetic exact when rounding changes the figures (odd-rupee salary)', () => {
+    const { draft } = build(true, '1500007.00');
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+
   it('carries the applied-regime section 16 and Chapter VI-A figures', () => {
     const { draft } = build(true);
     const at = (pointer: string): unknown =>
@@ -184,9 +199,9 @@ describe('ITR-1 AY 2026-27: engine to adapter to official schema', () => {
           (node, key) => (node as Record<string, unknown> | undefined)?.[key],
           draft.payload,
         );
-    // New regime: standard deduction 75,000 and professional tax 2,400, not the old 50,000.
+    // New regime: standard deduction 75,000 (not the old 50,000) and no professional tax.
     expect(at('/ITR/ITR1/ITR1_IncomeDeductions/DeductionUs16ia')).toBe(75000);
-    expect(at('/ITR/ITR1/ITR1_IncomeDeductions/DeductionUs16')).toBe(77400);
+    expect(at('/ITR/ITR1/ITR1_IncomeDeductions/DeductionUs16')).toBe(75000);
     expect(at('/ITR/ITR1/FilingStatus/ReturnFileSec')).toBe(11);
   });
 
