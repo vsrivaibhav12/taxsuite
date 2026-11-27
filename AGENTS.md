@@ -4,6 +4,10 @@
 
 You are working in the SVMD TaxSuite workspace: an Indian income-tax preparation and filing platform for internal CA-firm use, eventually multi-firm. This file is the session entry point; the project knowledge base is in `knowledge-base/`.
 
+## Direction reset (2026-11-27, owner decision)
+
+`docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md` supersedes any rule or document below that makes CA review/approval a precondition for building, computing or exporting. Build everything; the owner verifies afterwards via the Verification Register. R2 becomes "build from best available law, tag `ASSUMPTION`, register it"; R9 fixtures are engineering-derived and `owner_verified: false` until confirmed; "CA reviewer" in R2/R9/R13 means the owner. R11 and R14 are unchanged (manual filing, no irreversible automation).
+
 ## Source of truth
 
 - `knowledge-base/11_AI_Operating_Instructions/AI_SYSTEM_PROMPT.md` is the controlling operating instruction.
