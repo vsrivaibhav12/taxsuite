@@ -53,7 +53,13 @@ const LOG_DIR = path.join(E2E_DIR, 'logs');
 const STORAGE_DIR = path.join(E2E_DIR, 'storage-state');
 const STORAGE_ROOT = path.join(E2E_DIR, 'document-store');
 const STATE_FILE = path.join(E2E_DIR, 'state.json');
-const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? path.join(ROOT, 'docs', 'evidence', 'p4');
+// The tracked docs/evidence/p4 set is only rewritten on EVIDENCE_REFRESH=1; a normal run writes
+// its curated screenshots to the ignored test-results/ directory so verify leaves the tree clean.
+const EVIDENCE_DIR =
+  process.env.E2E_EVIDENCE_DIR ??
+  (process.env.EVIDENCE_REFRESH === '1'
+    ? path.join(ROOT, 'docs', 'evidence', 'p4')
+    : path.join(ROOT, 'test-results', 'evidence-preview'));
 
 const ROLES = [
   'dev-preparer',

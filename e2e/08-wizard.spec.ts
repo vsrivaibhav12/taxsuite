@@ -152,17 +152,17 @@ test.describe('new-case wizard', () => {
       await openWizard(page);
       await chooseSyntheticClient(page);
 
-      page.once('dialog', async (dialog) => {
-        expect(dialog.message()).toContain('Discard this new case and leave the wizard?');
-        await dialog.dismiss();
-      });
+      const confirmation = page
+        .getByRole('alert')
+        .filter({ hasText: 'Discard this new case and leave the wizard?' });
       await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+      await expect(confirmation).toBeVisible();
+      await confirmation.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(confirmation).toBeHidden();
       await expectStep(page, 1);
 
-      page.once('dialog', async (dialog) => {
-        await dialog.accept();
-      });
       await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+      await confirmation.getByRole('link', { name: 'Discard and leave' }).click();
       await page.waitForURL(/\/$/);
       await expect(page.getByRole('heading', { name: 'Work dashboard' })).toBeVisible();
     });
