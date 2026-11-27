@@ -78,7 +78,7 @@ function caseInput(): TaxCaseInput {
         id: '00000000-0000-4000-8000-0000000000b1',
         framework: 'ACT_1961',
         periodKind: 'FINANCIAL_YEAR',
-        periodCode: 'AY2026-27',
+        periodCode: 'FY2025-26',
         periodStart: '2025-04-01',
         periodEnd: '2026-03-31',
         assessmentYearLabel: 'AY 2026-27',

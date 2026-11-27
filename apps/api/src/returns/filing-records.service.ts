@@ -147,6 +147,8 @@ interface PackageContextRow {
   period_code: string;
   latest_version: number;
   schema_row_approved: boolean | null;
+  /** NULL when the owner has not yet verified the release row (migration 019). */
+  schema_row_approved_by: string | null;
   adapter_row_status: string | null;
 }
 
@@ -307,6 +309,7 @@ export class FilingRecordsService {
          tp.assessment_year_label, tp.tax_year_label, tp.period_code,
          (SELECT max(n.package_version) FROM return_packages n WHERE n.tax_case_id = p.tax_case_id) AS latest_version,
          fsr.is_approved AS schema_row_approved,
+         fsr.approved_by AS schema_row_approved_by,
          ar.status AS adapter_row_status
        FROM return_packages p
        JOIN tax_cases c ON c.id = p.tax_case_id
@@ -362,6 +365,7 @@ export class FilingRecordsService {
       pkg.form_schema_release_id !== null &&
       pkg.adapter_release_id !== null &&
       pkg.schema_row_approved === true &&
+      pkg.schema_row_approved_by !== null &&
       pkg.adapter_row_status === 'APPROVED';
 
     const validationPassed =

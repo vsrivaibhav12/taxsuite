@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeTaxCase } from '../compute';
 import { createAy202627Bundle, AY2026_27_RELEASE_CODE } from '../ay2026-27-release';
-import { syntheticInput, syntheticRequest } from './test-support';
+import { syntheticInput, syntheticRequest, withFyPeriodCode } from './test-support';
 
 /**
  * Engineering-derived expectations for ACT1961.AY2026-27.R1. Each figure is
@@ -9,7 +9,7 @@ import { syntheticInput, syntheticRequest } from './test-support';
  * docs/VERIFICATION_REGISTER.md) and none replaces a verified golden case.
  */
 function salaryOnly(gross: string) {
-  const input = syntheticInput();
+  const input = withFyPeriodCode(syntheticInput());
   return syntheticRequest({
     input: {
       ...input,

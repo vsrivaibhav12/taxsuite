@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TaxCredit } from '@taxsuite/domain';
 import { computeTaxCase } from '../compute';
 import { createAy202627Bundle } from '../ay2026-27-release';
-import { syntheticInput, syntheticRequest } from './test-support';
+import { syntheticInput, syntheticRequest, withFyPeriodCode } from './test-support';
 
 /**
  * Engineering-derived checks of ss.234A/234B/234C in release ACT1961.AY2026-27.R1.
@@ -32,7 +32,7 @@ function run(options: {
   filing?: string;
   extraFacts?: Array<{ factCode: string; value: string }>;
 }) {
-  const base = syntheticInput();
+  const base = withFyPeriodCode(syntheticInput());
   const facts = base.facts
     .filter((fact) => fact.factCode !== 'ITR_FILING_DATE')
     .concat(

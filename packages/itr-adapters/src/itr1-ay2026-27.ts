@@ -18,7 +18,7 @@ import { formatDecimal, parseMoney } from '@taxsuite/tax-engine';
  *    approved rounding policy exists (s.288A/288B sources are unarchived).
  *  - Pure and deterministic: no clock, network or filesystem access.
  */
-export const ITR1_AY2026_27_ADAPTER_VERSION = '0.1.0-candidate';
+export const ITR1_AY2026_27_ADAPTER_VERSION = '0.2.0-owner-unverified';
 
 export type MappingStatus =
   /** Written to the payload from a single computed or recorded value. */
@@ -500,11 +500,17 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
   // Income and deductions.
   const inc = `${base}/ITR1_IncomeDeductions`;
   b.amount(`${inc}/GrossSalary`, traceAmount(computation, 'SALARY.GROSS'), 'trace SALARY.GROSS');
-  b.amount(`${inc}/IncomeFromSal`, computation.incomeByHead.SALARY, 'incomeByHead.SALARY');
+  // On a statutory FINAL run the engine omits a head with no income items; the form wants 0.
+  const finalStatutory = !request.engineeringRelease && computation.computationMode === 'FINAL';
+  b.amount(
+    `${inc}/IncomeFromSal`,
+    computation.incomeByHead.SALARY ?? (finalStatutory ? '0.00' : undefined),
+    'incomeByHead.SALARY',
+  );
   b.amount(
     `${inc}/IncomeOthSrc`,
-    computation.incomeByHead.OTHER_SOURCES,
-    'incomeByHead.OTHER_SOURCES',
+    computation.incomeByHead.OTHER_SOURCES ?? (finalStatutory ? '0.00' : undefined),
+    'incomeByHead.OTHER_SOURCES (a head with no items is 0 on a statutory FINAL run)',
   );
   b.amount(`${inc}/GrossTotIncome`, computation.grossTotalIncome, 'grossTotalIncome');
   b.amount(

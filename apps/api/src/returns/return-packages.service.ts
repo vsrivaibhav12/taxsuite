@@ -174,17 +174,30 @@ export class ReturnPackagesService {
     }
     const protectedPayload = this.protector.protect(JSON.stringify(assembled.rawPayload));
     const pin = assembled.view.schemaRelease;
+    // A statutory, schema-valid draft becomes a FILING_PACKAGE when its release rows exist.
+    const releaseRows =
+      assembled.run.resultStatus === 'STATUTORY' && assembled.validationIssueCount === 0
+        ? await this.repository.findReleaseRows({
+            framework: 'ACT_1961',
+            periodCode: 'AY2026-27',
+            formCode: assembled.view.formCode,
+            schemaVersion: pin.schemaVersion,
+            adapterVersion: assembled.view.adapterVersion,
+          })
+        : null;
     const stored = await this.repository.insert({
       firmId: actor.firmId,
       caseId,
       calculationRunId: runId,
-      packageKind: 'REVIEW_DRAFT',
+      packageKind: releaseRows ? 'FILING_PACKAGE' : 'REVIEW_DRAFT',
+      formSchemaReleaseId: releaseRows?.formSchemaReleaseId ?? null,
+      adapterReleaseId: releaseRows?.adapterReleaseId ?? null,
       formCode: assembled.view.formCode,
       adapterVersion: assembled.view.adapterVersion,
       schemaPinId: pin.schemaReleaseId,
       schemaVersion: pin.schemaVersion,
       schemaSha256: pin.schemaSha256,
-      schemaApprovalStatus: pin.approvalStatus,
+      schemaApprovalStatus: releaseRows ? 'APPROVED' : pin.approvalStatus,
       calculationOutputSha256: assembled.run.outputSha256,
       resultStatus: assembled.run.resultStatus,
       payloadSha256: sha256Canonical(assembled.rawPayload),

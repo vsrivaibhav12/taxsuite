@@ -123,6 +123,26 @@ function guardFailure(error: unknown): never {
 export class PgReturnPackageRepository implements ReturnPackageRepository {
   constructor(private readonly pool: Pool) {}
 
+  async findReleaseRows(query: {
+    framework: string;
+    periodCode: string;
+    formCode: string;
+    schemaVersion: string;
+    adapterVersion: string;
+  }): Promise<{ formSchemaReleaseId: UUID; adapterReleaseId: UUID } | null> {
+    const result = await this.pool.query<{ form_id: UUID; adapter_id: UUID }>(
+      `SELECT f.id AS form_id, a.id AS adapter_id
+         FROM form_schema_releases f
+         JOIN adapter_releases a ON a.form_schema_release_id = f.id
+        WHERE f.framework = $1::law_framework AND f.tax_period_code = $2 AND f.form_code = $3
+          AND f.schema_version = $4 AND a.adapter_version = $5
+          AND f.is_approved = TRUE AND a.status = 'APPROVED'`,
+      [query.framework, query.periodCode, query.formCode, query.schemaVersion, query.adapterVersion],
+    );
+    const row = result.rows[0];
+    return row ? { formSchemaReleaseId: row.form_id, adapterReleaseId: row.adapter_id } : null;
+  }
+
   async insert(
     input: NewReturnPackage,
   ): Promise<{ record: ReturnPackageRecord; created: boolean }> {
@@ -156,11 +176,13 @@ export class PgReturnPackageRepository implements ReturnPackageRepository {
            adapter_version, schema_pin_id, schema_version, schema_sha256,
            schema_approval_status, calculation_output_sha256, result_status,
            payload_sha256, payload_ciphertext, key_id, mapping, validation_issue_count,
-           identity_included, validation_status, created_by
+           identity_included, validation_status, created_by,
+           form_schema_release_id, adapter_release_id
          )
          SELECT $1::uuid, r.id, $3::int, $4::text, $5::text, $6::text, $7::text, $8::text,
                 $9::text, $10::text, $11::text, $12::text, $13::text, $14::text, $15::text,
-                $16::jsonb, $17::int, $18::boolean, $19::validation_status, $20::uuid
+                $16::jsonb, $17::int, $18::boolean, $19::validation_status, $20::uuid,
+                $21::uuid, $22::uuid
            FROM calculation_runs r
           WHERE r.id = $2 AND r.tax_case_id = $1
          RETURNING id`,
@@ -185,6 +207,8 @@ export class PgReturnPackageRepository implements ReturnPackageRepository {
           input.identityIncluded,
           input.validationIssueCount > 0 ? 'FAILED' : 'PASSED',
           input.createdBy,
+          input.formSchemaReleaseId ?? null,
+          input.adapterReleaseId ?? null,
         ],
       );
       const id = inserted.rows[0]?.id;

@@ -138,6 +138,7 @@ suite('database schema and tenant isolation', () => {
       '016_case_notices',
       '017_practice_ops',
       '018_ay2026_27_rule_release',
+      '019_itr1_release_rows',
     ]);
   });
 

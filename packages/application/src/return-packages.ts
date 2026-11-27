@@ -56,6 +56,9 @@ export interface NewReturnPackage {
   validationIssueCount: number;
   identityIncluded: boolean;
   createdBy: UUID;
+  /** Both set only for a FILING_PACKAGE (migration 012 requires them). */
+  formSchemaReleaseId?: UUID | null;
+  adapterReleaseId?: UUID | null;
 }
 
 export interface ReturnReviewRecord {
@@ -84,6 +87,14 @@ export interface NewReturnReview {
 export interface ReturnPackageRepository {
   /** Stores a new version, or returns the existing row when the same payload was frozen from the same run. */
   insert(input: NewReturnPackage): Promise<{ record: ReturnPackageRecord; created: boolean }>;
+  /** Release rows a FILING_PACKAGE for this form and adapter must reference, or null when absent. */
+  findReleaseRows(query: {
+    framework: string;
+    periodCode: string;
+    formCode: string;
+    schemaVersion: string;
+    adapterVersion: string;
+  }): Promise<{ formSchemaReleaseId: UUID; adapterReleaseId: UUID } | null>;
   find(firmId: UUID, caseId: UUID, packageId: UUID): Promise<ReturnPackageRecord | null>;
   list(firmId: UUID, caseId: UUID): Promise<ReturnPackageRecord[]>;
   listReviews(firmId: UUID, caseId: UUID, packageId: UUID): Promise<ReturnReviewRecord[]>;

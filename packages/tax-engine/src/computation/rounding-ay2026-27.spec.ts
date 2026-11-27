@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeTaxCase } from '../compute';
 import { createAy202627Bundle } from '../ay2026-27-release';
-import { syntheticInput, syntheticRequest } from './test-support';
+import { syntheticInput, syntheticRequest, withFyPeriodCode } from './test-support';
 
 /**
  * ss.288A/288B in release ACT1961.AY2026-27.R1 (owner-unverified, A-018).
@@ -9,7 +9,7 @@ import { syntheticInput, syntheticRequest } from './test-support';
  * s.288A rounds to 14,25,010 (paise ignored, last digit 7 rounds up).
  */
 describe('AY 2026-27 rounding (ss.288A, 288B)', () => {
-  const base = syntheticInput();
+  const base = withFyPeriodCode(syntheticInput());
   const request = syntheticRequest({
     input: {
       ...base,

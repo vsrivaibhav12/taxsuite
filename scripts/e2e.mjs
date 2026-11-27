@@ -97,6 +97,8 @@ function stackEnv() {
     DATABASE_MIGRATION_URL: runMigrationUrl ?? MIGRATION_URL,
     DATABASE_APP_URL: runAppUrl ?? APP_URL,
     DATABASE_WORKER_URL: runWorkerUrl ?? WORKER_URL,
+    // Synthetic placeholder for the local test stack only; never a real department-issued software ID.
+    TAXSUITE_SW_CREATED_BY: 'SW00000000',
     DEV_IDP_ENABLED: 'true',
     DEV_IDP_PORT: '4000',
     DEV_IDP_ISSUER: IDP_URL,

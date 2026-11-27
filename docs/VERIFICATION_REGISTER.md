@@ -18,7 +18,7 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Imports (prefill, AIS, 26AS) | A-006 | UNVERIFIED | | |
 | Reconciliation (`IMPORTS_VS_ENTERED`) | | UNVERIFIED | | |
 | ITR-1 adapter and schema validation | A-007 | UNVERIFIED | | |
-| ITR-1 JSON export | ITR-1 adapter | UNVERIFIED | | |
+| ITR-1 JSON export | ITR-1 adapter | UNVERIFIED | | Journey covered by `e2e/23-statutory-journey.spec.ts`; needs a real software ID (A-022) and a portal upload test |
 | Return package freeze and payload-hash approval | | UNVERIFIED | | |
 | ITR-4 presumptive (44AD/44ADA/44AE) | A-008 | UNVERIFIED | | Not built yet |
 | House property | | UNVERIFIED | | Not built yet |

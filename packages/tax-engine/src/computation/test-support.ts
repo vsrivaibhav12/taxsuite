@@ -130,3 +130,14 @@ export function syntheticRequest(overrides: Partial<TaxEngineRequest> = {}): Tax
     ...overrides,
   };
 }
+
+/** The period code real cases carry for FY 2025-26 (AY 2026-27). */
+export function withFyPeriodCode(input: TaxCaseInput): TaxCaseInput {
+  return {
+    ...input,
+    case: {
+      ...input.case,
+      taxPeriod: { ...input.case.taxPeriod, periodCode: 'FY2025-26' },
+    },
+  };
+}
