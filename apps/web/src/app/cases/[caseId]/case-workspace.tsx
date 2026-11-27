@@ -45,6 +45,7 @@ import { SalarySchedule } from '../../../components/salary-schedule';
 import { DeductionSchedule } from '../../../components/deduction-schedule';
 import { CreditSchedule } from '../../../components/credit-schedule';
 import { ImportsReconciliation } from '../../../components/imports-reconciliation';
+import { PriorYearMissingItems } from '../../../components/prior-year-missing-items';
 import { PreviewPanel } from '../../../components/preview-panel';
 import { CaseProgress } from '../../../components/case-progress';
 import { TaxpayerProfileForm } from '../../../components/taxpayer-profile-form';
@@ -910,6 +911,14 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               documents={data.documents.items ?? []}
               locked={locked}
               onChanged={() => setReloadKey((key) => key + 1)}
+            />
+          </section>
+
+          <section className="panel" aria-labelledby="prior-year-heading">
+            <h2 id="prior-year-heading">Compare with last year&apos;s return</h2>
+            <PriorYearMissingItems
+              caseId={caseId}
+              assessmentYearLabel={data.period?.assessmentYearLabel ?? null}
             />
           </section>
 

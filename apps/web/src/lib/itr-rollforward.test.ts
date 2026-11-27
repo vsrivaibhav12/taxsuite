@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePriorYearItr } from './itr-rollforward';
+import { findMissingItems, parsePriorYearItr } from './itr-rollforward';
 
 const PRIOR_ITR1 = {
   ITR: {
@@ -111,5 +111,94 @@ describe('parsePriorYearItr', () => {
       ifsc: 'ICIC0000123',
       accountNumber: '99887766',
     });
+  });
+});
+
+describe('findMissingItems (prior-year missing-item alert)', () => {
+  const PRIOR = {
+    ITR: {
+      ITR1: {
+        FormInfo: { FormCode: 'ITR1', AssessmentYear: '2025-26' },
+        PartB_TI1: { ScheduleSalary: { Salary: '1500000' } },
+        ScheduleOS: { OtherInc: { IntrstFrmSavingBank: '12500', IntrstFrmTermDeposit: '30000' } },
+        UsrDeductUndChapVIA: {
+          Section80C: '150000',
+          Section80D: '25000',
+          Section80TTA: '0',
+        },
+        ScheduleHP: { TotalIncomeOfHP: '0' },
+      },
+    },
+  };
+  const none = { incomeItems: [], deductionClaims: [] };
+
+  it('lists every non-zero prior item that is absent now, and skips zero amounts', () => {
+    const report = findMissingItems(PRIOR, none);
+    expect(report.basis).toBe('UPLOADED_PRIOR_JSON_ONLY');
+    expect(report.alerts.map((alert) => `${alert.kind}:${alert.code}`)).toEqual([
+      'INCOME_HEAD:SALARY',
+      'OTHER_SOURCE:SAVINGS_ACCOUNT_INTEREST',
+      'OTHER_SOURCE:FIXED_DEPOSIT_INTEREST',
+      'DEDUCTION:SEC_80C',
+      'DEDUCTION:SEC_80D',
+    ]);
+    expect(
+      report.alerts.every((alert) => alert.action === 'CONFIRM_CLOSED_OR_MISSING_DOCUMENT'),
+    ).toBe(true);
+    expect(report.alerts[3]).toMatchObject({ label: 'Chapter VI-A 80C', priorAmount: '150000' });
+    expect(report.alerts[0]?.message).toContain('Confirm it has ended');
+  });
+
+  it('does not alert for an item that is entered, whatever its amount', () => {
+    const report = findMissingItems(PRIOR, {
+      incomeItems: [
+        { headCode: 'SALARY' },
+        { headCode: 'OTHER_SOURCES', subheadCode: 'BANK_INTEREST' },
+        { headCode: 'OTHER_SOURCES', details: { sourceCategory: 'FIXED_DEPOSIT_INTEREST' } },
+      ],
+      deductionClaims: [{ provisionCode: 'SEC_80C' }],
+    });
+    expect(report.alerts.map((alert) => alert.code)).toEqual(['SEC_80D']);
+  });
+
+  it('treats interest reported without a split as satisfied by either interest category', () => {
+    const unsplit = PRIOR_ITR1;
+    const report = findMissingItems(unsplit, none);
+    expect(report.alerts.map((alert) => alert.code)).toEqual(['SALARY', 'INTEREST_UNSPECIFIED']);
+    const covered = findMissingItems(unsplit, {
+      incomeItems: [
+        { headCode: 'SALARY' },
+        { headCode: 'OTHER_SOURCES', subheadCode: 'FIXED_DEPOSIT_INTEREST' },
+      ],
+      deductionClaims: [],
+    });
+    expect(covered.alerts).toEqual([]);
+  });
+
+  it('counts a capital transaction as the capital-gains head being entered', () => {
+    const prior = { ScheduleCG: { ShortTerm: '8000' } };
+    expect(findMissingItems(prior, none).alerts.map((alert) => alert.code)).toEqual([
+      'CAPITAL_GAINS',
+    ]);
+    expect(findMissingItems(prior, { ...none, capitalTransactionCount: 1 }).alerts).toEqual([]);
+  });
+
+  it('notes a prior file that is not the immediately preceding year', () => {
+    expect(findMissingItems(PRIOR, none, { caseAssessmentYear: 'AY 2026-27' }).yearNote).toBeNull();
+    expect(findMissingItems(PRIOR, none, { caseAssessmentYear: 'AY 2027-28' }).yearNote).toContain(
+      '2025-26',
+    );
+  });
+
+  it('is pure and silent on an unrecognised document: nothing is invented', () => {
+    const input = structuredClone(PRIOR);
+    findMissingItems(input, none);
+    expect(input).toEqual(PRIOR);
+    expect(findMissingItems({ something: 'else' }, none)).toMatchObject({
+      alerts: [],
+      priorItemCount: 0,
+      priorAssessmentYear: null,
+    });
+    expect(findMissingItems('not json', none).alerts).toEqual([]);
   });
 });

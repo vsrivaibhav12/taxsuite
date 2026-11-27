@@ -143,3 +143,7 @@ interest releases, not engineering-only computation.
 ## Import association guard (27 November 2026)
 
 `IMP-001` (structured imports) gained an advisory guard: a contract file for another client's PAN or another assessment year is rejected with a masked message; OCR/PDF text is flagged, not blocked (R12). No ticket status or count changed and no tax rule was added; the guard is not a substitute for the CA-reviewed official field mapping that `IMP-001` still awaits.
+
+## Prior-year missing-item alert (27 November 2026)
+
+An advisory comparison of a supplied prior-year ITR JSON with the case's entered inputs now lists items present last year and absent now as "confirm closed or missing document". It reads only the uploaded file (cases are not linked across years), changes no data and adds no tax rule. No ticket status or count changed.
