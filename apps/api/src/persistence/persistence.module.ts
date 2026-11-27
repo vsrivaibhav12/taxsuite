@@ -285,7 +285,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     },
     {
       provide: JOB_QUEUE,
-      useFactory: (repository: WorkflowRepository, extraction: ExtractionService): JobQueue => {
+      useFactory: (extraction: ExtractionService): JobQueue => {
         if ((process.env.QUEUE_DRIVER ?? 'inline') === 'bullmq') {
           const url = process.env.REDIS_URL;
           if (!url) {
@@ -309,7 +309,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
           (error) => logger.error(error instanceof Error ? error.message : String(error)),
         );
       },
-      inject: [WORKFLOW_REPOSITORY, ExtractionService],
+      inject: [ExtractionService],
     },
     {
       provide: DocumentService,
