@@ -381,6 +381,24 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     // Identity data is not supplied, so the pinned schema must reject the draft.
     expect(response.body.validation.passed).toBe(false);
     expect(response.body.validation.issueCount).toBeGreaterThan(0);
+    // R10: the pin is exact and carries its provenance.
+    expect(response.body.schemaRelease).toMatchObject({
+      schemaFileName: 'ITR-1_2026_Main_V1.1.json',
+      schemaSha256: '6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763',
+      sourceUrl: expect.stringMatching(/^https:\/\/www\.incometax\.gov\.in\/.*ITR-1_2026_Main_V1\.1\.json$/),
+      retrievedOn: '2026-11-15',
+    });
+    // Every issue carries a JSON pointer and a category; absent data is incomplete mapping.
+    const issues = response.body.validation.issues as Array<{
+      pointer: string;
+      category: string;
+    }>;
+    expect(issues.every((issue) => issue.pointer.startsWith('/'))).toBe(true);
+    expect(issues.some((issue) => issue.category === 'INCOMPLETE_MAPPING')).toBe(true);
+    expect(response.body.validation.incompleteMappingCount).toBeGreaterThan(0);
+    expect(
+      response.body.validation.incompleteMappingCount + response.body.validation.schemaDefectCount,
+    ).toBe(response.body.validation.issueCount);
     expect(
       response.body.gates.filter((gate: { status: string }) => gate.status === 'PASSED'),
     ).toEqual([]);

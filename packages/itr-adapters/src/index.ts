@@ -10,3 +10,5 @@ export const APPROVED_RETURN_ADAPTERS: readonly ReturnAdapter[] = [];
 export type { ReturnAdapter };
 
 export * from './itr1-ay2026-27';
+
+export * from './draft-validation';

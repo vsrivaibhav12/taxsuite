@@ -189,10 +189,23 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
 
       <section className="panel" aria-label="Official schema validation">
         <h2>Official schema validation</h2>
+        <p className="muted small">
+          Pinned schema {draft.schemaRelease.schemaFileName} ({draft.schemaRelease.schemaVersion},{' '}
+          {draft.schemaRelease.approvalStatus.toLowerCase()}) · released{' '}
+          {draft.schemaRelease.releaseDate} · retrieved {draft.schemaRelease.retrievedOn} ·{' '}
+          <a href={draft.schemaRelease.sourceUrl} rel="noreferrer noopener">
+            official source
+          </a>{' '}
+          · sha256 {draft.schemaRelease.schemaSha256}
+        </p>
         <p className={draft.validation.passed ? 'notice' : 'notice notice-danger'} role="status">
           {draft.validation.passed
             ? 'The draft satisfies the pinned schema structure.'
-            : `${draft.validation.issueCount} schema issue(s). Expected while client identity, verification and bank details are not supplied.`}
+            : `${draft.validation.issueCount} schema issue(s): ${draft.validation.incompleteMappingCount} incomplete mapping (expected while identity, bank and verification data are not mapped), ${draft.validation.schemaDefectCount} schema defect(s).`}
+        </p>
+        <p className="muted small">
+          Schema validity is serialization validity only. It does not show the tax is correct, and
+          nothing here is corrected automatically.
         </p>
         {issueGroups.map(([section, issues]) => (
           <details key={section}>
@@ -201,8 +214,13 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
             </summary>
             <ul className="plain-list small">
               {issues.map((issue, index) => (
-                <li key={`${issue.path}-${index}`}>
-                  <code>{issue.path}</code> — {issue.message}
+                <li key={`${issue.pointer}-${index}`}>
+                  <strong>
+                    {issue.category === 'INCOMPLETE_MAPPING'
+                      ? 'Incomplete mapping'
+                      : 'Schema defect'}
+                  </strong>{' '}
+                  <code>{issue.pointer}</code> — {issue.message}
                 </li>
               ))}
             </ul>

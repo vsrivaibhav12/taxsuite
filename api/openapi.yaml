@@ -4478,12 +4478,16 @@ components:
         adapterVersion: { type: string }
         schemaRelease:
           type: object
-          required: [schemaReleaseId, schemaFileName, schemaVersion, schemaSha256, approvalStatus]
+          required: [schemaReleaseId, schemaFileName, schemaVersion, schemaSha256, approvalStatus, sourceUrl, retrievedOn, releaseDate, utilityVersion]
           properties:
             schemaReleaseId: { type: string }
             schemaFileName: { type: string }
             schemaVersion: { type: string }
             schemaSha256: { type: string }
+            sourceUrl: { type: string, format: uri, description: Official download URL of the pinned schema file. }
+            retrievedOn: { type: string, format: date, description: Date the pinned file was retrieved and hashed. }
+            releaseDate: { type: string, format: date }
+            utilityVersion: { type: string }
             approvalStatus: { type: string, enum: [CANDIDATE, APPROVED] }
         disclaimer: { type: string }
         payload: { type: object, additionalProperties: true }
@@ -4502,19 +4506,29 @@ components:
               note: { type: string }
         validation:
           type: object
-          required: [passed, issueCount, issues]
+          required: [passed, issueCount, incompleteMappingCount, schemaDefectCount, issues]
+          description: >-
+            Structural validation against the pinned official JSON Schema. A pass is
+            serialization validity only, not tax correctness (R4).
           properties:
             passed: { type: boolean }
             issueCount: { type: integer }
+            incompleteMappingCount: { type: integer, description: "Missing required data that is not mapped yet; expected." }
+            schemaDefectCount: { type: integer, description: "Wrong value for something the adapter wrote; not expected." }
             issues:
               type: array
               items:
                 type: object
-                required: [code, path, message]
+                required: [code, path, pointer, message, category]
                 properties:
                   code: { type: string }
-                  path: { type: string }
+                  path: { type: string, description: RFC 6901 pointer to the instance the schema rule applies to. }
+                  pointer: { type: string, description: "RFC 6901 pointer to the exact location at fault; for a missing property, the property itself." }
                   message: { type: string }
+                  category: { type: string, enum: [INCOMPLETE_MAPPING, SCHEMA_DEFECT] }
+                  mappingStatus:
+                    type: string
+                    enum: [MAPPED_DIRECT, MAPPED_DERIVED, ROUNDING_POLICY_REQUIRED, SOURCE_NOT_ASSERTED, NO_SOURCE]
         gates:
           type: array
           items:

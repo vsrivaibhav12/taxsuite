@@ -3137,6 +3137,19 @@ export interface components {
                 schemaFileName: string;
                 schemaVersion: string;
                 schemaSha256: string;
+                /**
+                 * Format: uri
+                 * @description Official download URL of the pinned schema file.
+                 */
+                sourceUrl: string;
+                /**
+                 * Format: date
+                 * @description Date the pinned file was retrieved and hashed.
+                 */
+                retrievedOn: string;
+                /** Format: date */
+                releaseDate: string;
+                utilityVersion: string;
                 /** @enum {string} */
                 approvalStatus: "CANDIDATE" | "APPROVED";
             };
@@ -3152,13 +3165,25 @@ export interface components {
                 source: string;
                 note?: string;
             }[];
+            /** @description Structural validation against the pinned official JSON Schema. A pass is serialization validity only, not tax correctness (R4). */
             validation: {
                 passed: boolean;
                 issueCount: number;
+                /** @description Missing required data that is not mapped yet; expected. */
+                incompleteMappingCount: number;
+                /** @description Wrong value for something the adapter wrote; not expected. */
+                schemaDefectCount: number;
                 issues: {
                     code: string;
+                    /** @description RFC 6901 pointer to the instance the schema rule applies to. */
                     path: string;
+                    /** @description RFC 6901 pointer to the exact location at fault; for a missing property, the property itself. */
+                    pointer: string;
                     message: string;
+                    /** @enum {string} */
+                    category: "INCOMPLETE_MAPPING" | "SCHEMA_DEFECT";
+                    /** @enum {string} */
+                    mappingStatus?: "MAPPED_DIRECT" | "MAPPED_DERIVED" | "ROUNDING_POLICY_REQUIRED" | "SOURCE_NOT_ASSERTED" | "NO_SOURCE";
                 }[];
             };
             gates: {

@@ -87,6 +87,10 @@ export interface ValidationIssue {
   message: string;
   severity: 'ERROR' | 'WARNING';
   source?: string;
+  /** Schema keyword that failed (for example `required`, `type`, `pattern`), when known. */
+  keyword?: string;
+  /** For a `required` failure: the property the instance lacks. */
+  missingProperty?: string;
 }
 
 export interface ValidationResult {

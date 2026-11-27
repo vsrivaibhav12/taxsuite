@@ -37,6 +37,16 @@ test.describe('ITR-1 review draft', () => {
 
     const validation = page.getByRole('region', { name: 'Official schema validation' });
     await expect(validation).toContainText('schema issue');
+    await expect(validation).toContainText('incomplete mapping');
+    await expect(validation).toContainText('ITR-1_2026_Main_V1.1.json');
+    await expect(validation).toContainText('retrieved 2026-11-15');
+    await expect(validation).toContainText('serialization validity only');
+    await expect(validation.getByRole('link', { name: 'official source' })).toHaveAttribute(
+      'href',
+      /incometax\.gov\.in/,
+    );
+    await validation.locator('details').first().locator('summary').click();
+    await expect(validation.locator('details[open] code').first()).toContainText('/ITR/ITR1');
   });
 
   test('is hidden from a run that does not exist', async ({ page }) => {
