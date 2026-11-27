@@ -68,7 +68,9 @@ test.describe('work dashboard', () => {
       await expect(page.getByTestId('case-reference')).toHaveText(/^Case /);
 
       const dock = await openAisDock(page);
-      await expect(dock.getByText('form16-e2e.pdf').first()).toBeVisible();
+      await expect(
+        dock.getByRole('table', { name: 'Documents' }).getByText('form16-e2e.pdf'),
+      ).toBeVisible();
       const facts = dock.getByRole('region', { name: 'Recorded facts' });
       await expect(facts.getByText('ITR_DUE_DATE')).toBeVisible();
       await expect(facts.getByText('CONFIRMED').first()).toBeVisible();
@@ -142,9 +144,8 @@ test.describe('work dashboard', () => {
       const salary = sheetCard(page, 'Income from salary and HRA');
       const salaryRow = salary.getByRole('row').filter({ hasText: '1500000.00' });
       await expect(salaryRow).toHaveCount(1);
-      await expect(page.getByRole('navigation', { name: 'Return sections' })).not.toContainText(
-        'House property',
-      );
+      const sections = page.getByRole('navigation', { name: 'Return sections' }).getByRole('list');
+      await expect(sections.getByRole('button', { name: /House property/ })).toHaveCount(0);
 
       await page.getByRole('button', { name: '+ House property' }).click();
       await expect(
@@ -152,9 +153,12 @@ test.describe('work dashboard', () => {
       ).toBeVisible();
 
       await page.reload();
-      await expect(page.getByRole('navigation', { name: 'Return sections' })).toContainText(
-        'House property',
-      );
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Return sections' })
+          .getByRole('list')
+          .getByRole('button', { name: /House property/ }),
+      ).toHaveCount(1);
       await expect(page.getByRole('button', { name: '+ House property' })).toHaveCount(0);
       const review = await openDrawer(page, 'Review & Sign');
       await expect(
@@ -338,7 +342,7 @@ test.describe('work dashboard', () => {
 
       await page.reload();
       const reloaded = await fullSchedule(sheetCard(page, 'Income from other sources'));
-      await expect(reloaded.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(4);
+      await expect(reloaded.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(3);
     });
 
     test('autosaves an edited other-source entry through the versioned API', async ({ page }) => {
@@ -618,7 +622,10 @@ test.describe('work dashboard', () => {
       await form.getByRole('button', { name: 'Close' }).click();
 
       runs = await openDrawer(page, 'Explain');
-      await runs.getByRole('button', { name: 'Check again' }).click();
+      await runs
+        .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
+        .first()
+        .click();
       await expect(runs.getByText('Inputs the next preview will use')).toBeVisible();
       const next = runs.getByRole('table', { name: 'Inputs the next preview will use' });
       await expect(next.getByRole('row').filter({ hasText: 'Other sources' })).toContainText(

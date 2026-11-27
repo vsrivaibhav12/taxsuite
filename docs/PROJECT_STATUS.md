@@ -650,3 +650,34 @@ Node 22.12.0 headed PDF investigation passed in 807 ms with the existing timeout
 Verification: full `pnpm verify` passed on Node 26.13.0 / pnpm 12.21.0 after migration `014`; **834 unit/integration tests passed with 1 skipped**, and **96 browser tests passed with 1 headed-only skip**. The browser suite includes the new `/control` readiness test. Generated screenshot side effects were restored.
 
 Not done and not claimed: owner/CA source intake, Q1–Q20 decisions, five real CA-approved golden cases, actual OPS-001 backups/restore drill, off-machine repository approval, production storage/queue/IdP, ERI, statutory release, export or filing compatibility.
+
+## Case workspace consolidation: the canvas is the only workspace (27 November 2026)
+
+`/cases/<id>` is now a redirect to `/cases/<id>/canvas`; the legacy 51 KB `case-workspace.tsx` and its `workspace-shell` helper are deleted. A bare case URL, the wizard's landing page and the dashboard's single **Workspace** link all open the canvas, and a missing case shows the canvas's "Case unavailable" state (asserted by `e2e/07` and `e2e/11`).
+
+Parity audit. Every legacy section now has a canvas home:
+
+| Legacy section | Canvas home |
+| --- | --- |
+| Case readiness (three dimensions) | Review & Sign drawer, "Case readiness" |
+| Case status / progress | Review & Sign drawer, "Case status" |
+| Missing information | Review & Sign drawer, "Missing information" |
+| Basic information | "Assessee and filing basis" card (profile form under the details control) |
+| Case and assignments | Review & Sign drawer, "Case and assignments"; the anchor strip also shows preparer and reviewer |
+| Salary, other sources, deductions, taxes paid, elections | The sheet cards (same schedule components) |
+| Documents | AIS / Docs dock, "Documents" |
+| Recorded facts | AIS / Docs dock, "Recorded facts" |
+| Imports and reconciliation | AIS / Docs dock, "Imports and reconciliation" |
+| Reconciliation runs | AIS / Docs dock, "Reconciliation runs" |
+| Calculation runs and preview | Explain drawer (preview) and Review & Sign drawer (run list with mode, status, release, superseded state) |
+| Review decision | Review & Sign drawer, "Review decision" |
+
+Readiness and preview "Resolve in" links now use canvas anchors (`#sheet-*`, `#drawer-*`) instead of the removed `#*-heading` ids, and `?drawer=ais|review|explain|portal|queue|notices|ops` deep-links to a drawer.
+
+Named known gaps (not silently dropped):
+
+- **Case setup editor.** The legacy "Case setup" checkboxes could add and remove any income category. The canvas only adds House property, Capital gains and Business heads from the anchor strip; it cannot remove a head or change the Salary and Other sources categories. The server-side 412/409 handling is still exercised through the add-head path (`e2e/07`).
+- **Refresh control.** The legacy "Refresh workspace" button and "Loaded at" stamp are gone; the page reloads data after every save and a browser reload refreshes everything else.
+- **Two-column table layout** of the legacy runs table (Mode, Status, Result, Approval columns) is replaced by the compact run list; the approval decision for the latest live run is in "Review decision".
+
+Browser tests were rewritten against canvas selectors rather than deleted; the shared helpers are in `e2e/helpers.ts`. The wizard at `/cases/new/wizard` is retained pending an owner decision (WF-001A is In Progress, WF-001B is owner-deferred).

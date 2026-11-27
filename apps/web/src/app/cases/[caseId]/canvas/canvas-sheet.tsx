@@ -359,6 +359,9 @@ export function CanvasSheet({
         tone={tone('elections')}
         hidden={!visible('elections')}
       >
+        <p className="canvas-faint canvas-small">
+          Case-declared regime (display only): {taxCase.selectedRegimeCode ?? 'not recorded'}
+        </p>
         <ElectionsEditor
           caseId={taxCase.id}
           framework={taxCase.framework ?? ''}

@@ -8,6 +8,7 @@ import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
 import {
   CanvasCaseDetails,
+  CanvasDocumentList,
   Region,
   CanvasMissingInfo,
   CanvasReadiness,
@@ -126,6 +127,9 @@ export function CanvasDrawer({
             locked={locked}
             onChanged={onChanged}
           />
+        </Region>
+        <Region title="Documents">
+          <CanvasDocumentList documents={data.documents} />
         </Region>
         <Region title="Recorded facts">
           <CanvasRecordedFacts facts={data.facts} />

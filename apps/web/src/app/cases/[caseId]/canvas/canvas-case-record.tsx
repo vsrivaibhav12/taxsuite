@@ -360,6 +360,41 @@ export function CanvasReviewDecision({ data }: { data: CanvasData }) {
   );
 }
 
+/** Source documents with their scan state and a link to the full review screen. */
+export function CanvasDocumentList({ documents }: { documents: CanvasData['documents'] }) {
+  if (documents.length === 0) {
+    return <p className="canvas-faint">No documents recorded for this case.</p>;
+  }
+  return (
+    <table className="canvas-table" aria-label="Documents">
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Uploaded</th>
+          <th>Scan</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {documents.map((document) => (
+          <tr key={document.id}>
+            <td>{document.filename}</td>
+            <td>{document.documentType}</td>
+            <td>{document.status}</td>
+            <td>{utcTimestamp(document.uploadedAt)}</td>
+            <td>{document.scanStatus}</td>
+            <td>
+              <a href={`/review/${document.id}`}>Open review</a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Every recorded fact with its status; only confirmed facts feed a snapshot. */
 export function CanvasRecordedFacts({ facts }: { facts: CanvasData['facts'] }) {
   const count = (status: string) => facts.filter((fact) => fact.status === status).length;
