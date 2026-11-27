@@ -19,6 +19,8 @@
     "validate:rules": "pnpm --filter @taxsuite/tax-rules validate:rules",
     "validate:fixtures": "pnpm --filter @taxsuite/qa-fixtures validate:fixtures",
     "import:case": "pnpm --filter @taxsuite/qa-fixtures import:case",
+    "reference:itr-wala:pin": "pnpm --filter @taxsuite/qa-fixtures pin:itr-wala",
+    "test:differential:itr-wala": "pnpm --filter @taxsuite/qa-fixtures diff:itr-wala",
     "validate:openapi": "redocly lint api/openapi.yaml",
     "demo:journey": "node scripts/demo-journey.mjs",
     "validate:import-samples": "node scripts/validate-import-samples.mjs",

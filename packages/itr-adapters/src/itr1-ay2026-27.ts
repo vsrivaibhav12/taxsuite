@@ -41,7 +41,7 @@ export interface MappingEntry {
   note?: string;
 }
 
-export type SupportedForm = 'ITR-1' | 'ITR-4';
+export type SupportedForm = 'ITR-1' | 'ITR-2' | 'ITR-4';
 
 export interface Itr1DraftResult {
   adapterVersion: string;
@@ -198,7 +198,10 @@ export class DraftBuilder {
   }
 }
 
-function traceAmount(computation: TaxComputationOutput, lineCode: string): string | undefined {
+export function traceAmount(
+  computation: TaxComputationOutput,
+  lineCode: string,
+): string | undefined {
   return computation.trace.find((line) => line.lineCode === lineCode)?.amount;
 }
 
@@ -215,9 +218,27 @@ function nationalMobile(mobile: string, countryCode: string): number | null {
   return /^[1-9]\d{4,9}$/.test(digits) ? Number(digits) : null;
 }
 
-function mapIdentity(b: DraftBuilder, base: string, supplied: Itr1IdentityInput | undefined): void {
-  const personal = `${base}/PersonalInfo`;
-  const refund = `${base}/Refund/BankAccountDtls`;
+export interface IdentityPaths {
+  personal: string;
+  refund: string;
+  filing: string;
+  /** ITR-2 has no employer category in PersonalInfo. */
+  employerCategory: boolean;
+}
+
+export function mapIdentity(
+  b: DraftBuilder,
+  base: string,
+  supplied: Itr1IdentityInput | undefined,
+  paths: IdentityPaths = {
+    personal: `${base}/PersonalInfo`,
+    refund: `${base}/Refund/BankAccountDtls`,
+    filing: `${base}/FilingStatus`,
+    employerCategory: true,
+  },
+): void {
+  const personal = paths.personal;
+  const refund = paths.refund;
   if (supplied === undefined) {
     const note = 'The caller may not view identity data, so it was not read';
     b.gap(personal, 'NO_SOURCE', 'taxpayer identity', note);
@@ -255,11 +276,15 @@ function mapIdentity(b: DraftBuilder, base: string, supplied: Itr1IdentityInput 
   if (!detail) {
     b.gap(`${personal}/DOB`, 'NO_SOURCE', 'taxpayer identity', none);
     b.gap(`${personal}/Address`, 'NO_SOURCE', 'taxpayer identity', none);
-    b.gap(`${personal}/EmployerCategory`, 'NO_SOURCE', 'taxpayer identity', none);
+    if (paths.employerCategory) {
+      b.gap(`${personal}/EmployerCategory`, 'NO_SOURCE', 'taxpayer identity', none);
+    }
     b.gap(refund, 'NO_SOURCE', 'taxpayer identity', none);
   } else {
     b.set(`${personal}/DOB`, detail.dateOfBirth, 'MAPPED_DIRECT', source);
-    b.set(`${personal}/EmployerCategory`, detail.employerCategory, 'MAPPED_DIRECT', source);
+    if (paths.employerCategory) {
+      b.set(`${personal}/EmployerCategory`, detail.employerCategory, 'MAPPED_DIRECT', source);
+    }
     b.set(`${personal}/SecondaryAdd`, 'N', 'MAPPED_DIRECT', 'no alternate address is recorded');
 
     const a = detail.address;
@@ -329,14 +354,14 @@ function mapIdentity(b: DraftBuilder, base: string, supplied: Itr1IdentityInput 
 
   if (supplied.representativeAssessee) {
     b.gap(
-      `${base}/FilingStatus/AssesseeRep`,
+      `${paths.filing}/AssesseeRep`,
       'NO_SOURCE',
       'representative assessee',
       'Representative details are not captured, so the case cannot be drafted as self-filed',
     );
   } else {
     b.set(
-      `${base}/FilingStatus/AsseseeRepFlg`,
+      `${paths.filing}/AsseseeRepFlg`,
       'N',
       'MAPPED_DIRECT',
       'taxpayer profile: not a representative assessee',
@@ -358,7 +383,7 @@ const TAX_PAID_TYPES = {
  */
 const PROPERTY_TYPE_CODE = { SELF_OCCUPIED: 'S', LET_OUT: 'L', DEEMED_LET_OUT: 'D' } as const;
 
-function text(value: unknown): string | undefined {
+export function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
@@ -367,19 +392,21 @@ function text(value: unknown): string | undefined {
  * Anything beyond that needs ITR-2, which this product does not build; those cases get a
  * visible gap so they cannot become a filing package.
  */
-function mapHouseProperty(
+export function mapHouseProperty(
   b: DraftBuilder,
   inc: string,
   input: TaxCaseInput,
   detail: NonNullable<TaxComputationOutput['selectedRegimeDetail']>['houseProperty'],
+  options: { itr1Limits: boolean } = { itr1Limits: true },
 ): void {
   const total = `${inc}/TotalIncomeChargeableUnHP`;
   if (detail.properties.length === 0 && parseMoney(detail.lossCarriedForward).isZero()) {
     b.set(total, 0, 'MAPPED_DERIVED', 'no house property in the case');
     return;
   }
-  const needsItr2 =
-    detail.properties.length > 2
+  const needsItr2 = !options.itr1Limits
+    ? undefined
+    : detail.properties.length > 2
       ? 'More than two house properties need ITR-2'
       : !parseMoney(detail.lossCarriedForward).isZero()
         ? 'A house property loss to carry forward needs ITR-2 (ITR-1 has no loss schedule)'
@@ -395,7 +422,13 @@ function mapHouseProperty(
     );
     return;
   }
-  b.amount(total, detail.contribution, 'selectedRegimeDetail.houseProperty.contribution');
+  b.amount(
+    total,
+    options.itr1Limits ? detail.contribution : detail.incomeBeforeSetOff,
+    options.itr1Limits
+      ? 'selectedRegimeDetail.houseProperty.contribution'
+      : 'selectedRegimeDetail.houseProperty.incomeBeforeSetOff (before loss set-off)',
+  );
 
   detail.properties.forEach((line, index) => {
     const path = `${inc}/PropertyDetails/${index}`;
@@ -463,7 +496,15 @@ function mapHouseProperty(
       'MAPPED_DERIVED',
       'assessee share of the property',
     );
-    if (coOwned) {
+    if (!options.itr1Limits) {
+      // ITR-2 asks for the share on every property.
+      b.set(
+        `${path}/AsseseeShareProperty`,
+        share.toNumber(),
+        'MAPPED_DERIVED',
+        'assessee share of the property',
+      );
+    } else if (coOwned) {
       b.set(
         `${path}/AsseseeShareProperty`,
         share.toNumber(),

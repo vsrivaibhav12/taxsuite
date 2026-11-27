@@ -33,11 +33,23 @@ function detail(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function employerAddressOf(item: IncomeItem | null): Record<string, unknown> | undefined {
+  const address = item?.details?.employerAddress;
+  return typeof address === 'object' && address !== null
+    ? (address as Record<string, unknown>)
+    : undefined;
+}
+
 function defaultsFor(item: IncomeItem | null): SalaryItemFormValues {
   return {
     employerName: detail(item?.details?.employerName) || item?.sourceName || '',
     grossAmount: item?.grossAmount ?? '',
     professionalTax: detail(item?.details?.professionalTax),
+    employerTan: detail(item?.details?.employerTan),
+    employerAddress: detail(employerAddressOf(item)?.addrDetail),
+    employerCity: detail(employerAddressOf(item)?.cityOrTownOrDistrict),
+    employerStateCode: detail(employerAddressOf(item)?.stateCode),
+    employerPinCode: detail(employerAddressOf(item)?.pinCode),
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     description: item?.description ?? '',
@@ -50,6 +62,11 @@ function normalized(values: SalaryItemFormValues): SalaryItemFormValues {
     employerName: values.employerName.trim(),
     grossAmount: values.grossAmount.trim(),
     professionalTax: values.professionalTax.trim(),
+    employerTan: values.employerTan.trim(),
+    employerAddress: values.employerAddress.trim(),
+    employerCity: values.employerCity.trim(),
+    employerStateCode: values.employerStateCode.trim(),
+    employerPinCode: values.employerPinCode.trim(),
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
     description: values.description.trim(),
@@ -228,6 +245,46 @@ function SalaryItemForm({
           {errors.professionalTax?.message ? (
             <span className="field-error" role="alert">
               {errors.professionalTax.message}
+            </span>
+          ) : null}
+        </label>
+        <label className="field" htmlFor="salary-tan">
+          Deductor TAN (needed for ITR-2)
+          <input id="salary-tan" maxLength={10} {...register('employerTan')} />
+          {errors.employerTan?.message ? (
+            <span className="field-error" role="alert">
+              {errors.employerTan.message}
+            </span>
+          ) : null}
+        </label>
+        <label className="field" htmlFor="salary-emp-address">
+          Office address (needed for ITR-2)
+          <input id="salary-emp-address" maxLength={150} {...register('employerAddress')} />
+        </label>
+        <label className="field" htmlFor="salary-emp-city">
+          Office city
+          <input id="salary-emp-city" maxLength={50} {...register('employerCity')} />
+        </label>
+        <label className="field" htmlFor="salary-emp-state">
+          Office state code
+          <input id="salary-emp-state" inputMode="numeric" {...register('employerStateCode')} />
+          {errors.employerStateCode?.message ? (
+            <span className="field-error" role="alert">
+              {errors.employerStateCode.message}
+            </span>
+          ) : null}
+        </label>
+        <label className="field" htmlFor="salary-emp-pin">
+          Office PIN code
+          <input
+            id="salary-emp-pin"
+            inputMode="numeric"
+            maxLength={6}
+            {...register('employerPinCode')}
+          />
+          {errors.employerPinCode?.message ? (
+            <span className="field-error" role="alert">
+              {errors.employerPinCode.message}
             </span>
           ) : null}
         </label>

@@ -8,6 +8,8 @@
     "test": "vitest run",
     "validate:fixtures": "tsx scripts/validate-fixtures.ts",
     "import:case": "tsx scripts/import-case.ts",
+    "pin:itr-wala": "tsx scripts/pin-itr-wala.ts",
+    "diff:itr-wala": "tsx scripts/diff-itr-wala.ts",
     "generate:types": "json2ts -i src/fixture-manifest.schema.json -o src/fixture-manifest.generated.ts && prettier --write src/fixture-manifest.generated.ts"
   },
   "dependencies": {
@@ -15,6 +17,8 @@
     "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
+    "@taxsuite/domain": "workspace:*",
+    "@taxsuite/tax-engine": "workspace:*",
     "@types/node": "^26.6.6",
     "json-schema-to-typescript": "^15.0.4",
     "tsx": "^4.20.6",

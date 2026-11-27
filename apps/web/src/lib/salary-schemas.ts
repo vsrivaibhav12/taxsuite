@@ -46,6 +46,27 @@ export const salaryItemFormSchema = z.object({
   professionalTax: optionalAmount(
     'Enter professional tax as a number with up to two decimals, or leave it empty.',
   ),
+  employerTan: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((value) => value === '' || /^[A-Z]{4}[0-9]{5}[A-Z]$/.test(value), {
+      message: 'Enter the 10-character TAN such as ABCD12345E, or leave it empty.',
+    }),
+  employerAddress: z.string().trim().max(150, { message: 'Keep the address to 150 characters.' }),
+  employerCity: z.string().trim().max(50, { message: 'Keep the city to 50 characters.' }),
+  employerStateCode: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\d{1,2}$/.test(value), {
+      message: 'Enter the portal state code, such as 27.',
+    }),
+  employerPinCode: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^[1-9]\d{5}$/.test(value), {
+      message: 'Enter a 6-digit PIN code, or leave it empty.',
+    }),
   sourceDocumentId: z
     .string()
     .trim()
@@ -92,6 +113,16 @@ export const MANUAL_ENTRY_REFERENCE = 'Manual entry';
 function buildDetails(values: SalaryItemFormValues): Record<string, unknown> {
   const details: Record<string, unknown> = { employerName: values.employerName };
   if (values.professionalTax !== '') details.professionalTax = values.professionalTax;
+  if (values.employerTan !== '') details.employerTan = values.employerTan;
+  const address = Object.fromEntries(
+    [
+      ['addrDetail', values.employerAddress],
+      ['cityOrTownOrDistrict', values.employerCity],
+      ['stateCode', values.employerStateCode],
+      ['pinCode', values.employerPinCode],
+    ].filter(([, value]) => value !== ''),
+  );
+  if (Object.keys(address).length > 0) details.employerAddress = address;
   if (values.exemptionClaims.length > 0) {
     details.exemptionClaims = values.exemptionClaims.map((claim) => ({
       label: claim.label,
@@ -173,6 +204,11 @@ export function salaryPatchForChanges(
   if (
     next.employerName !== previous.employerName ||
     next.professionalTax !== previous.professionalTax ||
+    next.employerTan !== previous.employerTan ||
+    next.employerAddress !== previous.employerAddress ||
+    next.employerCity !== previous.employerCity ||
+    next.employerStateCode !== previous.employerStateCode ||
+    next.employerPinCode !== previous.employerPinCode ||
     JSON.stringify(next.exemptionClaims) !== JSON.stringify(previous.exemptionClaims)
   ) {
     patch.sourceName = next.employerName;

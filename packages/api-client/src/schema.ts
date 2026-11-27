@@ -3198,7 +3198,7 @@ export interface components {
             /** Format: uuid */
             runId: string;
             /** @enum {string} */
-            formCode: "ITR-1" | "ITR-4";
+            formCode: "ITR-1" | "ITR-2" | "ITR-4";
             /** @enum {string} */
             assessmentYear: "2026-27";
             adapterVersion: string;

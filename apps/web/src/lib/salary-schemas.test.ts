@@ -17,6 +17,11 @@ const form: SalaryItemFormValues = {
   employerName: 'Synthetic Employer Pvt Ltd',
   grossAmount: '1200000.00',
   professionalTax: '2400.00',
+  employerTan: '',
+  employerAddress: '',
+  employerCity: '',
+  employerStateCode: '',
+  employerPinCode: '',
   sourceDocumentId: '',
   sourceReference: 'Form 16 Part B',
   description: '',
@@ -216,5 +221,31 @@ describe('record-only exemption claims', () => {
     expect(exemptionClaimsFromDetails(stored)).toHaveLength(2);
     expect(exemptionClaimTotalPaise(stored)).toBe(10030n);
     expect(exemptionClaimsFromDetails(undefined)).toEqual([]);
+  });
+});
+
+describe('employer details for the return', () => {
+  it('sends the TAN and a nested address only when filled in', () => {
+    const payload = buildSalaryPayload({
+      ...form,
+      employerTan: 'BLRA12345B',
+      employerAddress: '1 MG Road',
+      employerCity: 'Bengaluru',
+      employerStateCode: '15',
+      employerPinCode: '560001',
+    });
+    expect(payload.details).toMatchObject({
+      employerTan: 'BLRA12345B',
+      employerAddress: {
+        addrDetail: '1 MG Road',
+        cityOrTownOrDistrict: 'Bengaluru',
+        stateCode: '15',
+        pinCode: '560001',
+      },
+    });
+  });
+
+  it('rejects a malformed TAN', () => {
+    expect(salaryItemFormSchema.safeParse({ ...form, employerTan: 'ABC' }).success).toBe(false);
   });
 });

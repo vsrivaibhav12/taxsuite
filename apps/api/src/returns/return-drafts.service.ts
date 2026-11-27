@@ -17,6 +17,7 @@ import type { UUID } from '@taxsuite/domain';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
+  buildItr2Ay2026_27Draft,
   buildItr4Ay2026_27Draft,
   checkPortalRules,
   classifyDraftIssues,
@@ -77,9 +78,35 @@ export function resolveSchemaFile(pin: Pick<SchemaReleasePin, 'formCode' | 'sche
   return existsSync(sibling) ? sibling : primary;
 }
 
-/** ITR-4 when the run has business or professional income, otherwise ITR-1. */
-export function formForRun(output: { incomeByHead: Record<string, string | undefined> }): 'ITR-1' | 'ITR-4' {
-  return output.incomeByHead['BUSINESS_PROFESSION'] !== undefined ? 'ITR-4' : 'ITR-1';
+/**
+ * ITR-4 when the run has business or professional income. ITR-2 when ITR-1 cannot carry the case:
+ * more than two properties, a house property loss to carry forward or brought forward, or total
+ * income above Rs 50 lakh. Otherwise ITR-1.
+ */
+export function formForRun(output: {
+  incomeByHead: Record<string, string | undefined>;
+  totalIncome?: string;
+  selectedRegimeDetail?: {
+    houseProperty?: {
+      properties: unknown[];
+      lossCarriedForward: string;
+      broughtForwardSetOff: string;
+    };
+  };
+}): 'ITR-1' | 'ITR-2' | 'ITR-4' {
+  if (output.incomeByHead['BUSINESS_PROFESSION'] !== undefined) return 'ITR-4';
+  const hp = output.selectedRegimeDetail?.houseProperty;
+  const nonZero = (value: string | undefined): boolean => Number(value ?? '0') !== 0;
+  if (
+    (hp &&
+      (hp.properties.length > 2 ||
+        nonZero(hp.lossCarriedForward) ||
+        nonZero(hp.broughtForwardSetOff))) ||
+    Number(output.totalIncome ?? '0') > 5_000_000
+  ) {
+    return 'ITR-2';
+  }
+  return 'ITR-1';
 }
 
 export interface ReturnDraftGate {
@@ -128,10 +155,11 @@ function child(node: unknown, key: string): Json | undefined {
  */
 export function maskPayloadForDisplay(payload: Json): Json {
   const copy = structuredClone(payload) as Json;
-  const itr = child(child(copy, 'ITR'), 'ITR1') ?? child(child(copy, 'ITR'), 'ITR4');
+  const root = child(copy, 'ITR');
+  const itr = child(root, 'ITR1') ?? child(root, 'ITR4') ?? child(root, 'ITR2');
   if (!itr) return copy;
 
-  const personal = child(itr, 'PersonalInfo');
+  const personal = child(itr, 'PersonalInfo') ?? child(child(itr, 'PartA_GEN1'), 'PersonalInfo');
   if (personal && typeof personal.PAN === 'string') personal.PAN = maskTail(personal.PAN, 4);
 
   const declaration = child(child(itr, 'Verification'), 'Declaration');
@@ -148,7 +176,8 @@ export function maskPayloadForDisplay(payload: Json): Json {
     address.EmailAddress = `${local.slice(0, 1)}***@${domain}`;
   }
 
-  const banks = child(child(itr, 'Refund'), 'BankAccountDtls')?.AddtnlBankDetails;
+  const refund = child(itr, 'Refund') ?? child(child(itr, 'PartB_TTI'), 'Refund');
+  const banks = child(refund, 'BankAccountDtls')?.AddtnlBankDetails;
   if (Array.isArray(banks)) {
     for (const bank of banks as Json[]) {
       if (typeof bank.BankAccountNo === 'string') {
@@ -168,7 +197,7 @@ export function releaseGates(basis: {
   finalRun: boolean;
   schemaApprovalStatus: 'CANDIDATE' | 'APPROVED';
   schemaVersion: string;
-  formCode?: 'ITR-1' | 'ITR-4';
+  formCode?: 'ITR-1' | 'ITR-2' | 'ITR-4';
 }): ReturnDraftGate[] {
   return [
     {
@@ -215,7 +244,7 @@ export interface ReturnDraftView {
   caseId: UUID;
   clientId: UUID;
   runId: UUID;
-  formCode: 'ITR-1' | 'ITR-4';
+  formCode: 'ITR-1' | 'ITR-2' | 'ITR-4';
   assessmentYear: '2026-27';
   adapterVersion: string;
   schemaRelease: Pick<
@@ -342,7 +371,12 @@ export class ReturnDraftService {
     if (!pin) {
       throw new ServiceError('CONFLICT', `No schema release is pinned for ${formCode}`);
     }
-    const build = formCode === 'ITR-4' ? buildItr4Ay2026_27Draft : buildItr1Ay2026_27Draft;
+    const build =
+      formCode === 'ITR-4'
+        ? buildItr4Ay2026_27Draft
+        : formCode === 'ITR-2'
+          ? buildItr2Ay2026_27Draft
+          : buildItr1Ay2026_27Draft;
     const draft = build({
       input,
       computation: run.output,
