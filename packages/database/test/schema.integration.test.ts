@@ -135,6 +135,7 @@ suite('database schema and tenant isolation', () => {
       '013_return_package_refreeze',
       '014_stage0b_control_plane',
       '015_capital_losses_concurrency_and_revisions',
+      '016_case_notices',
     ]);
   });
 
@@ -420,12 +421,28 @@ suite('database schema and tenant isolation', () => {
         `SELECT
            has_table_privilege(current_user, 'schema_migrations', 'INSERT') AS ledger_insert,
            has_table_privilege(current_user, 'audit_events', 'UPDATE') AS audit_update,
-           has_table_privilege(current_user, 'income_items', 'TRUNCATE') AS income_truncate`,
+           has_table_privilege(current_user, 'income_items', 'TRUNCATE') AS income_truncate,
+           has_table_privilege(current_user, 'case_notices', 'SELECT') AS notices_select,
+           has_table_privilege(current_user, 'case_notices', 'INSERT') AS notices_insert,
+           has_table_privilege(current_user, 'case_notices', 'UPDATE') AS notices_update,
+           has_table_privilege(current_user, 'case_notices', 'DELETE') AS notices_delete,
+           has_table_privilege(current_user, 'case_notice_documents', 'SELECT') AS notice_docs_select,
+           has_table_privilege(current_user, 'case_notice_documents', 'INSERT') AS notice_docs_insert,
+           has_table_privilege(current_user, 'case_notice_documents', 'UPDATE') AS notice_docs_update,
+           has_table_privilege(current_user, 'case_notice_documents', 'DELETE') AS notice_docs_delete`,
       );
       expect(rows[0]).toEqual({
         ledger_insert: false,
         audit_update: false,
         income_truncate: false,
+        notices_select: true,
+        notices_insert: true,
+        notices_update: true,
+        notices_delete: true,
+        notice_docs_select: true,
+        notice_docs_insert: true,
+        notice_docs_update: true,
+        notice_docs_delete: true,
       });
     } finally {
       await workerPool.end();
@@ -474,5 +491,249 @@ suite('database schema and tenant isolation', () => {
     expect(remaining).toBe(1);
     // Runtime roles have no DELETE on firms/clients/tax_cases; fixtures use
     // per-run identifiers and remain in the development database.
+  });
+
+  it('enforces case_notices and case_notice_documents composite constraints, checks, triggers, and cascade', async () => {
+    const userB = randomUUID();
+    const clientA2 = randomUUID();
+    const caseA2 = randomUUID();
+    const docA1 = randomUUID();
+    const docA2 = randomUUID();
+    const docB1 = randomUUID();
+    const caseB = randomUUID();
+
+    await client.query(
+      `INSERT INTO app_users (id, email, full_name) VALUES ($1, 'firmb@example.test', 'Firm B User')`,
+      [userB],
+    );
+    await client.query(
+      `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1, $2, 'TAX_PREPARER')`,
+      [FIRM_A, USER_A],
+    );
+    await client.query(
+      `INSERT INTO clients (id, firm_id, client_kind, display_name)
+       VALUES ($1, $2, 'INDIVIDUAL', 'Client A2')`,
+      [clientA2, FIRM_A],
+    );
+    await client.query(
+      `INSERT INTO tax_cases (id, firm_id, client_id, tax_period_id)
+       VALUES ($1, $2, $3, $4)`,
+      [caseA2, FIRM_A, clientA2, PERIOD],
+    );
+    await client.query(
+      `INSERT INTO source_documents
+         (id, firm_id, tax_case_id, document_type, original_filename, mime_type, file_size_bytes, object_storage_key)
+       VALUES
+         ($1, $2, $3, 'OTHER', 'notice-a1.pdf', 'application/pdf', 128, 'firms/a/cases/a/notice-a1.pdf'),
+         ($4, $2, $5, 'OTHER', 'notice-a2.pdf', 'application/pdf', 128, 'firms/a/cases/a2/notice-a2.pdf')`,
+      [docA1, FIRM_A, CASE_A, docA2, caseA2],
+    );
+
+    await setTenant(client, FIRM_B);
+    await client.query(
+      `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1, $2, 'TAX_PREPARER')`,
+      [FIRM_B, userB],
+    );
+    await client.query(
+      `INSERT INTO tax_cases (id, firm_id, client_id, tax_period_id)
+       VALUES ($1, $2, $3, $4)`,
+      [caseB, FIRM_B, CLIENT_B, PERIOD],
+    );
+    await client.query(
+      `INSERT INTO source_documents
+         (id, firm_id, tax_case_id, document_type, original_filename, mime_type, file_size_bytes, object_storage_key)
+       VALUES ($1, $2, $3, 'OTHER', 'notice-b1.pdf', 'application/pdf', 128, 'firms/b/cases/b/notice-b1.pdf')`,
+      [docB1, FIRM_B, caseB],
+    );
+    await setTenant(client, FIRM_A);
+
+    // Rejects mismatched (firm_id, client_id, tax_case_id) within the same firm and across firms.
+    await expectPgError('23503', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label)
+         VALUES ($1, $2, $3, 'Section 143(1)')`,
+        [FIRM_A, clientA2, CASE_A],
+      ),
+    );
+    await expectPgError('23503', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label)
+         VALUES ($1, $2, $3, 'Section 143(1)')`,
+        [FIRM_A, CLIENT_B, CASE_A],
+      ),
+    );
+
+    // Rejects cross-firm assignee_user_id not in FIRM_A's firm_memberships.
+    await expectPgError('23503', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label, assignee_user_id)
+         VALUES ($1, $2, $3, 'Section 143(1)', $4)`,
+        [FIRM_A, CLIENT_A, CASE_A, userB],
+      ),
+    );
+
+    // Check constraints on notice_type_label, reference_number, status, and notes.
+    await expectPgError('23514', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label)
+         VALUES ($1, $2, $3, '   ')`,
+        [FIRM_A, CLIENT_A, CASE_A],
+      ),
+    );
+    await expectPgError('23514', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label, reference_number)
+         VALUES ($1, $2, $3, 'Section 143(1)', '   ')`,
+        [FIRM_A, CLIENT_A, CASE_A],
+      ),
+    );
+    await expectPgError('23514', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label, status)
+         VALUES ($1, $2, $3, 'Section 143(1)', 'UNKNOWN')`,
+        [FIRM_A, CLIENT_A, CASE_A],
+      ),
+    );
+    await expectPgError('23514', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label, notes)
+         VALUES ($1, $2, $3, 'Section 143(1)', $4)`,
+        [FIRM_A, CLIENT_A, CASE_A, 'x'.repeat(4001)],
+      ),
+    );
+
+    // Valid inserts with assignee_user_id = USER_A and NULL assignee.
+    const { rows: inserted } = await client.query<{ id: string }>(
+      `INSERT INTO case_notices
+         (firm_id, client_id, tax_case_id, notice_type_label, reference_number, received_date, due_date, assignee_user_id, notes, created_by, updated_by)
+       VALUES ($1, $2, $3, 'Section 143(1) Intimation', 'DIN-143-01', DATE '2026-08-01', DATE '2026-08-31', $4, 'Awaiting document check', $4, $4)
+       RETURNING id`,
+      [FIRM_A, CLIENT_A, CASE_A, USER_A],
+    );
+    const noticeId = inserted[0].id;
+
+    await client.query(
+      `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label, assignee_user_id)
+       VALUES ($1, $2, $3, 'Defective Return 139(9)', NULL)`,
+      [FIRM_A, CLIENT_A, CASE_A],
+    );
+
+    // set_updated_at() trigger fires on UPDATE.
+    await client.query(
+      `UPDATE case_notices
+          SET status = 'IN_PROGRESS', updated_at = TIMESTAMPTZ '2000-01-01'
+        WHERE id = $1`,
+      [noticeId],
+    );
+    const { rows: updatedCheck } = await client.query<{ fresh: boolean }>(
+      `SELECT updated_at > TIMESTAMPTZ '2020-01-01' AS fresh FROM case_notices WHERE id = $1`,
+      [noticeId],
+    );
+    expect(updatedCheck[0].fresh).toBe(true);
+
+    // case_notice_documents rejects documents from another case (same firm) or another firm.
+    await expectPgError('23503', () =>
+      client.query(
+        `INSERT INTO case_notice_documents (firm_id, tax_case_id, notice_id, source_document_id, linked_by)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [FIRM_A, CASE_A, noticeId, docA2, USER_A],
+      ),
+    );
+    await expectPgError('23503', () =>
+      client.query(
+        `INSERT INTO case_notice_documents (firm_id, tax_case_id, notice_id, source_document_id, linked_by)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [FIRM_A, CASE_A, noticeId, docB1, USER_A],
+      ),
+    );
+
+    // Valid document link, followed by ON DELETE CASCADE when deleting the notice.
+    await client.query(
+      `INSERT INTO case_notice_documents (firm_id, tax_case_id, notice_id, source_document_id, linked_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [FIRM_A, CASE_A, noticeId, docA1, USER_A],
+    );
+    await client.query(`DELETE FROM case_notices WHERE id = $1`, [noticeId]);
+    const { rows: remainingDocs } = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM case_notice_documents WHERE notice_id = $1`,
+      [noticeId],
+    );
+    expect(remainingDocs[0].n).toBe(0);
+  });
+
+  it('isolates case_notices and case_notice_documents by firm and grants CRUD to taxsuite_app', async () => {
+    const docA = randomUUID();
+    await client.query(
+      `INSERT INTO source_documents
+         (id, firm_id, tax_case_id, document_type, original_filename, mime_type, file_size_bytes, object_storage_key)
+       VALUES ($1, $2, $3, 'OTHER', 'notice-rls.pdf', 'application/pdf', 64, 'firms/a/cases/a/notice-rls.pdf')`,
+      [docA, FIRM_A, CASE_A],
+    );
+    const { rows: created } = await client.query<{ id: string }>(
+      `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label)
+       VALUES ($1, $2, $3, 'Section 143(2)')
+       RETURNING id`,
+      [FIRM_A, CLIENT_A, CASE_A],
+    );
+    const noticeId = created[0].id;
+    await client.query(
+      `INSERT INTO case_notice_documents (firm_id, tax_case_id, notice_id, source_document_id)
+       VALUES ($1, $2, $3, $4)`,
+      [FIRM_A, CASE_A, noticeId, docA],
+    );
+
+    const { rows: privRows } = await client.query<Record<string, boolean>>(
+      `SELECT
+         has_table_privilege(current_user, 'case_notices', 'SELECT') AS notices_select,
+         has_table_privilege(current_user, 'case_notices', 'INSERT') AS notices_insert,
+         has_table_privilege(current_user, 'case_notices', 'UPDATE') AS notices_update,
+         has_table_privilege(current_user, 'case_notices', 'DELETE') AS notices_delete,
+         has_table_privilege(current_user, 'case_notice_documents', 'SELECT') AS notice_docs_select,
+         has_table_privilege(current_user, 'case_notice_documents', 'INSERT') AS notice_docs_insert,
+         has_table_privilege(current_user, 'case_notice_documents', 'UPDATE') AS notice_docs_update,
+         has_table_privilege(current_user, 'case_notice_documents', 'DELETE') AS notice_docs_delete`,
+    );
+    expect(privRows[0]).toEqual({
+      notices_select: true,
+      notices_insert: true,
+      notices_update: true,
+      notices_delete: true,
+      notice_docs_select: true,
+      notice_docs_insert: true,
+      notice_docs_update: true,
+      notice_docs_delete: true,
+    });
+
+    await setTenant(client, FIRM_B);
+    const firmBCounts = await client.query<{ notices: number; docs: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM case_notices) AS notices,
+         (SELECT count(*)::int FROM case_notice_documents) AS docs`,
+    );
+    expect(firmBCounts.rows[0]).toEqual({ notices: 0, docs: 0 });
+
+    await expectPgError('42501', () =>
+      client.query(
+        `INSERT INTO case_notices (firm_id, client_id, tax_case_id, notice_type_label)
+         VALUES ($1, $2, $3, 'Intruder')`,
+        [FIRM_A, CLIENT_A, CASE_A],
+      ),
+    );
+    await expectPgError('42501', () =>
+      client.query(
+        `INSERT INTO case_notice_documents (firm_id, tax_case_id, notice_id, source_document_id)
+         VALUES ($1, $2, $3, $4)`,
+        [FIRM_A, CASE_A, noticeId, docA],
+      ),
+    );
+
+    await client.query(`SELECT set_config('app.current_firm_id', '', true)`);
+    const emptyTenantCounts = await client.query<{ notices: number; docs: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM case_notices) AS notices,
+         (SELECT count(*)::int FROM case_notice_documents) AS docs`,
+    );
+    expect(emptyTenantCounts.rows[0]).toEqual({ notices: 0, docs: 0 });
+    await setTenant(client, FIRM_A);
   });
 });
