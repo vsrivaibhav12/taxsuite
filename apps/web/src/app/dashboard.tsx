@@ -233,9 +233,7 @@ export function Dashboard() {
                         })}
                       </td>
                       <td>
-                        <a href={`/cases/${item.id}/canvas`}>Canvas</a>{' '}
-                        <span className="muted small">·</span>{' '}
-                        <a href={`/cases/${item.id}`}>Workspace</a>
+                        <a href={`/cases/${item.id}/canvas`}>Workspace</a>
                       </td>
                     </tr>
                   );

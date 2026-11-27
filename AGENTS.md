@@ -66,7 +66,7 @@ Next.js/React with Zustand, React Hook Form, Zod, TanStack Query where useful; N
 
 ## Workspace layout and commands
 
-- `apps/web` (Next.js 16), `apps/api` (NestJS 12, ESM), `apps/worker` (BullMQ shell with no processors).
+- `apps/web` (Next.js 16), `apps/api` (NestJS 12, ESM), `apps/worker` (BullMQ worker with one processor, `processors/document-extract.ts`; Redis itself is unavailable here).
 - `packages/*` hold contracts and infrastructure. `packages/tax-engine` implements the deterministic engine — `compute.ts` plus `computation/` modules for salary, other sources, deductions, slabs, rebate, surcharge, cess, credits, interest, rounding and blockers, with `money.ts`, `trace.ts` and `routing.ts` supporting them. It is unit-tested against a synthetic engineering release only; never add or promote tax logic without an approved rule release and CA-verified fixtures (R7, R9). `packages/tax-rules` holds the rule-metadata contract, rule files and release envelopes.
 - `database/001_initial_schema.sql` (with later migrations `database/00N_*.sql`), `api/openapi.yaml`, `infra/docker-compose.yml` and `docs/backlog.csv` are working copies of the v2 starter artifacts. `api/openapi.yaml` is the source for the generated `@taxsuite/api-client` types (`pnpm generate:api`); do not hand-write response shapes in the web app.
 - Verify changes with `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm validate:rules`, `pnpm validate:fixtures`, `pnpm validate:openapi`. Run `pnpm verify` for the full restricted-role path: it provisions the database, migrates as the migration role, bootstraps `taxsuite_app`/`taxsuite_worker`, enforces test-evidence floors and runs every gate with `CI=true`.

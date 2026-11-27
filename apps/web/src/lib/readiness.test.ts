@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { sectionHref, snapshotStateLabel, type CaseReadiness } from './readiness';
+import { canvasSectionHref, snapshotStateLabel, type CaseReadiness } from './readiness';
 
 describe('readiness links and labels', () => {
-  it('routes the profile to the client page and other sections to workspace anchors', () => {
-    expect(sectionHref('c1', 'k1', 'profile')).toBe('/clients/k1/taxpayer-profile');
-    expect(sectionHref('c1', 'k1', 'income')).toBe('/cases/c1#income-heading');
-    expect(sectionHref('c1', 'k1', 'facts')).toBe('/cases/c1#documents-heading');
-    expect(sectionHref('c1', 'k1', 'documents', 'd1')).toBe('/review/d1');
-    expect(sectionHref('c1', 'k1', 'documents')).toBe('/cases/c1#documents-heading');
+  it('routes the profile to the client page and other sections to canvas anchors', () => {
+    expect(canvasSectionHref('k1', 'profile')).toBe('/clients/k1/taxpayer-profile');
+    expect(canvasSectionHref('k1', 'income')).toBe('#sheet-salary');
+    expect(canvasSectionHref('k1', 'facts')).toBe('#drawer-ais');
+    expect(canvasSectionHref('k1', 'documents', 'd1')).toBe('/review/d1');
+    expect(canvasSectionHref('k1', 'documents')).toBe('#drawer-ais');
+    expect(canvasSectionHref('k1', 'approval')).toBe('#drawer-review');
   });
 
   it('labels every snapshot state', () => {

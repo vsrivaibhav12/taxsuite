@@ -12,13 +12,13 @@ export interface SectionLink {
 export type GapKind = 'MISSING' | 'UNCONFIRMED' | 'RULE' | 'OTHER';
 
 export const SECTION_LINKS = {
-  readiness: { anchor: 'readiness-heading', label: 'Preparation' },
-  income: { anchor: 'income-heading', label: 'Salary and other sources' },
-  deductions: { anchor: 'deductions-heading', label: 'Deductions' },
-  credits: { anchor: 'credits-heading', label: 'Taxes paid and TDS' },
-  elections: { anchor: 'elections-heading', label: 'Regime and elections' },
-  documents: { anchor: 'documents-heading', label: 'Documents and facts' },
-  reconciliations: { anchor: 'reconciliations-heading', label: 'Reconciliation' },
+  readiness: { anchor: 'drawer-review', label: 'Review' },
+  income: { anchor: 'sheet-salary', label: 'Salary and other sources' },
+  deductions: { anchor: 'sheet-deductions', label: 'Deductions' },
+  credits: { anchor: 'sheet-taxes-credits', label: 'Taxes paid and TDS' },
+  elections: { anchor: 'sheet-elections', label: 'Regime and elections' },
+  documents: { anchor: 'drawer-ais', label: 'Documents and facts' },
+  reconciliations: { anchor: 'drawer-ais', label: 'Reconciliation' },
 } as const satisfies Record<string, SectionLink>;
 
 const BY_CODE: Readonly<Record<string, keyof typeof SECTION_LINKS>> = Object.freeze({

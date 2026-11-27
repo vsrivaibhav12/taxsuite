@@ -15,6 +15,7 @@ import { TaxpayerProfileForm } from '../../../../components/taxpayer-profile-for
 import { sectionTone, type AnchorSection } from '../../../../lib/canvas';
 import { latestRunWithOutput, traceAmount, type CanvasData } from '../../../../lib/canvas-data';
 import { formatInr } from '../../../../lib/format-inr';
+import { caseLabel } from '../../../../lib/workbench';
 
 function Card({
   section,
@@ -38,12 +39,13 @@ function Card({
   return (
     <section
       id={`sheet-${section.id}`}
+      aria-labelledby={`sheet-${section.id}-title`}
       className={`canvas-card${section.head ? ` canvas-head-${section.head}` : ''}`}
     >
       <header className="canvas-card-head">
         <i className="canvas-status" data-tone={tone ?? 'none'} aria-hidden="true" />
         <div>
-          <h2>{title}</h2>
+          <h2 id={`sheet-${section.id}-title`}>{title}</h2>
           {subtitle ? <p className="canvas-faint canvas-small">{subtitle}</p> : null}
         </div>
         {actions ? <div className="canvas-card-actions">{actions}</div> : null}
@@ -149,7 +151,8 @@ export function CanvasSheet({
             </span>
           </h1>
           <p className="canvas-faint">
-            {taxCase.purpose} · {trackB ? 'Income-tax Act, 2025' : 'Income-tax Act, 1961'}
+            <span data-testid="case-reference">{caseLabel(taxCase.caseReference, taxCase.id)}</span>{' '}
+            · {taxCase.purpose} · {trackB ? 'Income-tax Act, 2025' : 'Income-tax Act, 1961'}
             {taxCase.dueDate ? ` · Due ${taxCase.dueDate}` : ''}
           </p>
         </div>
@@ -163,6 +166,11 @@ export function CanvasSheet({
         </div>
       </div>
 
+      <p className="canvas-faint canvas-small">
+        Recording a value is not a confirmation: only facts are confirmed, and only in their own
+        audited screen. Saves go through the versioned APIs and a stale page is rejected rather than
+        overwritten. Nothing here computes tax, approves a run or files.
+      </p>
       {data.failed.length > 0 ? (
         <p className="canvas-banner canvas-banner-bad" role="alert">
           Could not load: {data.failed.join(', ')}. Those sections may be incomplete; they are not
@@ -209,6 +217,10 @@ export function CanvasSheet({
           <div>
             <dt>Regime election</dt>
             <dd>{taxCase.selectedRegimeCode ?? 'not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Taxpayer profile</dt>
+            <dd>{data.profile?.recorded ? 'Profile recorded' : 'Profile not recorded yet'}</dd>
           </div>
         </dl>
         <details className="canvas-details">
@@ -347,6 +359,9 @@ export function CanvasSheet({
         tone={tone('elections')}
         hidden={!visible('elections')}
       >
+        <p className="canvas-faint canvas-small">
+          Case-declared regime (display only): {taxCase.selectedRegimeCode ?? 'not recorded'}
+        </p>
         <ElectionsEditor
           caseId={taxCase.id}
           framework={taxCase.framework ?? ''}

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { capture, state, storageState } from './helpers';
+import { canvasUrl, capture, fullSchedule, sheetCard, state, storageState } from './helpers';
 
 import { AIS, FORM26AS, PREFILL } from './import-fixtures';
 import {
@@ -10,7 +10,8 @@ import {
   section,
 } from './import-helpers';
 
-const caseUrl = () => `/cases/${state.imports.caseId}`;
+// The imports section lives in the AIS / Docs dock; the deep link opens it.
+const caseUrl = () => `${canvasUrl(state.imports.caseId)}?drawer=ais`;
 test.describe('imports and reconciliation', () => {
   test.describe('preparer', () => {
     test.use({ storageState: storageState('dev-preparer') });
@@ -227,7 +228,7 @@ test.describe('imports and reconciliation', () => {
       page,
     }) => {
       await page.goto(caseUrl());
-      const income = page.getByRole('region', { name: 'Salary and other sources' });
+      const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
       await expect(income.getByRole('row').filter({ hasText: 'Synthetic FD Bank' })).toContainText(
         '31000.00',
       );

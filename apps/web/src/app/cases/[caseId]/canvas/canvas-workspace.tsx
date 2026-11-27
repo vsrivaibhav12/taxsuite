@@ -93,6 +93,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   const showDrawer = useCallback((id: DrawerId) => openDrawer(id, false), [openDrawer]);
 
+  // `?drawer=ais` (or review, explain, portal, queue, notices, ops) deep-links straight to a drawer.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (!data || deepLinked.current) return;
+    deepLinked.current = true;
+    const wanted = new URLSearchParams(window.location.search).get('drawer');
+    if (wanted && wanted in DRAWER_LABELS) showDrawer(wanted as DrawerId);
+  }, [data, showDrawer]);
+
   const scrollToSection = useCallback((id: string) => {
     document.getElementById(`sheet-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
@@ -276,9 +285,11 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   if (error) {
     return (
-      <div className="canvas-shell canvas-center">
-        <p role="alert">Case unavailable: {error}</p>
-      </div>
+      <main id="main-content" className="canvas-shell canvas-center">
+        <h1>Case unavailable</h1>
+        <p role="alert">{error}</p>
+        <a href="/">← Work dashboard</a>
+      </main>
     );
   }
   if (!data) {

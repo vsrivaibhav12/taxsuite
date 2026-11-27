@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { capture, state, storageState } from './helpers';
+import { canvasUrl, capture, openDrawer, state, storageState } from './helpers';
 import { AIS, FORM26AS, PREFILL } from './import-fixtures';
 import {
   confirmedFactCodes,
@@ -17,7 +17,9 @@ import {
  * Imported values stay proposals until a reviewer decides.
  */
 const caseId = () => state.pipeline.caseId;
-const caseUrl = () => `/cases/${caseId()}`;
+const caseUrl = () => canvasUrl(caseId());
+// The imports section lives in the AIS / Docs dock; the deep link opens it.
+const importsUrl = () => `${caseUrl()}?drawer=ais`;
 
 interface SnapshotSummary {
   id: string;
@@ -39,7 +41,7 @@ async function snapshotPayload(page: Page, id: string): Promise<{ sha256: string
 }
 
 async function createPreview(page: Page): Promise<string> {
-  const runs = page.getByRole('region', { name: 'Calculation runs' });
+  const runs = await openDrawer(page, 'Explain');
   await runs
     .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
     .first()
@@ -83,7 +85,7 @@ test.describe('import-to-preview pipeline', () => {
     });
 
     test('imports three files and leaves every imported record a proposal', async ({ page }) => {
-      await page.goto(caseUrl());
+      await page.goto(importsUrl());
       const area = section(page);
       await importFile(page, 'Annual Information Statement (AIS)', {
         name: 'ais-pipeline.json',
@@ -111,7 +113,7 @@ test.describe('import-to-preview pipeline', () => {
     test('shows matched, different and unmatched records after reconciliation', async ({
       page,
     }) => {
-      await page.goto(caseUrl());
+      await page.goto(importsUrl());
       const area = section(page);
       await area.getByRole('button', { name: 'Compare imports with entered data' }).click();
       await expect(area.getByRole('status').filter({ hasText: /comparisons?:/ })).toBeVisible();
@@ -134,7 +136,7 @@ test.describe('import-to-preview pipeline', () => {
     test('accepts, corrects, rejects and escalates; only decided records become facts', async ({
       page,
     }) => {
-      await page.goto(caseUrl());
+      await page.goto(importsUrl());
       const area = section(page);
 
       let form = await openDecision(page, 'Fixed deposit interest: entered vs AIS');
@@ -212,15 +214,14 @@ test.describe('import-to-preview pipeline', () => {
       expect(old.text).toBe(earlier.text);
 
       // Both runs are listed; the earlier one is superseded, still openable and still not a tax result.
-      const runs = page.getByRole('region', { name: 'Calculation runs' });
-      const table = runs.locator('table.trace-table');
-      await expect(table.getByRole('row').filter({ hasText: '#1' })).toContainText('superseded');
-      await expect(table.getByRole('row').filter({ hasText: '#2' })).toBeVisible();
+      const review = await openDrawer(page, 'Review & Sign');
+      const runList = review.getByRole('listitem');
+      await expect(runList.filter({ hasText: 'Run #1' })).toContainText('superseded');
+      await expect(runList.filter({ hasText: 'Run #2' })).toBeVisible();
       await capture(page, '38-pipeline-runs.png');
-      await table
-        .getByRole('row')
-        .filter({ hasText: '#1' })
-        .getByRole('link', { name: 'Open run' })
+      await runList
+        .filter({ hasText: 'Run #1' })
+        .getByRole('link', { name: 'Open and decide' })
         .click();
       await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
     });

@@ -103,7 +103,7 @@ stored without field-level encryption. The existing case-scoped income-item CRUD
 income-source surface (list/create/get/patch/delete with `version` ETags); no statutory rule or
 schema change is involved.
 
-WF-001A increment 4 adds the six-step new-case wizard at `/cases/new`, reachable from the dashboard
+WF-001A increment 4 added the six-step new-case wizard (since replaced by the one-screen `/cases/new`, see the 27 November 2026 consolidation below), reachable from the dashboard
 for preparer, partner and administrator roles. One new read-only operation, `GET /firm-members`
 (82 total), publishes the caller firm's active memberships as display name and role only — no email,
 credentials or identity numbers — so the wizard can offer valid preparer and reviewer assignments
@@ -650,3 +650,34 @@ Node 22.12.0 headed PDF investigation passed in 807 ms with the existing timeout
 Verification: full `pnpm verify` passed on Node 26.13.0 / pnpm 12.21.0 after migration `014`; **834 unit/integration tests passed with 1 skipped**, and **96 browser tests passed with 1 headed-only skip**. The browser suite includes the new `/control` readiness test. Generated screenshot side effects were restored.
 
 Not done and not claimed: owner/CA source intake, Q1–Q20 decisions, five real CA-approved golden cases, actual OPS-001 backups/restore drill, off-machine repository approval, production storage/queue/IdP, ERI, statutory release, export or filing compatibility.
+
+## Case workspace consolidation: the canvas is the only workspace (27 November 2026)
+
+`/cases/<id>` is now a redirect to `/cases/<id>/canvas`; the legacy 51 KB `case-workspace.tsx` and its `workspace-shell` helper are deleted. A bare case URL, the wizard's landing page and the dashboard's single **Workspace** link all open the canvas, and a missing case shows the canvas's "Case unavailable" state (asserted by `e2e/07` and `e2e/11`).
+
+Parity audit. Every legacy section now has a canvas home:
+
+| Legacy section | Canvas home |
+| --- | --- |
+| Case readiness (three dimensions) | Review & Sign drawer, "Case readiness" |
+| Case status / progress | Review & Sign drawer, "Case status" |
+| Missing information | Review & Sign drawer, "Missing information" |
+| Basic information | "Assessee and filing basis" card (profile form under the details control) |
+| Case and assignments | Review & Sign drawer, "Case and assignments"; the anchor strip also shows preparer and reviewer |
+| Salary, other sources, deductions, taxes paid, elections | The sheet cards (same schedule components) |
+| Documents | AIS / Docs dock, "Documents" |
+| Recorded facts | AIS / Docs dock, "Recorded facts" |
+| Imports and reconciliation | AIS / Docs dock, "Imports and reconciliation" |
+| Reconciliation runs | AIS / Docs dock, "Reconciliation runs" |
+| Calculation runs and preview | Explain drawer (preview) and Review & Sign drawer (run list with mode, status, release, superseded state) |
+| Review decision | Review & Sign drawer, "Review decision" |
+
+Readiness and preview "Resolve in" links now use canvas anchors (`#sheet-*`, `#drawer-*`) instead of the removed `#*-heading` ids, and `?drawer=ais|review|explain|portal|queue|notices|ops` deep-links to a drawer.
+
+Named known gaps (not silently dropped):
+
+- **Case setup editor.** The legacy "Case setup" checkboxes could add and remove any income category. The canvas only adds House property, Capital gains and Business heads from the anchor strip; it cannot remove a head or change the Salary and Other sources categories. The server-side 412/409 handling is still exercised through the add-head path (`e2e/07`).
+- **Refresh control.** The legacy "Refresh workspace" button and "Loaded at" stamp are gone; the page reloads data after every save and a browser reload refreshes everything else.
+- **Two-column table layout** of the legacy runs table (Mode, Status, Result, Approval columns) is replaced by the compact run list; the approval decision for the latest live run is in "Review decision".
+
+Browser tests were rewritten against canvas selectors rather than deleted; the shared helpers are in `e2e/helpers.ts`. The six-step wizard (`/cases/new/wizard`, `new-case-wizard.tsx`, its Zustand store) was deleted on the owner's decision (27 November 2026); `/cases/new` (`rapid-case-creation.tsx`) is the only case-creation flow. `lib/wizard.ts` and `lib/wizard-schemas.ts` remain because the rapid page, profile form, canvas and dashboard import them. `e2e/08-wizard.spec.ts` became `e2e/08-new-case.spec.ts` with the same seven tests against the rapid page. Named gaps versus the wizard: no review-before-create step, no profile capture for a brand-new client (edit it on the canvas after creation), no "skip profile" choice and no leave-page discard prompt; the rapid page adds the prior-year ITR roll-forward. WF-001A stays In Progress (guided shell on the canvas); WF-001B (server-saved draft and resume) remains owner-deferred and Not Started, because neither flow ever persisted a partial draft.

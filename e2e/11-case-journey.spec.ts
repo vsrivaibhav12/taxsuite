@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
-import { capture, csrfToken, state, storageState } from './helpers';
+import {
+  canvasUrl,
+  capture,
+  csrfToken,
+  fullSchedule,
+  openDrawer,
+  sheetCard,
+  state,
+  storageState,
+} from './helpers';
 import { AIS, FORM26AS, PREFILL } from './import-fixtures';
 import { importFile, openDecision, recordDecision, section } from './import-helpers';
 
@@ -32,7 +41,11 @@ const journey = {
   seqB: 0,
 };
 
+// `caseUrl` addresses the case's sub-pages (calculations); the workspace is the canvas.
 const caseUrl = () => `/cases/${journey.caseId}`;
+const workspaceUrl = () => canvasUrl(journey.caseId);
+// The imports section lives in the AIS / Docs dock; the deep link opens it.
+const importsUrl = () => `${workspaceUrl()}?drawer=ais`;
 const api = (path: string) => `/api/v1/tax-cases/${journey.caseId}${path}`;
 
 interface RunView {
@@ -95,7 +108,7 @@ function readinessCard(page: Page, code: 'preparation' | 'tax-data' | 'approval'
 
 /** Creates a snapshot and engineering preview through the workspace and returns the snapshot hash. */
 async function createPreview(page: Page): Promise<string> {
-  const area = page.getByRole('region', { name: 'Calculation runs' });
+  const area = await openDrawer(page, 'Explain');
   await area
     .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
     .first()
@@ -118,7 +131,7 @@ async function addOtherSource(
   amount: string,
   reference: string,
 ) {
-  const income = page.getByRole('region', { name: 'Salary and other sources' });
+  const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
   await income.getByRole('button', { name: 'Add other source' }).click();
   const form = income.getByRole('form', { name: 'Add other source' });
   await form.getByLabel('Category').selectOption({ label: category });
@@ -132,54 +145,36 @@ async function addOtherSource(
 test.describe('preparer: set up the case', () => {
   test.use({ storageState: storageState('dev-preparer') });
 
-  test('creates a synthetic client and a tax case through the wizard', async ({ page }) => {
-    await page.goto('/cases/new/wizard');
-    await expect(page.getByLabel('Search client masters')).toBeEditable();
-    await page.getByRole('button', { name: 'Create a new client master' }).click();
-    await page.getByLabel('Display name (required)').fill(CLIENT_NAME);
-    await page.getByRole('button', { name: 'Create client master' }).click();
-    await expect(page.getByText(`Selected client: ${CLIENT_NAME}`)).toBeVisible();
-    await page.getByRole('button', { name: 'Continue' }).click();
+  test('creates a synthetic client and a tax case through the intake page', async ({ page }) => {
+    await page.goto('/cases/new');
+    await expect(page.getByLabel('Search clients')).toBeEditable();
+    await page.getByRole('radio', { name: 'New client' }).check();
+    await page.getByLabel('Display name').fill(CLIENT_NAME);
 
-    await expect(page.getByRole('heading', { name: /Step 2 of 6/ })).toBeVisible();
-    await expect(
-      page.getByText(/Loaded from the stored profile|No profile recorded yet\./),
-    ).toBeVisible();
-    await page.getByLabel('Default residential status').fill('Resident');
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 3 of 6/ })).toBeVisible();
-    await page.locator('input[name="tax-period"][value="FY2025-26"]').check();
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 4 of 6/ })).toBeVisible();
-    await page.getByLabel(/^Reviewer/).selectOption({ label: 'Dev Reviewer (REVIEWER)' });
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 5 of 6/ })).toBeVisible();
+    await page.getByLabel('Tax period').selectOption('FY2025-26');
+    await page.getByLabel('Reviewer').selectOption({ label: 'Dev Reviewer' });
     await page.getByRole('checkbox', { name: /^Salary/ }).check();
     await page.getByRole('checkbox', { name: /^Other sources/ }).check();
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 6 of 6/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Create case' }).click();
-    await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
-    journey.caseId = page.url().split('/').pop() as string;
+    await page.getByRole('button', { name: 'Create Draft case' }).click();
+    await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
+    journey.caseId = page.url().split('/').at(-2) as string;
 
     await expect(page.getByText(CLIENT_NAME).first()).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Case status' })).toContainText('Draft');
+    const review = await openDrawer(page, 'Review & Sign');
+    await expect(review.getByRole('region', { name: 'Case status' })).toContainText('Draft');
     await capture(page, '40-journey-new-case.png');
   });
 
   test('an empty case is not ready, refuses a snapshot and cannot be submitted for review', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
+    const review = await openDrawer(page, 'Review & Sign');
     await expect(readinessCard(page, 'tax-data')).toHaveAttribute('data-state', 'NOT_STARTED');
     await expect(readinessCard(page, 'approval')).toHaveAttribute('data-state', 'NOT_STARTED');
 
     // The case is DRAFT: the only forward step offered is to start collecting.
-    const status = page.getByRole('region', { name: 'Case status' });
+    const status = review.getByRole('region', { name: 'Case status' });
     await expect(status.getByRole('button')).toHaveCount(1);
     await expect(
       status.getByRole('button', { name: 'Start collecting information' }),
@@ -201,17 +196,14 @@ test.describe('preparer: set up the case', () => {
     expect(jump.status()).toBe(409);
 
     // Mandatory salary fields are enforced before any request is made.
-    const income = page.getByRole('region', { name: 'Salary and other sources' });
+    await page.keyboard.press('Escape');
+    const income = sheetCard(page, 'Income from salary and HRA');
     await income.getByRole('button', { name: 'Add salary' }).click();
     const form = income.getByRole('form', { name: 'Add salary' });
     await form.getByRole('button', { name: 'Add salary' }).click();
     await expect(form.getByRole('alert').first()).toBeVisible();
     await form.getByRole('button', { name: 'Cancel' }).click();
-    await expect(
-      page.getByRole('region', { name: 'Salary and other sources' }).getByRole('row', {
-        name: /Synthetic/,
-      }),
-    ).toHaveCount(0);
+    await expect(income.getByRole('row', { name: /Synthetic/ })).toHaveCount(0);
   });
 
   test('uploads a synthetic Form 16 and confirms two of its facts', async ({ page }) => {
@@ -261,8 +253,8 @@ test.describe('preparer: set up the case', () => {
   });
 
   test('records salary, other income, a deduction, TDS and the regime', async ({ page }) => {
-    await page.goto(caseUrl());
-    const income = page.getByRole('region', { name: 'Salary and other sources' });
+    await page.goto(workspaceUrl());
+    const income = sheetCard(page, 'Income from salary and HRA');
 
     await income.getByRole('button', { name: 'Add salary' }).click();
     const salary = income.getByRole('form', { name: 'Add salary' });
@@ -288,7 +280,7 @@ test.describe('preparer: set up the case', () => {
       'FD certificate',
     );
 
-    const deductions = page.getByRole('region', { name: 'Deductions (Chapter VI-A)' });
+    const deductions = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
     await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
     const claim = deductions.getByRole('form', { name: 'Add deduction claim' });
     await claim.getByLabel('Provision').selectOption('SEC_80C');
@@ -298,7 +290,7 @@ test.describe('preparer: set up the case', () => {
     await claim.getByRole('button', { name: 'Add claim' }).click();
     await expect(deductions.getByText('Deduction claim added.')).toBeVisible();
 
-    const credits = page.getByRole('region', { name: 'Taxes paid and TDS' });
+    const credits = await fullSchedule(sheetCard(page, 'Taxes paid, TDS and challans'));
     await credits.getByRole('button', { name: 'Add tax credit' }).click();
     const credit = credits.getByRole('form', { name: 'Add tax credit' });
     await credit.getByLabel('Amount claimed').fill('100000.00');
@@ -309,7 +301,7 @@ test.describe('preparer: set up the case', () => {
     await credit.getByRole('button', { name: 'Add credit' }).click();
     await expect(credits.getByText('Tax credit added.')).toBeVisible();
 
-    const elections = page.getByRole('region', { name: 'Regime and elections' });
+    const elections = sheetCard(page, 'Regime and elections');
     await elections.getByRole('button', { name: 'Add election' }).click();
     const election = elections.getByRole('form', { name: 'Add election' });
     await election.getByLabel('Election').selectOption('REGIME_PREFERENCE');
@@ -321,7 +313,8 @@ test.describe('preparer: set up the case', () => {
 
     await page.reload();
     await expect(income.getByRole('row').filter({ hasText: EMPLOYER })).toHaveCount(1);
-    await expect(income.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(3);
+    const others = await fullSchedule(sheetCard(page, 'Income from other sources'));
+    await expect(others.getByRole('row').filter({ hasText: 'Synthetic' })).toHaveCount(2);
     const items = await page.request.get(api('/income-items'));
     const body = (await items.json()) as {
       items: Array<{ id: string; headCode: string; sourceName: string }>;
@@ -356,6 +349,7 @@ test.describe('preparer: set up the case', () => {
     const facts = await page.request.get(`/api/v1/tax-cases/${missing}/facts`);
     if (facts.ok()) expect(((await facts.json()) as { items: unknown[] }).items).toHaveLength(0);
     await page.goto(`/cases/${missing}`);
+    await expect(page).toHaveURL(/\/canvas$/);
     await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible();
   });
 });
@@ -366,7 +360,7 @@ test.describe('preparer: imports and reconciliation', () => {
   test('imports three contract fixtures and compares them with the entered data', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(importsUrl());
     const area = section(page);
     await importFile(page, 'Annual Information Statement (AIS)', {
       name: 'ais-journey.json',
@@ -411,7 +405,7 @@ test.describe('reviewer: reconciliation decisions', () => {
   test('decides each open difference; only decided records become confirmed facts', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(importsUrl());
     const area = section(page);
 
     let form = await openDecision(page, 'Fixed deposit interest: entered vs AIS');
@@ -453,13 +447,16 @@ test.describe('preparer: snapshot, computation and submission', () => {
   test.use({ storageState: storageState('dev-preparer') });
 
   test('an escalation shows as a reviewer decision, not as resolved', async ({ page }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
+    const review = await openDrawer(page, 'Review & Sign');
     await expect(
-      page
+      review
         .getByRole('region', { name: 'Missing information' })
         .getByText('Reviewer decision', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('Escalated differences await a reviewer decision')).toBeVisible();
+    await expect(
+      review.getByText('Escalated differences await a reviewer decision').first(),
+    ).toBeVisible();
     const overall = page.getByTestId('overall-readiness');
     await expect(overall).toContainText('No snapshot yet');
     await capture(page, '48-readiness-review-required.png');
@@ -468,7 +465,7 @@ test.describe('preparer: snapshot, computation and submission', () => {
   test('creates an immutable snapshot and an engineering run from confirmed inputs', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
     const sha = await createPreview(page);
 
     const list = (
@@ -498,8 +495,8 @@ test.describe('preparer: snapshot, computation and submission', () => {
   test('a change after the snapshot leaves the snapshot untouched and is flagged', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
-    const income = page.getByRole('region', { name: 'Salary and other sources' });
+    await page.goto(workspaceUrl());
+    const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
     const row = income.getByRole('row').filter({ hasText: 'Synthetic Savings Bank' });
     await row.getByRole('button', { name: 'Edit' }).click();
     const form = income.getByRole('form', { name: 'Edit other source' });
@@ -510,7 +507,10 @@ test.describe('preparer: snapshot, computation and submission', () => {
     await form.getByRole('button', { name: 'Close' }).click();
 
     await page.reload();
-    await expect(page.getByText('Inputs changed after the latest snapshot')).toBeVisible();
+    const review = await openDrawer(page, 'Review & Sign');
+    await expect(
+      review.getByText('Inputs changed after the latest snapshot').first(),
+    ).toBeVisible();
     await expect(page.getByTestId('overall-readiness')).toContainText('is stale');
     await capture(page, '49-readiness-stale-snapshot.png');
 
@@ -523,7 +523,7 @@ test.describe('preparer: snapshot, computation and submission', () => {
   test('a new snapshot and run supersede the earlier ones without altering them', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
     const sha = await createPreview(page);
     expect(sha).not.toBe(journey.snapshotA.sha256);
 
@@ -548,15 +548,17 @@ test.describe('preparer: snapshot, computation and submission', () => {
     expect(second.supersededByRunId).toBeNull();
     expect(first.snapshotSha256).toBe(journey.snapshotA.sha256);
     expect(second.snapshotSha256).toBe(sha);
-    await expect(page.getByText('Inputs changed after the latest snapshot')).toHaveCount(0);
+    const review = await openDrawer(page, 'Review & Sign');
+    await expect(review.getByText('Inputs changed after the latest snapshot')).toHaveCount(0);
   });
 
   test('an open escalation blocks submission in the page and on the server', async ({ page }) => {
     const all = await runs(page);
     journey.seqB = Math.max(...all.map((run) => run.runSequence));
 
-    await page.goto(caseUrl());
-    const status = page.getByRole('region', { name: 'Case status' });
+    await page.goto(workspaceUrl());
+    const review = await openDrawer(page, 'Review & Sign');
+    const status = review.getByRole('region', { name: 'Case status' });
     for (const [action, label] of [
       ['Start collecting information', 'Collecting'],
       ['Mark information collected', 'Processing'],
@@ -588,7 +590,7 @@ test.describe('reviewer: resolves the escalation', () => {
   test.use({ storageState: storageState('dev-reviewer') });
 
   test('records the decision the escalation was waiting for', async ({ page }) => {
-    await page.goto(caseUrl());
+    await page.goto(importsUrl());
     const form = await openDecision(page, 'Residential status: prefill vs client and case');
     await form.getByLabel('Accept').check();
     await form
@@ -604,11 +606,12 @@ test.describe('preparer: a changed fact makes the snapshot stale, then submissio
   test('the reviewer decision changed the confirmed facts, so the snapshot is stale', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
+    const review = await openDrawer(page, 'Review & Sign');
     await expect(page.getByTestId('overall-readiness')).toContainText('is stale');
     await expect(page.getByTestId('submission-blocked')).toContainText('no longer matches');
     await expect(
-      page.getByRole('region', { name: 'Case status' }).getByRole('button', {
+      review.getByRole('region', { name: 'Case status' }).getByRole('button', {
         name: 'Submit for review',
       }),
     ).toBeDisabled();
@@ -627,7 +630,7 @@ test.describe('preparer: a changed fact makes the snapshot stale, then submissio
   test('a fresh snapshot and run make the case submittable; submission then succeeds', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
+    await page.goto(workspaceUrl());
     const sha = await createPreview(page);
     const list = (await (await page.request.get(api('/input-snapshots'))).json()) as {
       items: Array<{ id: string; sha256: string }>;
@@ -641,7 +644,8 @@ test.describe('preparer: a changed fact makes the snapshot stale, then submissio
     journey.seqB = newest.runSequence;
 
     await page.reload();
-    const status = page.getByRole('region', { name: 'Case status' });
+    const review = await openDrawer(page, 'Review & Sign');
+    const status = review.getByRole('region', { name: 'Case status' });
     await expect(page.getByTestId('overall-readiness')).toContainText('is current');
     await expect(page.getByTestId('submission-blocked')).toHaveCount(0);
     await capture(page, '51-readiness-ready.png');
@@ -674,14 +678,11 @@ test.describe('reviewer: independent review', () => {
     const row = page.getByRole('row').filter({ hasText: CLIENT_NAME });
     await expect(row).toContainText('Ready for review');
     await row.getByRole('link', { name: 'Workspace' }).click();
-    await page.waitForURL(caseUrl());
+    await page.waitForURL(workspaceUrl());
 
-    const area = page.getByRole('region', { name: 'Calculation runs' });
-    const latest = area
-      .locator('table.trace-table')
-      .getByRole('row')
-      .filter({ hasText: `#${journey.seqB}` });
-    await latest.getByRole('link', { name: 'Open run' }).click();
+    const area = await openDrawer(page, 'Review & Sign');
+    const latest = area.getByRole('listitem').filter({ hasText: `Run #${journey.seqB} ·` });
+    await latest.getByRole('link', { name: 'Open and decide' }).click();
     await page.waitForURL(new RegExp(`/calculations/${journey.runB}$`));
     await expect(page.locator('.badge')).toHaveText('NOT A TAX RESULT');
   });
@@ -751,8 +752,9 @@ test.describe('preparer: changes after approval and a failed run', () => {
   test.use({ storageState: storageState('dev-preparer') });
 
   test('an approved run and both snapshots stay exactly as approved', async ({ page }) => {
-    await page.goto(caseUrl());
-    await expect(page.locator('section:has(#approval-heading)')).toContainText('APPROVED');
+    await page.goto(workspaceUrl());
+    const review = await openDrawer(page, 'Review & Sign');
+    await expect(review.getByRole('region', { name: 'Review decision' })).toContainText('APPROVED');
     const run = (await (
       await page.request.get(api(`/calculations/${journey.runB}`))
     ).json()) as RunView;
@@ -766,8 +768,8 @@ test.describe('preparer: changes after approval and a failed run', () => {
   test('a change after approval is flagged and a new run supersedes the approved one', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
-    const income = page.getByRole('region', { name: 'Salary and other sources' });
+    await page.goto(workspaceUrl());
+    const income = await fullSchedule(sheetCard(page, 'Income from other sources'));
     const row = income.getByRole('row').filter({ hasText: 'Synthetic Savings Bank' });
     await row.getByRole('button', { name: 'Edit' }).click();
     const form = income.getByRole('form', { name: 'Edit other source' });
@@ -777,7 +779,8 @@ test.describe('preparer: changes after approval and a failed run', () => {
     ).toBeVisible();
     await form.getByRole('button', { name: 'Close' }).click();
     await page.reload();
-    await expect(page.getByText('Inputs changed after the latest snapshot')).toBeVisible();
+    const stale = await openDrawer(page, 'Review & Sign');
+    await expect(stale.getByText('Inputs changed after the latest snapshot').first()).toBeVisible();
 
     await createPreview(page);
     const all = await runs(page);
@@ -788,14 +791,17 @@ test.describe('preparer: changes after approval and a failed run', () => {
     expect(approved.approvals).toHaveLength(1);
     expect(newest.approvals).toHaveLength(0);
     expect(newest.activeApproval).toBeNull();
-    await expect(page.locator('section:has(#approval-heading)')).not.toContainText('APPROVED');
+    const review = await openDrawer(page, 'Review & Sign');
+    await expect(review.getByRole('region', { name: 'Review decision' })).not.toContainText(
+      'APPROVED',
+    );
   });
 
   test('a second employer blocks the computation and the failed run cannot be approved', async ({
     page,
   }) => {
-    await page.goto(caseUrl());
-    const income = page.getByRole('region', { name: 'Salary and other sources' });
+    await page.goto(workspaceUrl());
+    const income = sheetCard(page, 'Income from salary and HRA');
     await income.getByRole('button', { name: 'Add salary' }).click();
     const form = income.getByRole('form', { name: 'Add salary' });
     await form.getByLabel('Employer').fill('Synthetic Second Employer');
@@ -806,7 +812,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     await expect(income.getByText('Salary item added.')).toBeVisible();
 
     await page.reload();
-    const area = page.getByRole('region', { name: 'Calculation runs' });
+    const area = await openDrawer(page, 'Explain');
     await area
       .getByRole('button', { name: /^(Prepare preview|Check again)$/ })
       .first()
@@ -825,6 +831,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     expect(failed.blockers.map((blocker) => blocker.code).join(' ')).toContain(
       'MULTIPLE_EMPLOYERS',
     );
+    await openDrawer(page, 'Review & Sign');
     await expect(readinessCard(page, 'approval')).toHaveAttribute('data-state', 'BLOCKED');
     await capture(page, '47-journey-failed-run.png');
 

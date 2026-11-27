@@ -26,31 +26,32 @@ export const CLASSIFICATION_LABELS: Readonly<Record<ReadinessClassification, str
     RESOLVED: 'Resolved',
   });
 
-const SECTION_ANCHORS: Readonly<Record<Exclude<ReadinessSection, 'profile'>, string>> =
+/** Canvas anchors: `#sheet-<id>` scrolls to a sheet card, `#drawer-<id>` opens a drawer. */
+const CANVAS_ANCHORS: Readonly<Record<Exclude<ReadinessSection, 'profile'>, string>> =
   Object.freeze({
-    'case-setup': 'case-setup-heading',
-    'case-details': 'case-details-heading',
-    documents: 'documents-heading',
-    facts: 'documents-heading',
-    income: 'income-heading',
-    deductions: 'deductions-heading',
-    credits: 'credits-heading',
-    elections: 'elections-heading',
-    reconciliations: 'reconciliations-heading',
-    runs: 'runs-heading',
-    approval: 'approval-heading',
-    readiness: 'readiness-heading',
+    'case-setup': '#sheet-assessee',
+    'case-details': '#sheet-assessee',
+    documents: '#drawer-ais',
+    facts: '#drawer-ais',
+    income: '#sheet-salary',
+    deductions: '#sheet-deductions',
+    credits: '#sheet-taxes-credits',
+    elections: '#sheet-elections',
+    reconciliations: '#drawer-ais',
+    runs: '#drawer-explain',
+    approval: '#drawer-review',
+    readiness: '#drawer-review',
   });
 
-export function sectionHref(
-  caseId: string,
+/** Where a readiness section is recorded or reviewed on the canvas. */
+export function canvasSectionHref(
   clientId: string,
   section: ReadinessSection,
   targetId?: string,
 ): string {
   if (section === 'profile') return `/clients/${clientId}/taxpayer-profile`;
   if (section === 'documents' && targetId) return `/review/${targetId}`;
-  return `/cases/${caseId}#${SECTION_ANCHORS[section]}`;
+  return CANVAS_ANCHORS[section];
 }
 
 export function snapshotStateLabel(snapshot: CaseReadiness['snapshot']): string {
