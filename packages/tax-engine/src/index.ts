@@ -22,6 +22,8 @@ export type { SlabBand } from './computation/slabs';
 export { computeRebate } from './computation/rebate';
 export { computeSurcharge } from './computation/surcharge';
 export { computeCess } from './computation/cess';
+export { portalGrossTotalIncome, portalTaxChain } from './computation/portal-chain';
+export type { PortalTaxChain, PortalTaxChainInput } from './computation/portal-chain';
 export { applyTaxCredits } from './computation/credits';
 export type { CreditResult } from './computation/credits';
 export { computeInterest } from './computation/interest';

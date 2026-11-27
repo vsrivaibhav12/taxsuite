@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { validateRuleMetadata, type RuleMetadata } from '../src/rule-metadata.js';
 import { validateRuleRelease, type RuleRelease } from '../src/release-validation.js';
+import {
+  buildCodeReleaseLock,
+  checkCodeReleaseLock,
+  type CodeReleaseLock,
+} from '../src/code-release-lock.js';
 
 interface LockEntry {
   rule_sha256: string;
@@ -42,6 +47,8 @@ const sourceManifestPath = path.join(
 const fixtureCasesDir = path.join(workspaceRoot, 'packages/qa-fixtures/cases');
 const updateLock = process.argv.includes('--update-lock');
 const updateReleaseLock = process.argv.includes('--update-release-lock');
+const updateCodeLock = process.argv.includes('--update-code-lock');
+const codeLockPath = path.join(releasesDir, 'code-release-lock.json');
 
 const problems: string[] = [];
 const parsedRules = new Map<string, { rule: RuleMetadata; sha256: string; file: string }>();
@@ -185,6 +192,27 @@ async function main(): Promise<void> {
     await checkReleaseLock();
   }
 
+  const previousCodeLock = await readCodeLock();
+  if (updateCodeLock) {
+    const built = buildCodeReleaseLock(previousCodeLock, new Date().toISOString());
+    problems.push(...built.problems);
+    if (built.problems.length === 0) {
+      await writeFile(
+        codeLockPath,
+        `${JSON.stringify(built.lock, null, 2)}
+`,
+        'utf8',
+      );
+      console.log(
+        `Updated ${relative(codeLockPath)} with ${Object.keys(built.lock.releases).length} in-code release(s).`,
+      );
+    }
+  } else {
+    problems.push(
+      ...checkCodeReleaseLock(previousCodeLock).map((p) => `${relative(codeLockPath)}: ${p}`),
+    );
+  }
+
   if (problems.length > 0) {
     for (const problem of problems) {
       console.error(problem);
@@ -199,11 +227,20 @@ async function main(): Promise<void> {
       ? `No rule metadata files present in ${relative(rulesDir)}; schema enforced by tests.`
       : `Validated ${ruleFiles.length} rule metadata file(s).`,
   );
+  console.log(`Validated the in-code release lock (${relative(codeLockPath)}).`);
   console.log(
     releaseFiles.length === 0
       ? `No releases present in ${relative(releasesDir)}; the engine cannot resolve a live release.`
       : `Validated ${releaseFiles.length} rule release file(s).`,
   );
+}
+
+async function readCodeLock(): Promise<CodeReleaseLock> {
+  try {
+    return JSON.parse(await readFile(codeLockPath, 'utf8')) as CodeReleaseLock;
+  } catch {
+    return { version: 1, releases: {} };
+  }
 }
 
 async function readSourceManifest(): Promise<{

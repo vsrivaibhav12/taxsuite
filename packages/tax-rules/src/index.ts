@@ -13,3 +13,10 @@ export type {
 } from './versioning.js';
 export { sourceManifestHash, toEffectiveRelease, toRuleBundle } from './release-bundle.js';
 export type { RuleBundle };
+export {
+  buildCodeReleaseLock,
+  bundleFingerprint,
+  checkCodeReleaseLock,
+  codeReleases,
+} from './code-release-lock.js';
+export type { CodeReleaseLock, CodeReleaseLockEntry } from './code-release-lock.js';

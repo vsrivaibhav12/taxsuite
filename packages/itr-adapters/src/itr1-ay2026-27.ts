@@ -1,6 +1,11 @@
 import type { TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
-import { formatDecimal, parseMoney } from '@taxsuite/tax-engine';
-import { add, netOfRelief, settle, toNumber } from './rupee';
+import {
+  formatDecimal,
+  parseMoney,
+  portalGrossTotalIncome,
+  portalTaxChain,
+} from '@taxsuite/tax-engine';
+import { toDecimal, toNumber } from './rupee';
 
 /**
  * ITR-1 (AY 2026-27, income FY 2025-26, Income-tax Act 1961) draft mapper.
@@ -1008,12 +1013,14 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
     'IntrstPayUs234C',
     'LateFilingFee234F',
   ].map((key) => payloadNumber(b.payload, `${pay}/${key}`));
-  const interest =
-    payloadNumber(b.payload, `${tax}/TotalIntrstPay`) ??
-    (components.every((value) => value !== undefined)
-      ? (components as number[]).reduce((total, value) => total + value, 0)
-      : undefined);
-  if (afterRebate === undefined || cess === undefined || interest === undefined) return;
+  const providedInterest = payloadNumber(b.payload, `${tax}/TotalIntrstPay`);
+  const interestLines =
+    providedInterest !== undefined
+      ? [toDecimal(providedInterest)]
+      : components.every((value) => value !== undefined)
+        ? (components as number[]).map(toDecimal)
+        : undefined;
+  if (afterRebate === undefined || cess === undefined || interestLines === undefined) return;
 
   if (base.endsWith('ITR4')) {
     const inc = `${base}/IncomeDeductions`;
@@ -1024,7 +1031,7 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
       'IncomeOthSrc',
     ].map((key) => payloadNumber(b.payload, `${inc}/${key}`));
     if (heads.every((value) => value !== undefined)) {
-      const grossTotal = (heads as number[]).reduce((total, value) => total + value, 0);
+      const grossTotal = toNumber(portalGrossTotalIncome((heads as number[]).map(toDecimal)));
       for (const key of ['GrossTotIncome', 'GrossTotIncomeIncLTCG112A']) {
         const before = payloadNumber(b.payload, `${inc}/${key}`);
         b.override(
@@ -1039,9 +1046,17 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
     }
   }
   const section89 = payloadNumber(b.payload, `${tax}/Section89`) ?? 0;
-  const gross = toNumber(add(afterRebate, cess));
-  const net = netOfRelief(gross, section89);
-  const totalWithInterest = toNumber(add(net, interest));
+  const totalPaid = payloadNumber(b.payload, `${base}/TaxPaid/TaxesPaid/TotalTaxesPaid`);
+  const chain = portalTaxChain({
+    taxAfterRebate: toDecimal(afterRebate),
+    cess: toDecimal(cess),
+    relief: toDecimal(section89),
+    interestLines,
+    totalPaid: totalPaid === undefined ? undefined : toDecimal(totalPaid),
+  });
+  const gross = toNumber(chain.grossTaxLiability);
+  const net = toNumber(chain.netTaxLiability);
+  const totalWithInterest = toNumber(chain.totalTaxAndInterest);
   const replace = (pointer: string, value: number, source: string): void => {
     const before = payloadNumber(b.payload, pointer);
     b.override(
@@ -1060,15 +1075,17 @@ function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): 
     totalWithInterest,
     'NetTaxLiability + TotalIntrstPay (rule 140)',
   );
-  const totalPaid = payloadNumber(b.payload, `${base}/TaxPaid/TaxesPaid/TotalTaxesPaid`);
-  if (totalPaid !== undefined) {
-    const { balance, refund } = settle(totalWithInterest, totalPaid);
+  if (chain.balancePayable !== undefined && chain.refundDue !== undefined) {
     replace(
       `${base}/TaxPaid/BalTaxPayable`,
-      balance,
+      toNumber(chain.balancePayable),
       'TotTaxPlusIntrstPay - TotalTaxesPaid (rule 106)',
     );
-    replace(`${base}/Refund/RefundDue`, refund, 'TotalTaxesPaid - TotTaxPlusIntrstPay (rule 105)');
+    replace(
+      `${base}/Refund/RefundDue`,
+      toNumber(chain.refundDue),
+      'TotalTaxesPaid - TotTaxPlusIntrstPay (rule 105)',
+    );
   }
 }
 

@@ -20,6 +20,10 @@ per release, named `<release_code>.yml`, validated against
 - Approved and released bundles are hash-locked in `release-lock.json` by
   `pnpm --filter @taxsuite/tax-rules lock:releases`. Editing a locked file fails
   validation (R7). Issue a new release instead.
+- Releases that live in code (currently `ACT1961.AY2026-27.R1` in `packages/tax-engine`) are hash-locked in
+  `code-release-lock.json` by `pnpm --filter @taxsuite/tax-rules lock:code-releases`. `validate:rules` and a unit
+  test fail when the bundle differs from its lock (R7). While a release is `owner_verified: false` the lock may be
+  re-recorded after an intended change; once the owner sets it to true, any change needs a new release code.
 - Withdrawing a release means setting `status: WITHDRAWN` with `withdrawn_at`
   and `withdraw_reason`, then re-locking. The engine refuses to compute from a
   withdrawn or superseded bundle because routing only selects APPROVED or

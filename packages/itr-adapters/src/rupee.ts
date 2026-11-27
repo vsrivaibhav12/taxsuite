@@ -64,11 +64,6 @@ export function shareExceeds(part: Amt, whole: Amt, percent: string): boolean {
   );
 }
 
-/** Net tax after relief: gross - relief, never below zero (portal rules 27 and 541). */
-export function netOfRelief(gross: Amt, relief: Amt | undefined): number {
-  return subFloorZero(gross, relief).toNumber();
-}
-
 /**
  * The balance tax payable and the refund due from the total liability (tax plus interest and
  * fee) and the total taxes paid: at most one of the two is non-zero (portal rules 105, 106,
@@ -90,4 +85,9 @@ export function sumKeys(
     const value = source?.[key];
     return typeof value === 'number' ? total.plus(dec(value)) : total;
   }, parseMoney('0'));
+}
+
+/** A payload rupee amount as the engine's exact `Decimal`. */
+export function toDecimal(value: number): Decimal {
+  return dec(value);
 }

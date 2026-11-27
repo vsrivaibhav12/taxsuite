@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   add,
   differs,
-  netOfRelief,
   percentOf,
   roundRupee,
   settle,
@@ -26,8 +25,6 @@ describe('rupee arithmetic', () => {
   it('sums without float error and floors balances at zero', () => {
     expect(add(0.1, 0.2).toString()).toBe('0.3');
     expect(subFloorZero(10, 25).toString()).toBe('0');
-    expect(netOfRelief(1000, 1500)).toBe(0);
-    expect(netOfRelief(1000, undefined)).toBe(1000);
   });
 
   it('settles to a balance or a refund, never both', () => {

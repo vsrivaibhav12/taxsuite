@@ -1,5 +1,5 @@
 import type { TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
-import { formatDecimal, parseMoney } from '@taxsuite/tax-engine';
+import { formatDecimal, parseMoney, portalTaxChain } from '@taxsuite/tax-engine';
 import {
   DraftBuilder,
   ITR1_AY2026_27_ADAPTER_VERSION,
@@ -10,7 +10,7 @@ import {
   type ItrDraftInput,
   type ItrDraftResult,
 } from './itr1-ay2026-27';
-import { add, settle, toNumber } from './rupee';
+import { toDecimal, toNumber } from './rupee';
 import { ITR2_ZERO_SKELETON } from './itr2-skeleton.generated';
 
 /**
@@ -910,7 +910,18 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     'LateFilingFee234F',
   ].map((k) => numberAt(`${comp}/IntrstPay/${k}`));
   if (afterRebateN !== undefined && surchargeN !== undefined && cessN !== undefined) {
-    const gross = afterRebateN + surchargeN + cessN;
+    const interestLines = interestParts.every((value) => value !== undefined)
+      ? (interestParts as number[]).map(toDecimal)
+      : undefined;
+    const totalPaid = numberAt(`${paid}/TotalTaxesPaid`);
+    const chain = portalTaxChain({
+      taxAfterRebate: toDecimal(afterRebateN),
+      surcharge: toDecimal(surchargeN),
+      cess: toDecimal(cessN),
+      interestLines: interestLines ?? [],
+      totalPaid: totalPaid === undefined ? undefined : toDecimal(totalPaid),
+    });
+    const gross = toNumber(chain.grossTaxLiability);
     b.set(
       `${comp}/GrossTaxLiability`,
       gross,
@@ -931,36 +942,33 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     );
     b.set(
       `${comp}/NetTaxLiability`,
-      gross,
+      toNumber(chain.netTaxLiability),
       'MAPPED_DERIVED',
       'no relief under sections 89, 90, 91',
     );
-    if (interestParts.every((value) => value !== undefined)) {
-      const interest = toNumber(add(...(interestParts as number[])));
+    if (interestLines !== undefined) {
       b.set(
         `${comp}/IntrstPay/TotalIntrstPay`,
-        interest,
+        toNumber(chain.totalInterest),
         'MAPPED_DERIVED',
         'sum of 234A, 234B, 234C and 234F',
       );
       b.set(
         `${comp}/AggregateTaxInterestLiability`,
-        toNumber(add(gross, interest)),
+        toNumber(chain.totalTaxAndInterest),
         'MAPPED_DERIVED',
         'net tax + interest and fee',
       );
-      const totalPaid = numberAt(`${paid}/TotalTaxesPaid`);
-      if (totalPaid !== undefined) {
-        const { balance, refund } = settle(add(gross, interest), totalPaid);
+      if (chain.balancePayable !== undefined && chain.refundDue !== undefined) {
         b.set(
           `${tti}/TaxPaid/BalTaxPayable`,
-          balance,
+          toNumber(chain.balancePayable),
           'MAPPED_DERIVED',
           'aggregate liability - taxes paid',
         );
         b.set(
           `${tti}/Refund/RefundDue`,
-          refund,
+          toNumber(chain.refundDue),
           'MAPPED_DERIVED',
           'taxes paid - aggregate liability',
         );
