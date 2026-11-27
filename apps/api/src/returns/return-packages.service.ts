@@ -282,9 +282,10 @@ export class ReturnPackagesService {
   }
 
   /**
-   * A filing approval needs an approved schema release, a statutory FINAL run,
-   * CA approval of the mapping and a CA-approved golden case. Until then the
-   * request is refused with the open gates named, and nothing is recorded.
+   * A filing approval needs a statutory FINAL run, a FILING_PACKAGE, passing
+   * validation and a current version. Verification items (UNVERIFIED) never
+   * block. While any blocking gate is OPEN the request is refused with the
+   * gates named, and nothing is recorded.
    */
   async requestFilingApproval(actor: DraftActor, caseId: UUID, packageId: UUID): Promise<never> {
     if (!canApprove(actor)) {

@@ -117,7 +117,10 @@ export function ReturnPackageReview({ caseId, packageId }: { caseId: string; pac
         <ul className="plain-list">
           {pkg.gates.map((gate) => (
             <li key={gate.id}>
-              <strong>{gate.status === 'PASSED' ? '✔' : '✖'}</strong> {gate.label}
+              <strong>
+                {gate.status === 'PASSED' ? '✔' : gate.status === 'UNVERIFIED' ? '◐' : '✖'}
+              </strong>{' '}
+              {gate.label}
               <br />
               <span className="muted small">{gate.detail}</span>
             </li>

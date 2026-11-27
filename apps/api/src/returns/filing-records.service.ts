@@ -41,7 +41,8 @@ export type ManualFilingStatus =
 export interface LifecycleGate {
   id: 'RUN' | 'PACKAGE_KIND' | 'SCHEMA_AND_ADAPTER' | 'VALIDATION' | 'VERSION' | 'FILING_APPROVAL';
   label: string;
-  status: 'OPEN' | 'PASSED';
+  /** UNVERIFIED never blocks approval or export; it is shown as an UNVERIFIED marker. */
+  status: 'OPEN' | 'PASSED' | 'UNVERIFIED';
   detail: string;
 }
 
@@ -388,11 +389,11 @@ export class FilingRecordsService {
       },
       {
         id: 'SCHEMA_AND_ADAPTER',
-        label: 'Approved schema & adapter release',
-        status: schemaAndAdapterPassed ? 'PASSED' : 'OPEN',
+        label: 'Schema & adapter release verification',
+        status: schemaAndAdapterPassed ? 'PASSED' : 'UNVERIFIED',
         detail: schemaAndAdapterPassed
           ? `Schema ${pkg.schema_version} and adapter ${pkg.adapter_version} are APPROVED.`
-          : `Schema ${pkg.schema_version} is ${pkg.schema_approval_status}; approved form schema and adapter releases are required.`,
+          : `Schema ${pkg.schema_version} is ${pkg.schema_approval_status}; the owner has not yet verified the schema and adapter releases.`,
       },
       {
         id: 'VALIDATION',

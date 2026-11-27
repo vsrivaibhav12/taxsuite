@@ -602,7 +602,7 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       const before = await as('reviewer-a').get(packageUrl());
       const refused = await as('reviewer-a').post(`${packageUrl()}/approvals`).send({});
       expect(refused.status).toBe(409);
-      expect(JSON.stringify(refused.body)).toMatch(/Gate A/);
+      expect(JSON.stringify(refused.body)).toMatch(/Computation basis/);
       const after = await as('reviewer-a').get(packageUrl());
       expect(after.body.reviews).toHaveLength(before.body.reviews.length);
     });

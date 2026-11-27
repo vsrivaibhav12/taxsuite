@@ -4445,7 +4445,7 @@ components:
             properties:
               id: { type: string, enum: [RUN, GATE_A, GATE_B, GATE_C] }
               label: { type: string }
-              status: { type: string, enum: [OPEN, PASSED] }
+              status: { type: string, enum: [OPEN, PASSED, UNVERIFIED] }
               detail: { type: string }
         disclaimer: { type: string }
         payload:
@@ -4537,7 +4537,7 @@ components:
             properties:
               id: { type: string, enum: [RUN, GATE_A, GATE_B, GATE_C] }
               label: { type: string }
-              status: { type: string, enum: [OPEN, PASSED] }
+              status: { type: string, enum: [OPEN, PASSED, UNVERIFIED] }
               detail: { type: string }
         identityIncluded: { type: boolean }
         payloadMasked: { type: boolean, enum: [true] }

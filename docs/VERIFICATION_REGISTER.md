@@ -1,0 +1,26 @@
+# Verification Register
+
+Owner-run. Replaces CA sign-off (see `docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md`).
+
+Every module starts `UNVERIFIED`. After you test it, change its status and fill in the date and notes. Exports carry an UNVERIFIED marker until the modules they depend on are `VERIFIED`.
+
+Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIED` · `DEFECT` (found a problem; link the ticket).
+
+| Module | Depends on | Status | Verified on | Notes |
+|---|---|---|---|---|
+| Salary schedule and computation (AY 2026-27) | Assumption register A-001..A-003 | UNVERIFIED | | |
+| Other sources (interest, dividends) | | UNVERIFIED | | |
+| Deductions catalogue (Chapter VI-A) | | UNVERIFIED | | |
+| Slabs, rebate 87A, surcharge, cess | A-004 | UNVERIFIED | | |
+| Taxes paid / credits (TDS, advance tax, self-assessment) | | UNVERIFIED | | |
+| Statutory interest 234A/B/C | A-005 | UNVERIFIED | | |
+| Imports (prefill, AIS, 26AS) | A-006 | UNVERIFIED | | |
+| Reconciliation (`IMPORTS_VS_ENTERED`) | | UNVERIFIED | | |
+| ITR-1 adapter and schema validation | A-007 | UNVERIFIED | | |
+| ITR-1 JSON export | ITR-1 adapter | UNVERIFIED | | |
+| Return package freeze and payload-hash approval | | UNVERIFIED | | |
+| ITR-4 presumptive (44AD/44ADA/44AE) | A-008 | UNVERIFIED | | Not built yet |
+| House property | | UNVERIFIED | | Not built yet |
+| Loss balances / set-off | | UNVERIFIED | | Not built yet |
+| Capital gains | | UNVERIFIED | | Not built yet |
+| Canvas workspace and design system | | UNVERIFIED | | |

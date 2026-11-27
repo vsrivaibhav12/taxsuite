@@ -242,7 +242,12 @@ export function CanvasPackageReview({
           <h4>Release gates</h4>
           <ul className="canvas-check">
             {detail.gates.map((gate) => (
-              <li key={gate.id} data-tone={gate.status === 'PASSED' ? 'ok' : 'bad'}>
+              <li
+                key={gate.id}
+                data-tone={
+                  gate.status === 'PASSED' ? 'ok' : gate.status === 'UNVERIFIED' ? 'warn' : 'bad'
+                }
+              >
                 {gate.label} — <span className="canvas-faint">{gate.detail}</span>
               </li>
             ))}

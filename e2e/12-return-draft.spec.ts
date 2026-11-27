@@ -17,9 +17,9 @@ test.describe('ITR-1 review draft', () => {
   test('lists every open gate and offers no export or approval control', async ({ page }) => {
     await page.goto(`${computationUrl(state.computation.activeRunId)}/return-draft`);
     const gates = page.getByRole('region', { name: 'Release gates' });
-    await expect(gates).toContainText('Gate A');
-    await expect(gates).toContainText('Gate B');
-    await expect(gates).toContainText('Gate C');
+    await expect(gates).toContainText('Mapping verification');
+    await expect(gates).toContainText('Schema verification');
+    await expect(gates).toContainText('Golden-case verification');
     await expect(page.getByRole('button', { name: /export|download|approve|submit/i })).toHaveCount(
       0,
     );

@@ -4,6 +4,8 @@
 Where this document conflicts with an older report, this document wins for current state.
 Historical checkpoint reports remain in `docs/` as dated evidence and are not rewritten.
 
+> **Direction reset 2026-11-27.** CA approval is no longer a precondition for building, computing or exporting; the owner verifies each module afterwards. Wherever this document says "pending CA approval", "CA-approved" or "Gate A/B/C", read it as "pending owner verification" and see `docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md`, `docs/VERIFICATION_REGISTER.md` and `docs/ASSUMPTION_REGISTER.md`. Gates A, B and C are now non-blocking `UNVERIFIED` items. The computation-basis gate (a STATUTORY release instead of the engineering test release) still blocks export until an AY 2026-27 rule release exists; building that release is the next step.
+
 ## 0. Executive summary (one screen)
 
 **What this is.** Internal CA-firm platform for Indian income-tax preparation and manual filing. Target

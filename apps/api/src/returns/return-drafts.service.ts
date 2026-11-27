@@ -62,7 +62,8 @@ export function resolveSchemaDir(
 export interface ReturnDraftGate {
   id: 'GATE_A' | 'GATE_B' | 'GATE_C' | 'RUN';
   label: string;
-  status: 'OPEN' | 'PASSED';
+  /** UNVERIFIED never blocks; it marks work the owner has not yet verified (see docs/VERIFICATION_REGISTER.md). */
+  status: 'OPEN' | 'PASSED' | 'UNVERIFIED';
   detail: string;
 }
 
@@ -153,21 +154,21 @@ export function releaseGates(basis: {
     },
     {
       id: 'GATE_A',
-      label: 'Gate A - CA approval of the ITR-1 field subset and mapping',
-      status: 'OPEN',
-      detail: 'The mapping in this draft is a candidate and has not been reviewed by the CA.',
+      label: 'Mapping verification - ITR-1 field subset and mapping',
+      status: 'UNVERIFIED',
+      detail: 'The mapping in this draft is built from the published form and has not yet been verified by the owner.',
     },
     {
       id: 'GATE_B',
-      label: 'Gate B - approved form, schema, validation and utility pairing',
-      status: basis.schemaApprovalStatus === 'APPROVED' ? 'PASSED' : 'OPEN',
-      detail: `Schema ${basis.schemaVersion} is ${basis.schemaApprovalStatus}; activation needs the CA reviewer.`,
+      label: 'Schema verification - form, schema, validation and utility pairing',
+      status: basis.schemaApprovalStatus === 'APPROVED' ? 'PASSED' : 'UNVERIFIED',
+      detail: `Schema ${basis.schemaVersion} is ${basis.schemaApprovalStatus}; the owner has not yet verified the pairing.`,
     },
     {
       id: 'GATE_C',
-      label: 'Gate C - CA-approved golden case with independently derived expected JSON',
-      status: 'OPEN',
-      detail: 'No CA-approved golden fixture exists.',
+      label: 'Golden-case verification - expected JSON confirmed by the owner',
+      status: 'UNVERIFIED',
+      detail: 'Golden cases are engineering-derived and not yet confirmed by the owner.',
     },
   ];
 }

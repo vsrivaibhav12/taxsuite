@@ -3093,7 +3093,7 @@ export interface components {
                 id: "RUN" | "GATE_A" | "GATE_B" | "GATE_C";
                 label: string;
                 /** @enum {string} */
-                status: "OPEN" | "PASSED";
+                status: "OPEN" | "PASSED" | "UNVERIFIED";
                 detail: string;
             }[];
             disclaimer: string;
@@ -3191,7 +3191,7 @@ export interface components {
                 id: "RUN" | "GATE_A" | "GATE_B" | "GATE_C";
                 label: string;
                 /** @enum {string} */
-                status: "OPEN" | "PASSED";
+                status: "OPEN" | "PASSED" | "UNVERIFIED";
                 detail: string;
             }[];
             identityIncluded: boolean;

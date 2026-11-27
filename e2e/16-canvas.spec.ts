@@ -596,7 +596,7 @@ test.describe('single-canvas workspace', () => {
     await portal.getByRole('button', { name: /Freeze draft from run #1/ }).click();
     await expect(portal.getByText('Frozen as version 1.')).toBeVisible();
     await expect(portal.getByText('Release gates')).toBeVisible();
-    await expect(portal.getByText('Gate A', { exact: false })).toBeVisible();
+    await expect(portal.getByText('Mapping verification', { exact: false })).toBeVisible();
     await expect(portal.locator('dt', { hasText: 'Payload SHA-256' })).toBeVisible();
 
     // Preparer cannot review their own frozen package (R13).

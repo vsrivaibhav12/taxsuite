@@ -27,9 +27,9 @@ test.describe('preparer freezes a review package', () => {
     await expect(page.locator('.badge')).toHaveText('NOT FOR FILING');
     await expect(page.getByRole('region', { name: 'Pinned provenance' })).toContainText('sha256');
     const gates = page.getByRole('region', { name: 'Release gates' });
-    await expect(gates).toContainText('Gate A');
-    await expect(gates).toContainText('Gate B');
-    await expect(gates).toContainText('Gate C');
+    await expect(gates).toContainText('Mapping verification');
+    await expect(gates).toContainText('Schema verification');
+    await expect(gates).toContainText('Golden-case verification');
     await expect(page.getByRole('button', { name: /export|download|file|submit/i })).toHaveCount(0);
   });
 
