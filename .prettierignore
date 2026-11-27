@@ -17,3 +17,4 @@ infra/
 .qoder/better-harness-runs/
 docs/design/prototype/
 .superpowers/
+.claude/worktrees/
