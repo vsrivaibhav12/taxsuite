@@ -170,7 +170,7 @@ Problems:
   side-by-side regimes and drill-down.
 - **Contradictory status.** The same case shows status "Ready for review" while readiness reports
   3 of 7 steps done and the preparer unassigned.
-- **Small defects.** The stepper label "You are here" is clipped (`16-wizard-income.png`).
+- **Small defects.** The stepper label "You are here" is clipped (`16-wizard-income.png`, removed with the wizard on 27 November 2026; see git history).
 - **No power-user features.** Winman users expect keyboard-first dense entry grids, quick client
   switching, year rollover, bulk actions and a printable computation in the standard format.
 

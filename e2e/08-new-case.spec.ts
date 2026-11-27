@@ -99,6 +99,7 @@ test.describe('new-case intake (/cases/new)', () => {
       await expect(review).toBeVisible();
       await expect(review).toContainText('Synthetic Dev Client');
       await expect(review).toContainText('The stored profile is used as it is');
+      await capture(page, '17-rapid-review.png');
       await review.getByRole('button', { name: 'Back to edit' }).click();
       await expect(review).toHaveCount(0);
       await expect(page.getByLabel('Search clients')).toBeVisible();
@@ -123,6 +124,7 @@ test.describe('new-case intake (/cases/new)', () => {
 
       const profile = page.getByRole('region', { name: `Taxpayer profile for ${name}` });
       await expect(profile).toBeVisible();
+      await capture(page, '13-rapid-profile.png');
       await profile.getByLabel('Taxpayer category').fill('Individual');
       // Unsaved edits block "Continue", but the profile can still be skipped explicitly.
       await profile.getByRole('button', { name: 'Continue and create case' }).click();

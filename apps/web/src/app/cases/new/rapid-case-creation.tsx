@@ -492,7 +492,7 @@ export function RapidCaseCreation() {
           <a href="/" className="link">
             Discard and leave
           </a>{' '}
-          <button type="button" onClick={() => setConfirmingLeave(false)}>
+          <button type="button" className="secondary" onClick={() => setConfirmingLeave(false)}>
             Keep editing
           </button>
         </div>
@@ -628,7 +628,7 @@ export function RapidCaseCreation() {
                   <optgroup key={framework} label={frameworkLabel(framework)}>
                     {group.map((period) => (
                       <option key={period.id} value={period.periodCode}>
-                        {periodLabel(period)} ({period.periodCode})
+                        {periodLabel(period)}
                       </option>
                     ))}
                   </optgroup>
@@ -860,7 +860,7 @@ export function RapidCaseCreation() {
             <dt>Tax period</dt>
             <dd>
               {selectedPeriod
-                ? `${periodLabel(selectedPeriod)} (${selectedPeriod.periodCode}) · ${frameworkLabel(selectedPeriod.framework)}`
+                ? `${periodLabel(selectedPeriod)} · ${frameworkLabel(selectedPeriod.framework)}`
                 : periodCode}
             </dd>
             <dt>Purpose</dt>
@@ -900,7 +900,12 @@ export function RapidCaseCreation() {
             >
               {busy ? 'Creating…' : 'Confirm and create case'}
             </button>
-            <button type="button" disabled={busy} onClick={() => setPhase('form')}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setPhase('form')}
+            >
               Back to edit
             </button>
           </p>
@@ -940,6 +945,7 @@ export function RapidCaseCreation() {
             </button>
             <button
               type="button"
+              className="secondary"
               disabled={busy || profileSaving || created !== null}
               onClick={() => void finishWithProfile(true)}
             >
