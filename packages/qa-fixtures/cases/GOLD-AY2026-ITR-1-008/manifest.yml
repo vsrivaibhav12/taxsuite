@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-008
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-LET-OUT-MUNICIPAL-TAX-FLOOR
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: 4658ca2e3d1eeb1c83b22a85b50296b444bbae796b5edabceead3796d933e2ef
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: 2c3465a25d104cc10c665bf0143b355bf55c231f6c94a6737da55be28700d713
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: f9f1dd3c548e6a49bc73e439caa6f7d910e94158a3fd185a7fcd8f2b7451f676
+input:
+  path: sources/input.json
+  sha256: 4658ca2e3d1eeb1c83b22a85b50296b444bbae796b5edabceead3796d933e2ef
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null

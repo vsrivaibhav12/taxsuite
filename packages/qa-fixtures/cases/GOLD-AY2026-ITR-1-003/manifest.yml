@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-003
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-SALARY-REBATE-MARGINAL-RELIEF
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: 611ebce70b62e9e9ba6b42b69a01b35550fea320656e539e6e86cd9c375f911a
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: e880fe0a5318b719009f415c547c87f739efb336c4b3e1309df21a6318c4a9a5
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: 4888f54d232ade5ced3a9b541d3f15c4d79ec1a6e5936efb828caf060caab031
+input:
+  path: sources/input.json
+  sha256: 611ebce70b62e9e9ba6b42b69a01b35550fea320656e539e6e86cd9c375f911a
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null

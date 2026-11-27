@@ -7,7 +7,11 @@ import {
   parseItrWalaPin,
   type DifferentialScenario,
 } from './itr-wala';
-import { ITR_WALA_DIFFERENTIAL_SCENARIOS, runTaxSuiteScenario } from './itr-wala-scenarios';
+import {
+  createItrWalaFuzzScenarios,
+  ITR_WALA_DIFFERENTIAL_SCENARIOS,
+  runTaxSuiteScenario,
+} from './itr-wala-scenarios';
 
 const COMMIT = '4aa32fbded6545c16b8da25f9f5f67246ceb03ca';
 
@@ -181,5 +185,58 @@ describe('itr-wala differential scenarios', () => {
       totalIncome: '1225000.00',
       taxBeforeInterest: '26000.00',
     });
+  });
+});
+
+describe('itr-wala fuzz scenario generator', () => {
+  it('is deterministic for the same seed', () => {
+    const strip = (scenarios: ReturnType<typeof createItrWalaFuzzScenarios>) =>
+      scenarios.map(({ comparisons: _comparisons, ...scenario }) => scenario);
+    const first = strip(createItrWalaFuzzScenarios(10, 12345));
+    const second = strip(createItrWalaFuzzScenarios(10, 12345));
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
+
+  it('keeps generated cases inside the adjudicated overlap', () => {
+    for (const scenario of createItrWalaFuzzScenarios(50, 20261127)) {
+      const income = scenario.referenceInput['income'] as Record<string, unknown>;
+      const salary = income['salary'] as Record<string, unknown>;
+      expect(salary['professional_tax']).toBeLessThanOrEqual(2500);
+
+      const referenceDeductions = (scenario.referenceInput['deductions'] ?? {}) as Record<
+        string,
+        number
+      >;
+      expect(referenceDeductions['80d'] ?? 0).toBeLessThanOrEqual(25000);
+
+      const otherSources = income['other_sources'] as Record<string, unknown>;
+      const savingsInterest = Number(otherSources['savings_interest'] ?? 0);
+      const taxSuite80tta = scenario.taxSuiteInput.deductions.find(
+        (deduction) => deduction.provisionCode === '80TTA',
+      );
+      if (taxSuite80tta) {
+        expect(Number(taxSuite80tta.claimedAmount)).toBe(Math.min(10000, savingsInterest));
+      }
+
+      const inputIds = [
+        ...scenario.taxSuiteInput.incomeItems.map((item) => item.id),
+        ...scenario.taxSuiteInput.deductions.map((deduction) => deduction.id),
+      ];
+      expect(new Set(inputIds).size).toBe(inputIds.length);
+    }
+  });
+
+  it('computes generated cases with the AY 2026-27 release', () => {
+    for (const scenario of createItrWalaFuzzScenarios(25, 20261127)) {
+      const output = runTaxSuiteScenario(scenario);
+      expect(output.ruleRelease.releaseCode).toBe('ACT1961.AY2026-27.R1');
+      expect(output.regimeComparison?.map((entry) => entry.regimeCode)).toEqual(['OLD', 'NEW']);
+    }
+  });
+
+  it('rejects invalid fuzz parameters', () => {
+    expect(() => createItrWalaFuzzScenarios(0)).toThrow(/between 1 and 1000/);
+    expect(() => createItrWalaFuzzScenarios(1001)).toThrow(/between 1 and 1000/);
+    expect(() => createItrWalaFuzzScenarios(1, -1)).toThrow(/non-negative/);
   });
 });

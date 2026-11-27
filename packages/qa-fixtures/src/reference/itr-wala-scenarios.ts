@@ -47,6 +47,19 @@ function bankInterestItem(suffix: string, amount: string): IncomeItem {
   };
 }
 
+function fixedDepositInterestItem(suffix: string, amount: string): IncomeItem {
+  return {
+    id: id(suffix),
+    headCode: 'OTHER_SOURCES',
+    subheadCode: 'FIXED_DEPOSIT_INTEREST',
+    sourceName: 'Synthetic Bank',
+    grossAmount: amount,
+    exemptAmount: '0.00',
+    currencyCode: 'INR',
+    details: {},
+  };
+}
+
 function housePropertyItem(
   suffix: string,
   propertyType: 'SELF_OCCUPIED' | 'LET_OUT',
@@ -342,6 +355,122 @@ export const ITR_WALA_DIFFERENTIAL_SCENARIOS: ItrWalaDifferentialScenario[] = [
     comparisons: comparisons(),
   },
 ];
+
+function lcg(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+function wholeRupees(next: () => number, minimum: number, maximum: number): number {
+  return minimum + Math.floor(next() * (maximum - minimum + 1));
+}
+
+function chance(next: () => number, percent: number): boolean {
+  return next() * 100 < percent;
+}
+
+/**
+ * Deterministic generated overlap cases. The generator deliberately avoids
+ * already-adjudicated non-overlap: professional tax stays within the released
+ * cap, 80D stays within the regular self/family cap, and the TaxSuite 80TTA
+ * claim equals the amount the reference derives automatically.
+ */
+export function createItrWalaFuzzScenarios(
+  count: number,
+  seed = 20261127,
+): ItrWalaDifferentialScenario[] {
+  if (!Number.isInteger(count) || count < 1 || count > 1000) {
+    throw new Error('fuzz count must be an integer between 1 and 1000');
+  }
+  if (!Number.isInteger(seed) || seed < 0) {
+    throw new Error('fuzz seed must be a non-negative integer');
+  }
+
+  const next = lcg(seed);
+  return Array.from({ length: count }, (_, index) => {
+    const suffix = `fz${String(index).padStart(4, '0')}`;
+    const salary = wholeRupees(next, 0, 5_000_000);
+    const professionalTax = wholeRupees(next, 0, 2_500);
+    const savingsInterest = wholeRupees(next, 0, 150_000);
+    const fixedDepositInterest = chance(next, 50) ? wholeRupees(next, 0, 100_000) : 0;
+
+    const incomeItems: IncomeItem[] = [
+      salaryItem(`${suffix}s`, `${salary}.00`, `${professionalTax}.00`),
+      bankInterestItem(`${suffix}b`, `${savingsInterest}.00`),
+    ];
+    const referenceIncome: Record<string, unknown> = {
+      salary: { gross: salary, professional_tax: professionalTax },
+      other_sources: {
+        savings_interest: savingsInterest,
+        ...(fixedDepositInterest > 0 ? { fd_interest: fixedDepositInterest } : {}),
+      },
+    };
+    if (fixedDepositInterest > 0) {
+      incomeItems.push(fixedDepositInterestItem(`${suffix}f`, `${fixedDepositInterest}.00`));
+    }
+
+    const propertyRoll = next();
+    if (propertyRoll < 0.3) {
+      const rent = wholeRupees(next, 0, 600_000);
+      const municipalTaxes = wholeRupees(next, 0, 80_000);
+      const interest = wholeRupees(next, 0, 500_000);
+      incomeItems.push(
+        housePropertyItem(
+          `${suffix}h`,
+          'LET_OUT',
+          `${rent}.00`,
+          `${municipalTaxes}.00`,
+          `${interest}.00`,
+        ),
+      );
+      referenceIncome['house_property'] = [
+        {
+          type: 'let_out',
+          rent_received: rent,
+          municipal_taxes: municipalTaxes,
+          interest_paid: interest,
+        },
+      ];
+    } else if (propertyRoll < 0.55) {
+      const interest = wholeRupees(next, 0, 300_000);
+      incomeItems.push(
+        housePropertyItem(`${suffix}h`, 'SELF_OCCUPIED', '0.00', '0.00', `${interest}.00`),
+      );
+      referenceIncome['house_property'] = [{ type: 'self_occupied', interest_paid: interest }];
+    }
+
+    const deductions: TaxCaseInput['deductions'] = [];
+    const referenceDeductions: Record<string, number> = {};
+    const section80c = wholeRupees(next, 0, 200_000);
+    if (section80c > 0) {
+      deductions.push(deduction(`${suffix}c`, '80C', `${section80c}.00`));
+      referenceDeductions['80c'] = section80c;
+    }
+    const section80d = wholeRupees(next, 0, 25_000);
+    if (section80d > 0) {
+      deductions.push(deduction(`${suffix}d`, '80D', `${section80d}.00`));
+      referenceDeductions['80d'] = section80d;
+    }
+    const section80tta = Math.min(10_000, savingsInterest);
+    if (section80tta > 0) {
+      deductions.push(deduction(`${suffix}t`, '80TTA', `${section80tta}.00`));
+    }
+
+    return {
+      id: `AY2026-FUZZ-${seed}-${String(index).padStart(4, '0')}`,
+      description: `Seeded overlap fuzz case ${index} (seed ${seed}).`,
+      releaseCode: AY2026_27_RELEASE_CODE,
+      taxSuiteInput: taxCaseInput(incomeItems, deductions),
+      referenceInput: referenceInput(referenceIncome, {
+        ...(Object.keys(referenceDeductions).length > 0 ? { deductions: referenceDeductions } : {}),
+      }),
+      comparisons: comparisons(),
+    };
+  });
+}
 
 export function scenarioWithReferenceInput(
   scenario: ItrWalaDifferentialScenario,

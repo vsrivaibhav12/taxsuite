@@ -67,6 +67,8 @@ export function checkPortalRules(
   options: { tolerance?: number } = {},
 ): PortalRuleViolation[] {
   const root = node(node(payload)?.['ITR']);
+  const itr2 = node(root?.['ITR2']);
+  if (itr2) return checkItr2(itr2, options.tolerance ?? 0);
   if (node(root?.['ITR4'])) return checkArithmetic(payload, 'ITR-4', options);
   return checkArithmetic(payload, 'ITR-1', options);
 }
@@ -744,4 +746,617 @@ function checkItr4Presumptive(
   }
   // Restore the marked serials.
   return out.map((violation) => ({ ...violation, rule: violation.rule - mark }));
+}
+
+/**
+ * Category A rules of "ITR 2 - Validation Rules for AY 2026-27" (V1.0) that the ITR-2 adapter's
+ * payload can be checked against: salary, house property, loss set-off, Part B-TI and B-TTI
+ * arithmetic, the rebate limits and the schedules behind the taxes paid. Rule numbers are that
+ * document's serials. Schedules the adapter does not write (capital gains, 80G, 80D details, AMT,
+ * foreign tax relief) are not covered (assumption A-040).
+ */
+function checkItr2(itr: Json, tolerance: number): PortalRuleViolation[] {
+  const out: PortalRuleViolation[] = [];
+  const base = '/ITR/ITR2';
+  const flag = (rule: number, pointer: string, message: string): void => {
+    out.push({ rule, pointer, message });
+  };
+  const equal = (
+    rule: number,
+    pointer: string,
+    actual: number | undefined,
+    expected: number | undefined,
+    message: string,
+  ): void => {
+    if (actual === undefined || expected === undefined) return;
+    if (Math.abs(actual - expected) > tolerance) {
+      flag(rule, pointer, `${message} (expected ${expected}, found ${actual})`);
+    }
+  };
+  const filing = node(node(itr['PartA_GEN1'])?.['FilingStatus']);
+  const newRegime = filing?.['OptOutNewTaxRegime'] !== 'Y';
+  const s = node(itr['ScheduleS']);
+  const hp = node(itr['ScheduleHP']);
+  const cyla = node(itr['ScheduleCYLA']);
+  const bfla = node(itr['ScheduleBFLA']);
+  const cfl = node(itr['ScheduleCFL']);
+  const ti = node(itr['PartB-TI']);
+  const tti = node(itr['PartB_TTI']);
+  const comp = node(tti?.['ComputationOfTaxLiability']);
+  const paid = node(node(tti?.['TaxPaid'])?.['TaxesPaid']);
+
+  // 20: residents and not ordinarily residents cannot be FII or FPI.
+  if (
+    (filing?.['ResidentialStatus'] === 'RES' || filing?.['ResidentialStatus'] === 'NOR') &&
+    filing?.['FiiFpiFlag'] === 'Y'
+  ) {
+    flag(20, `${base}/PartA_GEN1/FilingStatus/FiiFpiFlag`, 'Residents cannot be FII or FPI');
+  }
+
+  // 23, 25-27, 37, 40, 57, 58: Schedule S.
+  let salaryTotal: number | undefined;
+  if (s) {
+    const rows = Array.isArray(s['Salaries']) ? (s['Salaries'] as unknown[]) : [];
+    const grossRows = rows.reduce<number>(
+      (total, row) => total + (num(node(node(row)?.['Salarys']), 'GrossSalary') ?? 0),
+      0,
+    );
+    const gross = num(s, 'TotalGrossSalary');
+    equal(
+      23,
+      `${base}/ScheduleS/TotalGrossSalary`,
+      gross,
+      grossRows,
+      'Total gross salary is the sum of the employers',
+    );
+    const net = num(s, 'NetSalary');
+    equal(
+      25,
+      `${base}/ScheduleS/NetSalary`,
+      net,
+      gross === undefined ? undefined : gross - (num(s, 'AllwncExtentExemptUs10') ?? 0),
+      'Net salary is gross salary less exempt allowances',
+    );
+    const sd = num(s, 'DeductionUnderSection16ia');
+    const ent = num(s, 'EntertainmntalwncUs16ii') ?? 0;
+    const pt = num(s, 'ProfessionalTaxUs16iii') ?? 0;
+    const d16 = num(s, 'DeductionUS16');
+    equal(
+      26,
+      `${base}/ScheduleS/DeductionUS16`,
+      d16,
+      sd === undefined ? undefined : sd + ent + pt,
+      'Section 16 deductions are the sum of their parts',
+    );
+    salaryTotal = num(s, 'TotIncUnderHeadSalaries');
+    equal(
+      27,
+      `${base}/ScheduleS/TotIncUnderHeadSalaries`,
+      salaryTotal,
+      net === undefined || d16 === undefined ? undefined : net - d16,
+      'Income under salaries is net salary less section 16 deductions',
+    );
+    if (pt > 5000) {
+      flag(
+        37,
+        `${base}/ScheduleS/ProfessionalTaxUs16iii`,
+        'Professional tax is allowed up to Rs 5,000',
+      );
+    }
+    if (!newRegime && sd !== undefined && net !== undefined && sd > Math.min(50000, net)) {
+      flag(
+        40,
+        `${base}/ScheduleS/DeductionUnderSection16ia`,
+        'Old regime standard deduction is at most Rs 50,000 or the net salary',
+      );
+    }
+    if (newRegime && ent > 0) {
+      flag(
+        57,
+        `${base}/ScheduleS/EntertainmntalwncUs16ii`,
+        'No entertainment allowance in the new regime',
+      );
+    }
+    if (newRegime && pt > 0) {
+      flag(
+        58,
+        `${base}/ScheduleS/ProfessionalTaxUs16iii`,
+        'No professional tax deduction in the new regime',
+      );
+    }
+  }
+
+  // 67-81: Schedule HP.
+  let hpTotal = 0;
+  const properties = Array.isArray(hp?.['PropertyDetails'])
+    ? (hp?.['PropertyDetails'] as unknown[])
+    : [];
+  properties.forEach((property, index) => {
+    const rent = node(node(property)?.['Rentdetails']);
+    if (!rent) return;
+    const at = `${base}/ScheduleHP/PropertyDetails/${index}/Rentdetails`;
+    const alv = num(rent, 'AnnualLetableValue');
+    const reduction = num(rent, 'TotalUnrealizedAndTax');
+    equal(
+      76,
+      `${at}/TotalUnrealizedAndTax`,
+      reduction,
+      (num(rent, 'RentNotRealized') ?? 0) + (num(rent, 'LocalTaxes') ?? 0),
+      'Total is unrealised rent plus local taxes',
+    );
+    if (alv !== undefined && reduction !== undefined) {
+      equal(
+        75,
+        `${at}/BalanceALV`,
+        num(rent, 'BalanceALV'),
+        Math.max(0, alv - reduction),
+        'Annual value is gross rent less unrealised rent and local taxes',
+      );
+    }
+    const owned = num(rent, 'AnnualOfPropOwned');
+    const thirty = num(rent, 'ThirtyPercentOfBalance');
+    if (owned !== undefined) {
+      equal(
+        67,
+        `${at}/ThirtyPercentOfBalance`,
+        thirty,
+        owned * 0.3,
+        'Standard deduction is 30% of annual value',
+      );
+    }
+    const interest = num(rent, 'IntOnBorwCap');
+    equal(
+      77,
+      `${at}/TotalDeduct`,
+      num(rent, 'TotalDeduct'),
+      thirty === undefined ? undefined : thirty + (interest ?? 0),
+      'Total deduction is 30% plus interest',
+    );
+    if (owned !== undefined && thirty !== undefined) {
+      equal(
+        78,
+        `${at}/IncomeOfHP`,
+        num(rent, 'IncomeOfHP'),
+        owned - thirty - (interest ?? 0) + (num(rent, 'ArrearsUnrealizedRentRcvd') ?? 0),
+        'Income is annual value less 30% and interest, plus arrears',
+      );
+    }
+    hpTotal += num(rent, 'IncomeOfHP') ?? 0;
+    const self = node(property)?.['ifLetOut'] === 'S';
+    if (self && !newRegime && (interest ?? 0) > 200000) {
+      flag(72, `${at}/IntOnBorwCap`, 'Interest on a self-occupied property is at most Rs 2,00,000');
+    }
+    if (self && newRegime && (interest ?? 0) > 0) {
+      flag(81, `${at}/IntOnBorwCap`, 'No interest on a self-occupied property in the new regime');
+    }
+    if (self && (num(rent, 'LocalTaxes') ?? 0) > 0) {
+      flag(71, `${at}/LocalTaxes`, 'No municipal tax on a self-occupied property');
+    }
+    if (!self && (alv ?? 0) <= 0) {
+      flag(74, `${at}/AnnualLetableValue`, 'A let-out property needs a rent above zero');
+    }
+  });
+  const hpIncome = num(hp, 'TotalIncomeChargeableUnHP');
+  if (properties.length > 0) {
+    equal(
+      73,
+      `${base}/ScheduleHP/TotalIncomeChargeableUnHP`,
+      hpIncome,
+      hpTotal + (num(hp, 'PassThroghIncome') ?? 0),
+      'House property income is the sum of the properties',
+    );
+  }
+
+  // 249, 250, 252, 254, 256, 262, 264, 266, 268: Schedule CYLA.
+  const cylaSalary = node(node(cyla?.['Salary'])?.['IncCYLA']);
+  const cylaOs = node(node(cyla?.['OthSrcExclRaceHorse'])?.['IncCYLA']);
+  const cylaHp = node(node(cyla?.['HP'])?.['IncCYLA']);
+  let setOffTotal = 0;
+  for (const [name, row] of [
+    ['Salary', cylaSalary],
+    ['OthSrcExclRaceHorse', cylaOs],
+  ] as const) {
+    if (!row) continue;
+    const at = `${base}/ScheduleCYLA/${name}/IncCYLA`;
+    const head = num(row, 'IncOfCurYrUnderThatHead');
+    const lossSet = num(row, 'HPlossCurYrSetoff') ?? 0;
+    setOffTotal += lossSet;
+    equal(
+      256,
+      `${at}/IncOfCurYrAfterSetOff`,
+      num(row, 'IncOfCurYrAfterSetOff'),
+      head === undefined ? undefined : head - lossSet,
+      "Income after set-off is the head's income less the loss set off",
+    );
+    if (head !== undefined && lossSet > head) {
+      flag(
+        268,
+        `${at}/HPlossCurYrSetoff`,
+        'A loss set off cannot exceed the head it is set off against',
+      );
+    }
+  }
+  const totalSetOff = num(node(cyla?.['TotalLossSetOff']), 'TotHPlossCurYrSetoff');
+  const loss = num(node(cyla?.['TotalCurYr']), 'TotHPlossCurYr');
+  const lossAfter = num(node(cyla?.['LossRemAftSetOff']), 'BalHPlossCurYrAftSetoff');
+  if (cyla) {
+    equal(
+      252,
+      `${base}/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff`,
+      totalSetOff,
+      setOffTotal,
+      'Total loss set off is the sum of the heads',
+    );
+    if (loss !== undefined && totalSetOff !== undefined) {
+      equal(
+        254,
+        `${base}/ScheduleCYLA/LossRemAftSetOff/BalHPlossCurYrAftSetoff`,
+        lossAfter,
+        loss - totalSetOff,
+        'Loss remaining is the loss less what was set off',
+      );
+      if (totalSetOff > loss) {
+        flag(
+          266,
+          `${base}/ScheduleCYLA/TotalLossSetOff`,
+          'Loss set off cannot exceed the loss to be set off',
+        );
+      }
+    }
+    if (!newRegime && (totalSetOff ?? 0) > 200000) {
+      flag(
+        249,
+        `${base}/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff`,
+        'House property loss set off is at most Rs 2,00,000',
+      );
+    }
+    if (newRegime && (totalSetOff ?? 0) > 0) {
+      flag(
+        264,
+        `${base}/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff`,
+        'In the new regime a house property loss is not set off against other income',
+      );
+    }
+    if (hpIncome !== undefined) {
+      equal(
+        250,
+        `${base}/ScheduleCYLA/TotalCurYr/TotHPlossCurYr`,
+        loss,
+        Math.max(0, -hpIncome),
+        'The house property loss in CYLA equals Schedule HP',
+      );
+    }
+    equal(
+      262,
+      `${base}/ScheduleCYLA/Salary/IncCYLA/IncOfCurYrUnderThatHead`,
+      num(cylaSalary, 'IncOfCurYrUnderThatHead'),
+      salaryTotal,
+      'CYLA salary equals Schedule S',
+    );
+  }
+
+  // 236, 238-240, 245, 269: Schedule BFLA.
+  let bfTotal = 0;
+  for (const [name, source] of [
+    ['Salary', cylaSalary],
+    ['HP', cylaHp],
+    ['OthSrcExclRaceHorse', cylaOs],
+  ] as const) {
+    const row = node(node(bfla?.[name])?.['IncBFLA']);
+    if (!row) continue;
+    const at = `${base}/ScheduleBFLA/${name}/IncBFLA`;
+    const from = num(row, 'IncOfCurYrUndHeadFromCYLA');
+    const used = num(row, 'BFlossPrevYrUndSameHeadSetoff') ?? 0;
+    bfTotal += used;
+    equal(
+      name === 'Salary' ? 239 : name === 'HP' ? 240 : 245,
+      `${at}/IncOfCurYrUndHeadFromCYLA`,
+      from,
+      num(source, 'IncOfCurYrAfterSetOff'),
+      'BFLA starts from the income left after CYLA',
+    );
+    equal(
+      238,
+      `${at}/IncOfCurYrAfterSetOffBFLosses`,
+      num(row, 'IncOfCurYrAfterSetOffBFLosses'),
+      from === undefined ? undefined : from - used,
+      'Income after the brought-forward loss is income less loss set off',
+    );
+    if (from !== undefined && used > from) {
+      flag(
+        269,
+        `${at}/BFlossPrevYrUndSameHeadSetoff`,
+        'A brought-forward loss set off cannot exceed the income',
+      );
+    }
+  }
+  if (bfla) {
+    equal(
+      236,
+      `${base}/ScheduleBFLA/TotalBFLossSetOff/TotBFLossSetoff`,
+      num(node(bfla['TotalBFLossSetOff']), 'TotBFLossSetoff'),
+      bfTotal,
+      'Total brought-forward loss set off is the sum of the heads',
+    );
+  }
+
+  // 274-276: Schedule CFL.
+  const cflLoss = (name: string): number | undefined =>
+    num(node(node(cfl?.[name])?.['LossSummaryDetail']), 'TotalHPPTILossCF');
+  if (cfl) {
+    const yearly = Object.entries(cfl)
+      .filter(([key]) => key.startsWith('LossCFFromPrev'))
+      .reduce(
+        (total, [, value]) =>
+          total + (num(node(node(value)?.['CarryFwdLossDetail']), 'TotalHPPTILossCF') ?? 0),
+        0,
+      );
+    const earlier = cflLoss('TotalOfBFLossesEarlierYrs');
+    equal(
+      275,
+      `${base}/ScheduleCFL/TotalOfBFLossesEarlierYrs`,
+      earlier,
+      yearly,
+      'Total brought-forward losses is the sum of the years',
+    );
+    equal(
+      276,
+      `${base}/ScheduleCFL/AdjTotBFLossInBFLA`,
+      cflLoss('AdjTotBFLossInBFLA'),
+      bfTotal,
+      'The adjustment in CFL equals BFLA',
+    );
+    equal(
+      274,
+      `${base}/ScheduleCFL/CurrentAYloss`,
+      cflLoss('CurrentAYloss'),
+      lossAfter,
+      'The loss in CFL equals the loss remaining after CYLA',
+    );
+    const current = cflLoss('CurrentAYloss') ?? 0;
+    equal(
+      275,
+      `${base}/ScheduleCFL/TotalLossCFSummary`,
+      cflLoss('TotalLossCFSummary'),
+      earlier === undefined ? undefined : earlier - bfTotal + current,
+      'Losses to carry forward are the earlier losses less those set off, plus this year loss',
+    );
+  }
+
+  // 330, 486, 494, 495, 503-506, 510, 512, 456: Part B-TI.
+  const totalIncome = num(ti, 'TotalIncome');
+  if (ti) {
+    const at = `${base}/PartB-TI`;
+    equal(
+      494,
+      `${at}/Salaries`,
+      num(ti, 'Salaries'),
+      salaryTotal,
+      'Salaries in B-TI equal Schedule S',
+    );
+    if (hpIncome !== undefined && hpIncome >= 0) {
+      equal(
+        495,
+        `${at}/IncomeFromHP`,
+        num(ti, 'IncomeFromHP'),
+        hpIncome,
+        'House property in B-TI equals Schedule HP',
+      );
+    }
+    const total = num(ti, 'TotalTI');
+    const cy = num(ti, 'CurrentYearLoss');
+    const bf = num(ti, 'BroughtFwdLossesSetoff');
+    equal(503, `${at}/CurrentYearLoss`, cy, totalSetOff, 'Current-year losses set off equal CYLA');
+    equal(
+      504,
+      `${at}/BroughtFwdLossesSetoff`,
+      bf,
+      bfTotal,
+      'Brought-forward losses set off equal BFLA',
+    );
+    equal(
+      510,
+      `${at}/BalanceAfterSetoffLosses`,
+      num(ti, 'BalanceAfterSetoffLosses'),
+      total === undefined || cy === undefined ? undefined : total - cy,
+      'Balance is the total less current-year losses',
+    );
+    equal(
+      505,
+      `${at}/GrossTotalIncome`,
+      num(ti, 'GrossTotalIncome'),
+      total === undefined || cy === undefined || bf === undefined ? undefined : total - cy - bf,
+      'Gross total income is the total less losses set off',
+    );
+    const gti = num(ti, 'GrossTotalIncome');
+    const via = num(ti, 'DeductionsUnderScheduleVIA');
+    if (gti !== undefined && via !== undefined && via > gti) {
+      flag(
+        330,
+        `${at}/DeductionsUnderScheduleVIA`,
+        'Chapter VI-A deductions cannot exceed gross total income',
+      );
+    }
+    if (gti !== undefined && via !== undefined && totalIncome !== undefined) {
+      const expected = Math.max(0, gti - via);
+      // s.288A rounds to a multiple of ten; see assumption A-021.
+      if (!(totalIncome % 10 === 0 && Math.abs(totalIncome - expected) <= 5)) {
+        equal(
+          506,
+          `${at}/TotalIncome`,
+          totalIncome,
+          expected,
+          'Total income is gross total income less deductions',
+        );
+      }
+    }
+    equal(
+      512,
+      `${at}/AggregateIncome`,
+      num(ti, 'AggregateIncome'),
+      totalIncome === undefined
+        ? undefined
+        : totalIncome + (num(ti, 'NetAgricultureIncomeOrOtherIncomeForRate') ?? 0),
+      'Aggregate income is total income plus agricultural income for rate',
+    );
+    equal(
+      486,
+      `${at}/LossesOfCurrentYearCarriedFwd`,
+      num(ti, 'LossesOfCurrentYearCarriedFwd'),
+      cflLoss('CurrentAYloss'),
+      'Losses carried forward equal this year loss in CFL',
+    );
+    if (totalIncome !== undefined && totalIncome > 10_000_000 && !itr['ScheduleAL']) {
+      flag(
+        456,
+        `${base}/ScheduleAL`,
+        'Schedule AL (assets and liabilities) is needed when total income exceeds Rs 1 crore',
+      );
+    }
+  }
+
+  // 484, 485, 487, 523-531, 535-537, 539, 541: Part B-TTI.
+  if (comp) {
+    const at = `${base}/PartB_TTI/ComputationOfTaxLiability`;
+    const onTi = node(comp['TaxPayableOnTI']);
+    const payable = num(onTi, 'TaxPayableOnTotInc');
+    equal(
+      523,
+      `${at}/TaxPayableOnTI/TaxPayableOnTotInc`,
+      payable,
+      (num(onTi, 'TaxAtNormalRatesOnAggrInc') ?? 0) +
+        (num(onTi, 'TaxAtSpecialRates') ?? 0) -
+        (num(onTi, 'RebateOnAgriInc') ?? 0),
+      'Tax on total income is normal plus special tax less agricultural rebate',
+    );
+    const rebate = num(comp, 'Rebate87A');
+    const afterRebate = num(comp, 'TaxPayableOnRebate');
+    if (payable !== undefined && rebate !== undefined) {
+      equal(
+        524,
+        `${at}/TaxPayableOnRebate`,
+        afterRebate,
+        Math.max(0, payable - rebate),
+        'Tax after rebate is tax less the section 87A rebate',
+      );
+    }
+    const gross = num(comp, 'GrossTaxLiability');
+    equal(
+      525,
+      `${at}/GrossTaxLiability`,
+      gross,
+      afterRebate === undefined
+        ? undefined
+        : afterRebate + (num(comp, 'TotalSurcharge') ?? 0) + (num(comp, 'EducationCess') ?? 0),
+      'Gross tax is tax after rebate plus surcharge and cess',
+    );
+    const net = num(comp, 'NetTaxLiability');
+    const afterCredit = num(comp, 'TaxPayAfterCreditUs115JD');
+    const relief = num(node(comp['TaxRelief']), 'TotTaxRelief');
+    equal(
+      541,
+      `${at}/NetTaxLiability`,
+      net,
+      afterCredit === undefined || relief === undefined
+        ? undefined
+        : Math.max(0, afterCredit - relief),
+      'Net tax is tax after credit less relief',
+    );
+    const payableGross = num(comp, 'GrossTaxPayable');
+    if (payableGross !== undefined && gross !== undefined && payableGross < gross) {
+      flag(539, `${at}/GrossTaxPayable`, 'Gross tax payable is not below the gross tax liability');
+    }
+    const interest = node(comp['IntrstPay']);
+    const parts = [
+      'IntrstPayUs234A',
+      'IntrstPayUs234B',
+      'IntrstPayUs234C',
+      'LateFilingFee234F',
+      'FeeFurnish234I',
+    ].reduce((total, key) => total + (num(interest, key) ?? 0), 0);
+    equal(
+      529,
+      `${at}/IntrstPay/TotalIntrstPay`,
+      num(interest, 'TotalIntrstPay'),
+      parts,
+      'Total interest and fee is the sum of its parts',
+    );
+    const aggregate = num(comp, 'AggregateTaxInterestLiability');
+    equal(
+      530,
+      `${at}/AggregateTaxInterestLiability`,
+      aggregate,
+      net === undefined ? undefined : net + (num(interest, 'TotalIntrstPay') ?? 0),
+      'Aggregate liability is net tax plus interest and fee',
+    );
+    const totalPaid = num(paid, 'TotalTaxesPaid');
+    if (paid && totalPaid !== undefined) {
+      equal(
+        531,
+        `${base}/PartB_TTI/TaxPaid/TaxesPaid/TotalTaxesPaid`,
+        totalPaid,
+        ['AdvanceTax', 'TDS', 'TCS', 'SelfAssessmentTax'].reduce(
+          (total, key) => total + (num(paid, key) ?? 0),
+          0,
+        ),
+        'Total taxes paid is the sum of its parts',
+      );
+    }
+    if (aggregate !== undefined && totalPaid !== undefined) {
+      equal(
+        537,
+        `${base}/PartB_TTI/TaxPaid/BalTaxPayable`,
+        num(node(tti?.['TaxPaid']), 'BalTaxPayable'),
+        Math.max(0, aggregate - totalPaid),
+        'Tax payable is aggregate liability less taxes paid',
+      );
+      equal(
+        536,
+        `${base}/PartB_TTI/Refund/RefundDue`,
+        num(node(tti?.['Refund']), 'RefundDue'),
+        Math.max(0, totalPaid - aggregate),
+        'Refund is taxes paid less aggregate liability',
+      );
+    }
+    if (rebate !== undefined && rebate > 0 && totalIncome !== undefined) {
+      if (newRegime && totalIncome > 1270590) {
+        flag(484, `${at}/Rebate87A`, 'No section 87A rebate in the new regime above Rs 12,70,590');
+      }
+      if (!newRegime && rebate > 12500) {
+        flag(485, `${at}/Rebate87A`, 'Old regime rebate is at most Rs 12,500');
+      }
+      if (!newRegime && totalIncome > 500000) {
+        flag(535, `${at}/Rebate87A`, 'No section 87A rebate in the old regime above Rs 5,00,000');
+      }
+    }
+    if (num(ti, 'GrossTotalIncome') === 0 && (payable ?? 0) > 0) {
+      flag(487, at, 'No tax can be computed when gross total income is nil');
+    }
+  }
+
+  // 472, 493: the schedules behind the taxes paid.
+  if (paid) {
+    const claimed = num(paid, 'TDS') ?? 0;
+    const scheduled = num(node(itr['ScheduleTDS1']), 'TotalTDSonSalaries') ?? 0;
+    if (claimed !== scheduled && !itr['ScheduleTDS2'] && !itr['ScheduleTDS3']) {
+      flag(
+        493,
+        `${base}/PartB_TTI/TaxPaid/TaxesPaid/TDS`,
+        `TDS claimed ${claimed} differs from the TDS schedules ${scheduled}`,
+      );
+    }
+    const challans = num(node(itr['ScheduleIT']), 'TotalTaxPayments') ?? 0;
+    const selfAndAdvance = (num(paid, 'AdvanceTax') ?? 0) + (num(paid, 'SelfAssessmentTax') ?? 0);
+    if (challans !== selfAndAdvance) {
+      flag(
+        493,
+        `${base}/PartB_TTI/TaxPaid/TaxesPaid`,
+        `Advance and self-assessment tax ${selfAndAdvance} differ from Schedule IT ${challans}`,
+      );
+    }
+    if (scheduled > 0 && !s) {
+      flag(472, `${base}/ScheduleTDS1`, 'TDS on salary needs salary income in Schedule S');
+    }
+  }
+  return out;
 }

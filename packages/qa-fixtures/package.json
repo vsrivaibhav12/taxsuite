@@ -10,6 +10,7 @@
     "import:case": "tsx scripts/import-case.ts",
     "pin:itr-wala": "tsx scripts/pin-itr-wala.ts",
     "diff:itr-wala": "tsx scripts/diff-itr-wala.ts",
+    "generate:golden-candidates": "tsx scripts/generate-golden-candidates.ts",
     "generate:types": "json2ts -i src/fixture-manifest.schema.json -o src/fixture-manifest.generated.ts && prettier --write src/fixture-manifest.generated.ts"
   },
   "dependencies": {

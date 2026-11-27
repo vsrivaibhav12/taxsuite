@@ -1,0 +1,24 @@
+{
+  "financial_year": "2025-26",
+  "purpose": "return",
+  "regime": "both",
+  "age_category": "regular",
+  "residential_status": "resident",
+  "due_date": "2026-07-31",
+  "filing_date": "2026-07-28",
+  "income": {
+    "salary": {
+      "gross": 1500000,
+      "professional_tax": 0
+    },
+    "house_property": [
+      {
+        "type": "self_occupied",
+        "interest_paid": 250000
+      }
+    ]
+  },
+  "taxes_paid": {
+    "tds": 0
+  }
+}

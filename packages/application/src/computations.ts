@@ -790,6 +790,9 @@ function toCredit(raw: Record<string, unknown>): TaxCredit {
     id: text(raw['id'], 'credit.id'),
     creditType: text(raw['creditType'], 'credit.creditType') as TaxCredit['creditType'],
     amountClaimed: text(raw['amountClaimed'], 'credit.amountClaimed'),
+    ...(typeof raw['deductorOrBank'] === 'string' && raw['deductorOrBank'] !== ''
+      ? { deductorOrBank: raw['deductorOrBank'] }
+      : {}),
     ...(raw['amountMatched'] ? { amountMatched: String(raw['amountMatched']) } : {}),
     ...(raw['paymentDate'] ? { paymentDate: String(raw['paymentDate']) } : {}),
     ...(raw['challanOrReference'] ? { reference: String(raw['challanOrReference']) } : {}),

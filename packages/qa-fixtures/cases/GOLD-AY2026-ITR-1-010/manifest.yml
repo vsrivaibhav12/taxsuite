@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-010
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-FUZZ-20261127-0001
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: bd13404935814594ef3e342d09a6aafe89e96f34639b709e8a5750b603edb1df
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: e1800cb5013352c3835cb4cca0163712a033c42f3801047534556a0169e030da
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: 91129d234116671c424170ff91c381373242a88af884e29464cc38a989751c02
+input:
+  path: sources/input.json
+  sha256: bd13404935814594ef3e342d09a6aafe89e96f34639b709e8a5750b603edb1df
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null

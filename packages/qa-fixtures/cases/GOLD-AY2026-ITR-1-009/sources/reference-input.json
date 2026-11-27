@@ -1,0 +1,25 @@
+{
+  "financial_year": "2025-26",
+  "purpose": "return",
+  "regime": "both",
+  "age_category": "regular",
+  "residential_status": "resident",
+  "due_date": "2026-07-31",
+  "filing_date": "2026-07-28",
+  "income": {
+    "salary": {
+      "gross": 2425066,
+      "professional_tax": 1960
+    },
+    "other_sources": {
+      "savings_interest": 12504
+    }
+  },
+  "taxes_paid": {
+    "tds": 0
+  },
+  "deductions": {
+    "80c": 91825,
+    "80d": 9910
+  }
+}

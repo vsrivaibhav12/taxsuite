@@ -11,6 +11,7 @@ import {
   type ScenarioResult,
 } from '../src/reference/itr-wala.js';
 import {
+  createItrWalaFuzzScenarios,
   ITR_WALA_DIFFERENTIAL_SCENARIOS,
   runTaxSuiteScenario,
   scenarioWithReferenceInput,
@@ -24,12 +25,14 @@ interface Options {
   pythonCommand?: string;
   reportPath: string;
   scenarioId?: string;
+  fuzzCount: number;
+  fuzzSeed: number;
 }
 
 function usage(): never {
   console.error(
     [
-      'Usage: pnpm diff:itr-wala -- [--fetch] [--python <command>] [--scenario <id>] [--report <path>]',
+      'Usage: pnpm diff:itr-wala -- [--fetch] [--python <command>] [--scenario <id>] [--report <path>] [--fuzz <count>] [--seed <integer>]',
       '',
       'Runs synthetic AY 2026-27 overlapping cases against the pinned itr-wala reference.',
       'The report is engineering evidence only; it is not a golden tax result.',
@@ -42,19 +45,32 @@ function readOptions(argv: string[]): Options {
   const options: Options = {
     fetch: false,
     reportPath: path.join(workspaceRoot, '.dev', 'reference', 'itr-wala-report.json'),
+    fuzzCount: 0,
+    fuzzSeed: 20261127,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
+    if (argument === '--') {
+      continue;
+    }
     if (argument === '--fetch') {
       options.fetch = true;
       continue;
     }
-    if (argument === '--python' || argument === '--report' || argument === '--scenario') {
+    if (
+      argument === '--python' ||
+      argument === '--report' ||
+      argument === '--scenario' ||
+      argument === '--fuzz' ||
+      argument === '--seed'
+    ) {
       const value = argv[index + 1];
       if (!value || value.startsWith('--')) usage();
       if (argument === '--python') options.pythonCommand = value;
       if (argument === '--report') options.reportPath = path.resolve(workspaceRoot, value);
       if (argument === '--scenario') options.scenarioId = value;
+      if (argument === '--fuzz') options.fuzzCount = Number(value);
+      if (argument === '--seed') options.fuzzSeed = Number(value);
       index += 1;
       continue;
     }
@@ -72,11 +88,19 @@ async function main(): Promise<void> {
     verifyItrWalaCheckout(pin, resolveItrWalaCheckout(workspaceRoot, pin));
   }
 
+  const generated =
+    options.fuzzCount > 0 ? createItrWalaFuzzScenarios(options.fuzzCount, options.fuzzSeed) : [];
+  const available = [...ITR_WALA_DIFFERENTIAL_SCENARIOS, ...generated];
   const scenarios = options.scenarioId
-    ? ITR_WALA_DIFFERENTIAL_SCENARIOS.filter((scenario) => scenario.id === options.scenarioId)
-    : ITR_WALA_DIFFERENTIAL_SCENARIOS;
+    ? available.filter((scenario) => scenario.id === options.scenarioId)
+    : available;
   if (scenarios.length === 0) {
     throw new Error(`No itr-wala differential scenario named ${options.scenarioId}`);
+  }
+  if (generated.length > 0) {
+    console.log(
+      `Generated ${generated.length} seeded overlap fuzz scenario(s), seed ${options.fuzzSeed}.`,
+    );
   }
 
   const runner = createItrWalaRunner(pin, workspaceRoot, {
@@ -111,6 +135,7 @@ async function main(): Promise<void> {
       license: pin.license,
       attribution: pin.attribution,
     },
+    fuzz: generated.length > 0 ? { count: generated.length, seed: options.fuzzSeed } : null,
     scenarios: results,
   };
   await mkdir(path.dirname(options.reportPath), { recursive: true });

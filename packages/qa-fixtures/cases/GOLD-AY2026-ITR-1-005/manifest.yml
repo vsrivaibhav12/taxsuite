@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-005
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-HOUSE-PROPERTY-LET-OUT
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: aeced39037b337fde1bcc8838e03bae5dabb88c08d4f4139e55a4ac4e8fe2e86
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: 4847f1015efe57167b23d4c42b88ce4e47d1401708dcc6f62ae1bba1d775f082
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: ecc8e104dca1dabb8e3dee49ccc1a3b30416b3e8415bc14a3b7739cfe3af8051
+input:
+  path: sources/input.json
+  sha256: aeced39037b337fde1bcc8838e03bae5dabb88c08d4f4139e55a4ac4e8fe2e86
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null

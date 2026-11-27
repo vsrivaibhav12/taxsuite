@@ -1,0 +1,33 @@
+{
+  "financial_year": "2025-26",
+  "purpose": "return",
+  "regime": "both",
+  "age_category": "regular",
+  "residential_status": "resident",
+  "due_date": "2026-07-31",
+  "filing_date": "2026-07-28",
+  "income": {
+    "salary": {
+      "gross": 3772235,
+      "professional_tax": 98
+    },
+    "other_sources": {
+      "savings_interest": 89034
+    },
+    "house_property": [
+      {
+        "type": "let_out",
+        "rent_received": 55910,
+        "municipal_taxes": 68233,
+        "interest_paid": 75158
+      }
+    ]
+  },
+  "taxes_paid": {
+    "tds": 0
+  },
+  "deductions": {
+    "80c": 161193,
+    "80d": 8814
+  }
+}

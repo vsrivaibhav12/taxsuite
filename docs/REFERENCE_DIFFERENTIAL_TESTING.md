@@ -29,9 +29,10 @@ The checkout is fetched only by an explicit command. The normal differential run
 ```bash
 pnpm reference:itr-wala:pin
 pnpm test:differential:itr-wala
+pnpm test:differential:itr-wala -- --fuzz 100 --seed 20261127
 ```
 
-The first command requires network access. Later runs use the local checkout and do not fetch unless `--fetch` is passed directly to the package script.
+The first command requires network access. Later runs use the local checkout and do not fetch unless `--fetch` is passed directly to the package script. `--fuzz` adds deterministic generated overlap cases to the static scenario set; the seed is recorded in the report.
 
 The generated report defaults to `.dev/reference/itr-wala-report.json` and is ignored by Git.
 
@@ -56,6 +57,25 @@ Each scenario compares:
 - tax before interest per regime.
 
 Interest, credits, capital gains, presumptive income, retirement exemptions and unsupported income heads are deliberately outside the first comparison set.
+
+## Seeded fuzz scenarios
+
+`createItrWalaFuzzScenarios(count, seed)` generates additional synthetic overlap cases. The generator is deterministic and deliberately stays inside adjudicated overlap:
+
+- professional tax is at or below the released cap;
+- 80D is at or below the regular self/family cap, avoiding the adjudicated reference limitation;
+- the TaxSuite 80TTA claim equals the amount the reference derives automatically;
+- only salary, savings/FD interest, 80C/80D/80TTA and one house property are generated.
+
+A fuzz difference is handled exactly like a static-scenario difference: adjudicate against primary law before changing TaxSuite or declaring an expected difference.
+
+## Golden-case candidates
+
+```bash
+pnpm generate:golden-candidates
+```
+
+The candidate generator selects matching static scenarios first, then seeded fuzz scenarios, and writes DRAFT fixture folders under `packages/qa-fixtures/cases`. Each candidate contains synthetic TaxSuite input, the reference input and metadata, but no expected computation, no expected ITR JSON and no reviewer sign-off. Owner review must independently derive expected results before any candidate can move beyond DRAFT.
 
 ## Adding or changing a scenario
 

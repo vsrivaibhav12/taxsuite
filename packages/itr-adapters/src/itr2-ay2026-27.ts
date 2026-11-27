@@ -653,8 +653,8 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
   );
   b.amount(
     `${ti}/LossesOfCurrentYearCarriedFwd`,
-    hp.lossCarriedForward,
-    'losses carried forward',
+    s(currentCarry),
+    "this year's loss carried forward (portal rule 486)",
     true,
   );
 
@@ -792,6 +792,99 @@ export function buildItr2Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
         'credits',
         'Claimed credits differ from allowed credits',
       );
+  }
+
+  // The schedules behind the totals (portal rule 493): TDS on salary from the salary entries, and
+  // challans for advance and self-assessment tax. Anything else is a gap, never a guess.
+  const salaryByName = new Map(
+    salaryItems.map((item) => [(item.sourceName ?? '').trim().toLowerCase(), item]),
+  );
+  const tdsRows: Array<Record<string, unknown>> = [];
+  let tdsOther = false;
+  for (const credit of input.credits.filter((item) => item.creditType === 'TDS')) {
+    const item = salaryByName.get((credit.deductorOrBank ?? '').trim().toLowerCase());
+    const tan = text((item?.details as Record<string, unknown> | undefined)?.['employerTan']);
+    if (!item || !tan) {
+      tdsOther = true;
+      continue;
+    }
+    tdsRows.push({
+      EmployerOrDeductorOrCollectDetl: {
+        TAN: tan,
+        EmployerOrDeductorOrCollecterName: item.sourceName ?? '',
+      },
+      IncChrgSal: num(item.grossAmount),
+      TotalTDSSal: num(credit.amountClaimed),
+    });
+  }
+  if (tdsRows.length > 0) {
+    b.set(
+      `${base}/ScheduleTDS1/TDSonSalary`,
+      tdsRows,
+      'MAPPED_DERIVED',
+      'TDS credits named after a salary employer with a TAN',
+    );
+    b.set(
+      `${base}/ScheduleTDS1/TotalTDSonSalaries`,
+      tdsRows.reduce((total, row) => total + (row['TotalTDSSal'] as number), 0),
+      'MAPPED_DERIVED',
+      'sum of the rows',
+    );
+  }
+  if (tdsOther) {
+    b.gap(
+      `${base}/ScheduleTDS1`,
+      'NO_SOURCE',
+      'tax credits',
+      'A TDS credit does not match a salary employer that has a TAN: put the employer name on the credit and the TAN on the salary entry. Other TDS needs Schedule TDS2, which is not built',
+    );
+  }
+  const challans: Array<Record<string, unknown>> = [];
+  let challanGap = false;
+  for (const credit of input.credits.filter(
+    (item) => item.creditType === 'ADVANCE_TAX' || item.creditType === 'SELF_ASSESSMENT_TAX',
+  )) {
+    const match = /^([0-9A-Z]{7})\/(\d{1,5})$/.exec(credit.reference ?? '');
+    if (!match || !credit.paymentDate) {
+      challanGap = true;
+      continue;
+    }
+    challans.push({
+      BSRCode: match[1],
+      DateDep: credit.paymentDate,
+      SrlNoOfChaln: Number(match[2]),
+      Amt: num(credit.amountClaimed),
+    });
+  }
+  if (challans.length > 0) {
+    b.set(
+      `${base}/ScheduleIT/TaxPayment`,
+      challans,
+      'MAPPED_DERIVED',
+      'advance and self-assessment credits with a BSR/serial reference',
+    );
+    b.set(
+      `${base}/ScheduleIT/TotalTaxPayments`,
+      challans.reduce((total, row) => total + (row['Amt'] as number), 0),
+      'MAPPED_DERIVED',
+      'sum of the challans',
+    );
+  }
+  if (challanGap) {
+    b.gap(
+      `${base}/ScheduleIT`,
+      'NO_SOURCE',
+      'tax credits',
+      'Advance and self-assessment tax need a payment date and a reference written as BSRCODE/SERIAL, for example 0510308/00123',
+    );
+  }
+  if (input.credits.some((item) => item.creditType === 'TCS')) {
+    b.gap(
+      `${base}/ScheduleTCS`,
+      'NO_SOURCE',
+      'tax credits',
+      'TCS credits need the collector details of Schedule TCS, which is not built',
+    );
   }
 
   // Tax chain from the rounded figures, so every identity holds (assumption A-021).

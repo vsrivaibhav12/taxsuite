@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-007
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-SELF-OCCUPIED-INTEREST-CAP
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: 052ab04fea765e0d7c49102871befb446fc66aac5d39a2434c9ca6415bf96e6c
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: ffe689f832b31d1a2e5271eb47426b51ccf281c08555cef67ff214a4f0e0d38b
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: b2812b1a3dde109b45d84920d1b3f1259442cb99944f601da3eba781237ac5ee
+input:
+  path: sources/input.json
+  sha256: 052ab04fea765e0d7c49102871befb446fc66aac5d39a2434c9ca6415bf96e6c
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null

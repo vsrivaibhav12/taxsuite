@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { CANDIDATE_ITR2_SCHEMA_V1_2, Draft04StructuralValidator } from '@taxsuite/validation';
 import { computeTaxCase, createAy202627Bundle } from '@taxsuite/tax-engine';
 import type { TaxCaseInput } from '@taxsuite/domain';
-import { buildItr2Ay2026_27Draft, classifyDraftIssues, type Itr1IdentityInput } from './index';
+import {
+  buildItr2Ay2026_27Draft,
+  checkPortalRules,
+  classifyDraftIssues,
+  type Itr1IdentityInput,
+} from './index';
 
 /**
  * Engine (release ACT1961.AY2026-27.R1) to the ITR-2 adapter to the official ITR-2 V1.2 schema.
@@ -164,6 +169,7 @@ function caseInput(
       {
         id: '00000000-0000-4000-8000-0000000000d1',
         creditType: 'TDS',
+        deductorOrBank: 'Employer A',
         amountClaimed: '100000.00',
         details: {},
       },
@@ -324,5 +330,70 @@ describe('ITR-2 AY 2026-27: house property loss to the official schema', () => {
         '/ITR/ITR2/ScheduleS/Salaries/0/AddressDetail',
       ]),
     );
+  });
+});
+
+describe('ITR-2 portal rules (V1.0) on the adapter output', () => {
+  const lossCase = () =>
+    build([salary, property({ interestOnBorrowedCapital: '400000.00' })], { regime: 'OLD' });
+
+  it('accepts the loss case, the new-regime case and a case with a brought-forward loss', () => {
+    expect(checkPortalRules(lossCase().draft.payload)).toEqual([]);
+    expect(checkPortalRules(build([salary], { regime: 'NEW' }).draft.payload)).toEqual([]);
+    const losses = [
+      {
+        id: '00000000-0000-4000-8000-000000000091',
+        lossHeadCode: 'HOUSE_PROPERTY',
+        lossTypeCode: 'HP_LOSS',
+        originPeriodCode: 'FY2023-24',
+        openingAmount: '50000.00',
+        utilisedAmount: '0.00',
+        closingAmount: '50000.00',
+        verified: true,
+      },
+    ];
+    const withBf = build([salary, property({ grossAmount: '360000.00' })], {
+      losses,
+      regime: 'NEW',
+    });
+    expect(checkPortalRules(withBf.draft.payload)).toEqual([]);
+  });
+
+  it('writes the TDS schedule from the salary entry and checks the claim against it (rule 493)', () => {
+    const { draft } = lossCase();
+    expect(at(draft.payload, '/ITR/ITR2/ScheduleTDS1/TotalTDSonSalaries')).toBe(100000);
+    const broken = structuredClone(draft.payload) as Record<string, unknown>;
+    (at(broken, '/ITR/ITR2/ScheduleTDS1') as Record<string, unknown>)['TotalTDSonSalaries'] = 90000;
+    expect(checkPortalRules(broken).map((violation) => violation.rule)).toContain(493);
+  });
+
+  it('flags tampered figures with the rule numbers of the document', () => {
+    const tamper = (pointer: string, value: number): number[] => {
+      const copy = structuredClone(lossCase().draft.payload) as Record<string, unknown>;
+      const keys = pointer.split('/').filter(Boolean);
+      const last = keys.pop() as string;
+      (
+        keys.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], copy) as Record<
+          string,
+          unknown
+        >
+      )[last] = value;
+      return checkPortalRules(copy).map((violation) => violation.rule);
+    };
+    expect(tamper('/ITR/ITR2/ScheduleS/NetSalary', 1)).toContain(25);
+    expect(tamper('/ITR/ITR2/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff', 250000)).toContain(
+      249,
+    );
+    expect(tamper('/ITR/ITR2/PartB-TI/GrossTotalIncome', 5)).toContain(505);
+    expect(tamper('/ITR/ITR2/PartB_TTI/ComputationOfTaxLiability/GrossTaxLiability', 5)).toContain(
+      525,
+    );
+    expect(tamper('/ITR/ITR2/PartB_TTI/Refund/RefundDue', 9)).toContain(536);
+    expect(tamper('/ITR/ITR2/PartB-TI/LossesOfCurrentYearCarriedFwd', 1)).toContain(486);
+  });
+
+  it('gaps a TDS credit that matches no salary employer', () => {
+    const request = build([{ ...salary, details: { employerName: 'Employer A' } }]);
+    expect(gaps(request.draft)).toContain('/ITR/ITR2/ScheduleTDS1');
   });
 });

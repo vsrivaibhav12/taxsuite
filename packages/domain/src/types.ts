@@ -172,6 +172,8 @@ export interface DeductionClaim {
 export interface TaxCredit {
   id: UUID;
   creditType: TaxCreditType;
+  /** Deductor or bank named on the credit, when the preparer recorded one. */
+  deductorOrBank?: string;
   amountClaimed: DecimalString;
   amountMatched?: DecimalString;
   paymentDate?: ISODate;

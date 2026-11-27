@@ -1,0 +1,22 @@
+{
+  "financial_year": "2025-26",
+  "purpose": "return",
+  "regime": "both",
+  "age_category": "regular",
+  "residential_status": "resident",
+  "due_date": "2026-07-31",
+  "filing_date": "2026-07-28",
+  "income": {
+    "house_property": [
+      {
+        "type": "let_out",
+        "rent_received": 600000,
+        "municipal_taxes": 60000,
+        "interest_paid": 240000
+      }
+    ]
+  },
+  "taxes_paid": {
+    "tds": 0
+  }
+}

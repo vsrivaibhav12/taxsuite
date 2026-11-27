@@ -1,0 +1,108 @@
+{
+  "case": {
+    "id": "00000000-0000-4000-8000-00000000ca5e",
+    "firmId": "00000000-0000-4000-8000-00000000f12m",
+    "clientId": "00000000-0000-4000-8000-00000000c11e",
+    "taxPeriod": {
+      "id": "00000000-0000-4000-8000-00000000per1",
+      "framework": "ACT_1961",
+      "periodKind": "FINANCIAL_YEAR",
+      "periodCode": "FY2025-26",
+      "periodStart": "2025-04-01",
+      "periodEnd": "2026-03-31",
+      "assessmentYearLabel": "AY 2026-27"
+    },
+    "purpose": "ORIGINAL",
+    "status": "READY_FOR_REVIEW",
+    "version": 1
+  },
+  "facts": [
+    {
+      "id": "00000000-0000-4000-8000-00000000fa01",
+      "caseId": "00000000-0000-4000-8000-00000000ca5e",
+      "factCode": "ITR_DUE_DATE",
+      "value": "2026-07-31",
+      "status": "CONFIRMED",
+      "provenance": {
+        "note": "Synthetic differential-testing fact"
+      },
+      "version": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000fa02",
+      "caseId": "00000000-0000-4000-8000-00000000ca5e",
+      "factCode": "ITR_FILING_DATE",
+      "value": "2026-07-28",
+      "status": "CONFIRMED",
+      "provenance": {
+        "note": "Synthetic differential-testing fact"
+      },
+      "version": 1
+    }
+  ],
+  "incomeItems": [
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002s",
+      "headCode": "SALARY",
+      "sourceName": "Synthetic Employer",
+      "grossAmount": "3772235.00",
+      "exemptAmount": "0.00",
+      "currencyCode": "INR",
+      "details": {
+        "employerName": "Synthetic Employer",
+        "professionalTax": "98.00"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002b",
+      "headCode": "OTHER_SOURCES",
+      "subheadCode": "BANK_INTEREST",
+      "sourceName": "Synthetic Bank",
+      "grossAmount": "89034.00",
+      "exemptAmount": "0.00",
+      "currencyCode": "INR",
+      "details": {}
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002h",
+      "headCode": "HOUSE_PROPERTY",
+      "sourceName": "Synthetic Property",
+      "grossAmount": "55910.00",
+      "exemptAmount": "0.00",
+      "currencyCode": "INR",
+      "details": {
+        "propertyType": "LET_OUT",
+        "localTaxes": "68233.00",
+        "interestOnBorrowedCapital": "75158.00"
+      }
+    }
+  ],
+  "capitalTransactions": [],
+  "deductions": [
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002c",
+      "provisionCode": "80C",
+      "claimedAmount": "161193.00",
+      "evidenceStatus": "SUPPORTED",
+      "details": {}
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002d",
+      "provisionCode": "80D",
+      "claimedAmount": "8814.00",
+      "evidenceStatus": "SUPPORTED",
+      "details": {}
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000fz0002t",
+      "provisionCode": "80TTA",
+      "claimedAmount": "10000.00",
+      "evidenceStatus": "SUPPORTED",
+      "details": {}
+    }
+  ],
+  "credits": [],
+  "losses": [],
+  "elections": [],
+  "accountingSnapshotRefs": []
+}

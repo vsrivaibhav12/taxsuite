@@ -1,0 +1,47 @@
+fixture_id: GOLD-AY2026-ITR-1-004
+status: DRAFT
+framework: ACT_1961
+period_kind: ASSESSMENT_YEAR
+period_code: AY2026-27
+itr_form: ITR-1
+assessee_classification: INDIVIDUAL_RESIDENT
+permission:
+  internal_use_confirmed: false
+  source_list_ref: null
+  confirmed_by: null
+  confirmed_at: null
+anonymisation:
+  direct_identifiers_removed: true
+  raw_pan_present: false
+  source_refs_synthetic: true
+  mapping_ref: synthetic://itr-wala-differential/AY2026-OLD-REGIME-DEDUCTIONS
+sources:
+  - ref: sources/input.json
+    kind: OTHER
+    sha256: 17cc4f058b22fb334aea3afc7ffc70783d0b9a2a8e2075b67cf007abe1027f95
+  - ref: sources/reference-input.json
+    kind: OTHER
+    sha256: b630ec01565bac0dd457f27ccfb4ceb4486a9cf4f078793c5e579ad2edda396a
+  - ref: sources/candidate.json
+    kind: OTHER
+    sha256: 0cef31084c3f408deea3e8443dde211a792f54aa7d327e6aa057abad0f79edb4
+input:
+  path: sources/input.json
+  sha256: 17cc4f058b22fb334aea3afc7ffc70783d0b9a2a8e2075b67cf007abe1027f95
+releases:
+  rule_release_ids:
+    - ACT1961.AY2026-27.R1
+  schema_release: null
+  schema_sha256: null
+  validation_release: null
+expected:
+  computation_path: null
+  computation_sha256: null
+  explanation: null
+  itr_json_path: null
+  itr_json_sha256: null
+  validation_outcome: null
+review:
+  reviewer: null
+  reviewed_at: null
+  sign_off_ref: null
