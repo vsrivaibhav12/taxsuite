@@ -6,6 +6,7 @@ export { PgComputationRepository } from './pg-computation-repository';
 export { PgControlPlaneRepository } from './pg-control-plane-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';
 export { PgIdentityRepository } from './identity-repository';
+export { PgNoticeRepository } from './notice-repository';
 export { PgReturnPackageRepository } from './return-package-repository';
 export { PgSessionRepository } from './session-repository';
 export { PgTaxCaseRepository } from './tax-case-repository';
