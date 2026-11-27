@@ -17,6 +17,8 @@ import {
   ComputationBlockedError,
   computeTaxCase,
   createEngineeringTestBundle,
+  createAy202627Bundle,
+  AY2026_27_RELEASE_CODE,
   type ComputationIssue,
   type RuleBundle,
 } from '@taxsuite/tax-engine';
@@ -266,10 +268,22 @@ export class ComputationService {
    * The engineering release is refused when it could reach a production server.
    */
   resolveRelease(code: string): ResolvedRelease {
+    if (code === AY2026_27_RELEASE_CODE) {
+      // Owner-unverified statutory release (docs/ASSUMPTION_REGISTER.md). Its
+      // row in rule_releases is seeded by migration 018.
+      const bundle = createAy202627Bundle();
+      return {
+        bundle,
+        code: bundle.release.releaseCode,
+        sha256: sha256Canonical(bundle),
+        kind: 'STATUTORY',
+        ruleReleaseId: bundle.release.id,
+      };
+    }
     if (code !== ENGINEERING_TEST_RELEASE_CODE) {
       throw new ServiceError(
         'NOT_FOUND',
-        `No approved statutory rule release "${code}" is available; only the engineering test release can be selected`,
+        `No rule release "${code}" is available; choose ${AY2026_27_RELEASE_CODE} or the engineering test release`,
       );
     }
     if (!this.options.allowEngineeringTestRelease) {
@@ -296,23 +310,38 @@ export class ComputationService {
    * rates, slabs or limits.
    */
   listReleases(framework: LawFramework): RuleReleaseSummary[] {
-    if (!this.options.allowEngineeringTestRelease) return [];
-    const bundle = createEngineeringTestBundle();
-    if (bundle.release.framework !== framework) return [];
-    const source = bundle.sourceReferences[0];
-    return [
-      {
-        code: bundle.release.releaseCode,
-        kind: 'ENGINEERING_TEST',
+    const releases: RuleReleaseSummary[] = [];
+    const ay = createAy202627Bundle();
+    if (ay.release.framework === framework) {
+      const source = ay.sourceReferences[0];
+      releases.push({
+        code: ay.release.releaseCode,
+        kind: 'STATUTORY',
         framework,
         status: 'RELEASED',
-        label: 'Engineering test release (synthetic; never a tax result)',
-        statutory: false,
+        label: 'AY 2026-27 rule release R1 (owner-unverified; see the Assumption Register)',
+        statutory: true,
         effectiveFrom: source?.effectiveFrom ?? '',
         effectiveTo: source?.effectiveTo ?? null,
-        elections: engineeringElections(bundle),
-      },
-    ];
+        elections: engineeringElections(ay),
+      });
+    }
+    if (!this.options.allowEngineeringTestRelease) return releases;
+    const bundle = createEngineeringTestBundle();
+    if (bundle.release.framework !== framework) return releases;
+    const source = bundle.sourceReferences[0];
+    releases.push({
+      code: bundle.release.releaseCode,
+      kind: 'ENGINEERING_TEST',
+      framework,
+      status: 'RELEASED',
+      label: 'Engineering test release (synthetic; never a tax result)',
+      statutory: false,
+      effectiveFrom: source?.effectiveFrom ?? '',
+      effectiveTo: source?.effectiveTo ?? null,
+      elections: engineeringElections(bundle),
+    });
+    return releases;
   }
 
   async run(

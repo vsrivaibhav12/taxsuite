@@ -561,9 +561,9 @@ test.describe('work dashboard', () => {
       const runs = await openDrawer(page, 'Explain');
 
       await runs.getByRole('button', { name: 'Prepare preview' }).click();
-      const release = runs.locator('dl', { hasText: 'Engineering test release' });
-      await expect(release.getByText('ENGINE-TEST-NON-STATUTORY')).toBeVisible();
-      await expect(release.getByText('engineering, not statutory')).toBeVisible();
+      const release = runs.locator('dl', { hasText: 'AY 2026-27 rule release R1' });
+      await expect(release.getByText('ACT1961.AY2026-27.R1')).toBeVisible();
+      await expect(release.getByText('statutory parameters, owner-unverified')).toBeVisible();
 
       const override = runs.getByLabel('Reason for previewing incomplete data');
       if (await override.isVisible()) {

@@ -880,8 +880,15 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
   it('lists only the resolvable release and its election definitions for a framework', async () => {
     const response = await as('readonly-a').get('/api/v1/rule-releases?framework=ACT_1961');
     expect(response.status).toBe(200);
-    expect(response.body.items).toHaveLength(1);
-    const [release] = response.body.items;
+    expect(response.body.items).toHaveLength(2);
+    expect(response.body.items[0]).toMatchObject({
+      code: 'ACT1961.AY2026-27.R1',
+      kind: 'STATUTORY',
+      statutory: true,
+    });
+    const release = response.body.items.find(
+      (item: { code: string }) => item.code === RELEASE_CODE,
+    );
     expect(release).toMatchObject({
       code: RELEASE_CODE,
       kind: 'ENGINEERING_TEST',

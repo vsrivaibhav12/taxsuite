@@ -14,5 +14,12 @@ Where an exact legal source was missing or ambiguous, the build proceeds from th
 | A-008 | ITR-4 | 44AD/44ADA/44AE presumptive rates and limits per Act as amended; no rule released yet. | not built | `docs/statutory/AY2026-27/ITR4_PRESUMPTIVE_SCOPE.md` | OPEN |
 | A-009 | Reconciliation | Matching uses deductor name + exact paisa amount, no tolerance. | reconciliation service | Engineering decision | OPEN (previously CA question 4) |
 | A-010 | Interest base | Fixed-deposit interest is not part of any deduction base. | deductions | Engineering reading | OPEN (previously CA question 2) |
+| A-011 | Slabs | Old-regime slabs are for an individual below 60; senior (3,00,000) and super-senior (5,00,000) basic exemption limits are not modelled. | `ay2026-27-release.ts` `TAX.SLABS.OLD` | Finance Act 2025 First Schedule Part III | OPEN |
+| A-012 | Surcharge | Old regime up to 37%; the 15% cap on dividend and capital-gain income is not modelled. | `SURCHARGE.BANDS.OLD/NEW` | Finance Act 2025 First Schedule | OPEN |
+| A-013 | Surcharge | New regime surcharge capped at 25%. | `SURCHARGE.BANDS.NEW` | s.115BAC; Finance Act 2023 onwards | OPEN |
+| A-014 | 80D | Single Rs 25,000 cap; senior-citizen (Rs 50,000) and parents' limits and preventive health check-up sub-limit are not modelled. | `DEDUCTION.80D.CAP` | s.80D | OPEN |
+| A-015 | 80CCD(2) | Cap is the Rs 7,50,000 aggregate employer-contribution ceiling; the 14% (new) / 10% (old) of salary limit is not modelled. | `DEDUCTION.80CCD2.CAP` | s.80CCD(2); s.17(2)(vii) | OPEN |
+| A-016 | Sources | Cited sources for release ACT1961.AY2026-27.R1 are not archived and hashed in the source register, so the yml release pipeline cannot carry it; it lives as an in-code bundle seeded by migration 018. | `packages/tax-engine/src/ay2026-27-release.ts`, `database/018_ay2026_27_rule_release.sql` | none archived | OPEN |
+| A-017 | Interest | 234B/234C use the engine's month-to-filing model: no 12%/36% tolerance, no 90% advance-tax test, no 3-month/1-month 234C counting. Computed interest can differ from the statute. | `INTEREST.PROVISIONS`, `interest.ts` | ss.234B, 234C | OPEN, needs engine extension |
 
 New assumptions are appended with the next ID. When the owner confirms or changes one, set its status to `CONFIRMED` or `CHANGED` and link the ticket.

@@ -1,0 +1,285 @@
+import type { RuleBundle, RuleParameterSource } from './interfaces';
+
+/**
+ * AY 2026-27 (income FY 2025-26) parameter release under the Income-tax Act,
+ * 1961, built on 2026-11-27 under the owner's "build, then owner verifies"
+ * direction (docs/DIRECTION_2026-11-27_BUILD_THEN_OWNER_VERIFY.md).
+ *
+ * STATUS: OWNER-UNVERIFIED. The values below follow the Income-tax Act, 1961 as
+ * amended by the Finance Act 2025 (Part I-A of the First Schedule, ss.115BAC,
+ * 87A, 16(ia), 80C, 80D, 80TTA, 80CCD, 234A-234C, Art.276 of the Constitution
+ * for professional tax). Source bytes are NOT archived and hashed in the source
+ * register, so the yml release pipeline (`packages/tax-rules`) cannot carry
+ * this release yet. Every approximation is recorded in
+ * docs/ASSUMPTION_REGISTER.md under the IDs named in each description.
+ */
+export const AY2026_27_RELEASE_CODE = 'ACT1961.AY2026-27.R1';
+export const AY2026_27_RELEASE_ID = '1d48adc8-aa7e-4748-b7b6-e81f29249268';
+
+const FROM = '2025-04-01';
+const TO = '2026-03-31';
+
+const P: Record<string, unknown> = {
+  'REGIME.COMPARISON_CODES': ['OLD', 'NEW'],
+  // s.115BAC(1A): the new regime is the default for an individual unless the
+  // person opts out (Form 10-IEA for business income, otherwise at filing).
+  'REGIME.DEFAULT_CODE': 'NEW',
+  'REGIME.ELECTIONS': [
+    {
+      electionCode: 'REGIME_PREFERENCE',
+      values: [
+        { selectedValue: 'OLD_REGIME', regimeCode: 'OLD', eligibilityFacts: [] },
+        { selectedValue: 'NEW_REGIME', regimeCode: 'NEW', eligibilityFacts: [] },
+      ],
+    },
+  ],
+  'SALARY.STANDARD_DEDUCTION.OLD': '50000.00',
+  'SALARY.STANDARD_DEDUCTION.NEW': '75000.00',
+  'SALARY.PROFESSIONAL_TAX_CAP': '2500.00',
+  // Old regime, individual below 60 (A-011: senior/super-senior thresholds not modelled).
+  'TAX.SLABS.OLD': [
+    { from: '0', to: '250000', rate: '0' },
+    { from: '250000', to: '500000', rate: '0.05' },
+    { from: '500000', to: '1000000', rate: '0.20' },
+    { from: '1000000', to: null, rate: '0.30' },
+  ],
+  // s.115BAC(1A) as amended by Finance Act 2025, FY 2025-26.
+  'TAX.SLABS.NEW': [
+    { from: '0', to: '400000', rate: '0' },
+    { from: '400000', to: '800000', rate: '0.05' },
+    { from: '800000', to: '1200000', rate: '0.10' },
+    { from: '1200000', to: '1600000', rate: '0.15' },
+    { from: '1600000', to: '2000000', rate: '0.20' },
+    { from: '2000000', to: '2400000', rate: '0.25' },
+    { from: '2400000', to: null, rate: '0.30' },
+  ],
+  'REBATE.OLD.THRESHOLD': '500000.00',
+  'REBATE.OLD.MAX_AMOUNT': '12500.00',
+  'REBATE.OLD.MARGINAL_RELIEF': false,
+  // s.87A(1A) as amended by Finance Act 2025.
+  'REBATE.NEW.THRESHOLD': '1200000.00',
+  'REBATE.NEW.MAX_AMOUNT': '60000.00',
+  'REBATE.NEW.MARGINAL_RELIEF': true,
+  'SURCHARGE.BANDS.OLD': [
+    { from: '0', to: '5000000', rate: '0' },
+    { from: '5000000', to: '10000000', rate: '0.10' },
+    { from: '10000000', to: '20000000', rate: '0.15' },
+    { from: '20000000', to: '50000000', rate: '0.25' },
+    { from: '50000000', to: null, rate: '0.37' },
+  ],
+  // New regime: the highest surcharge rate is capped at 25% (A-013).
+  'SURCHARGE.BANDS.NEW': [
+    { from: '0', to: '5000000', rate: '0' },
+    { from: '5000000', to: '10000000', rate: '0.10' },
+    { from: '10000000', to: '20000000', rate: '0.15' },
+    { from: '20000000', to: null, rate: '0.25' },
+  ],
+  'SURCHARGE.MARGINAL_RELIEF': true,
+  'CESS.RATE': '0.04',
+  'DEDUCTION.ALLOWED.OLD': ['80C', '80D', '80TTA'],
+  'DEDUCTION.ALLOWED.NEW': ['80CCD2'],
+  'DEDUCTION.80C.CAP': '150000.00',
+  'DEDUCTION.80D.CAP': '25000.00',
+  'DEDUCTION.80TTA.CAP': '10000.00',
+  'DEDUCTION.80TTA.BASE': 'BANK_INTEREST',
+  'DEDUCTION.80CCD2.CAP': '750000.00',
+  'CREDITS.APPLIED_TYPES': ['TDS', 'TCS', 'ADVANCE_TAX', 'SELF_ASSESSMENT_TAX'],
+  'CREDITS.REFUND_EXCESS': true,
+  'INTEREST.PROVISIONS': [
+    {
+      code: 'S234A',
+      label: 'Interest for default in furnishing the return (s.234A)',
+      trigger: 'LATE_FILING',
+      ratePerMonth: '0.01',
+      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      legalProvision: 'Income-tax Act, 1961 s.234A',
+      sourceId: 'ITA1961',
+      effectiveFrom: FROM,
+      effectiveTo: TO,
+    },
+    {
+      code: 'S234B',
+      label: 'Interest for default in payment of advance tax (s.234B)',
+      trigger: 'TAX_SHORTFALL',
+      ratePerMonth: '0.01',
+      baseMethodology: 'TAX_LESS_PREPAID_BY_DUE_DATE',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      legalProvision: 'Income-tax Act, 1961 s.234B',
+      sourceId: 'ITA1961',
+      effectiveFrom: FROM,
+      effectiveTo: TO,
+    },
+    {
+      code: 'S234C',
+      label: 'Interest for deferment of advance tax (s.234C)',
+      trigger: 'INSTALMENT_SHORTFALL',
+      ratePerMonth: '0.01',
+      baseMethodology: 'GROSS_TAX',
+      monthCounting: 'PART_MONTH_AS_FULL',
+      instalments: [
+        { dueDate: '2025-06-15', cumulativePercent: '15' },
+        { dueDate: '2025-09-15', cumulativePercent: '45' },
+        { dueDate: '2025-12-15', cumulativePercent: '75' },
+        { dueDate: '2026-03-15', cumulativePercent: '100' },
+      ],
+      legalProvision: 'Income-tax Act, 1961 s.234C',
+      sourceId: 'ITA1961',
+      effectiveFrom: FROM,
+      effectiveTo: TO,
+    },
+  ],
+};
+
+function cite(legalProvision: string, sourceId: string, description: string): RuleParameterSource {
+  return { legalProvision, sourceId, effectiveFrom: FROM, effectiveTo: TO, description };
+}
+
+const FA25 = 'FA2025';
+const ITA = 'ITA1961';
+const A = (id: string, text: string): string => `${text} [${id}]`;
+
+const SOURCES: Record<string, RuleParameterSource> = {
+  'REGIME.COMPARISON_CODES': cite('s.115BAC(1A)', ITA, 'Old and new regimes are both computed.'),
+  'REGIME.DEFAULT_CODE': cite(
+    's.115BAC(1A)',
+    ITA,
+    'The new regime applies unless the person opts out.',
+  ),
+  'REGIME.ELECTIONS': cite('s.115BAC(6)', ITA, 'Election between the old and new regime.'),
+  'SALARY.STANDARD_DEDUCTION.OLD': cite('s.16(ia)', ITA, 'Standard deduction, old regime.'),
+  'SALARY.STANDARD_DEDUCTION.NEW': cite(
+    's.16(ia) with s.115BAC(1A)',
+    FA25,
+    'Standard deduction, new regime.',
+  ),
+  'SALARY.PROFESSIONAL_TAX_CAP': cite(
+    'Constitution Art.276(2); s.16(iii)',
+    ITA,
+    'Tax on employment capped at Rs 2,500.',
+  ),
+  'TAX.SLABS.OLD': cite(
+    'Finance Act 2025, First Schedule Part III',
+    FA25,
+    A('A-011', 'Old-regime slabs for an individual below 60; age-based slabs are not modelled.'),
+  ),
+  'TAX.SLABS.NEW': cite(
+    's.115BAC(1A) as amended by Finance Act 2025',
+    FA25,
+    'New-regime slabs for FY 2025-26.',
+  ),
+  'REBATE.OLD.THRESHOLD': cite(
+    's.87A',
+    ITA,
+    'Old regime: resident individual with total income up to Rs 5,00,000.',
+  ),
+  'REBATE.OLD.MAX_AMOUNT': cite('s.87A', ITA, 'Old regime rebate capped at Rs 12,500.'),
+  'REBATE.OLD.MARGINAL_RELIEF': cite('s.87A', ITA, 'No marginal relief in the old regime.'),
+  'REBATE.NEW.THRESHOLD': cite(
+    's.87A(1A) as amended by Finance Act 2025',
+    FA25,
+    'New regime: total income up to Rs 12,00,000.',
+  ),
+  'REBATE.NEW.MAX_AMOUNT': cite(
+    's.87A(1A) as amended by Finance Act 2025',
+    FA25,
+    'New regime rebate capped at Rs 60,000.',
+  ),
+  'REBATE.NEW.MARGINAL_RELIEF': cite(
+    's.87A(1A) proviso',
+    FA25,
+    'Tax is limited to income above Rs 12,00,000.',
+  ),
+  'SURCHARGE.BANDS.OLD': cite(
+    'Finance Act 2025, First Schedule Part III',
+    FA25,
+    A(
+      'A-012',
+      'Old-regime surcharge up to 37%; the 15% cap on dividend and capital-gain income is not modelled.',
+    ),
+  ),
+  'SURCHARGE.BANDS.NEW': cite(
+    'Finance Act 2025, First Schedule Part III',
+    FA25,
+    A(
+      'A-012',
+      'New-regime surcharge capped at 25%; the 15% cap on dividend and capital-gain income is not modelled.',
+    ),
+  ),
+  'SURCHARGE.MARGINAL_RELIEF': cite(
+    'Finance Act 2025, First Schedule proviso',
+    FA25,
+    A('A-004', 'Marginal relief at the surcharge thresholds.'),
+  ),
+  'CESS.RATE': cite('Finance Act 2025, First Schedule', FA25, 'Health and education cess at 4%.'),
+  'DEDUCTION.ALLOWED.OLD': cite('Chapter VI-A', ITA, 'Deductions modelled in the old regime.'),
+  'DEDUCTION.ALLOWED.NEW': cite(
+    's.115BAC(2)',
+    ITA,
+    'Only s.80CCD(2) among modelled deductions in the new regime.',
+  ),
+  'DEDUCTION.80C.CAP': cite(
+    's.80CCE',
+    ITA,
+    'Aggregate cap Rs 1,50,000 across ss.80C, 80CCC and 80CCD(1).',
+  ),
+  'DEDUCTION.80D.CAP': cite(
+    's.80D',
+    ITA,
+    A('A-014', 'Rs 25,000 self/family; senior-citizen and parent limits are not modelled.'),
+  ),
+  'DEDUCTION.80TTA.CAP': cite('s.80TTA', ITA, 'Savings-account interest up to Rs 10,000.'),
+  'DEDUCTION.80TTA.BASE': cite(
+    's.80TTA',
+    ITA,
+    A('A-010', 'Base is savings-bank interest only; fixed-deposit interest is excluded.'),
+  ),
+  'DEDUCTION.80CCD2.CAP': cite(
+    's.80CCD(2); s.17(2)(vii)',
+    ITA,
+    A(
+      'A-015',
+      'Rs 7,50,000 aggregate employer-contribution ceiling; the 14%/10% of salary limit is not modelled.',
+    ),
+  ),
+  'CREDITS.APPLIED_TYPES': cite(
+    'ss.190-199, 207-210, 140A',
+    ITA,
+    'TDS, TCS, advance tax and self-assessment tax are credited.',
+  ),
+  'CREDITS.REFUND_EXCESS': cite('s.237', ITA, 'Excess credit is refundable.'),
+  'INTEREST.PROVISIONS': cite(
+    'ss.234A, 234B, 234C',
+    ITA,
+    A(
+      'A-005',
+      'The engine counts months to the filing date for every instalment and applies no 12%/36% tolerance, 90% advance-tax test or 3/1-month 234C rule; amounts can differ from the statute.',
+    ),
+  ),
+};
+
+export function createAy202627Bundle(overrides: Record<string, unknown> = {}): RuleBundle {
+  const parameters = { ...P, ...overrides };
+  return {
+    release: {
+      id: AY2026_27_RELEASE_ID,
+      releaseCode: AY2026_27_RELEASE_CODE,
+      framework: 'ACT_1961',
+      engineCompatibility: '^0.1.0',
+      // sha256("ACT1961.AY2026-27.R1:sources:v1"); the cited sources are not archived yet (A-016).
+      sourceManifestHash: '3a886a1203228621c5c9e8da6c9d61e0aa3dd95c65c90ae6a0ec7cffd486d366',
+      status: 'RELEASED',
+    },
+    parameters,
+    parameterSources: SOURCES,
+    sourceReferences: [
+      {
+        title:
+          'Income-tax Act, 1961 as amended by the Finance Act 2025 (AY 2026-27); OWNER-UNVERIFIED',
+        legalProvision: 'ss.16, 80C-80TTA, 87A, 115BAC, 234A-234C; First Schedule Part III',
+        effectiveFrom: FROM,
+        effectiveTo: TO,
+      },
+    ],
+  };
+}

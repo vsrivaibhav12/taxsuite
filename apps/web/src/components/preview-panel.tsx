@@ -36,6 +36,11 @@ type Phase =
     }
   | { step: 'error'; message: string };
 
+/** The statutory-parameter release wins; the engineering release is the fallback. */
+function pickRelease(releases: RuleReleaseSummary[]): RuleReleaseSummary | null {
+  return releases.find((item) => item.statutory) ?? releases[0] ?? null;
+}
+
 function textOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -167,7 +172,7 @@ export function PreviewPanel({
 
   async function create(): Promise<void> {
     if (busy || phase.step !== 'ready') return;
-    const release = phase.releases[0];
+    const release = pickRelease(phase.releases);
     if (!release) return;
     let override: { reason: string; token: string } | null = null;
     if (phase.requirements.blockers.length > 0) {
@@ -205,7 +210,7 @@ export function PreviewPanel({
     }
   }
 
-  const release = phase.step === 'ready' ? (phase.releases[0] ?? null) : null;
+  const release = phase.step === 'ready' ? pickRelease(phase.releases) : null;
   const requirements = phase.step === 'ready' ? phase.requirements : null;
   const blocked = (requirements?.blockers.length ?? 0) > 0;
 
@@ -213,9 +218,10 @@ export function PreviewPanel({
     <div className="wizard-subsection preview-panel">
       <h3>Preview computation</h3>
       <p className="small muted">
-        A preview freezes the current inputs into a new immutable snapshot and runs the only release
-        the server can resolve for this framework. It is never a tax result, cannot be approved, and
-        a new run supersedes earlier runs and invalidates any decision bound to them.
+        A preview freezes the current inputs into a new immutable snapshot and runs the AY 2026-27
+        rule release when the framework has one, otherwise the engineering release. It is never a
+        tax result, cannot be approved, and a new run supersedes earlier runs and invalidates any
+        decision bound to them.
       </p>
 
       {phase.step === 'idle' ? (
@@ -250,7 +256,9 @@ export function PreviewPanel({
               <dd>
                 {release.framework} · {release.effectiveFrom} to{' '}
                 {release.effectiveTo ?? 'not stated'} ·{' '}
-                {release.statutory ? 'statutory' : 'engineering, not statutory'}
+                {release.statutory
+                  ? 'statutory parameters, owner-unverified'
+                  : 'engineering, not statutory'}
               </dd>
             </dl>
           ) : (

@@ -137,6 +137,7 @@ suite('database schema and tenant isolation', () => {
       '015_capital_losses_concurrency_and_revisions',
       '016_case_notices',
       '017_practice_ops',
+      '018_ay2026_27_rule_release',
     ]);
   });
 

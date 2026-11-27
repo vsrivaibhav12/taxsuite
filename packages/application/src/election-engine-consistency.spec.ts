@@ -106,11 +106,13 @@ function applied(selectedValue: unknown) {
 describe('election validator and engine share one release definition', () => {
   const releases = service.listReleases('ACT_1961');
 
-  it('lists exactly the engineering release and its election definitions', () => {
-    expect(releases).toHaveLength(1);
-    expect(releases[0]?.code).toBe(ENGINEERING_TEST_RELEASE_CODE);
-    expect(releases[0]?.statutory).toBe(false);
-    expect(releases[0]?.elections.length).toBeGreaterThan(0);
+  it('lists the AY 2026-27 release and the engineering release with their election definitions', () => {
+    expect(releases).toHaveLength(2);
+    expect(releases[0]?.code).toBe('ACT1961.AY2026-27.R1');
+    expect(releases[0]?.statutory).toBe(true);
+    expect(releases[1]?.code).toBe(ENGINEERING_TEST_RELEASE_CODE);
+    expect(releases[1]?.statutory).toBe(false);
+    expect(releases.every((release) => release.elections.length > 0)).toBe(true);
   });
 
   it('maps every declared value to the regime the engine applies', () => {

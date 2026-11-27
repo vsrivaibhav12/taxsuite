@@ -8,6 +8,7 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 
 | Module | Depends on | Status | Verified on | Notes |
 |---|---|---|---|---|
+| AY 2026-27 rule release `ACT1961.AY2026-27.R1` (slabs, rebate, surcharge, cess, deductions, interest) | A-004, A-005, A-010..A-017 | UNVERIFIED | | Hand-worked engine checks in `ay2026-27-release.spec.ts`; interest approximates (A-017) |
 | Salary schedule and computation (AY 2026-27) | Assumption register A-001..A-003 | UNVERIFIED | | |
 | Other sources (interest, dividends) | | UNVERIFIED | | |
 | Deductions catalogue (Chapter VI-A) | | UNVERIFIED | | |
