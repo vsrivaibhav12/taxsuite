@@ -276,9 +276,11 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   if (error) {
     return (
-      <div className="canvas-shell canvas-center">
-        <p role="alert">Case unavailable: {error}</p>
-      </div>
+      <main id="main-content" className="canvas-shell canvas-center">
+        <h1>Case unavailable</h1>
+        <p role="alert">{error}</p>
+        <a href="/">← Work dashboard</a>
+      </main>
     );
   }
   if (!data) {

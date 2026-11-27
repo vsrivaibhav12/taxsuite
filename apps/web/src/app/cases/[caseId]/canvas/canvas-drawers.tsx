@@ -8,6 +8,7 @@ import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
 import {
   CanvasCaseDetails,
+  Region,
   CanvasMissingInfo,
   CanvasReconciliationRuns,
   CanvasRecordedFacts,
@@ -150,10 +151,12 @@ export function CanvasDrawer({
           locked={locked}
           onChanged={onChanged}
         />
-        <h3>Recorded facts</h3>
-        <CanvasRecordedFacts facts={data.facts} />
-        <h3>Reconciliation runs</h3>
-        <CanvasReconciliationRuns caseId={taxCase.id} reloadKey={data.loadedAt} />
+        <Region title="Recorded facts">
+          <CanvasRecordedFacts facts={data.facts} />
+        </Region>
+        <Region title="Reconciliation runs">
+          <CanvasReconciliationRuns caseId={taxCase.id} reloadKey={data.loadedAt} />
+        </Region>
       </Frame>
     );
   }
@@ -288,19 +291,22 @@ export function CanvasDrawer({
             onChanged={refreshWithoutStale}
           />
         </div>
-        <h3>Case and assignments</h3>
-        <CanvasCaseDetails data={data} />
-        <h3>Missing information</h3>
-        <div onClick={handleReadinessLinkClick}>
-          <CanvasMissingInfo
-            items={data.readiness?.items ?? null}
-            hrefFor={(item) =>
-              canvasSectionLink(taxCase.id, taxCase.clientId, item.section, item.targetId)
-            }
-          />
-        </div>
-        <h3>Review decision</h3>
-        <CanvasReviewDecision data={data} />
+        <Region title="Case and assignments">
+          <CanvasCaseDetails data={data} />
+        </Region>
+        <Region title="Missing information">
+          <div onClick={handleReadinessLinkClick}>
+            <CanvasMissingInfo
+              items={data.readiness?.items ?? null}
+              hrefFor={(item) =>
+                canvasSectionLink(taxCase.id, taxCase.clientId, item.section, item.targetId)
+              }
+            />
+          </div>
+        </Region>
+        <Region title="Review decision">
+          <CanvasReviewDecision data={data} />
+        </Region>
         <h3>Calculation runs</h3>
         <ul className="canvas-list">
           {data.runs.slice(0, 8).map((run) => (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../../lib/api';
 import { CLASSIFICATION_LABELS, type ReadinessItem } from '../../../../lib/readiness';
@@ -23,6 +23,17 @@ type ReconciliationSummary = components['schemas']['ReconciliationSummary'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
 
 const API = '/api/v1';
+
+/** A named region so a ported legacy section keeps its accessible name. */
+export function Region({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {children}
+    </section>
+  );
+}
 
 type RunDecision = CalculationRun['approvals'][number];
 
@@ -169,7 +180,9 @@ export function CanvasReviewDecision({ data }: { data: CanvasData }) {
               <dt>Decided</dt>
               <dd>
                 {utcTimestamp(decision.decidedAt)} by{' '}
-                {data.members.length > 0 ? memberName(data.members, decision.approverId) : 'a member'}
+                {data.members.length > 0
+                  ? memberName(data.members, decision.approverId)
+                  : 'a member'}
               </dd>
             </div>
             <div>
@@ -327,7 +340,13 @@ function UnresolvedItems({ view }: { view: ReconciliationView }) {
 }
 
 /** Reconciliation history (ported from the legacy "Reconciliation runs" panel); read-only. */
-export function CanvasReconciliationRuns({ caseId, reloadKey }: { caseId: string; reloadKey: string }) {
+export function CanvasReconciliationRuns({
+  caseId,
+  reloadKey,
+}: {
+  caseId: string;
+  reloadKey: string;
+}) {
   const [views, setViews] = useState<ReconciliationView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
