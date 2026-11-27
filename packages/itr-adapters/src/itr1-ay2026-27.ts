@@ -105,6 +105,18 @@ export interface Itr1DraftInput {
    * tax (ss.288A/288B) happens in the engine; this only converts what is left.
    */
   wholeRupeeRounding?: boolean;
+  /**
+   * Department-issued software identity (SW + 8 digits). The product has none of its
+   * own, so it is only mapped when the firm supplies one; otherwise CreationInfo is a gap.
+   */
+  softwareIdentity?: {
+    swVersionNo: string;
+    swCreatedBy: string;
+    jsonCreatedBy: string;
+    intermediaryCity: string;
+    /** YYYY-MM-DD, supplied by the caller (this package reads no clock). */
+    jsonCreationDate: string;
+  };
 }
 
 type Json = Record<string, unknown>;
@@ -352,19 +364,73 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     'schema constant (pattern Ver1.0)',
   );
   b.set(`${base}/Form_ITR1/FormVer`, 'Ver1.0', 'MAPPED_DIRECT', 'schema constant (pattern Ver1.0)');
-  b.gap(
-    `${base}/CreationInfo`,
-    'NO_SOURCE',
-    'software identity',
-    'SWCreatedBy / JSONCreatedBy are department-issued software IDs; the product has none',
-  );
+  b.set(`${base}/Form_ITR1/Description`, 'FORM ITR-1 SAHAJ', 'MAPPED_DIRECT', 'schema constant');
+  const software = request.softwareIdentity;
+  if (software) {
+    const info = `${base}/CreationInfo`;
+    b.set(`${info}/SWVersionNo`, software.swVersionNo, 'MAPPED_DIRECT', 'firm software identity');
+    b.set(`${info}/SWCreatedBy`, software.swCreatedBy, 'MAPPED_DIRECT', 'firm software identity');
+    b.set(
+      `${info}/JSONCreatedBy`,
+      software.jsonCreatedBy,
+      'MAPPED_DIRECT',
+      'firm software identity',
+    );
+    b.set(
+      `${info}/JSONCreationDate`,
+      software.jsonCreationDate,
+      'MAPPED_DIRECT',
+      'caller-supplied creation date',
+    );
+    b.set(
+      `${info}/IntermediaryCity`,
+      software.intermediaryCity,
+      'MAPPED_DIRECT',
+      'firm software identity',
+    );
+    b.set(`${info}/Digest`, '-', 'MAPPED_DIRECT', 'schema allows "-" when no digest is used');
+  } else {
+    b.gap(
+      `${base}/CreationInfo`,
+      'NO_SOURCE',
+      'software identity',
+      'SWCreatedBy / JSONCreatedBy are department-issued software IDs (SW + 8 digits); set TAXSUITE_SW_CREATED_BY once the firm has one',
+    );
+  }
   mapIdentity(b, base, request.identity);
-  b.gap(
-    `${base}/Verification`,
-    'NO_SOURCE',
-    'verification',
-    'Declaration, capacity and place are supplied at filing, by the assessee',
-  );
+  const who = request.identity?.identity;
+  if (request.identity?.pan && who) {
+    const name = [who.firstName, who.middleName, who.surnameOrOrgName].filter(Boolean).join(' ');
+    const declaration = `${base}/Verification/Declaration`;
+    b.set(
+      `${declaration}/AssesseeVerName`,
+      name || (request.identity.legalName ?? ''),
+      'MAPPED_DERIVED',
+      'taxpayer identity',
+    );
+    b.set(`${declaration}/FatherName`, who.fatherName, 'MAPPED_DERIVED', 'taxpayer identity');
+    b.set(`${declaration}/AssesseeVerPAN`, request.identity.pan, 'MAPPED_DERIVED', 'client record');
+    b.set(
+      `${base}/Verification/Capacity`,
+      request.identity.representativeAssessee ? 'R' : 'S',
+      'MAPPED_DERIVED',
+      'representativeAssessee',
+    );
+    b.set(
+      `${base}/Verification/Place`,
+      who.address.cityOrTownOrDistrict,
+      'MAPPED_DERIVED',
+      'residence city (assumption A-020)',
+      'The assessee confirms the declaration and place at verification',
+    );
+  } else {
+    b.gap(
+      `${base}/Verification`,
+      'NO_SOURCE',
+      'verification',
+      'Needs the taxpayer identity: name, father name, PAN, capacity and place',
+    );
+  }
 
   // Regime election: ITR-1 asks whether the assessee opts out of the new regime.
   if (computation.selectedRegimeCode === 'OLD') {
@@ -402,12 +468,34 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'No confirmed ITR_DUE_DATE fact',
     );
   }
-  b.gap(
-    `${base}/FilingStatus/ReturnFileSec`,
-    'NO_SOURCE',
-    'case purpose',
-    'Return-filing section depends on due date and purpose; not mapped without CA approval',
-  );
+  const filingDate = input.facts.find(
+    (fact) => fact.factCode === 'ITR_FILING_DATE' && fact.status === 'CONFIRMED',
+  )?.value;
+  const purpose = input.case?.purpose;
+  const validDue = typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueDate);
+  const validFiling = typeof filingDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(filingDate);
+  if (purpose === 'REVISED') {
+    b.set(
+      `${base}/FilingStatus/ReturnFileSec`,
+      17,
+      'MAPPED_DERIVED',
+      'case purpose REVISED (139(5))',
+    );
+  } else if (purpose === 'ORIGINAL' && validDue && validFiling) {
+    b.set(
+      `${base}/FilingStatus/ReturnFileSec`,
+      filingDate <= dueDate ? 11 : 12,
+      'MAPPED_DERIVED',
+      'ITR_FILING_DATE against ITR_DUE_DATE (139(1) / 139(4))',
+    );
+  } else {
+    b.gap(
+      `${base}/FilingStatus/ReturnFileSec`,
+      'NO_SOURCE',
+      'case purpose and filing facts',
+      'Needs an ORIGINAL or REVISED case with confirmed ITR_DUE_DATE and ITR_FILING_DATE facts',
+    );
+  }
 
   // Income and deductions.
   const inc = `${base}/ITR1_IncomeDeductions`;
@@ -425,38 +513,118 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     'deductionsAllowed',
   );
   b.amount(`${inc}/TotalIncome`, computation.totalIncome, 'totalIncome');
-  const standardDeduction = traceAmount(computation, 'SALARY.STANDARD_DEDUCTION');
-  const professionalTax = traceAmount(computation, 'SALARY.PROFESSIONAL_TAX');
-  if (standardDeduction !== undefined && professionalTax !== undefined) {
-    const section16 = parseMoney(standardDeduction).plus(parseMoney(professionalTax));
+  const detail = computation.selectedRegimeDetail;
+  if (detail) {
+    const standard = parseMoney(detail.standardDeduction);
+    const professional = parseMoney(detail.professionalTax);
+    b.amount(
+      `${inc}/DeductionUs16ia`,
+      formatDecimal(standard),
+      'selectedRegimeDetail.standardDeduction',
+    );
+    b.amount(
+      `${inc}/ProfessionalTaxUs16iii`,
+      formatDecimal(professional),
+      'selectedRegimeDetail.professionalTax',
+    );
     b.amount(
       `${inc}/DeductionUs16`,
-      formatDecimal(section16),
-      'trace SALARY.STANDARD_DEDUCTION + SALARY.PROFESSIONAL_TAX',
+      formatDecimal(standard.plus(professional)),
+      'selectedRegimeDetail standard deduction + professional tax',
       true,
     );
-    if (computation.incomeByHead.SALARY !== undefined) {
+    b.amount(
+      `${inc}/Salary`,
+      detail.salaryGross,
+      'selectedRegimeDetail.salaryGross (all treated as s.17(1) salary, A-020)',
+      true,
+    );
+    b.set(`${inc}/PerquisitesValue`, 0, 'MAPPED_DERIVED', 'perquisites are not modelled (A-020)');
+    b.set(
+      `${inc}/ProfitsInSalary`,
+      0,
+      'MAPPED_DERIVED',
+      'profits in lieu of salary are not modelled (A-020)',
+    );
+    b.amount(
+      `${inc}/NetSalary`,
+      detail.salaryGross,
+      'selectedRegimeDetail.salaryGross (section 10 exemptions are record-only)',
+      true,
+    );
+    b.amount(
+      `${inc}/GrossTotIncomeIncLTCG112A`,
+      computation.grossTotalIncome,
+      'grossTotalIncome (no capital gains in the engine, A-020)',
+      true,
+    );
+
+    const sections: Array<[string, string]> = [
+      ['80C', 'Section80C'],
+      ['80CCD2', 'Section80CCDEmployer'],
+      ['80D', 'Section80D'],
+      ['80TTA', 'Section80TTA'],
+    ];
+    const everySection = [
+      'Section80C',
+      'Section80CCC',
+      'Section80CCDEmployeeOrSE',
+      'Section80CCD1B',
+      'Section80CCDEmployer',
+      'Section80D',
+      'Section80DD',
+      'Section80DDB',
+      'Section80E',
+      'Section80EE',
+      'Section80EEA',
+      'Section80EEB',
+      'Section80G',
+      'Section80GG',
+      'Section80GGA',
+      'Section80GGC',
+      'Section80U',
+      'Section80TTA',
+      'Section80TTB',
+      'AnyOthSec80CCH',
+    ];
+    const allowedBySection = new Map<string, string>();
+    const claimedBySection = new Map<string, string>();
+    for (const [code, field] of sections) {
+      allowedBySection.set(field, detail.deductionsAllowedByCode[code] ?? '0.00');
+      claimedBySection.set(field, detail.deductionsClaimedByCode[code] ?? '0.00');
+    }
+    let claimedTotal = parseMoney('0');
+    for (const field of everySection) {
+      const allowed = allowedBySection.get(field) ?? '0.00';
+      const claimed = claimedBySection.get(field) ?? '0.00';
+      claimedTotal = claimedTotal.plus(parseMoney(claimed));
+      b.amount(`${inc}/DeductUndChapVIA/${field}`, allowed, `deductionsAllowedByCode (${field})`);
       b.amount(
-        `${inc}/NetSalary`,
-        formatDecimal(parseMoney(computation.incomeByHead.SALARY).plus(section16)),
-        'incomeByHead.SALARY + section 16 deductions (no s.10 exemptions are deducted; they are record-only)',
-        true,
+        `${inc}/UsrDeductUndChapVIA/${field}`,
+        claimed,
+        `deductionsClaimedByCode (${field})`,
       );
     }
+    b.amount(
+      `${inc}/UsrDeductUndChapVIA/TotalChapVIADeductions`,
+      formatDecimal(claimedTotal),
+      'sum of claimed amounts for the modelled provisions',
+      true,
+    );
   } else {
     b.gap(
       `${inc}/DeductionUs16`,
       'SOURCE_NOT_ASSERTED',
-      'trace SALARY.STANDARD_DEDUCTION + SALARY.PROFESSIONAL_TAX',
-      'The computation did not publish the s.16 components',
+      'selectedRegimeDetail',
+      'This run predates selectedRegimeDetail; re-run the computation',
+    );
+    b.gap(
+      `${inc}/DeductUndChapVIA`,
+      'NO_SOURCE',
+      'per-section allowed amounts',
+      'This run predates selectedRegimeDetail; re-run the computation',
     );
   }
-  b.gap(
-    `${inc}/DeductUndChapVIA`,
-    'NO_SOURCE',
-    'per-section allowed amounts',
-    'The engine publishes a total, not allowed amounts per section',
-  );
 
   // Tax computation.
   const tax = `${base}/ITR1_TaxComputation`;
@@ -490,6 +658,15 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'The engine figure includes interest; without a computed interest total the form figure cannot be separated',
     );
   }
+  const afterRebate = parseMoney(computation.normalRateTax)
+    .plus(parseMoney(computation.specialRateTax))
+    .minus(parseMoney(computation.rebate));
+  b.amount(
+    `${tax}/TaxPayableOnRebate`,
+    formatDecimal(afterRebate.lessThan(parseMoney('0')) ? parseMoney('0') : afterRebate),
+    'normalRateTax + specialRateTax - rebate',
+    true,
+  );
   b.set(
     `${tax}/Section89`,
     0,
@@ -519,6 +696,48 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'SOURCE_NOT_ASSERTED',
       'interest',
       `Interest status is ${computation.interest.status}; a missing interest amount is never written as zero`,
+    );
+  }
+
+  if (computation.interest.status === 'COMPUTED' && computation.grossTaxLiability !== undefined) {
+    const interestTotal = parseMoney(computation.interest.total ?? '0');
+    const grossBeforeInterest = parseMoney(computation.grossTaxLiability).minus(interestTotal);
+    b.amount(
+      `${tax}/NetTaxLiability`,
+      formatDecimal(grossBeforeInterest),
+      'grossTaxLiability less interest, less section 89 relief (0)',
+      true,
+    );
+    b.amount(`${tax}/TotalIntrstPay`, formatDecimal(interestTotal), 'interest.total', true);
+    b.amount(
+      `${tax}/TotTaxPlusIntrstPay`,
+      computation.grossTaxLiability,
+      'grossTaxLiability (includes interest)',
+      true,
+    );
+  } else {
+    for (const field of ['NetTaxLiability', 'TotalIntrstPay', 'TotTaxPlusIntrstPay']) {
+      b.gap(`${tax}/${field}`, 'SOURCE_NOT_ASSERTED', 'interest', 'Needs fully computed interest');
+    }
+  }
+  const lateFeeEvidence =
+    typeof dueDate === 'string' &&
+    typeof filingDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(dueDate) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(filingDate);
+  if (lateFeeEvidence && filingDate <= dueDate) {
+    b.set(
+      `${tax}/IntrstPay/LateFilingFee234F`,
+      0,
+      'MAPPED_DERIVED',
+      'filed on or before the due date, so no s.234F fee',
+    );
+  } else {
+    b.gap(
+      `${tax}/IntrstPay/LateFilingFee234F`,
+      'NO_SOURCE',
+      'facts',
+      'The s.234F fee for a late return is not computed (assumption A-020)',
     );
   }
 

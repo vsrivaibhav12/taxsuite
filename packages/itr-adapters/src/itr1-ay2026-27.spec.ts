@@ -167,23 +167,17 @@ describe('ITR-1 AY 2026-27 candidate adapter', () => {
 });
 
 describe('ITR-1 AY 2026-27 adapter, statutory-release mapping', () => {
-  const section16Trace = [
-    { lineCode: 'SALARY.GROSS', amount: '1075000.00' },
-    { lineCode: 'SALARY.STANDARD_DEDUCTION', amount: '75000.00' },
-    { lineCode: 'SALARY.PROFESSIONAL_TAX', amount: '0.00' },
-  ].map((line, index) => ({
-    ...line,
-    label: line.lineCode,
-    sourceFactIds: [],
-    explanation: '',
-    sequence: index + 1,
-  }));
-
   it('derives the s.16 deduction, net salary, gross tax before interest and section 89', () => {
     const draft = buildItr1Ay2026_27Draft({
       input,
       computation: computation({
-        trace: section16Trace,
+        selectedRegimeDetail: {
+          salaryGross: '1075000.00',
+          standardDeduction: '75000.00',
+          professionalTax: '0.00',
+          deductionsAllowedByCode: {},
+          deductionsClaimedByCode: {},
+        },
         grossTaxLiability: '66100.00',
         interest: {
           status: 'COMPUTED',

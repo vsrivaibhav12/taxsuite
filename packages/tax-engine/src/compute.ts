@@ -34,6 +34,8 @@ interface RegimeResult {
   surcharge: Decimal;
   cess: Decimal;
   liability: Decimal;
+  salary: { gross: Decimal; standardDeduction: Decimal; professionalTax: Decimal };
+  deductionsByCode: Record<string, { claimed: Decimal; allowed: Decimal }>;
 }
 
 /**
@@ -178,6 +180,12 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       surcharge,
       cess,
       liability,
+      salary: {
+        gross: salary.gross,
+        standardDeduction: salary.standardDeduction,
+        professionalTax: salary.professionalTax,
+      },
+      deductionsByCode: deductions.byCode,
     });
   }
 
@@ -337,6 +345,23 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       totalIncome: formatDecimal(result.totalIncome),
       taxBeforeInterest: formatDecimal(result.liability),
     })),
+    selectedRegimeDetail: {
+      salaryGross: formatDecimal(chosen.salary.gross),
+      standardDeduction: formatDecimal(chosen.salary.standardDeduction),
+      professionalTax: formatDecimal(chosen.salary.professionalTax),
+      deductionsAllowedByCode: Object.fromEntries(
+        Object.entries(chosen.deductionsByCode).map(([code, entry]) => [
+          code,
+          formatDecimal(entry.allowed),
+        ]),
+      ),
+      deductionsClaimedByCode: Object.fromEntries(
+        Object.entries(chosen.deductionsByCode).map(([code, entry]) => [
+          code,
+          formatDecimal(entry.claimed),
+        ]),
+      ),
+    },
     incomeByHead,
     grossTotalIncome: formatDecimal(chosen.grossTotalIncome),
     deductionsAllowed: formatDecimal(chosen.deductionsAllowed),

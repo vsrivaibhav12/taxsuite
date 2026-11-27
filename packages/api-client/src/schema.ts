@@ -2950,6 +2950,18 @@ export interface components {
             selectedRegimeCode: string;
             /** @description Every regime the release evaluates, in release order, with the tax before interest (after rebate, surcharge and cess). Interest is computed only for the applied regime, so no entry includes it. Absent on runs stored before this field existed. The applied regime comes from the recorded election or the released default, never from the lower tax. */
             regimeComparison?: components["schemas"]["RegimeComparisonEntry"][];
+            /** @description Section 16 and Chapter VI-A figures of the applied regime. Absent on older runs. */
+            selectedRegimeDetail?: {
+                salaryGross: components["schemas"]["DecimalString"];
+                standardDeduction: components["schemas"]["DecimalString"];
+                professionalTax: components["schemas"]["DecimalString"];
+                deductionsAllowedByCode: {
+                    [key: string]: components["schemas"]["DecimalString"];
+                };
+                deductionsClaimedByCode: {
+                    [key: string]: components["schemas"]["DecimalString"];
+                };
+            };
             incomeByHead: {
                 [key: string]: components["schemas"]["DecimalString"];
             };

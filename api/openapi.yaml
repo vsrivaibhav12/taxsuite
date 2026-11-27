@@ -4272,6 +4272,20 @@ components:
             so no entry includes it. Absent on runs stored before this field existed. The applied
             regime comes from the recorded election or the released default, never from the lower tax.
           items: { $ref: '#/components/schemas/RegimeComparisonEntry' }
+        selectedRegimeDetail:
+          type: object
+          description: Section 16 and Chapter VI-A figures of the applied regime. Absent on older runs.
+          required: [salaryGross, standardDeduction, professionalTax, deductionsAllowedByCode, deductionsClaimedByCode]
+          properties:
+            salaryGross: { $ref: '#/components/schemas/DecimalString' }
+            standardDeduction: { $ref: '#/components/schemas/DecimalString' }
+            professionalTax: { $ref: '#/components/schemas/DecimalString' }
+            deductionsAllowedByCode:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+            deductionsClaimedByCode:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/DecimalString' }
         incomeByHead:
           type: object
           additionalProperties: { $ref: '#/components/schemas/DecimalString' }

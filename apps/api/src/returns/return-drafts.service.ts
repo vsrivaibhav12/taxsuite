@@ -111,6 +111,11 @@ export function maskPayloadForDisplay(payload: Json): Json {
   const personal = child(itr, 'PersonalInfo');
   if (personal && typeof personal.PAN === 'string') personal.PAN = maskTail(personal.PAN, 4);
 
+  const declaration = child(child(itr, 'Verification'), 'Declaration');
+  if (declaration && typeof declaration.AssesseeVerPAN === 'string') {
+    declaration.AssesseeVerPAN = maskTail(declaration.AssesseeVerPAN, 4);
+  }
+
   const address = child(personal, 'Address');
   if (address && typeof address.MobileNo === 'number') {
     address.MobileNo = maskTail(String(address.MobileNo), 4);
@@ -225,6 +230,25 @@ export interface ReturnDraftView {
 
 const ISSUE_CAP = 200;
 
+/**
+ * The department issues software IDs (SW + 8 digits) to vendors; the firm sets its own
+ * here. Without one, CreationInfo stays a reported gap rather than an invented value.
+ */
+function softwareIdentityFromEnv() {
+  const swCreatedBy = process.env.TAXSUITE_SW_CREATED_BY;
+  if (!swCreatedBy || !/^SW\d{8}$/.test(swCreatedBy)) return {};
+  const jsonCreatedBy = process.env.TAXSUITE_JSON_CREATED_BY ?? swCreatedBy;
+  return {
+    softwareIdentity: {
+      swVersionNo: process.env.TAXSUITE_SW_VERSION ?? '1.0',
+      swCreatedBy,
+      jsonCreatedBy: /^SW\d{8}$/.test(jsonCreatedBy) ? jsonCreatedBy : swCreatedBy,
+      intermediaryCity: process.env.TAXSUITE_INTERMEDIARY_CITY ?? 'Delhi',
+      jsonCreationDate: new Date().toISOString().slice(0, 10),
+    },
+  };
+}
+
 @Injectable()
 export class ReturnDraftService {
   private validator: Draft04StructuralValidator | null = null;
@@ -295,6 +319,7 @@ export class ReturnDraftService {
       engineeringRelease,
       ...(identity ? { identity } : {}),
       wholeRupeeRounding: !engineeringRelease,
+      ...softwareIdentityFromEnv(),
     });
     const result = this.structuralValidator().validate(draft.payload);
     const classified = classifyDraftIssues(result.issues, draft.mapping);

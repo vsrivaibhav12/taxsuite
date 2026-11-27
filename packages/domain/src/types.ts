@@ -279,6 +279,20 @@ export interface RegimeComparisonEntry {
   taxBeforeInterest: DecimalString;
 }
 
+/**
+ * Figures of the applied regime that a return serialiser needs and that the
+ * trace alone cannot give unambiguously (the trace carries every regime).
+ */
+export interface SelectedRegimeDetail {
+  salaryGross: DecimalString;
+  standardDeduction: DecimalString;
+  professionalTax: DecimalString;
+  /** Chapter VI-A amount allowed per provision code, for the applied regime. */
+  deductionsAllowedByCode: Record<string, DecimalString>;
+  /** Chapter VI-A amount claimed per provision code, for the applied regime. */
+  deductionsClaimedByCode: Record<string, DecimalString>;
+}
+
 export interface TaxComputationOutput {
   caseId: UUID;
   ruleRelease: RuleReleaseRef;
@@ -295,6 +309,8 @@ export interface TaxComputationOutput {
    * The applied regime never depends on which entry has the lower tax.
    */
   regimeComparison?: RegimeComparisonEntry[];
+  /** Absent on runs stored before this field existed. */
+  selectedRegimeDetail?: SelectedRegimeDetail;
   incomeByHead: Record<string, DecimalString>;
   grossTotalIncome: DecimalString;
   deductionsAllowed: DecimalString;
