@@ -63,7 +63,7 @@ test.describe('import association guard', () => {
     await importFile(page, 'Form 26AS tax credit statement', {
       name: 'form26as-prior-year.csv',
       mimeType: 'text/csv',
-      body: FORM26AS.replace('#assessmentYear=2026-27', '#assessmentYear=2025-26'),
+      body: FORM26AS.replace('#origin=', '#assessmentYear=2025-26\n#origin='),
     });
     await expect(area.getByText('declares assessment year 2025-26')).toBeVisible();
 

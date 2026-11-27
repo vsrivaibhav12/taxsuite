@@ -372,6 +372,20 @@ describe('declared identity for the association guard', () => {
     expect(JSON.stringify([result.candidates, result.warnings])).not.toContain('KLMNP4321Q');
   });
 
+  it('surfaces a Form 26AS #assessmentYear, and declares none when the comment is absent', async () => {
+    const csv = SYNTHETIC_FORM26AS_CSV.replace(
+      '#assessmentYear=2026-27',
+      '#assessmentYear=2025-26',
+    );
+    const declared = await new Form26asCsvExtractor().extract(input(Buffer.from(csv), 'CSV'));
+    expect(declared.declaredIdentity?.assessmentYears).toEqual(['2025-26']);
+    const bare = SYNTHETIC_FORM26AS_CSV.split('\n')
+      .filter((line) => !line.startsWith('#assessmentYear'))
+      .join('\n');
+    const undeclared = await new Form26asCsvExtractor().extract(input(Buffer.from(bare), 'CSV'));
+    expect(undeclared.declaredIdentity?.assessmentYears).toEqual([]);
+  });
+
   it('reads the Form 26AS #taxpayerPan comment and the prefill profile year', async () => {
     const csv = SYNTHETIC_FORM26AS_CSV.replace('#origin=', '#taxpayerPan=KLMNP4321Q\n#origin=');
     const form = await new Form26asCsvExtractor().extract(input(Buffer.from(csv), 'CSV'));
