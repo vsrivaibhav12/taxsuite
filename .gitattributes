@@ -1,2 +1,2 @@
 # Archived official schema files are hashed (R10); never normalise their line endings.
-knowledge-base/04_Forms_and_Schemas/**/*.json -text
+knowledge-base/04_Forms_and_Schemas/** -text
