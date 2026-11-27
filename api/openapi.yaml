@@ -4275,7 +4275,7 @@ components:
         selectedRegimeDetail:
           type: object
           description: Section 16 and Chapter VI-A figures of the applied regime. Absent on older runs.
-          required: [salaryGross, standardDeduction, professionalTax, deductionsAllowedByCode, deductionsClaimedByCode]
+          required: [salaryGross, standardDeduction, professionalTax, deductionsAllowedByCode, deductionsClaimedByCode, houseProperty]
           properties:
             salaryGross: { $ref: '#/components/schemas/DecimalString' }
             standardDeduction: { $ref: '#/components/schemas/DecimalString' }
@@ -4286,6 +4286,34 @@ components:
             deductionsClaimedByCode:
               type: object
               additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+            houseProperty:
+              type: object
+              description: House property lines and the loss set-off, for the applied regime.
+              required: [properties, incomeBeforeSetOff, broughtForwardSetOff, lossSetOffAgainstOtherHeads, lossCarriedForward, contribution]
+              properties:
+                properties:
+                  type: array
+                  items:
+                    type: object
+                    required: [itemId, propertyType, annualLetableValue, rentNotRealized, localTaxes, balanceAlv, sharePercent, annualValueOfPropertyOwned, thirtyPercent, interestAllowed, arrearsAfterDeduction, income]
+                    properties:
+                      itemId: { type: string, format: uuid }
+                      propertyType: { type: string, enum: [SELF_OCCUPIED, LET_OUT, DEEMED_LET_OUT] }
+                      annualLetableValue: { $ref: '#/components/schemas/DecimalString' }
+                      rentNotRealized: { $ref: '#/components/schemas/DecimalString' }
+                      localTaxes: { $ref: '#/components/schemas/DecimalString' }
+                      balanceAlv: { $ref: '#/components/schemas/DecimalString' }
+                      sharePercent: { $ref: '#/components/schemas/DecimalString' }
+                      annualValueOfPropertyOwned: { $ref: '#/components/schemas/DecimalString' }
+                      thirtyPercent: { $ref: '#/components/schemas/DecimalString' }
+                      interestAllowed: { $ref: '#/components/schemas/DecimalString' }
+                      arrearsAfterDeduction: { $ref: '#/components/schemas/DecimalString' }
+                      income: { $ref: '#/components/schemas/DecimalString' }
+                incomeBeforeSetOff: { $ref: '#/components/schemas/DecimalString' }
+                broughtForwardSetOff: { $ref: '#/components/schemas/DecimalString' }
+                lossSetOffAgainstOtherHeads: { $ref: '#/components/schemas/DecimalString' }
+                lossCarriedForward: { $ref: '#/components/schemas/DecimalString' }
+                contribution: { $ref: '#/components/schemas/DecimalString' }
         incomeByHead:
           type: object
           additionalProperties: { $ref: '#/components/schemas/DecimalString' }

@@ -291,6 +291,27 @@ export interface SelectedRegimeDetail {
   deductionsAllowedByCode: Record<string, DecimalString>;
   /** Chapter VI-A amount claimed per provision code, for the applied regime. */
   deductionsClaimedByCode: Record<string, DecimalString>;
+  houseProperty: {
+    properties: Array<{
+      itemId: UUID;
+      propertyType: 'SELF_OCCUPIED' | 'LET_OUT' | 'DEEMED_LET_OUT';
+      annualLetableValue: DecimalString;
+      rentNotRealized: DecimalString;
+      localTaxes: DecimalString;
+      balanceAlv: DecimalString;
+      sharePercent: DecimalString;
+      annualValueOfPropertyOwned: DecimalString;
+      thirtyPercent: DecimalString;
+      interestAllowed: DecimalString;
+      arrearsAfterDeduction: DecimalString;
+      income: DecimalString;
+    }>;
+    incomeBeforeSetOff: DecimalString;
+    broughtForwardSetOff: DecimalString;
+    lossSetOffAgainstOtherHeads: DecimalString;
+    lossCarriedForward: DecimalString;
+    contribution: DecimalString;
+  };
 }
 
 export interface TaxComputationOutput {

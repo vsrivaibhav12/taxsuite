@@ -78,6 +78,12 @@ const P: Record<string, unknown> = {
   ],
   'SURCHARGE.MARGINAL_RELIEF': true,
   'CESS.RATE': '0.04',
+  // Income from house property: ss.22-27, s.71(3A), s.71B, s.115BAC(2).
+  'HP.STANDARD_DEDUCTION_RATE': '0.30',
+  'HP.SELF_OCCUPIED_INTEREST_CAP.OLD': '200000.00',
+  'HP.SELF_OCCUPIED_INTEREST_CAP.NEW': '0.00',
+  'HP.LOSS_SETOFF_CAP.OLD': '200000.00',
+  'HP.LOSS_SETOFF_CAP.NEW': '0.00',
   'DEDUCTION.ALLOWED.OLD': ['80C', '80D', '80TTA'],
   'DEDUCTION.ALLOWED.NEW': ['80CCD2'],
   'DEDUCTION.80C.CAP': '150000.00',
@@ -313,6 +319,37 @@ const SOURCES: Record<string, RuleParameterSource> = {
     'TDS, TCS, advance tax and self-assessment tax are credited.',
   ),
   'CREDITS.REFUND_EXCESS': cite('s.237', ITA, 'Excess credit is refundable.'),
+  'HP.STANDARD_DEDUCTION_RATE': cite(
+    's.24(a)',
+    ITA,
+    '30% of the annual value of a let-out property.',
+  ),
+  'HP.SELF_OCCUPIED_INTEREST_CAP.OLD': cite(
+    's.24(b) second proviso',
+    ITA,
+    A(
+      'A-025',
+      'Rs 2,00,000 interest on a self-occupied property; the pre-1999 Rs 30,000 limit and the pre-construction 1/5 instalments are not modelled.',
+    ),
+  ),
+  'HP.SELF_OCCUPIED_INTEREST_CAP.NEW': cite(
+    's.115BAC(2)(i)',
+    ITA,
+    'No interest deduction on a self-occupied property in the new regime (portal rules 162, 253).',
+  ),
+  'HP.LOSS_SETOFF_CAP.OLD': cite(
+    's.71(3A)',
+    ITA,
+    'A house property loss is set off against other heads up to Rs 2,00,000; the rest is carried forward.',
+  ),
+  'HP.LOSS_SETOFF_CAP.NEW': cite(
+    's.115BAC(2)',
+    ITA,
+    A(
+      'A-026',
+      'No set-off of a house property loss against other heads in the new regime (portal rule 160); the loss is carried forward.',
+    ),
+  ),
   'ROUNDING.POLICIES': cite(
     'ss.288A, 288B',
     ITA,

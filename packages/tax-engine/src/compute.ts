@@ -1,4 +1,9 @@
-import type { DecimalString, TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
+import type {
+  DecimalString,
+  SelectedRegimeDetail,
+  TaxCaseInput,
+  TaxComputationOutput,
+} from '@taxsuite/domain';
 import { parseIsoDate, validateTaxPeriod, RuleRoutingError } from './routing';
 import type { TaxEngineRequest } from './interfaces';
 import { CalculationTraceBuilder } from './trace';
@@ -16,9 +21,16 @@ import { computeCess } from './computation/cess';
 import { applyTaxCredits } from './computation/credits';
 import { computeInterest } from './computation/interest';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
+import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
 
 const ZERO = parseMoney('0');
-const SUPPORTED_HEADS = new Set(['SALARY', 'OTHER_SOURCES', 'EXEMPT', 'AGRICULTURAL']);
+const SUPPORTED_HEADS = new Set([
+  'SALARY',
+  'OTHER_SOURCES',
+  'HOUSE_PROPERTY',
+  'EXEMPT',
+  'AGRICULTURAL',
+]);
 const UNCONFIRMED_CASE_STATUSES = new Set(['DRAFT', 'COLLECTING', 'PROCESSING', 'CLARIFICATION']);
 const COMPUTED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const SNAPSHOT_SHA256 = /^[0-9a-f]{64}$/;
@@ -35,6 +47,7 @@ interface RegimeResult {
   cess: Decimal;
   liability: Decimal;
   salary: { gross: Decimal; standardDeduction: Decimal; professionalTax: Decimal };
+  houseProperty: HousePropertyComputation;
   deductionsByCode: Record<string, { claimed: Decimal; allowed: Decimal }>;
 }
 
@@ -93,7 +106,17 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   const results: RegimeResult[] = [];
   for (const regime of regimes) {
     const salary = computeSalaryIncome({ input, regime, reader, trace, issues });
-    const grossTotalIncome = salary.income.plus(otherSources.taxable);
+    const houseProperty = computeHouseProperty({
+      input,
+      regime,
+      otherIncome: salary.income.plus(otherSources.taxable),
+      reader,
+      trace,
+      issues,
+    });
+    const grossTotalIncome = salary.income
+      .plus(otherSources.taxable)
+      .plus(houseProperty.contribution);
     trace.add({
       lineCode: `GTI.${regime}`,
       label: `${regime} gross total income`,
@@ -186,6 +209,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
         professionalTax: salary.professionalTax,
       },
       deductionsByCode: deductions.byCode,
+      houseProperty,
     });
   }
 
@@ -323,6 +347,9 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   if (otherSources.sourceItemIds.length > 0) {
     incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
   }
+  if (chosen.houseProperty.sourceItemIds.length > 0) {
+    incomeByHead['HOUSE_PROPERTY'] = formatDecimal(chosen.houseProperty.contribution);
+  }
 
   const interestSummary = {
     status: interest.status,
@@ -346,6 +373,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       taxBeforeInterest: formatDecimal(result.liability),
     })),
     selectedRegimeDetail: {
+      houseProperty: housePropertyDetail(chosen.houseProperty),
       salaryGross: formatDecimal(chosen.salary.gross),
       standardDeduction: formatDecimal(chosen.salary.standardDeduction),
       professionalTax: formatDecimal(chosen.salary.professionalTax),
@@ -540,8 +568,10 @@ function reportSnapshotGaps(
       'capital transactions require a capital-gains rule that this release does not contain',
     );
   }
-  if (input.losses.length > 0) {
-    issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off requires an approved loss rule');
+  // House property losses are handled by the house property module (ss.71(3A), 71B); every
+  // other loss head still needs a loss rule this release does not contain.
+  if (input.losses.some((loss) => loss.lossHeadCode !== 'HOUSE_PROPERTY')) {
+    issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off for this loss head requires a loss rule');
   }
 }
 
@@ -860,4 +890,30 @@ function sameFactValue(actual: unknown, expected: unknown): boolean {
  */
 export function isFinalResult(output: TaxComputationOutput): boolean {
   return output.computationMode === 'FINAL' && output.disclaimer === undefined;
+}
+
+function housePropertyDetail(
+  result: HousePropertyComputation,
+): SelectedRegimeDetail['houseProperty'] {
+  return {
+    properties: result.lines.map((line) => ({
+      itemId: line.itemId,
+      propertyType: line.propertyType,
+      annualLetableValue: formatDecimal(line.annualLetableValue),
+      rentNotRealized: formatDecimal(line.rentNotRealized),
+      localTaxes: formatDecimal(line.localTaxes),
+      balanceAlv: formatDecimal(line.balanceAlv),
+      sharePercent: formatDecimal(line.sharePercent),
+      annualValueOfPropertyOwned: formatDecimal(line.annualValueOfPropertyOwned),
+      thirtyPercent: formatDecimal(line.thirtyPercent),
+      interestAllowed: formatDecimal(line.interestAllowed),
+      arrearsAfterDeduction: formatDecimal(line.arrearsAfterDeduction),
+      income: formatDecimal(line.income),
+    })),
+    incomeBeforeSetOff: formatDecimal(result.incomeBeforeSetOff),
+    broughtForwardSetOff: formatDecimal(result.broughtForwardSetOff),
+    lossSetOffAgainstOtherHeads: formatDecimal(result.lossSetOffAgainstOtherHeads),
+    lossCarriedForward: formatDecimal(result.lossCarriedForward),
+    contribution: formatDecimal(result.contribution),
+  };
 }

@@ -2961,6 +2961,30 @@ export interface components {
                 deductionsClaimedByCode: {
                     [key: string]: components["schemas"]["DecimalString"];
                 };
+                /** @description House property lines and the loss set-off, for the applied regime. */
+                houseProperty: {
+                    properties: {
+                        /** Format: uuid */
+                        itemId: string;
+                        /** @enum {string} */
+                        propertyType: "SELF_OCCUPIED" | "LET_OUT" | "DEEMED_LET_OUT";
+                        annualLetableValue: components["schemas"]["DecimalString"];
+                        rentNotRealized: components["schemas"]["DecimalString"];
+                        localTaxes: components["schemas"]["DecimalString"];
+                        balanceAlv: components["schemas"]["DecimalString"];
+                        sharePercent: components["schemas"]["DecimalString"];
+                        annualValueOfPropertyOwned: components["schemas"]["DecimalString"];
+                        thirtyPercent: components["schemas"]["DecimalString"];
+                        interestAllowed: components["schemas"]["DecimalString"];
+                        arrearsAfterDeduction: components["schemas"]["DecimalString"];
+                        income: components["schemas"]["DecimalString"];
+                    }[];
+                    incomeBeforeSetOff: components["schemas"]["DecimalString"];
+                    broughtForwardSetOff: components["schemas"]["DecimalString"];
+                    lossSetOffAgainstOtherHeads: components["schemas"]["DecimalString"];
+                    lossCarriedForward: components["schemas"]["DecimalString"];
+                    contribution: components["schemas"]["DecimalString"];
+                };
             };
             incomeByHead: {
                 [key: string]: components["schemas"]["DecimalString"];

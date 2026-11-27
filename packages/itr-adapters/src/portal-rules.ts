@@ -223,6 +223,104 @@ export function checkPortalRules(
       );
     }
   }
+  // 22 / 174 / 160: gross total income against the heads.
+  const hp = num(inc, 'TotalIncomeChargeableUnHP');
+  const incomeOtherSources = num(inc, 'IncomeOthSrc');
+  if (gti !== undefined && salaryIncome !== undefined && incomeOtherSources !== undefined) {
+    const houseProperty = hp === undefined ? 0 : newRegime && hp < 0 ? 0 : hp;
+    equal(
+      newRegime ? 174 : 22,
+      `${incomePath}/GrossTotIncome`,
+      gti,
+      salaryIncome + houseProperty + incomeOtherSources,
+      'Gross total income is salary plus house property plus other sources',
+    );
+  }
+
+  // 43 / 46 / 47: house property schedule arithmetic.
+  const properties = inc?.['PropertyDetails'];
+  if (Array.isArray(properties)) {
+    let sum = 0;
+    properties.forEach((property, index) => {
+      const rent = node(node(property)?.['Rentdetails']);
+      if (!rent) return;
+      const at = `${incomePath}/PropertyDetails/${index}/Rentdetails`;
+      const alv = num(rent, 'AnnualLetableValue');
+      const reduction = num(rent, 'TotalUnrealizedAndTax');
+      if (alv !== undefined && reduction !== undefined) {
+        equal(
+          46,
+          `${at}/BalanceALV`,
+          num(rent, 'BalanceALV'),
+          Math.max(0, alv - reduction),
+          'Annual value is gross rent less unrealised rent and local taxes',
+        );
+      }
+      const owned = num(rent, 'AnnualOfPropOwned');
+      if (owned !== undefined) {
+        equal(
+          43,
+          `${at}/ThirtyPercentOfBalance`,
+          num(rent, 'ThirtyPercentOfBalance'),
+          owned * 0.3,
+          'Standard deduction is 30% of annual value',
+        );
+      }
+      const thirty = num(rent, 'ThirtyPercentOfBalance');
+      const interestPaid = num(rent, 'IntOnBorwCap');
+      if (owned !== undefined && thirty !== undefined && interestPaid !== undefined) {
+        const expected =
+          owned - thirty - interestPaid + (num(rent, 'ArrearsUnrealizedRentRcvd') ?? 0);
+        equal(
+          47,
+          `${at}/IncomeOfHP`,
+          num(rent, 'IncomeOfHP'),
+          expected,
+          'Income from house property is annual value less 30% and interest, plus arrears',
+        );
+        equal(
+          47,
+          `${at}/TotalDeduct`,
+          num(rent, 'TotalDeduct'),
+          thirty + interestPaid,
+          'Total deduction is 30% of annual value plus interest',
+        );
+      }
+      sum += num(rent, 'IncomeOfHP') ?? 0;
+      const self = node(property)?.['ifLetOut'] === 'S';
+      if (self && newRegime && (interestPaid ?? 0) > 0) {
+        violations.push({
+          rule: 162,
+          pointer: `${at}/IntOnBorwCap`,
+          message: 'Interest on a self-occupied property must be 0 in the new regime',
+        });
+      }
+      if (self && !newRegime && (interestPaid ?? 0) > 200000) {
+        violations.push({
+          rule: 48,
+          pointer: `${at}/IntOnBorwCap`,
+          message: 'Interest on a self-occupied property cannot exceed Rs 2,00,000',
+        });
+      }
+      if (self && (num(rent, 'LocalTaxes') ?? 0) > 0) {
+        violations.push({
+          rule: 49,
+          pointer: `${at}/LocalTaxes`,
+          message: 'Local taxes are not allowed on a self-occupied property',
+        });
+      }
+    });
+    if (hp !== undefined && properties.length > 0 && !(newRegime && sum < 0)) {
+      equal(
+        47,
+        `${incomePath}/TotalIncomeChargeableUnHP`,
+        hp,
+        Math.max(sum, -200000),
+        'Income chargeable under house property is the sum of the properties, with a loss limited to Rs 2,00,000',
+      );
+    }
+  }
+
   // 117: total income excluding LTCG within Rs 50 lakh.
   if (totalIncome !== undefined && totalIncome > 5000000) {
     violations.push({

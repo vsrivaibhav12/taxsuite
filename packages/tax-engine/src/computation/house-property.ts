@@ -1,0 +1,233 @@
+import type { IncomeItem, TaxCaseInput, UUID } from '@taxsuite/domain';
+import { formatDecimal, parseMoney, type Decimal } from '../money';
+import type { CalculationTraceBuilder } from '../trace';
+import type { IssueCollector } from './blockers';
+import type { RuleParameterReader } from './parameters';
+import { safeMoney } from './salary';
+
+const ZERO = parseMoney('0');
+const HUNDRED = parseMoney('100');
+
+export type HousePropertyType = 'SELF_OCCUPIED' | 'LET_OUT' | 'DEEMED_LET_OUT';
+
+const TYPES: ReadonlySet<string> = new Set(['SELF_OCCUPIED', 'LET_OUT', 'DEEMED_LET_OUT']);
+
+export interface HousePropertyLine {
+  itemId: UUID;
+  propertyType: HousePropertyType;
+  /** Gross annual letable value of the whole property (the item's gross amount). */
+  annualLetableValue: Decimal;
+  rentNotRealized: Decimal;
+  localTaxes: Decimal;
+  balanceAlv: Decimal;
+  /** Share of the property that the assessee owns, in percent. */
+  sharePercent: Decimal;
+  annualValueOfPropertyOwned: Decimal;
+  thirtyPercent: Decimal;
+  /** Interest under s.24(b) after the regime's cap and the assessee's share. */
+  interestAllowed: Decimal;
+  interestClaimed: Decimal;
+  /** Arrears of rent and unrealised rent received, after the 30% deduction (s.25A/25B). */
+  arrearsAfterDeduction: Decimal;
+  income: Decimal;
+}
+
+export interface HousePropertyComputation {
+  lines: HousePropertyLine[];
+  /** Sum of the properties before any set-off; negative for a loss. */
+  incomeBeforeSetOff: Decimal;
+  /** Brought-forward house property loss set off against house property income (s.71B). */
+  broughtForwardSetOff: Decimal;
+  /** Current-year loss set off against salary and other sources (s.71(3A)). */
+  lossSetOffAgainstOtherHeads: Decimal;
+  /** Loss left over, to be carried forward (s.71B). */
+  lossCarriedForward: Decimal;
+  /** What the head adds to gross total income; negative only for the set-off loss. */
+  contribution: Decimal;
+  sourceItemIds: UUID[];
+}
+
+function detailMoney(
+  item: IncomeItem,
+  key: string,
+  issues: IssueCollector,
+  fallback = '0',
+): Decimal {
+  const raw = item.details[key];
+  if (raw === undefined || raw === null || raw === '') return parseMoney(fallback);
+  if (typeof raw !== 'string') {
+    issues.blocker(
+      'INVALID_INPUT_AMOUNT',
+      `incomeItems[${item.id}].details.${key} must be a decimal string`,
+      `incomeItems[${item.id}].details.${key}`,
+    );
+    return ZERO;
+  }
+  return safeMoney(raw, `incomeItems[${item.id}].details.${key}`, issues);
+}
+
+/**
+ * Income from house property under ss.22-27 with the loss rules of s.71(3A) and s.71B.
+ * Every cap and rate is read from the release, per regime, so no limit lives in code.
+ */
+export function computeHouseProperty(args: {
+  input: TaxCaseInput;
+  regime: string;
+  /** Salary plus other-sources income, the most a current-year loss can be set off against. */
+  otherIncome: Decimal;
+  reader: RuleParameterReader;
+  trace: CalculationTraceBuilder;
+  issues: IssueCollector;
+}): HousePropertyComputation {
+  const { input, regime, otherIncome, reader, trace, issues } = args;
+  const items = input.incomeItems.filter((item) => item.headCode === 'HOUSE_PROPERTY');
+  const empty: HousePropertyComputation = {
+    lines: [],
+    incomeBeforeSetOff: ZERO,
+    broughtForwardSetOff: ZERO,
+    lossSetOffAgainstOtherHeads: ZERO,
+    lossCarriedForward: ZERO,
+    contribution: ZERO,
+    sourceItemIds: [],
+  };
+  const broughtForward = input.losses
+    .filter((loss) => loss.lossHeadCode === 'HOUSE_PROPERTY')
+    .reduce(
+      (total, loss) =>
+        total.plus(safeMoney(loss.closingAmount, `losses[${loss.id}].closingAmount`, issues)),
+      ZERO,
+    );
+  if (items.length === 0 && broughtForward.isZero()) return empty;
+
+  const standardRate = parseMoney(reader.decimal('HP.STANDARD_DEDUCTION_RATE'));
+  const selfOccupiedCap = parseMoney(reader.decimal(`HP.SELF_OCCUPIED_INTEREST_CAP.${regime}`));
+  const lossCap = parseMoney(reader.decimal(`HP.LOSS_SETOFF_CAP.${regime}`));
+
+  const lines: HousePropertyLine[] = [];
+  for (const item of items) {
+    const type = String(item.details['propertyType'] ?? '');
+    if (!TYPES.has(type)) {
+      issues.blocker(
+        'HOUSE_PROPERTY_TYPE_REQUIRED',
+        `house property item ${item.id} needs details.propertyType of SELF_OCCUPIED, LET_OUT or DEEMED_LET_OUT`,
+        `incomeItems[${item.id}].details.propertyType`,
+      );
+      continue;
+    }
+    const propertyType = type as HousePropertyType;
+    const letable = safeMoney(item.grossAmount, `incomeItems[${item.id}].grossAmount`, issues);
+    const rentNotRealized = detailMoney(item, 'rentNotRealized', issues);
+    const localTaxes = detailMoney(item, 'localTaxes', issues);
+    const interestClaimed = detailMoney(item, 'interestOnBorrowedCapital', issues);
+    const arrears = detailMoney(item, 'arrearsRentReceived', issues);
+    const share = detailMoney(item, 'assesseeSharePercent', issues, '100');
+    if (share.lessThanOrEqualTo(ZERO) || share.greaterThan(HUNDRED)) {
+      issues.blocker(
+        'INVALID_INPUT_AMOUNT',
+        `incomeItems[${item.id}].details.assesseeSharePercent must be above 0 and at most 100`,
+        `incomeItems[${item.id}].details.assesseeSharePercent`,
+      );
+    }
+    const portion = share.dividedBy(HUNDRED);
+
+    let balanceAlv = ZERO;
+    let owned = ZERO;
+    let thirty = ZERO;
+    let interestAllowed: Decimal;
+    let arrearsAfter = ZERO;
+    if (propertyType === 'SELF_OCCUPIED') {
+      // Annual value is nil; no municipal-tax deduction (portal rule 49); interest is capped.
+      const scaled = interestClaimed.times(portion);
+      interestAllowed = scaled.lessThan(selfOccupiedCap) ? scaled : selfOccupiedCap;
+    } else {
+      const reduction = rentNotRealized.plus(localTaxes);
+      balanceAlv = letable.minus(reduction);
+      if (balanceAlv.isNegative()) balanceAlv = ZERO;
+      owned = balanceAlv.times(portion);
+      thirty = owned.times(standardRate);
+      interestAllowed = interestClaimed.times(portion);
+      arrearsAfter = arrears.times(portion).times(parseMoney('1').minus(standardRate));
+    }
+    const income = owned.minus(thirty).minus(interestAllowed).plus(arrearsAfter);
+    lines.push({
+      itemId: item.id,
+      propertyType,
+      annualLetableValue: letable,
+      rentNotRealized,
+      localTaxes,
+      balanceAlv,
+      sharePercent: share,
+      annualValueOfPropertyOwned: owned,
+      thirtyPercent: thirty,
+      interestAllowed,
+      interestClaimed,
+      arrearsAfterDeduction: arrearsAfter,
+      income,
+    });
+    trace.add({
+      lineCode: `HOUSE_PROPERTY.${item.id}`,
+      label: `House property (${propertyType.toLowerCase().replace(/_/g, ' ')})`,
+      amount: formatDecimal(income),
+      method:
+        propertyType === 'SELF_OCCUPIED'
+          ? `0 annual value - interest limited to ${formatDecimal(selfOccupiedCap)}`
+          : `annual value ${formatDecimal(owned)} - ${formatDecimal(standardRate.times(HUNDRED))}% - interest + arrears after deduction`,
+      legalProvision: 'Sections 22 to 27',
+      ruleParameterCode: 'HP.STANDARD_DEDUCTION_RATE',
+      sourceFactIds: [item.id],
+      explanation: `${regime} regime; interest claimed ${formatDecimal(interestClaimed)}, allowed ${formatDecimal(interestAllowed)}.`,
+    });
+  }
+
+  const incomeBeforeSetOff = lines.reduce((total, line) => total.plus(line.income), ZERO);
+
+  // s.71B: a brought-forward loss is set off only against house property income.
+  let broughtForwardSetOff = ZERO;
+  let afterBroughtForward = incomeBeforeSetOff;
+  if (incomeBeforeSetOff.greaterThan(ZERO) && broughtForward.greaterThan(ZERO)) {
+    broughtForwardSetOff = broughtForward.lessThan(incomeBeforeSetOff)
+      ? broughtForward
+      : incomeBeforeSetOff;
+    afterBroughtForward = incomeBeforeSetOff.minus(broughtForwardSetOff);
+  }
+
+  // s.71(3A): a current-year loss is set off against other heads up to the cap.
+  let lossSetOff = ZERO;
+  let carriedForward = broughtForward.minus(broughtForwardSetOff);
+  if (afterBroughtForward.isNegative()) {
+    const loss = afterBroughtForward.negated();
+    let room = lossCap;
+    if (otherIncome.lessThan(room)) room = otherIncome;
+    if (room.isNegative()) room = ZERO;
+    lossSetOff = loss.lessThan(room) ? loss : room;
+    carriedForward = carriedForward.plus(loss.minus(lossSetOff));
+  }
+
+  const contribution = afterBroughtForward.isNegative()
+    ? lossSetOff.negated()
+    : afterBroughtForward;
+
+  trace.add({
+    lineCode: 'HOUSE_PROPERTY.TOTAL',
+    label: 'Income from house property',
+    amount: formatDecimal(contribution),
+    method:
+      'sum of properties, brought-forward loss against house property income, current loss up to the cap',
+    legalProvision: 'Sections 71(3A) and 71B',
+    ruleParameterCode: `HP.LOSS_SETOFF_CAP.${regime}`,
+    sourceFactIds: lines.map((line) => line.itemId),
+    explanation:
+      `Before set-off ${formatDecimal(incomeBeforeSetOff)}; brought-forward loss set off ${formatDecimal(broughtForwardSetOff)}; ` +
+      `loss set off against other heads ${formatDecimal(lossSetOff)} (cap ${formatDecimal(lossCap)}); carried forward ${formatDecimal(carriedForward)}.`,
+  });
+
+  return {
+    lines,
+    incomeBeforeSetOff,
+    broughtForwardSetOff,
+    lossSetOffAgainstOtherHeads: lossSetOff,
+    lossCarriedForward: carriedForward,
+    contribution,
+    sourceItemIds: lines.map((line) => line.itemId),
+  };
+}

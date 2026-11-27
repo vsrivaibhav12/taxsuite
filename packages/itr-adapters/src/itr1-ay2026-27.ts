@@ -130,12 +130,15 @@ class DraftBuilder {
   set(path: string, value: unknown, status: MappingStatus, source: string, note?: string): void {
     const keys = path.split('/').filter(Boolean);
     let cursor: Json = this.payload;
-    for (const key of keys.slice(0, -1)) {
+    const parents = keys.slice(0, -1);
+    for (const [position, key] of parents.entries()) {
       const next = cursor[key];
       if (typeof next === 'object' && next !== null) {
         cursor = next as Json;
       } else {
-        const created: Json = {};
+        // A numeric segment after this key means the key holds an array of rows.
+        const following = keys[position + 1];
+        const created = (following !== undefined && /^\d+$/.test(following) ? [] : {}) as Json;
         cursor[key] = created;
         cursor = created;
       }
@@ -351,6 +354,242 @@ const TAX_PAID_TYPES = {
  * structural errors on the paths listed as NO_SOURCE are expected and are the
  * work list for completing the case, not defects of the mapper.
  */
+const PROPERTY_TYPE_CODE = { SELF_OCCUPIED: 'S', LET_OUT: 'L', DEEMED_LET_OUT: 'D' } as const;
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/**
+ * ITR-1 carries at most two properties and no carried-forward or brought-forward loss.
+ * Anything beyond that needs ITR-2, which this product does not build; those cases get a
+ * visible gap so they cannot become a filing package.
+ */
+function mapHouseProperty(
+  b: DraftBuilder,
+  inc: string,
+  input: TaxCaseInput,
+  detail: NonNullable<TaxComputationOutput['selectedRegimeDetail']>['houseProperty'],
+): void {
+  const total = `${inc}/TotalIncomeChargeableUnHP`;
+  if (detail.properties.length === 0 && parseMoney(detail.lossCarriedForward).isZero()) {
+    b.set(total, 0, 'MAPPED_DERIVED', 'no house property in the case');
+    return;
+  }
+  const needsItr2 =
+    detail.properties.length > 2
+      ? 'More than two house properties need ITR-2'
+      : !parseMoney(detail.lossCarriedForward).isZero()
+        ? 'A house property loss to carry forward needs ITR-2 (ITR-1 has no loss schedule)'
+        : !parseMoney(detail.broughtForwardSetOff).isZero()
+          ? 'A brought-forward house property loss needs ITR-2'
+          : undefined;
+  if (needsItr2) {
+    b.gap(
+      total,
+      'NO_SOURCE',
+      'house property',
+      `${needsItr2}; ITR-2 is not built yet (assumption A-027)`,
+    );
+    return;
+  }
+  b.amount(total, detail.contribution, 'selectedRegimeDetail.houseProperty.contribution');
+
+  detail.properties.forEach((line, index) => {
+    const path = `${inc}/PropertyDetails/${index}`;
+    const item = input.incomeItems.find((candidate) => candidate.id === line.itemId);
+    const details = (item?.details ?? {}) as Record<string, unknown>;
+    const address = (details['address'] ?? {}) as Record<string, unknown>;
+    const addr = text(address['addrDetail']);
+    const city = text(address['cityOrTownOrDistrict']);
+    const state = text(address['stateCode']);
+    const country = text(address['countryCode']);
+    const pin = text(address['pinCode']);
+    b.set(`${path}/HPSNo`, index + 1, 'MAPPED_DERIVED', 'position of the property in the case');
+    if (addr && city && state && country) {
+      b.set(
+        `${path}/AddressDetailWithZipCode/AddrDetail`,
+        addr,
+        'MAPPED_DIRECT',
+        'income item details.address',
+      );
+      b.set(
+        `${path}/AddressDetailWithZipCode/CityOrTownOrDistrict`,
+        city,
+        'MAPPED_DIRECT',
+        'income item details.address',
+      );
+      b.set(
+        `${path}/AddressDetailWithZipCode/StateCode`,
+        state,
+        'MAPPED_DIRECT',
+        'income item details.address',
+      );
+      b.set(
+        `${path}/AddressDetailWithZipCode/CountryCode`,
+        country,
+        'MAPPED_DIRECT',
+        'income item details.address',
+      );
+      if (pin && /^[1-9]\d{5}$/.test(pin)) {
+        b.set(
+          `${path}/AddressDetailWithZipCode/PinCode`,
+          Number(pin),
+          'MAPPED_DIRECT',
+          'income item details.address',
+        );
+      }
+    } else {
+      b.gap(
+        `${path}/AddressDetailWithZipCode`,
+        'NO_SOURCE',
+        'income item details.address',
+        'Needs address line, city, state code and country code on the property',
+      );
+    }
+    b.set(
+      `${path}/PropertyOwner`,
+      'SE',
+      'MAPPED_DERIVED',
+      'property of the assessee (assumption A-027)',
+    );
+    const share = parseMoney(line.sharePercent);
+    const coOwned = share.lessThan(parseMoney('100'));
+    b.set(
+      `${path}/PropCoOwnedFlg`,
+      coOwned ? 'YES' : 'NO',
+      'MAPPED_DERIVED',
+      'assessee share of the property',
+    );
+    if (coOwned) {
+      b.set(
+        `${path}/AsseseeShareProperty`,
+        share.toNumber(),
+        'MAPPED_DERIVED',
+        'assessee share of the property',
+      );
+    }
+    b.set(
+      `${path}/ifLetOut`,
+      PROPERTY_TYPE_CODE[line.propertyType],
+      'MAPPED_DIRECT',
+      'property type',
+    );
+    const tenant = text(details['tenantName']);
+    if (line.propertyType !== 'SELF_OCCUPIED') {
+      if (tenant) {
+        b.set(`${path}/TenantDetails/0/TenantSNo`, 1, 'MAPPED_DERIVED', 'single tenant');
+        b.set(
+          `${path}/TenantDetails/0/NameofTenant`,
+          tenant,
+          'MAPPED_DIRECT',
+          'income item details.tenantName',
+        );
+        const tenantPan = text(details['tenantPan']);
+        if (tenantPan)
+          b.set(
+            `${path}/TenantDetails/0/PANofTenant`,
+            tenantPan,
+            'MAPPED_DIRECT',
+            'income item details.tenantPan',
+          );
+      } else {
+        b.gap(
+          `${path}/TenantDetails`,
+          'NO_SOURCE',
+          'income item details.tenantName',
+          'A let-out property needs a tenant name',
+        );
+      }
+    }
+    const rent = `${path}/Rentdetails`;
+    const realisedLoss = parseMoney(line.rentNotRealized).plus(parseMoney(line.localTaxes));
+    const interestAllowed = parseMoney(line.interestAllowed);
+    const thirty = parseMoney(line.thirtyPercent);
+    b.amount(
+      `${rent}/AnnualLetableValue`,
+      line.annualLetableValue,
+      'property annual letable value',
+    );
+    b.amount(`${rent}/RentNotRealized`, line.rentNotRealized, 'property details.rentNotRealized');
+    b.amount(`${rent}/LocalTaxes`, line.localTaxes, 'property details.localTaxes');
+    b.amount(
+      `${rent}/TotalUnrealizedAndTax`,
+      formatDecimal(realisedLoss),
+      'rent not realised + local taxes',
+      true,
+    );
+    b.amount(`${rent}/BalanceALV`, line.balanceAlv, 'selectedRegimeDetail.houseProperty');
+    b.amount(
+      `${rent}/AnnualOfPropOwned`,
+      line.annualValueOfPropertyOwned,
+      'selectedRegimeDetail.houseProperty',
+    );
+    b.amount(
+      `${rent}/ThirtyPercentOfBalance`,
+      line.thirtyPercent,
+      'selectedRegimeDetail.houseProperty',
+    );
+    b.amount(`${rent}/IntOnBorwCap`, line.interestAllowed, 'interest allowed after the regime cap');
+    b.amount(
+      `${rent}/TotalDeduct`,
+      formatDecimal(thirty.plus(interestAllowed)),
+      '30% of balance + interest',
+      true,
+    );
+    b.amount(
+      `${rent}/ArrearsUnrealizedRentRcvd`,
+      line.arrearsAfterDeduction,
+      'arrears of rent after the 30% deduction',
+    );
+    b.amount(`${rent}/IncomeOfHP`, line.income, 'selectedRegimeDetail.houseProperty');
+
+    if (interestAllowed.greaterThan(parseMoney('0'))) {
+      const loan = (details['loan'] ?? {}) as Record<string, unknown>;
+      const lender = text(loan['lender']);
+      const name = text(loan['lenderName']);
+      const account = text(loan['accountNo']);
+      const loanDate = text(loan['loanDate']);
+      const totalLoan = text(loan['totalLoanAmount']);
+      const outstanding = text(loan['outstandingAmount']);
+      if (
+        (lender === 'B' || lender === 'I') &&
+        name &&
+        account &&
+        loanDate &&
+        totalLoan &&
+        outstanding
+      ) {
+        const row = `${rent}/Section24B/Section24BDtls/0`;
+        b.set(`${row}/LoanTknFrom`, lender, 'MAPPED_DIRECT', 'property details.loan');
+        b.set(`${row}/BankOrInstnName`, name, 'MAPPED_DIRECT', 'property details.loan');
+        b.set(
+          `${row}/LoanAccNoOfBankOrInstnRefNo`,
+          account,
+          'MAPPED_DIRECT',
+          'property details.loan',
+        );
+        b.set(`${row}/DateofLoan`, loanDate, 'MAPPED_DIRECT', 'property details.loan');
+        b.amount(`${row}/TotalLoanAmt`, totalLoan, 'property details.loan');
+        b.amount(`${row}/LoanOutstndngAmt`, outstanding, 'property details.loan');
+        b.amount(`${row}/InterestUs24B`, line.interestAllowed, 'interest allowed (rule 240)');
+        b.amount(
+          `${rent}/Section24B/TotalInterestUs24B`,
+          line.interestAllowed,
+          'interest allowed (rule 246)',
+        );
+      } else {
+        b.gap(
+          `${rent}/Section24B`,
+          'NO_SOURCE',
+          'property details.loan',
+          'Interest under section 24(b) needs lender, account number, loan date, loan amount and outstanding amount (portal rule 220)',
+        );
+      }
+    }
+  });
+}
+
 function payloadNumber(payload: Json, pointer: string): number | undefined {
   const value = pointer
     .split('/')
@@ -683,6 +922,10 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'sum of claimed amounts for the modelled provisions',
       true,
     );
+    // Runs stored before house property existed carry no such block; they had none.
+    if (detail.houseProperty) mapHouseProperty(b, inc, input, detail.houseProperty);
+    else
+      b.set(`${inc}/TotalIncomeChargeableUnHP`, 0, 'MAPPED_DERIVED', 'run predates house property');
   } else {
     b.gap(
       `${inc}/DeductionUs16`,

@@ -133,8 +133,15 @@ function caseInput(salary = '1200000.00'): TaxCaseInput {
   } as unknown as TaxCaseInput;
 }
 
-function build(withSoftware: boolean, salary?: string) {
-  const input = caseInput(salary);
+function withItems(input: TaxCaseInput, extraItems: unknown[]): TaxCaseInput {
+  return {
+    ...input,
+    incomeItems: [...input.incomeItems, ...(extraItems as never[])],
+  } as TaxCaseInput;
+}
+
+function build(withSoftware: boolean, salary?: string, extraItems: unknown[] = []) {
+  const input = withItems(caseInput(salary), extraItems);
   const request = {
     input,
     rules: createAy202627Bundle(),
@@ -208,5 +215,76 @@ describe('ITR-1 AY 2026-27: engine to adapter to official schema', () => {
   it('leaves only CreationInfo missing when no software identity is configured', () => {
     const { issues } = build(false);
     expect(issues.map((issue) => issue.pointer)).toEqual(['/ITR/ITR1/CreationInfo']);
+  });
+});
+
+const letOut = (details: Record<string, unknown> = {}) => ({
+  id: '00000000-0000-4000-8000-0000000000e9',
+  headCode: 'HOUSE_PROPERTY',
+  sourceName: 'Flat in Pune',
+  grossAmount: '360000.00',
+  exemptAmount: '0.00',
+  currencyCode: 'INR',
+  details: {
+    propertyType: 'LET_OUT',
+    localTaxes: '20000.00',
+    interestOnBorrowedCapital: '100000.00',
+    tenantName: 'Ravi Kumar',
+    address: {
+      addrDetail: '14 Park Street',
+      cityOrTownOrDistrict: 'Pune',
+      stateCode: '27',
+      countryCode: '91',
+      pinCode: '411001',
+    },
+    loan: {
+      lender: 'B',
+      lenderName: 'Example Bank',
+      accountNo: 'LN12345',
+      loanDate: '2020-06-15',
+      totalLoanAmount: '3000000.00',
+      outstandingAmount: '2500000.00',
+    },
+    ...details,
+  },
+});
+
+describe('ITR-1 AY 2026-27 with a let-out house property', () => {
+  it('maps the property, passes the official schema and the portal arithmetic', () => {
+    const { draft, issues } = build(true, undefined, [letOut()]);
+    expect(issues).toEqual([]);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+    const at = (pointer: string): unknown =>
+      pointer
+        .split('/')
+        .filter(Boolean)
+        .reduce<unknown>(
+          (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+          draft.payload,
+        );
+    expect(at('/ITR/ITR1/ITR1_IncomeDeductions/TotalIncomeChargeableUnHP')).toBe(138000);
+    expect(at('/ITR/ITR1/ITR1_IncomeDeductions/PropertyDetails/0/Rentdetails/IncomeOfHP')).toBe(
+      138000,
+    );
+  });
+
+  it('leaves a gap when the loan details behind the interest are missing (rule 220)', () => {
+    const { draft } = build(true, undefined, [letOut({ loan: undefined })]);
+    expect(
+      draft.mapping.some(
+        (entry) => entry.status === 'NO_SOURCE' && entry.path.endsWith('/Section24B'),
+      ),
+    ).toBe(true);
+  });
+
+  it('needs ITR-2 for a loss that must be carried forward', () => {
+    const { draft } = build(true, undefined, [letOut({ interestOnBorrowedCapital: '700000.00' })]);
+    expect(
+      draft.mapping.some(
+        (entry) =>
+          entry.status === 'NO_SOURCE' &&
+          entry.path === '/ITR/ITR1/ITR1_IncomeDeductions/TotalIncomeChargeableUnHP',
+      ),
+    ).toBe(true);
   });
 });

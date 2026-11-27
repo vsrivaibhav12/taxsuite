@@ -21,7 +21,7 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | ITR-1 JSON export | ITR-1 adapter | UNVERIFIED | | Journey covered by `e2e/23-statutory-journey.spec.ts`; needs a real software ID (A-022) and a portal upload test |
 | Return package freeze and payload-hash approval | | UNVERIFIED | | |
 | ITR-4 presumptive (44AD/44ADA/44AE) | A-008 | UNVERIFIED | | Not built yet |
-| House property | | UNVERIFIED | | Not built yet |
-| Loss balances / set-off | | UNVERIFIED | | Not built yet |
+| House property (engine and ITR-1 mapping) | A-025, A-027 | UNVERIFIED | | Built 2026-11-27; no data-entry screen yet, items go in through the income-items API |
+| Loss set-off (house property only) | A-026 | UNVERIFIED | | Other loss heads still block the run |
 | Capital gains | | UNVERIFIED | | Not built yet |
 | Canvas workspace and design system | | UNVERIFIED | | |
