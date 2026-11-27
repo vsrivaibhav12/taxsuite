@@ -1621,6 +1621,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List workflow notices recorded for a tax case */
+        get: operations["listCaseNotices"];
+        put?: never;
+        /**
+         * Record a workflow notice for a tax case
+         * @description Records operational notice tracking metadata only. Encodes no statutory rule, adjustment interpretation, demand computation, reply draft, or portal transmission.
+         */
+        post: operations["createCaseNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                noticeId: components["parameters"]["NoticeId"];
+            };
+            cookie?: never;
+        };
+        /** Retrieve a workflow notice for a tax case */
+        get: operations["getCaseNotice"];
+        put?: never;
+        post?: never;
+        /** Delete a workflow notice from a tax case */
+        delete: operations["deleteCaseNotice"];
+        options?: never;
+        head?: never;
+        /** Update a workflow notice for a tax case */
+        patch: operations["updateCaseNotice"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3173,6 +3218,63 @@ export interface components {
                 message: string;
             }[];
         };
+        /** @enum {string} */
+        NoticeStatus: "OPEN" | "IN_PROGRESS" | "WAITING_CLIENT" | "RESPONDED" | "CLOSED";
+        CaseNoticeCreate: {
+            noticeTypeLabel: string;
+            referenceNumber?: string | null;
+            /** Format: date */
+            receivedDate?: string | null;
+            /** Format: date */
+            dueDate?: string | null;
+            status?: components["schemas"]["NoticeStatus"];
+            /** Format: uuid */
+            assigneeUserId?: string | null;
+            notes?: string;
+            documentIds?: string[];
+        };
+        CaseNoticePatch: {
+            noticeTypeLabel?: string;
+            referenceNumber?: string | null;
+            /** Format: date */
+            receivedDate?: string | null;
+            /** Format: date */
+            dueDate?: string | null;
+            status?: components["schemas"]["NoticeStatus"];
+            /** Format: uuid */
+            assigneeUserId?: string | null;
+            notes?: string;
+            documentIds?: string[];
+        };
+        CaseNotice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            clientId: string;
+            noticeTypeLabel: string;
+            referenceNumber: string | null;
+            /** Format: date */
+            receivedDate: string | null;
+            /** Format: date */
+            dueDate: string | null;
+            status: components["schemas"]["NoticeStatus"];
+            /** Format: uuid */
+            assigneeUserId: string | null;
+            assigneeDisplayName: string | null;
+            notes: string;
+            documentIds: string[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CaseNoticePage: {
+            items: components["schemas"]["CaseNotice"][];
+            nextCursor?: string | null;
+        };
     };
     responses: {
         /** @description No active server session, or the login attempt is invalid or expired */
@@ -3251,6 +3353,7 @@ export interface components {
         ControlId: string;
         ItemId: string;
         RunId: string;
+        NoticeId: string;
         /** @description Optimistic concurrency token returned as ETag. */
         IfMatch: string;
         /** @description ETag returned by GET (the literal `unrecorded` before the first write), or `*` for the first write. */
@@ -6426,6 +6529,167 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listCaseNotices: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["NoticeStatus"];
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case notice page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNoticePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    createCaseNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNoticeCreate"];
+            };
+        };
+        responses: {
+            /** @description Notice created */
+            201: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    /** @description URL of the created notice resource. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getCaseNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                noticeId: components["parameters"]["NoticeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case notice */
+            200: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCaseNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                noticeId: components["parameters"]["NoticeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notice removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    updateCaseNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                noticeId: components["parameters"]["NoticeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["CaseNoticePatch"];
+            };
+        };
+        responses: {
+            /** @description Updated case notice */
+            200: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
 }

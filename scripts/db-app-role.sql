@@ -73,7 +73,9 @@ BEGIN
           'tax_credits',
           'loss_balances',
           'tax_elections',
-          'extracted_facts'
+          'extracted_facts',
+          'case_notices',
+          'case_notice_documents'
         ]) AS t
        WHERE to_regclass('public.' || t) IS NOT NULL
     LOOP
@@ -82,6 +84,15 @@ BEGIN
 
     IF to_regclass('public.login_attempts') IS NOT NULL THEN
       EXECUTE format('GRANT SELECT, INSERT, DELETE ON login_attempts TO %I', role_name);
+    END IF;
+
+    IF role_name = 'taxsuite_app' THEN
+      IF to_regprocedure('public.app_user_active_memberships(uuid)') IS NOT NULL THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION app_user_active_memberships(uuid) TO %I', role_name);
+      END IF;
+      IF to_regprocedure('public.app_session_by_token_hash(text)') IS NOT NULL THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION app_session_by_token_hash(text) TO %I', role_name);
+      END IF;
     END IF;
 
     EXECUTE format('ALTER ROLE %I SET search_path = public', role_name);
