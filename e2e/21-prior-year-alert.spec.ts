@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { csrfToken, storageState } from './helpers';
+import { csrfToken, openAisDock, storageState } from './helpers';
 
 // Synthetic prior-year return: no real taxpayer data.
 const PRIOR_RETURN = {
@@ -49,6 +49,7 @@ test.describe('prior-year missing-item alert', () => {
     expect(salary.status()).toBe(201);
 
     await page.goto(`/cases/${caseId}`);
+    await openAisDock(page);
     const panel = page.getByRole('region', { name: "Compare with last year's return" });
     await panel.getByLabel("Last year's ITR JSON").setInputFiles({
       name: 'prior-itr1.json',

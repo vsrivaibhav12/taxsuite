@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { AIS, FORM26AS } from './import-fixtures';
 import { importFile, section } from './import-helpers';
-import { csrfToken, storageState } from './helpers';
+import { csrfToken, openAisDock, storageState } from './helpers';
 
 // Synthetic identifiers only, random per run: a retry must not collide with the per-firm PAN
 // uniqueness a previous attempt left behind.
@@ -44,6 +44,7 @@ test.describe('import association guard', () => {
     });
     expect(taxCase.status()).toBe(201);
     await page.goto(`/cases/${((await taxCase.json()) as { id: string }).id}`);
+    await openAisDock(page);
     const area = section(page);
 
     // Another client's PAN: rejected, and only the masked form is ever shown.
