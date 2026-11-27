@@ -294,6 +294,7 @@ export class ReturnDraftService {
       computation: run.output,
       engineeringRelease,
       ...(identity ? { identity } : {}),
+      wholeRupeeRounding: !engineeringRelease,
     });
     const result = this.structuralValidator().validate(draft.payload);
     const classified = classifyDraftIssues(result.issues, draft.mapping);

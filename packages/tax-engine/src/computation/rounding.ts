@@ -41,7 +41,8 @@ const METHODS: ReadonlySet<string> = new Set([
 const PAISE_TREATMENTS: ReadonlySet<string> = new Set(['INCLUDED', 'DISCARDED']);
 
 export interface RoundingApproval {
-  status: 'APPROVED';
+  /** OWNER_UNVERIFIED: applied, but the owner has not yet verified it (2026-11-27 direction). */
+  status: 'APPROVED' | 'OWNER_UNVERIFIED';
   approvedBy: string;
   /** Date on which the CA reviewer approved this policy and its expected results. */
   approvedOn: ISODate;
@@ -251,8 +252,20 @@ function parseApproval(raw: unknown, path: string, report: Reporter): RoundingAp
     );
     return null;
   }
+  if (status === 'OWNER_UNVERIFIED') {
+    return {
+      status: 'OWNER_UNVERIFIED',
+      approvedBy: 'OWNER_UNVERIFIED',
+      approvedOn: text(approval['approvedOn']) ?? '2026-11-27',
+      evidenceRef: text(approval['evidenceRef']) ?? 'docs/ASSUMPTION_REGISTER.md',
+    };
+  }
   if (status !== 'APPROVED') {
-    report('INVALID_ROUNDING_POLICY', 'caApproval.status must be APPROVED or PENDING', path);
+    report(
+      'INVALID_ROUNDING_POLICY',
+      'caApproval.status must be APPROVED, OWNER_UNVERIFIED or PENDING',
+      path,
+    );
     return null;
   }
   const approvedBy = text(approval['approvedBy']);
@@ -318,9 +331,11 @@ export function roundAtStage(args: StageRoundingArgs): Decimal {
       legalProvision: policy.legalProvision,
       explanation:
         `${formatDecimal(amount)} rounded to ${formatDecimal(rounded)} under ` +
-        `${policy.policyId} v${policy.policyVersion}; CA approval ` +
-        `${policy.caApproval.approvedBy} on ${policy.caApproval.approvedOn} ` +
-        `(${policy.caApproval.evidenceRef}).`,
+        `${policy.policyId} v${policy.policyVersion}; ` +
+        (policy.caApproval.status === 'OWNER_UNVERIFIED'
+          ? `owner-unverified (${policy.caApproval.evidenceRef}).`
+          : `CA approval ${policy.caApproval.approvedBy} on ${policy.caApproval.approvedOn} ` +
+            `(${policy.caApproval.evidenceRef}).`),
     });
   }
   return rounded;

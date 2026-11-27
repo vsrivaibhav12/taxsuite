@@ -165,3 +165,55 @@ describe('ITR-1 AY 2026-27 candidate adapter', () => {
     expect(typeErrors).toEqual([]);
   });
 });
+
+describe('ITR-1 AY 2026-27 adapter, statutory-release mapping', () => {
+  const section16Trace = [
+    { lineCode: 'SALARY.GROSS', amount: '1075000.00' },
+    { lineCode: 'SALARY.STANDARD_DEDUCTION', amount: '75000.00' },
+    { lineCode: 'SALARY.PROFESSIONAL_TAX', amount: '0.00' },
+  ].map((line, index) => ({
+    ...line,
+    label: line.lineCode,
+    sourceFactIds: [],
+    explanation: '',
+    sequence: index + 1,
+  }));
+
+  it('derives the s.16 deduction, net salary, gross tax before interest and section 89', () => {
+    const draft = buildItr1Ay2026_27Draft({
+      input,
+      computation: computation({
+        trace: section16Trace,
+        grossTaxLiability: '66100.00',
+        interest: {
+          status: 'COMPUTED',
+          total: '3700.00',
+          components: [],
+        },
+      }),
+      engineeringRelease: false,
+      wholeRupeeRounding: true,
+    });
+    expect(at(draft.payload, '/ITR/ITR1/ITR1_IncomeDeductions/DeductionUs16')).toBe(75000);
+    expect(at(draft.payload, '/ITR/ITR1/ITR1_IncomeDeductions/NetSalary')).toBe(1075000);
+    expect(at(draft.payload, '/ITR/ITR1/ITR1_TaxComputation/GrossTaxLiability')).toBe(62400);
+    expect(at(draft.payload, '/ITR/ITR1/ITR1_TaxComputation/Section89')).toBe(0);
+  });
+
+  it('rounds a paise-bearing value half-up to whole rupees when asked, and says so', () => {
+    const draft = buildItr1Ay2026_27Draft({
+      input,
+      computation: computation({ cess: '2400.50' }),
+      engineeringRelease: false,
+      wholeRupeeRounding: true,
+    });
+    expect(at(draft.payload, '/ITR/ITR1/ITR1_TaxComputation/EducationCess')).toBe(2401);
+    expect(draft.mapping).toContainEqual(
+      expect.objectContaining({
+        path: '/ITR/ITR1/ITR1_TaxComputation/EducationCess',
+        status: 'MAPPED_DIRECT',
+        note: expect.stringContaining('A-018'),
+      }),
+    );
+  });
+});

@@ -27,13 +27,18 @@ export interface InterestResult {
 }
 
 type Trigger = 'LATE_FILING' | 'TAX_SHORTFALL' | 'INSTALMENT_SHORTFALL';
-type BaseMethodology = 'TAX_LESS_PREPAID_BY_DUE_DATE' | 'GROSS_TAX';
+type BaseMethodology = 'TAX_LESS_PREPAID_BY_DUE_DATE' | 'GROSS_TAX' | 'TAX_LESS_SOURCE_CREDITS';
+type StartFrom = 'DUE_DATE' | 'DAY_AFTER_PERIOD_END';
 type MonthCounting = 'PART_MONTH_AS_FULL' | 'WHOLE_MONTHS';
 type Reporter = (code: string, message: string, path?: string) => void;
 
 interface InstalmentInstruction {
   dueDate: ISODate;
   cumulativePercent: Decimal;
+  /** Fixed number of months charged for this instalment (s.234C: 3,3,3,1). */
+  months?: number;
+  /** No interest when advance tax paid by the due date reaches this percent (s.234C provisos: 12, 36). */
+  tolerancePercent?: Decimal;
 }
 
 interface InterestInstruction {
@@ -45,6 +50,13 @@ interface InterestInstruction {
   monthCounting: MonthCounting;
   minimumBase: Decimal;
   minimumInterest: Decimal;
+  /** Advance tax applies only when tax less TDS/TCS reaches this amount (s.208: 10,000). */
+  advanceTaxThreshold: Decimal;
+  /** TAX_SHORTFALL only: no interest when advance tax paid by period end reaches this percent of assessed tax (s.234B: 90). */
+  paidThresholdPercent?: Decimal;
+  startFrom: StartFrom;
+  /** Fact code that, when CONFIRMED as "true", exempts the person from advance tax (s.207 senior citizen). */
+  exemptionFactCode?: string;
   instalments: InstalmentInstruction[];
   legalProvision: string;
   sourceId: string;
@@ -57,7 +69,12 @@ const TRIGGERS: ReadonlySet<Trigger> = new Set([
   'TAX_SHORTFALL',
   'INSTALMENT_SHORTFALL',
 ]);
-const BASES: ReadonlySet<BaseMethodology> = new Set(['TAX_LESS_PREPAID_BY_DUE_DATE', 'GROSS_TAX']);
+const BASES: ReadonlySet<BaseMethodology> = new Set([
+  'TAX_LESS_PREPAID_BY_DUE_DATE',
+  'GROSS_TAX',
+  'TAX_LESS_SOURCE_CREDITS',
+]);
+const START_FROM: ReadonlySet<StartFrom> = new Set(['DUE_DATE', 'DAY_AFTER_PERIOD_END']);
 const MONTH_COUNTING: ReadonlySet<MonthCounting> = new Set(['PART_MONTH_AS_FULL', 'WHOLE_MONTHS']);
 const ADVANCE_TYPES = new Set(['ADVANCE_TAX', 'SELF_ASSESSMENT_TAX']);
 const SOURCE_CREDIT_TYPES = new Set(['TDS', 'TCS']);
@@ -288,6 +305,28 @@ function parseInstruction(
   if (!minimumInterest) return null;
   if (minimumInterest.isNegative()) return fail('minimumInterest must not be negative');
 
+  const advanceTaxThreshold =
+    raw['advanceTaxThreshold'] === undefined
+      ? ZERO
+      : decimalField(raw['advanceTaxThreshold'], 'advanceTaxThreshold', fail);
+  if (!advanceTaxThreshold) return null;
+  if (advanceTaxThreshold.isNegative()) return fail('advanceTaxThreshold must not be negative');
+
+  let paidThresholdPercent: Decimal | undefined;
+  if (raw['paidThresholdPercent'] !== undefined) {
+    const parsedPercent = decimalField(raw['paidThresholdPercent'], 'paidThresholdPercent', fail);
+    if (!parsedPercent) return null;
+    if (parsedPercent.isNegative() || parsedPercent.greaterThan(HUNDRED)) {
+      return fail('paidThresholdPercent must be between 0 and 100');
+    }
+    paidThresholdPercent = parsedPercent;
+  }
+  const startFromRaw = raw['startFrom'] ?? 'DUE_DATE';
+  if (typeof startFromRaw !== 'string' || !START_FROM.has(startFromRaw as StartFrom)) {
+    return fail(`startFrom must be one of ${[...START_FROM].join(', ')}`);
+  }
+  const exemptionFactCode = text(raw['exemptionFactCode']) ?? undefined;
+
   try {
     if (!isEffectiveOn(asOf, effectiveFrom, effectiveTo ?? undefined)) {
       report(
@@ -327,7 +366,33 @@ function parseInstruction(
       if (percent.isNegative() || percent.greaterThan(HUNDRED)) {
         return fail(`instalments[${position}].cumulativePercent must be between 0 and 100`);
       }
-      instalments.push({ dueDate, cumulativePercent: percent });
+      let months: number | undefined;
+      if (item['months'] !== undefined) {
+        const rawMonths = item['months'];
+        if (typeof rawMonths !== 'number' || !Number.isInteger(rawMonths) || rawMonths < 0) {
+          return fail(`instalments[${position}].months must be a non-negative integer`);
+        }
+        months = rawMonths;
+      }
+      let tolerancePercent: Decimal | undefined;
+      if (item['tolerancePercent'] !== undefined) {
+        const parsedTolerance = decimalField(
+          item['tolerancePercent'],
+          `instalments[${position}].tolerancePercent`,
+          fail,
+        );
+        if (!parsedTolerance) return null;
+        if (parsedTolerance.isNegative() || parsedTolerance.greaterThan(HUNDRED)) {
+          return fail(`instalments[${position}].tolerancePercent must be between 0 and 100`);
+        }
+        tolerancePercent = parsedTolerance;
+      }
+      instalments.push({
+        dueDate,
+        cumulativePercent: percent,
+        ...(months === undefined ? {} : { months }),
+        ...(tolerancePercent === undefined ? {} : { tolerancePercent }),
+      });
     }
   }
 
@@ -340,6 +405,10 @@ function parseInstruction(
     monthCounting: monthCounting as MonthCounting,
     minimumBase,
     minimumInterest,
+    advanceTaxThreshold,
+    ...(paidThresholdPercent === undefined ? {} : { paidThresholdPercent }),
+    startFrom: startFromRaw as StartFrom,
+    ...(exemptionFactCode === undefined ? {} : { exemptionFactCode }),
     instalments,
     legalProvision,
     sourceId,
@@ -370,6 +439,10 @@ function computeComponent(args: {
   if (!due || !filing) {
     return missing('Required snapshot dates are missing, so interest was not computed.');
   }
+  if (instruction.trigger !== 'LATE_FILING') {
+    const exempt = advanceTaxExemption(instruction, input, taxBeforeInterest, report);
+    if (exempt) return zeroComponent(instruction, exempt);
+  }
   if (instruction.trigger === 'LATE_FILING' && dateValue(filing) <= dateValue(due)) {
     return {
       code: instruction.code,
@@ -388,7 +461,23 @@ function computeComponent(args: {
     return computeInstalments(instruction, input, taxBeforeInterest, filing, report, roundBase);
   }
 
-  const base = deriveBase(instruction.baseMethodology, input, taxBeforeInterest, due, report);
+  const periodEnd = input.case.taxPeriod.periodEnd;
+  const start = instruction.startFrom === 'DAY_AFTER_PERIOD_END' ? periodEnd : due;
+  const cutoff = start;
+  if (instruction.paidThresholdPercent) {
+    const advance = advancePayments(input, report);
+    if (advance.missingCreditIds.length === 0) {
+      const assessed = taxBeforeInterest.minus(sourceCredits(input, report));
+      const needed = assessed.times(instruction.paidThresholdPercent).dividedBy(HUNDRED);
+      if (advance.paidBy(cutoff).greaterThanOrEqualTo(needed)) {
+        return zeroComponent(
+          instruction,
+          `Advance tax paid by ${cutoff} (${formatDecimal(advance.paidBy(cutoff))}) is at least ${formatDecimal(instruction.paidThresholdPercent)}% of assessed tax ${formatDecimal(assessed)}; no interest.`,
+        );
+      }
+    }
+  }
+  const base = deriveBase(instruction.baseMethodology, input, taxBeforeInterest, cutoff, report);
   if (base.missingCreditIds.length > 0) {
     report(
       'INTEREST_FACT_MISSING',
@@ -400,8 +489,8 @@ function computeComponent(args: {
     );
   }
   const baseAmount = roundBase ? roundBase(base.amount, instruction.code) : base.amount;
-  const months = monthsBetween(due, filing, instruction.monthCounting);
-  return amountFor(instruction, baseAmount, months, `Interest from ${due} to ${filing}.`);
+  const months = monthsBetween(start, filing, instruction.monthCounting);
+  return amountFor(instruction, baseAmount, months, `Interest from ${start} to ${filing}.`);
 }
 
 function computeInstalments(
@@ -435,19 +524,28 @@ function computeInstalments(
   const parts: string[] = [];
   for (const instalment of instruction.instalments) {
     if (dateValue(instalment.dueDate) > dateValue(filing)) continue;
-    const required = taxBeforeInterest.times(instalment.cumulativePercent).dividedBy(HUNDRED);
+    const taxBase =
+      instruction.baseMethodology === 'GROSS_TAX'
+        ? taxBeforeInterest
+        : taxBeforeInterest.minus(sourceCredits(input, report));
+    const required = taxBase.times(instalment.cumulativePercent).dividedBy(HUNDRED);
     const paid = advance.paidBy(instalment.dueDate);
-    const rawShortfall = required.minus(paid).lessThan(ZERO) ? ZERO : required.minus(paid);
+    const tolerated =
+      instalment.tolerancePercent !== undefined &&
+      paid.greaterThanOrEqualTo(taxBase.times(instalment.tolerancePercent).dividedBy(HUNDRED));
+    const rawShortfall =
+      tolerated || required.minus(paid).lessThan(ZERO) ? ZERO : required.minus(paid);
     const shortfall = roundBase
       ? roundBase(rawShortfall, `${instruction.code}.${instalment.dueDate}`)
       : rawShortfall;
-    const months = monthsBetween(instalment.dueDate, filing, instruction.monthCounting);
+    const months =
+      instalment.months ?? monthsBetween(instalment.dueDate, filing, instruction.monthCounting);
     const amount = shortfall.times(instruction.ratePerMonth).times(months);
     shortfallTotal = shortfallTotal.plus(shortfall);
     amountTotal = amountTotal.plus(amount);
     longestPeriod = Math.max(longestPeriod, months);
     parts.push(
-      `${instalment.dueDate}: required ${formatDecimal(required)}, paid ${formatDecimal(paid)}, shortfall ${formatDecimal(shortfall)}, ${months} month(s), interest ${formatDecimal(amount)}`,
+      `${instalment.dueDate}: required ${formatDecimal(required)}, paid ${formatDecimal(paid)}, shortfall ${formatDecimal(shortfall)}${tolerated ? ' (within the released tolerance)' : ''}, ${months} month(s), interest ${formatDecimal(amount)}`,
     );
   }
 
@@ -509,6 +607,10 @@ function deriveBase(
   report: Reporter,
 ): { amount: Decimal; missingCreditIds: string[] } {
   if (methodology === 'GROSS_TAX') return { amount: tax, missingCreditIds: [] };
+  if (methodology === 'TAX_LESS_SOURCE_CREDITS') {
+    const base = tax.minus(sourceCredits(input, report));
+    return { amount: base.lessThan(ZERO) ? ZERO : base, missingCreditIds: [] };
+  }
   let prepaid = ZERO;
   const missingCreditIds: string[] = [];
   for (const credit of input.credits) {
@@ -553,6 +655,53 @@ function advancePayments(
         ZERO,
       ),
   };
+}
+
+function sourceCredits(input: TaxCaseInput, report: Reporter): Decimal {
+  return input.credits
+    .filter((credit) => SOURCE_CREDIT_TYPES.has(credit.creditType))
+    .reduce((total, credit) => total.plus(creditAmount(credit, report)), ZERO);
+}
+
+function zeroComponent(
+  instruction: InterestInstruction,
+  explanation: string,
+): InterestComponentResult {
+  return {
+    code: instruction.code,
+    label: instruction.label,
+    status: 'COMPUTED_ZERO',
+    amount: '0.00',
+    baseAmount: '0.00',
+    months: 0,
+    ratePerMonth: formatDecimal(instruction.ratePerMonth),
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    explanation,
+  };
+}
+
+/** Returns a reason when no advance tax was payable (so no 234B/234C), otherwise undefined. */
+function advanceTaxExemption(
+  instruction: InterestInstruction,
+  input: TaxCaseInput,
+  tax: Decimal,
+  report: Reporter,
+): string | undefined {
+  if (instruction.exemptionFactCode) {
+    const facts = input.facts.filter((fact) => fact.factCode === instruction.exemptionFactCode);
+    const fact = facts.find((candidate) => candidate.status === 'CONFIRMED');
+    if (fact && String(fact.value) === 'true') {
+      return `${instruction.exemptionFactCode} is confirmed, so no advance tax was payable; interest is zero.`;
+    }
+  }
+  if (instruction.advanceTaxThreshold.greaterThan(ZERO)) {
+    const net = tax.minus(sourceCredits(input, report));
+    if (net.lessThan(instruction.advanceTaxThreshold)) {
+      return `Tax after TDS/TCS (${formatDecimal(net.lessThan(ZERO) ? ZERO : net)}) is below the advance-tax threshold ${formatDecimal(instruction.advanceTaxThreshold)}; no advance tax was payable, so interest is zero.`;
+    }
+  }
+  return undefined;
 }
 
 function creditAmount(credit: TaxCredit, report: Reporter): Decimal {

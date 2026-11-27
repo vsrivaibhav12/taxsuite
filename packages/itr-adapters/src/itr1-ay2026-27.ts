@@ -99,11 +99,19 @@ export interface Itr1DraftInput {
    * gap; it is never filled with a placeholder.
    */
   identity?: Itr1IdentityInput;
+  /**
+   * When true, a value carrying paise is rounded half-up to whole rupees (the form
+   * takes integers) and the mapping says so. Statutory rounding of total income and
+   * tax (ss.288A/288B) happens in the engine; this only converts what is left.
+   */
+  wholeRupeeRounding?: boolean;
 }
 
 type Json = Record<string, unknown>;
 
 class DraftBuilder {
+  constructor(private readonly wholeRupeeRounding = false) {}
+
   readonly payload: Json = {};
   readonly mapping: MappingEntry[] = [];
 
@@ -141,7 +149,18 @@ class DraftBuilder {
       this.gap(path, 'SOURCE_NOT_ASSERTED', source, 'The computation did not assert this value');
       return;
     }
-    const decimal = parseMoney(value);
+    let decimal = parseMoney(value);
+    if (!decimal.isInteger() && this.wholeRupeeRounding) {
+      decimal = decimal.toDecimalPlaces(0, 4);
+      this.set(
+        path,
+        decimal.toNumber(),
+        derived ? 'MAPPED_DERIVED' : 'MAPPED_DIRECT',
+        source,
+        `${value} rounded half-up to whole rupees (assumption A-018)`,
+      );
+      return;
+    }
     if (!decimal.isInteger()) {
       this.gap(
         path,
@@ -315,7 +334,7 @@ const TAX_PAID_TYPES = {
  */
 export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
   const { input, computation } = request;
-  const b = new DraftBuilder();
+  const b = new DraftBuilder(request.wholeRupeeRounding === true);
   const base = '/ITR/ITR1';
 
   // Constants fixed by the pinned schema, not by the case.
@@ -406,18 +425,32 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     'deductionsAllowed',
   );
   b.amount(`${inc}/TotalIncome`, computation.totalIncome, 'totalIncome');
-  b.gap(
-    `${inc}/NetSalary`,
-    'NO_SOURCE',
-    'salary exemptions',
-    'Section 10 exemptions are record-only in the engine, so net salary is not asserted',
-  );
-  b.gap(
-    `${inc}/DeductionUs16`,
-    'NO_SOURCE',
-    'trace SALARY.STANDARD_DEDUCTION + SALARY.PROFESSIONAL_TAX',
-    'Composition of the s.16 deduction awaits CA mapping approval (Gate A)',
-  );
+  const standardDeduction = traceAmount(computation, 'SALARY.STANDARD_DEDUCTION');
+  const professionalTax = traceAmount(computation, 'SALARY.PROFESSIONAL_TAX');
+  if (standardDeduction !== undefined && professionalTax !== undefined) {
+    const section16 = parseMoney(standardDeduction).plus(parseMoney(professionalTax));
+    b.amount(
+      `${inc}/DeductionUs16`,
+      formatDecimal(section16),
+      'trace SALARY.STANDARD_DEDUCTION + SALARY.PROFESSIONAL_TAX',
+      true,
+    );
+    if (computation.incomeByHead.SALARY !== undefined) {
+      b.amount(
+        `${inc}/NetSalary`,
+        formatDecimal(parseMoney(computation.incomeByHead.SALARY).plus(section16)),
+        'incomeByHead.SALARY + section 16 deductions (no s.10 exemptions are deducted; they are record-only)',
+        true,
+      );
+    }
+  } else {
+    b.gap(
+      `${inc}/DeductionUs16`,
+      'SOURCE_NOT_ASSERTED',
+      'trace SALARY.STANDARD_DEDUCTION + SALARY.PROFESSIONAL_TAX',
+      'The computation did not publish the s.16 components',
+    );
+  }
   b.gap(
     `${inc}/DeductUndChapVIA`,
     'NO_SOURCE',
@@ -437,13 +470,33 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     'normalRateTax + specialRateTax',
     true,
   );
-  b.gap(
-    `${tax}/GrossTaxLiability`,
-    'SOURCE_NOT_ASSERTED',
-    'grossTaxLiability',
-    'The engine figure includes interest; the form field excludes it, so it is not copied across',
+  if (computation.grossTaxLiability !== undefined && computation.interest.status === 'COMPUTED') {
+    // The engine figure includes interest; the form field excludes it.
+    b.amount(
+      `${tax}/GrossTaxLiability`,
+      formatDecimal(
+        parseMoney(computation.grossTaxLiability).minus(
+          parseMoney(computation.interest.total ?? '0'),
+        ),
+      ),
+      'grossTaxLiability less interest total',
+      true,
+    );
+  } else {
+    b.gap(
+      `${tax}/GrossTaxLiability`,
+      'SOURCE_NOT_ASSERTED',
+      'grossTaxLiability',
+      'The engine figure includes interest; without a computed interest total the form figure cannot be separated',
+    );
+  }
+  b.set(
+    `${tax}/Section89`,
+    0,
+    'MAPPED_DERIVED',
+    'relief under section 89 is not modelled',
+    'Written as 0: arrears relief is not modelled (assumption A-019)',
   );
-  b.gap(`${tax}/Section89`, 'NO_SOURCE', 'relief under section 89', 'Not modelled');
   if (computation.interest.status === 'COMPUTED') {
     // Component codes are defined by the rule release; match on the cited provision.
     for (const [provision, field] of [
