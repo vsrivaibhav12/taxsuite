@@ -103,7 +103,7 @@ stored without field-level encryption. The existing case-scoped income-item CRUD
 income-source surface (list/create/get/patch/delete with `version` ETags); no statutory rule or
 schema change is involved.
 
-WF-001A increment 4 adds the six-step new-case wizard at `/cases/new`, reachable from the dashboard
+WF-001A increment 4 added the six-step new-case wizard (since replaced by the one-screen `/cases/new`, see the 27 November 2026 consolidation below), reachable from the dashboard
 for preparer, partner and administrator roles. One new read-only operation, `GET /firm-members`
 (82 total), publishes the caller firm's active memberships as display name and role only — no email,
 credentials or identity numbers — so the wizard can offer valid preparer and reviewer assignments
@@ -680,4 +680,4 @@ Named known gaps (not silently dropped):
 - **Refresh control.** The legacy "Refresh workspace" button and "Loaded at" stamp are gone; the page reloads data after every save and a browser reload refreshes everything else.
 - **Two-column table layout** of the legacy runs table (Mode, Status, Result, Approval columns) is replaced by the compact run list; the approval decision for the latest live run is in "Review decision".
 
-Browser tests were rewritten against canvas selectors rather than deleted; the shared helpers are in `e2e/helpers.ts`. The wizard at `/cases/new/wizard` is retained pending an owner decision (WF-001A is In Progress, WF-001B is owner-deferred).
+Browser tests were rewritten against canvas selectors rather than deleted; the shared helpers are in `e2e/helpers.ts`. The six-step wizard (`/cases/new/wizard`, `new-case-wizard.tsx`, its Zustand store) was deleted on the owner's decision (27 November 2026); `/cases/new` (`rapid-case-creation.tsx`) is the only case-creation flow. `lib/wizard.ts` and `lib/wizard-schemas.ts` remain because the rapid page, profile form, canvas and dashboard import them. `e2e/08-wizard.spec.ts` became `e2e/08-new-case.spec.ts` with the same seven tests against the rapid page. Named gaps versus the wizard: no review-before-create step, no profile capture for a brand-new client (edit it on the canvas after creation), no "skip profile" choice and no leave-page discard prompt; the rapid page adds the prior-year ITR roll-forward. WF-001A stays In Progress (guided shell on the canvas); WF-001B (server-saved draft and resume) remains owner-deferred and Not Started, because neither flow ever persisted a partial draft.

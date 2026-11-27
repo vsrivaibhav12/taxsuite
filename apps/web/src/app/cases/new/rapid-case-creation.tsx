@@ -70,9 +70,8 @@ function messageOf(error: unknown): string {
 
 /**
  * One-screen rapid case creation for daily intake. It composes the same
- * client, tax-period and tax-case APIs as the full wizard and creates the same
- * Draft case; the six-step wizard remains at /cases/new/wizard for unusual
- * cases. A prior-year official ITR JSON can be attached: its identity, bank and
+ * client, tax-period and tax-case APIs and creates a Draft case; it is the only
+ * case-creation flow. A prior-year official ITR JSON can be attached: its identity, bank and
  * income-head content is proposed (never confirmed, R12) and applies only to
  * this form — nothing is written as a fact.
  */
@@ -382,9 +381,8 @@ export function RapidCaseCreation() {
           <p className="eyebrow">Case intake</p>
           <h1>New tax case</h1>
           <p className="lede">
-            One screen for the daily flow: client, period, assignments and income heads. The{' '}
-            <a href="/cases/new/wizard">full six-step wizard</a> stays available for unusual cases.
-            A Draft case is created; nothing here computes tax or confirms a fact.
+            One screen for the daily flow: client, period, assignments and income heads. A Draft
+            case is created; nothing here computes tax or confirms a fact.
           </p>
         </div>
         <a className="link" href="/">

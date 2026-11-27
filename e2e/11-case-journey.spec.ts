@@ -145,37 +145,17 @@ async function addOtherSource(
 test.describe('preparer: set up the case', () => {
   test.use({ storageState: storageState('dev-preparer') });
 
-  test('creates a synthetic client and a tax case through the wizard', async ({ page }) => {
-    await page.goto('/cases/new/wizard');
-    await expect(page.getByLabel('Search client masters')).toBeEditable();
-    await page.getByRole('button', { name: 'Create a new client master' }).click();
-    await page.getByLabel('Display name (required)').fill(CLIENT_NAME);
-    await page.getByRole('button', { name: 'Create client master' }).click();
-    await expect(page.getByText(`Selected client: ${CLIENT_NAME}`)).toBeVisible();
-    await page.getByRole('button', { name: 'Continue' }).click();
+  test('creates a synthetic client and a tax case through the intake page', async ({ page }) => {
+    await page.goto('/cases/new');
+    await expect(page.getByLabel('Search clients')).toBeEditable();
+    await page.getByRole('radio', { name: 'New client' }).check();
+    await page.getByLabel('Display name').fill(CLIENT_NAME);
 
-    await expect(page.getByRole('heading', { name: /Step 2 of 6/ })).toBeVisible();
-    await expect(
-      page.getByText(/Loaded from the stored profile|No profile recorded yet\./),
-    ).toBeVisible();
-    await page.getByLabel('Default residential status').fill('Resident');
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 3 of 6/ })).toBeVisible();
-    await page.locator('input[name="tax-period"][value="FY2025-26"]').check();
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 4 of 6/ })).toBeVisible();
-    await page.getByLabel(/^Reviewer/).selectOption({ label: 'Dev Reviewer (REVIEWER)' });
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 5 of 6/ })).toBeVisible();
+    await page.getByLabel('Tax period').selectOption('FY2025-26');
+    await page.getByLabel('Reviewer').selectOption({ label: 'Dev Reviewer' });
     await page.getByRole('checkbox', { name: /^Salary/ }).check();
     await page.getByRole('checkbox', { name: /^Other sources/ }).check();
-    await page.getByRole('button', { name: 'Continue' }).click();
-
-    await expect(page.getByRole('heading', { name: /Step 6 of 6/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Create case' }).click();
+    await page.getByRole('button', { name: 'Create Draft case' }).click();
     await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
     journey.caseId = page.url().split('/').at(-2) as string;
 

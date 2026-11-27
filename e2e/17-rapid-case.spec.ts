@@ -37,17 +37,12 @@ test.describe('rapid case creation (/cases/new)', () => {
   test.describe('preparer', () => {
     test.use({ storageState: storageState('dev-preparer') });
 
-    test('opens from dashboard, links to the six-step wizard, and enforces intake guards', async ({
-      page,
-    }) => {
+    test('opens from dashboard and enforces intake guards', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('link', { name: 'New tax case' }).click();
       await expect(page).toHaveURL(/\/cases\/new$/);
       await expect(page.getByRole('heading', { name: 'New tax case' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'full six-step wizard' })).toHaveAttribute(
-        'href',
-        '/cases/new/wizard',
-      );
+      await expect(page.getByRole('link', { name: 'full six-step wizard' })).toHaveCount(0);
 
       // Existing client is required before creating a case.
       await page.getByRole('button', { name: 'Create Draft case' }).click();
