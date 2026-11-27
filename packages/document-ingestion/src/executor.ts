@@ -85,6 +85,7 @@ export class RegistryExtractionExecutor implements ExtractionExecutor {
           : {}),
       })),
       warnings: [...result.warnings, ...extractor.descriptor.limitations],
+      ...(result.declaredIdentity ? { declaredIdentity: result.declaredIdentity } : {}),
     };
   }
 }

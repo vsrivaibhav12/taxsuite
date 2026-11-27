@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { ExtractionService } from '@taxsuite/application';
 import { PgWorkflowRepository, assertRestrictedDatabaseRole, createPool } from '@taxsuite/database';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
+import {
+  UnconfiguredFieldProtector,
+  createFieldProtector,
+  parseRetiredKeyList,
+  type SensitiveFieldProtector,
+} from '@taxsuite/security';
 import { objectStorageFromEnv } from '@taxsuite/storage';
 import type { Pool } from 'pg';
 
@@ -16,6 +22,24 @@ const PayloadSchema = z
   .partial({ caseId: true, documentId: true, runId: true });
 
 let pool: Pool | undefined;
+
+/**
+ * The same keyed protector the API uses, so a PAN declared in an imported file can be
+ * compared with the client's stored fingerprint. Null when the keys are not configured:
+ * a declared PAN then cannot be verified and a structured import carrying one is rejected.
+ */
+function protectorFromEnv(): SensitiveFieldProtector | null {
+  const encryptionKey = process.env.FIELD_ENCRYPTION_KEY;
+  const fingerprintKey = process.env.FIELD_FINGERPRINT_KEY;
+  if (!encryptionKey || !fingerprintKey) return null;
+  const protector = createFieldProtector({
+    encryptionKey,
+    fingerprintKey,
+    ...(process.env.FIELD_ENCRYPTION_KEY_ID ? { keyId: process.env.FIELD_ENCRYPTION_KEY_ID } : {}),
+    retiredEncryptionKeys: parseRetiredKeyList(process.env.FIELD_ENCRYPTION_KEYS_RETIRED),
+  });
+  return protector instanceof UnconfiguredFieldProtector ? null : protector;
+}
 let service: Promise<ExtractionService> | undefined;
 
 function extractionService(): Promise<ExtractionService> {
@@ -29,10 +53,12 @@ function extractionService(): Promise<ExtractionService> {
     }
     pool ??= createPool({ connectionString, applicationName: 'taxsuite-worker' });
     await assertRestrictedDatabaseRole(pool, 'TaxSuite worker');
+    const repository = new PgWorkflowRepository(pool);
     return new ExtractionService(
-      new PgWorkflowRepository(pool),
+      repository,
       objectStorageFromEnv(),
       createProductionExtractionExecutor(),
+      { provider: repository, protector: protectorFromEnv() },
     );
   })();
   return service;

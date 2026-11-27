@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CandidateFact, ExtractionInput, ExtractionResult } from '../index';
+import type { CandidateFact, DeclaredIdentity, ExtractionInput, ExtractionResult } from '../index';
 
 /**
  * Shared rules for the structured taxpayer-data import adapters (prefill, AIS,
@@ -107,10 +107,37 @@ export function parseJsonObject(contract: string, content: Buffer): Record<strin
   return object(contract, parsed, 'the document');
 }
 
+/** Reads an optional declared taxpayer PAN; a malformed value rejects the file without echoing it. */
+export function declaredPan(contract: string, value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const normalised = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalised)) {
+    reject(contract, `${field} is not a valid PAN`);
+  }
+  return normalised;
+}
+
 export interface SourceMetadata {
   origin: string;
   retrievedOn: string;
   assessmentYear?: string;
+  /** Declared taxpayer PAN, used only by the association guard; never copied into a fact. */
+  taxpayerPan?: string;
+}
+
+/** The identity a structured file declares, for the application's association guard. */
+export function declaredIdentityOf(
+  meta: SourceMetadata,
+  extraYears: ReadonlyArray<string | undefined> = [],
+): DeclaredIdentity {
+  const years = [meta.assessmentYear, ...extraYears].filter(
+    (year): year is string => typeof year === 'string' && year !== '',
+  );
+  return {
+    ...(meta.taxpayerPan ? { pan: meta.taxpayerPan } : {}),
+    assessmentYears: [...new Set(years)],
+    structured: true,
+  };
 }
 
 export function sourceMetadata(contract: string, raw: unknown): SourceMetadata {
@@ -121,10 +148,12 @@ export function sourceMetadata(contract: string, raw: unknown): SourceMetadata {
     'source.assessmentYear',
     20,
   );
+  const taxpayerPan = declaredPan(contract, source['taxpayerPan'], 'source.taxpayerPan');
   return {
     origin: text(contract, source['origin'], 'source.origin', 120),
     retrievedOn: date(contract, source['retrievedOn'], 'source.retrievedOn'),
     ...(assessmentYear ? { assessmentYear } : {}),
+    ...(taxpayerPan ? { taxpayerPan } : {}),
   };
 }
 

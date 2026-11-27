@@ -2,6 +2,7 @@ import type { DocumentExtractor, ExtractionInput, ExtractionResult } from '../in
 import {
   SPEC_STATUS,
   candidate,
+  declaredIdentityOf,
   failed,
   object,
   optionalText,
@@ -135,6 +136,7 @@ export class PrefillJsonExtractor implements DocumentExtractor {
               `${unknown.length} field(s) outside the contract were not read; the original file is retained`,
             ]
           : [],
+      declaredIdentity: declaredIdentityOf(meta, [year]),
     };
   }
 }

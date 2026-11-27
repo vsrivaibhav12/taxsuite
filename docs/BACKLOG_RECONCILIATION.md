@@ -139,3 +139,11 @@ interest releases, not engineering-only computation.
 - `ERI-001`: official ERI specifications and written authorisation are outstanding; ERI is disabled.
 - Legal-source tickets `LSR-ITR1-01`, `LSR-ITR1-04`, `LSR-ITR1-05`, `LSR-ITR1-06`, `LSR-ITR1-07`, `LSR-ITR1-08` remain open (Act 1961, Rules 1962 chain, circular register, schema-change document, release pairing). `LSR-ITR1-02` is source-obtained and awaits CA mapping; all tax-computation tickets remain gated on the open ones.
 - Live Keycloak realm, MFA policy configuration and session values must be supplied as environment-specific secrets before production authentication can run.
+
+## Import association guard (27 November 2026)
+
+`IMP-001` (structured imports) gained an advisory guard: a contract file for another client's PAN or another assessment year is rejected with a masked message; OCR/PDF text is flagged, not blocked (R12). No ticket status or count changed and no tax rule was added; the guard is not a substitute for the CA-reviewed official field mapping that `IMP-001` still awaits.
+
+## Prior-year missing-item alert (27 November 2026)
+
+An advisory comparison of a supplied prior-year ITR JSON with the case's entered inputs now lists items present last year and absent now as "confirm closed or missing document". It reads only the uploaded file (cases are not linked across years), changes no data and adds no tax rule. No ticket status or count changed.

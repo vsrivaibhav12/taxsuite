@@ -4,6 +4,8 @@ import {
   amount,
   candidate,
   date,
+  declaredIdentityOf,
+  declaredPan,
   failed,
   isCalendarDate,
   recordFactCode,
@@ -132,6 +134,13 @@ export class Form26asCsvExtractor implements DocumentExtractor {
       120,
     );
     const assessmentYear = meta.get('assessmentYear');
+    const taxpayerPan = declaredPan(FORM26AS_CONTRACT, meta.get('taxpayerPan'), '#taxpayerPan');
+    const sourceMeta = {
+      origin,
+      retrievedOn,
+      ...(assessmentYear ? { assessmentYear } : {}),
+      ...(taxpayerPan ? { taxpayerPan } : {}),
+    };
 
     const rows = parseCsv(bodyLines.join('\n'));
     const header = rows[0]?.map((cell) => cell.trim()) ?? [];
@@ -188,13 +197,7 @@ export class Form26asCsvExtractor implements DocumentExtractor {
     return {
       status: 'COMPLETED',
       candidates: [
-        sourceFact(
-          input,
-          FORM26AS_CONTRACT,
-          { origin, retrievedOn, ...(assessmentYear ? { assessmentYear } : {}) },
-          dataRows.length,
-          unknown,
-        ),
+        sourceFact(input, FORM26AS_CONTRACT, sourceMeta, dataRows.length, unknown),
         ...facts,
       ],
       warnings:
@@ -203,6 +206,7 @@ export class Form26asCsvExtractor implements DocumentExtractor {
               `${unknown.length} column(s) outside the contract were not read; the original file is retained`,
             ]
           : [],
+      declaredIdentity: declaredIdentityOf(sourceMeta),
     };
   }
 }

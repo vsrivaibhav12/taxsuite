@@ -346,3 +346,56 @@ describe('production registration', () => {
     }
   });
 });
+
+describe('declared identity for the association guard', () => {
+  const buffer = (value: unknown) => Buffer.from(JSON.stringify(value));
+  const input = (content: Buffer, format: 'JSON' | 'CSV') => ({
+    sourceDocumentId: '00000000-0000-4000-8000-000000000001',
+    caseId: '00000000-0000-4000-8000-000000000002',
+    objectKey: '',
+    sha256: 'a'.repeat(64),
+    mimeType: format === 'JSON' ? 'application/json' : 'text/csv',
+    format,
+    content,
+  });
+
+  it('surfaces the declared PAN and year transiently, never in a fact or warning', async () => {
+    const ais = syntheticAis();
+    ais['source'] = { ...(ais['source'] as object), taxpayerPan: 'KLMNP4321Q' };
+    const result = await new AisJsonExtractor().extract(input(buffer(ais), 'JSON'));
+    expect(result.status).toBe('COMPLETED');
+    expect(result.declaredIdentity).toEqual({
+      pan: 'KLMNP4321Q',
+      assessmentYears: ['2026-27'],
+      structured: true,
+    });
+    expect(JSON.stringify([result.candidates, result.warnings])).not.toContain('KLMNP4321Q');
+  });
+
+  it('reads the Form 26AS #taxpayerPan comment and the prefill profile year', async () => {
+    const csv = SYNTHETIC_FORM26AS_CSV.replace('#origin=', '#taxpayerPan=KLMNP4321Q\n#origin=');
+    const form = await new Form26asCsvExtractor().extract(input(Buffer.from(csv), 'CSV'));
+    expect(form.declaredIdentity?.pan).toBe('KLMNP4321Q');
+    expect(JSON.stringify(form.candidates)).not.toContain('KLMNP4321Q');
+    const prefill = await new PrefillJsonExtractor().extract(
+      input(
+        buffer(
+          syntheticPrefill({
+            profile: { name: 'Synthetic Taxpayer', assessmentYear: '2025-26' },
+          }),
+        ),
+        'JSON',
+      ),
+    );
+    expect(prefill.declaredIdentity?.assessmentYears).toEqual(['2026-27', '2025-26']);
+  });
+
+  it('rejects a malformed declared PAN without echoing it', async () => {
+    const ais = syntheticAis();
+    ais['source'] = { ...(ais['source'] as object), taxpayerPan: 'NOT-A-PAN-123' };
+    const result = await new AisJsonExtractor().extract(input(buffer(ais), 'JSON'));
+    expect(result.status).toBe('FAILED');
+    expect(result.warnings.join(' ')).toContain('not a valid PAN');
+    expect(result.warnings.join(' ')).not.toContain('NOT-A-PAN-123');
+  });
+});

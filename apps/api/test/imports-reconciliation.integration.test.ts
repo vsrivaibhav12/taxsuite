@@ -718,4 +718,177 @@ suite('imports, reconciliation and reviewer decisions against PostgreSQL', () =>
       .sort();
     expect(states).toEqual(['ACCEPTED', 'REJECTED']);
   });
+
+  describe('case association guard (advisory)', () => {
+    const CLIENT_PAN = 'KLMNP4321Q'; // synthetic
+    const OTHER_PAN = 'WXYZA9876B'; // synthetic
+    let guarded = '';
+
+    async function openPanCase(name: string, pan: string | null): Promise<string> {
+      const client = await as('preparer')
+        .post('/api/v1/clients')
+        .send({ clientKind: 'INDIVIDUAL', displayName: name, ...(pan ? { pan } : {}) });
+      expect(client.status).toBe(201);
+      const taxCase = await as('preparer').post('/api/v1/tax-cases').send({
+        clientId: client.body.id,
+        periodCode: PERIOD_CODE,
+        purpose: 'ORIGINAL',
+        assignedPreparerId: PREPARER,
+        assignedReviewerId: REVIEWER,
+      });
+      expect(taxCase.status).toBe(201);
+      return taxCase.body.id;
+    }
+
+    const withIdentity = (pan: string | null, year: string) => {
+      const ais = syntheticAis();
+      ais['source'] = {
+        ...(ais['source'] as Record<string, unknown>),
+        assessmentYear: year,
+        ...(pan ? { taxpayerPan: pan } : {}),
+      };
+      return ais;
+    };
+
+    async function extractionOf(documentId: string) {
+      const response = await as('reviewer').get(`/api/v1/documents/${documentId}/extraction`);
+      expect(response.status).toBe(200);
+      return response.body as {
+        runs: Array<{
+          status: string;
+          errorCode: string | null;
+          errorMessage: string | null;
+          facts: Array<{ factCode: string; extractedValue: unknown; reviewState: string }>;
+        }>;
+      };
+    }
+
+    it('accepts a file whose PAN and assessment year belong to the case, and stores neither PAN', async () => {
+      guarded = await openPanCase('Guarded Client', CLIENT_PAN);
+      const outcome = await upload(
+        guarded,
+        'AIS',
+        'ais-own-identity.json',
+        'application/json',
+        json(withIdentity(CLIENT_PAN, '2026-27')),
+      );
+      expect(outcome.registered.body.job.status).toBe('SUCCEEDED');
+      const bundle = await extractionOf(outcome.documentId);
+      expect(bundle.runs[0]?.facts.length).toBeGreaterThan(1);
+      expect(JSON.stringify(bundle)).not.toContain(CLIENT_PAN);
+    });
+
+    it('rejects a structured file carrying another client PAN, masking it everywhere', async () => {
+      const outcome = await upload(
+        guarded,
+        'AIS',
+        'ais-other-client.json',
+        'application/json',
+        json(withIdentity(OTHER_PAN, '2026-27')),
+      );
+      expect(outcome.registered.body.job.status).not.toBe('SUCCEEDED');
+      const bundle = await extractionOf(outcome.documentId);
+      const failedRun = bundle.runs[0];
+      expect(failedRun?.errorCode).toBe('IMPORT_IDENTITY_MISMATCH');
+      expect(failedRun?.errorMessage).toContain('XXXXXX876B');
+      expect(failedRun?.facts ?? []).toHaveLength(0);
+      const everything = JSON.stringify([outcome.registered.body, bundle]);
+      expect(everything).not.toContain(OTHER_PAN);
+      expect(everything).not.toContain(CLIENT_PAN);
+      const anywhere = await withTenant(pool, FIRM_A, async (client) =>
+        client.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM audit_events
+            WHERE firm_id = $1 AND (coalesce(before_json::text,'') || coalesce(after_json::text,'')) ~ $2`,
+          [FIRM_A, `${OTHER_PAN}|${CLIENT_PAN}`],
+        ),
+      );
+      expect(anywhere.rows[0]?.n).toBe('0');
+      expect(await confirmedFacts(guarded)).toHaveLength(0);
+    });
+
+    it('rejects structured files for the wrong assessment year (AIS, prefill, Form 26AS)', async () => {
+      const ais = await upload(
+        guarded,
+        'AIS',
+        'ais-prior-year.json',
+        'application/json',
+        json(withIdentity(null, '2025-26')),
+      );
+      const prefill = await upload(
+        guarded,
+        'TAXPAYER_PREFILL',
+        'prefill-prior-year.json',
+        'application/json',
+        json(
+          syntheticPrefill({
+            profile: {
+              name: 'Synthetic Taxpayer',
+              residentialStatus: 'RESIDENT',
+              assessmentYear: '2025-26',
+            },
+          }),
+        ),
+      );
+      const csv = await upload(
+        guarded,
+        'FORM_26AS',
+        'form26as-prior-year.csv',
+        'text/csv',
+        Buffer.from(SYNTHETIC_FORM26AS_CSV.replace('#assessmentYear=2026-27', '#assessmentYear=2025-26')),
+      );
+      for (const attempt of [ais, prefill, csv]) {
+        expect(attempt.registered.body.job.status).not.toBe('SUCCEEDED');
+        const bundle = await extractionOf(attempt.documentId);
+        expect(bundle.runs[0]?.errorCode).toBe('IMPORT_IDENTITY_MISMATCH');
+        expect(bundle.runs[0]?.errorMessage).toContain('2025-26');
+        expect(bundle.runs[0]?.errorMessage).toContain('2026-27');
+        expect(bundle.runs[0]?.facts ?? []).toHaveLength(0);
+      }
+    });
+
+    it('rejects a Form 26AS carrying another PAN', async () => {
+      const csv = await upload(
+        guarded,
+        'FORM_26AS',
+        'form26as-other-client.csv',
+        'text/csv',
+        Buffer.from(SYNTHETIC_FORM26AS_CSV.replace('#origin=', `#taxpayerPan=${OTHER_PAN}\n#origin=`)),
+      );
+      expect(csv.registered.body.job.status).not.toBe('SUCCEEDED');
+      const bundle = await extractionOf(csv.documentId);
+      expect(bundle.runs[0]?.errorCode).toBe('IMPORT_IDENTITY_MISMATCH');
+      expect(JSON.stringify(bundle)).not.toContain(OTHER_PAN);
+    });
+
+    it('imports with a flagged proposal, not a block, when the client has no PAN on record', async () => {
+      const target = await openPanCase('No PAN Client', null);
+      const outcome = await upload(
+        target,
+        'AIS',
+        'ais-client-without-pan.json',
+        'application/json',
+        json(withIdentity(OTHER_PAN, '2026-27')),
+      );
+      expect(outcome.registered.body.job.status).toBe('SUCCEEDED');
+      const bundle = await extractionOf(outcome.documentId);
+      const flag = bundle.runs[0]?.facts.find((fact) => fact.factCode.startsWith('IDENTITY.MISMATCH_FLAG.'));
+      expect(flag?.reviewState).toBe('PENDING');
+      expect(JSON.stringify(bundle)).not.toContain(OTHER_PAN);
+      expect(await confirmedFacts(target)).toHaveLength(0);
+
+      // A flag is not tax data: reconciliation ignores it, and the preparer can dismiss it.
+      const baseline = await as('preparer')
+        .post(`/api/v1/tax-cases/${target}/reconciliations`)
+        .send({ reconciliationType: 'IMPORTS_VS_ENTERED', sourceA: 'ENTERED', sourceB: 'IMPORTS' });
+      expect(baseline.status).toBe(201);
+      expect(baseline.body.summary.importedFactCount).toBe(
+        (bundle.runs[0]?.facts.length ?? 0) - 2, // the source fact and the flag are not records
+      );
+      const flagId = (flag as unknown as { id: string }).id;
+      const dismissed = await as('preparer')
+        .post(`/api/v1/documents/${outcome.documentId}/extracted-facts/${flagId}/review`)
+        .send({ decision: 'REJECT', note: 'Checked: the file is right for this client' });
+      expect(dismissed.status).toBe(201);
+    });
+  });
 });

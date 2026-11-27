@@ -19,6 +19,7 @@ import {
 import { PortalIssues } from './canvas-portal-issues';
 import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
+import { PriorYearMissingItems } from '../../../../components/prior-year-missing-items';
 import { canvasSectionHref } from '../../../../lib/readiness';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
@@ -55,6 +56,14 @@ function Frame({
 
 function runDecision(run: CalculationRun): string {
   return run.resultStatus === 'NOT_A_TAX_RESULT' ? 'engineering preview' : 'statutory result';
+}
+
+/** FY2025-26 is the income year of AY 2026-27; null when the code is not an FY code (Act 2025 tax years). */
+function assessmentYearOf(periodCode: string): string | null {
+  const match = /^FY(\d{4})-(\d{2})$/.exec(periodCode);
+  if (!match?.[1] || !match[2]) return null;
+  const start = Number(match[1]) + 1;
+  return `AY ${start}-${String((Number(match[2]) + 1) % 100).padStart(2, '0')}`;
 }
 
 export function CanvasDrawer({
@@ -136,6 +145,12 @@ export function CanvasDrawer({
         </Region>
         <Region title="Reconciliation runs">
           <CanvasReconciliationRuns caseId={taxCase.id} reloadKey={data.loadedAt} />
+        </Region>
+        <Region title="Compare with last year's return">
+          <PriorYearMissingItems
+            caseId={taxCase.id}
+            assessmentYearLabel={assessmentYearOf(taxCase.periodCode)}
+          />
         </Region>
       </Frame>
     );

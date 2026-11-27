@@ -5,6 +5,8 @@ import {
   type ExtractedFactHistoryRecord,
   type ExtractionBundle,
   type ExtractionRunRecord,
+  type ImportIdentityContext,
+  type ImportIdentityContextProvider,
   type WorkflowJobRecord,
   type SourceDocumentRecord,
   type TaxFactRecord,
@@ -316,7 +318,7 @@ async function insertAudit(
   );
 }
 
-export class PgWorkflowRepository implements WorkflowRepository {
+export class PgWorkflowRepository implements WorkflowRepository, ImportIdentityContextProvider {
   constructor(private readonly pool: Pool) {}
 
   async findCase(firmId: UUID, caseId: UUID): Promise<WorkflowCase | null> {
@@ -880,6 +882,33 @@ export class PgWorkflowRepository implements WorkflowRepository {
         ...(input.correlationId !== undefined ? { correlationId: input.correlationId } : {}),
       });
       return { job: mapJob(job), runId: run.id };
+    });
+  }
+
+  /** The case's client PAN fingerprint and assessment year, for the import association guard. */
+  async loadImportIdentityContext(
+    firmId: UUID,
+    caseId: UUID,
+  ): Promise<ImportIdentityContext | null> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const rows = await client.query<{
+        pan_fingerprint: string | null;
+        assessment_year_label: string | null;
+      }>(
+        `SELECT cl.pan_fingerprint, tp.assessment_year_label
+           FROM tax_cases tc
+           JOIN clients cl ON cl.id = tc.client_id AND cl.firm_id = tc.firm_id
+           JOIN tax_periods tp ON tp.id = tc.tax_period_id
+          WHERE tc.firm_id = $1 AND tc.id = $2`,
+        [firmId, caseId],
+      );
+      const row = rows.rows[0];
+      return row
+        ? {
+            clientPanFingerprint: row.pan_fingerprint,
+            assessmentYearLabel: row.assessment_year_label,
+          }
+        : null;
     });
   }
 
