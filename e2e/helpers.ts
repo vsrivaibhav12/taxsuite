@@ -36,8 +36,16 @@ const STATE_FILE =
 
 export const state: E2EState = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as E2EState;
 
+/**
+ * Curated screenshots only overwrite the tracked docs/evidence/p4 set when
+ * EVIDENCE_REFRESH=1, so a normal `pnpm verify` leaves the repository clean.
+ * Otherwise they land in the ignored test-results/ directory.
+ */
 export const evidenceDir =
-  process.env.E2E_EVIDENCE_DIR ?? path.join(process.cwd(), 'docs', 'evidence', 'p4');
+  process.env.E2E_EVIDENCE_DIR ??
+  (process.env.EVIDENCE_REFRESH === '1'
+    ? path.join(process.cwd(), 'docs', 'evidence', 'p4')
+    : path.join(process.cwd(), 'test-results', 'evidence-preview'));
 
 export function storageState(role: string): string {
   return path.join(state.storageStateDir, `${role}.json`);
@@ -88,7 +96,7 @@ export async function csrfToken(page: Page): Promise<string> {
   return cookies.find((cookie) => cookie.name === 'taxsuite_csrf')?.value ?? '';
 }
 
-/** Screenshot into the curated evidence directory (tracked) rather than test-results. */
+/** Screenshot into the curated evidence directory (see evidenceDir for when it is tracked). */
 export async function capture(
   page: Page,
   name: string,

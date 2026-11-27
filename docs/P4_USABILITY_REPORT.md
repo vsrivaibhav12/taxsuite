@@ -21,7 +21,7 @@ synthetic identities, browser suite, teardown).
 | Playwright tests | 40 tests: 39 passed, 1 headed-only skip in headless; `E2E_HEADED=1` passes all document-review and PDF-preview tests |
 | Web unit tests | 92 passed (`interest-summary`, `session-state`, `workbench`, `readiness`, `wizard`, `wizard-schemas`, `income-schemas`, `salary-schemas`, `claim-schemas`, `election-schemas`, `preview`) |
 | Browser | installed Chrome locally (headless and headed); Chromium in CI |
-| Evidence | 31 curated screenshots in `docs/evidence/p4/`, re-taken on every headless run; `08` requires `E2E_HEADED=1` |
+| Evidence | 31 curated screenshots in `docs/evidence/p4/`, re-taken only with `EVIDENCE_REFRESH=1` (otherwise written to the ignored `test-results/evidence-preview`); `08` requires `E2E_HEADED=1` |
 | Test data isolation | each `pnpm test:e2e` run creates and drops its own `taxsuite_e2e_*` database; the shared development database is never written to |
 | Raw artefacts | traces and failure screenshots only under ignored `test-results/` |
 | Secrets | storage states and stack logs stay under ignored `.dev/`; nothing committed |

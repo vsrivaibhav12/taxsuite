@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { capture, computationUrl, factRow, pageAlert, state, storageState } from './helpers';
 
 /**
- * Curated screenshots for docs/evidence/p4. They are re-taken on every run and
- * reviewed before being reported; raw failure artifacts remain in test-results.
+ * Curated screenshots for docs/evidence/p4. They are re-taken on every run but
+ * only overwrite the tracked set when EVIDENCE_REFRESH=1 (otherwise they go to
+ * test-results/evidence-preview); review them before committing a refresh.
  */
 test.describe('P4 evidence capture', () => {
   test('captures sign-in, denied login, MFA denial, review and approval states', async ({
