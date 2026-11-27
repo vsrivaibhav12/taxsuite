@@ -31,13 +31,7 @@ interface AuthMeSession {
   roles?: string[];
 }
 
-export function CanvasNoticesDrawer({
-  data,
-  onClose,
-}: {
-  data: CanvasData;
-  onClose: () => void;
-}) {
+export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClose: () => void }) {
   const caseId = data.taxCase.id;
   const caseEditable = canEditCaseNotices(data.taxCase.status);
 
@@ -329,9 +323,7 @@ export function CanvasNoticesDrawer({
       <header>
         <div>
           <h2>{DRAWER_LABELS.notices}</h2>
-          <p className="canvas-faint canvas-small">
-            Active-case workflow register only (R11/R14).
-          </p>
+          <p className="canvas-faint canvas-small">Active-case workflow register only (R11/R14).</p>
         </div>
         <button type="button" className="canvas-drawer-btn" onClick={onClose}>
           Close <kbd>Esc</kbd>
@@ -434,7 +426,10 @@ export function CanvasNoticesDrawer({
                     <span className="canvas-faint canvas-small">
                       {dueDateLabel(notice.dueDate)} · {notice.assigneeDisplayName ?? 'Unassigned'}
                     </span>
-                    <span className="canvas-faint canvas-small" data-tone={noticeStatusTone(notice.status)}>
+                    <span
+                      className="canvas-faint canvas-small"
+                      data-tone={noticeStatusTone(notice.status)}
+                    >
                       {noticeStatusLabel(notice.status)} · {notice.documentIds.length} doc
                       {notice.documentIds.length === 1 ? '' : 's'}
                     </span>

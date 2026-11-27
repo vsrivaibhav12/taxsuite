@@ -218,7 +218,10 @@ function normalizeDocumentIds(value: unknown): UUID[] {
   }
   const deduped = [...new Set(validated)];
   if (deduped.length > MAX_NOTICE_DOCUMENT_IDS) {
-    badField('/documentIds', `documentIds cannot contain more than ${MAX_NOTICE_DOCUMENT_IDS} items`);
+    badField(
+      '/documentIds',
+      `documentIds cannot contain more than ${MAX_NOTICE_DOCUMENT_IDS} items`,
+    );
   }
   return deduped;
 }
@@ -283,7 +286,10 @@ export class NoticeService {
     if (documentIds.length === 0) return;
     const count = await this.repository.countCaseDocuments(firmId, caseId, documentIds);
     if (count !== documentIds.length) {
-      throw new ServiceError('NOT_FOUND', 'One or more source documents were not found for this case');
+      throw new ServiceError(
+        'NOT_FOUND',
+        'One or more source documents were not found for this case',
+      );
     }
   }
 
@@ -294,7 +300,10 @@ export class NoticeService {
   ): Promise<CaseNoticePage> {
     const validCaseId = requireUuid(caseId, '/caseId');
     const status = query.status !== undefined ? requireStatus(query.status) : undefined;
-    if (query.cursor !== undefined && (typeof query.cursor !== 'string' || query.cursor.length === 0 || query.cursor.length > 512)) {
+    if (
+      query.cursor !== undefined &&
+      (typeof query.cursor !== 'string' || query.cursor.length === 0 || query.cursor.length > 512)
+    ) {
       badField('/cursor', 'cursor is not valid');
     }
     const limit = clampLimit(query.limit);
@@ -414,7 +423,10 @@ export class NoticeService {
     }
 
     if (before.version !== expectedVersion) {
-      throw new ServiceError('PRECONDITION_FAILED', 'Notice version has changed; reload before updating');
+      throw new ServiceError(
+        'PRECONDITION_FAILED',
+        'Notice version has changed; reload before updating',
+      );
     }
 
     if (Object.keys(changes).length === 0) {
@@ -438,7 +450,10 @@ export class NoticeService {
       ...(actor.correlationId !== undefined ? { correlationId: actor.correlationId } : {}),
     });
     if (!updated) {
-      throw new ServiceError('PRECONDITION_FAILED', 'Notice version has changed; reload before updating');
+      throw new ServiceError(
+        'PRECONDITION_FAILED',
+        'Notice version has changed; reload before updating',
+      );
     }
     return updated;
   }
@@ -459,7 +474,10 @@ export class NoticeService {
       throw new ServiceError('NOT_FOUND', 'Notice not found for this case');
     }
     if (before.version !== expectedVersion) {
-      throw new ServiceError('PRECONDITION_FAILED', 'Notice version has changed; reload before deleting');
+      throw new ServiceError(
+        'PRECONDITION_FAILED',
+        'Notice version has changed; reload before deleting',
+      );
     }
 
     const deleted = await this.repository.delete({
@@ -471,7 +489,10 @@ export class NoticeService {
       ...(actor.correlationId !== undefined ? { correlationId: actor.correlationId } : {}),
     });
     if (!deleted) {
-      throw new ServiceError('PRECONDITION_FAILED', 'Notice version has changed; reload before deleting');
+      throw new ServiceError(
+        'PRECONDITION_FAILED',
+        'Notice version has changed; reload before deleting',
+      );
     }
   }
 }

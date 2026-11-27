@@ -75,7 +75,9 @@ BEGIN
           'tax_elections',
           'extracted_facts',
           'case_notices',
-          'case_notice_documents'
+          'case_notice_documents',
+          'billing_engagements',
+          'udin_entries'
         ]) AS t
        WHERE to_regclass('public.' || t) IS NOT NULL
     LOOP

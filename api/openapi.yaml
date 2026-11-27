@@ -2518,6 +2518,232 @@ paths:
                       server-side MFA guard until the session satisfies it.
                   expiresAt: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
+# ─── PRACTICE OPS BLOCK (agent C, brief: docs/briefs/practice-ops-agent-brief.md) ───
+# Firm-level practice workflow. Amounts are decimal strings (R6); outstanding is
+# derived server-side in SQL, never stored. Status fields record what a human
+# did; nothing is transmitted (R11/R14). PANs are masked in every list (R15).
+# Not offered: advance-tax calendar (statutory; LEGAL_SOURCE_REQUIRED), client
+# upload links (R14/R15), ICAI audit-limit metering (LEGAL_SOURCE_REQUIRED).
+  /practice-ops/billing-engagements:
+    get:
+      tags: [Practice Ops]
+      operationId: listBillingEngagements
+      summary: List billing engagements across the firm
+      parameters:
+        - in: query
+          name: clientId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/BillingEngagementStatus' }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Billing engagement page (PANs masked)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingEngagementPage' }
+    post:
+      tags: [Practice Ops]
+      operationId: createBillingEngagement
+      summary: Record a billing engagement (ADMIN or PARTNER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillingEngagementCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Billing engagement recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingEngagement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /practice-ops/billing-engagements/{engagementId}:
+    parameters:
+      - in: path
+        name: engagementId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Practice Ops]
+      operationId: getBillingEngagement
+      summary: Retrieve a billing engagement
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Billing engagement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingEngagement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Practice Ops]
+      operationId: updateBillingEngagement
+      summary: Update a billing engagement with optimistic concurrency
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/BillingEngagementPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated billing engagement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingEngagement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Practice Ops]
+      operationId: deleteBillingEngagement
+      summary: Delete a billing engagement with optimistic concurrency
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /practice-ops/filing-register:
+    get:
+      tags: [Practice Ops]
+      operationId: listFilingRegister
+      summary: >-
+        ITR filing register: read-only join of manual filing records, return
+        packages, cases and clients. Acknowledgements are recorded through the
+        existing filing-records endpoints; this view never writes.
+      parameters:
+        - in: query
+          name: clientId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Filing register page (PANs masked)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilingRegisterPage' }
+  /practice-ops/udin-entries:
+    get:
+      tags: [Practice Ops]
+      operationId: listUdinEntries
+      summary: List recorded UDIN entries across the firm
+      parameters:
+        - in: query
+          name: clientId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: UDIN entry page (PANs masked)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UdinEntryPage' }
+    post:
+      tags: [Practice Ops]
+      operationId: createUdinEntry
+      summary: Record a UDIN entry exactly as signed (ADMIN or PARTNER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UdinEntryCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: UDIN entry recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UdinEntry' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /practice-ops/udin-entries/{entryId}:
+    parameters:
+      - in: path
+        name: entryId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Practice Ops]
+      operationId: getUdinEntry
+      summary: Retrieve a UDIN entry
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: UDIN entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UdinEntry' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Practice Ops]
+      operationId: updateUdinEntry
+      summary: Correct a UDIN entry with optimistic concurrency
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/UdinEntryPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated UDIN entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UdinEntry' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+    delete:
+      tags: [Practice Ops]
+      operationId: deleteUdinEntry
+      summary: Delete a UDIN entry with optimistic concurrency
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+# ─── END PRACTICE OPS BLOCK ───
   /tax-cases/{caseId}/notices:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4516,3 +4742,140 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/CaseNotice' } }
         nextCursor: { type: [string, 'null'] }
+# ─── PRACTICE OPS SCHEMAS (agent C) ───
+    BillingEngagementStatus:
+      type: string
+      enum: [QUOTED, BILLED, PARTIALLY_COLLECTED, COLLECTED, WRITTEN_OFF]
+      description: Records what the firm did; no payment is collected through the API (R11/R14).
+    BillingEngagement:
+      type: object
+      required:
+        [id, clientId, clientName, panMasked, engagementScope, quotedAmount, billedAmount,
+         collectedAmount, outstandingAmount, status, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        caseId: { type: [string, 'null'], format: uuid }
+        clientName: { type: string }
+        panMasked: { type: [string, 'null'], description: Masked PAN (R15); never the full PAN. }
+        engagementScope: { type: string }
+        invoiceReference: { type: [string, 'null'] }
+        quotedAmount: { $ref: '#/components/schemas/DecimalString' }
+        billedAmount: { $ref: '#/components/schemas/DecimalString' }
+        collectedAmount: { $ref: '#/components/schemas/DecimalString' }
+        outstandingAmount:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Derived server-side as billed - collected (SQL numeric; R6).
+        status: { $ref: '#/components/schemas/BillingEngagementStatus' }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    BillingEngagementCreate:
+      type: object
+      required: [clientId, engagementScope]
+      properties:
+        clientId: { type: string, format: uuid }
+        caseId: { type: [string, 'null'], format: uuid }
+        engagementScope: { type: string, minLength: 1, maxLength: 300 }
+        invoiceReference: { type: [string, 'null'], maxLength: 120 }
+        quotedAmount: { $ref: '#/components/schemas/DecimalString' }
+        billedAmount: { $ref: '#/components/schemas/DecimalString' }
+        collectedAmount: { $ref: '#/components/schemas/DecimalString' }
+        status: { $ref: '#/components/schemas/BillingEngagementStatus' }
+    BillingEngagementPatch:
+      type: object
+      properties:
+        caseId: { type: [string, 'null'], format: uuid }
+        engagementScope: { type: string, minLength: 1, maxLength: 300 }
+        invoiceReference: { type: [string, 'null'], maxLength: 120 }
+        quotedAmount: { $ref: '#/components/schemas/DecimalString' }
+        billedAmount: { $ref: '#/components/schemas/DecimalString' }
+        collectedAmount: { $ref: '#/components/schemas/DecimalString' }
+        status: { $ref: '#/components/schemas/BillingEngagementStatus' }
+    BillingEngagementPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BillingEngagement' }
+        nextCursor: { type: [string, 'null'] }
+    FilingRegisterRow:
+      type: object
+      required:
+        [filingRecordId, returnPackageId, packageVersion, caseId, clientId, clientName,
+         panMasked, formCode, filingStatus, createdAt]
+      properties:
+        filingRecordId: { type: string, format: uuid }
+        returnPackageId: { type: string, format: uuid }
+        packageVersion: { type: integer }
+        caseId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        clientName: { type: string }
+        panMasked: { type: [string, 'null'] }
+        formCode: { type: string }
+        filingStatus:
+          type: string
+          enum: [NOT_SUBMITTED, SUBMITTED, VERIFICATION_PENDING, VERIFIED, PROCESSED, DEFECTIVE, REJECTED, UNKNOWN]
+        acknowledgementNumber: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+    FilingRegisterPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FilingRegisterRow' }
+        nextCursor: { type: [string, 'null'] }
+    UdinAuditForm:
+      type: string
+      enum: [FORM_3CA, FORM_3CB, FORM_3CD]
+    UdinEntry:
+      type: object
+      required:
+        [id, clientId, clientName, panMasked, udin, auditForm, signedOn, partnerUserId,
+         partnerName, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        caseId: { type: [string, 'null'], format: uuid }
+        clientName: { type: string }
+        panMasked: { type: [string, 'null'] }
+        udin: { type: string, description: Recorded exactly as the firm typed it; no statutory format is asserted (R2). }
+        auditForm: { $ref: '#/components/schemas/UdinAuditForm' }
+        signedOn: { type: string, format: date }
+        partnerUserId: { type: string, format: uuid }
+        partnerName: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    UdinEntryCreate:
+      type: object
+      required: [clientId, udin, auditForm, signedOn, partnerUserId]
+      properties:
+        clientId: { type: string, format: uuid }
+        caseId: { type: [string, 'null'], format: uuid }
+        udin: { type: string, minLength: 5, maxLength: 30 }
+        auditForm: { $ref: '#/components/schemas/UdinAuditForm' }
+        signedOn: { type: string, format: date }
+        partnerUserId: { type: string, format: uuid }
+    UdinEntryPatch:
+      type: object
+      properties:
+        caseId: { type: [string, 'null'], format: uuid }
+        udin: { type: string, minLength: 5, maxLength: 30 }
+        auditForm: { $ref: '#/components/schemas/UdinAuditForm' }
+        signedOn: { type: string, format: date }
+        partnerUserId: { type: string, format: uuid }
+    UdinEntryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UdinEntry' }
+        nextCursor: { type: [string, 'null'] }
+# ─── END PRACTICE OPS SCHEMAS ───

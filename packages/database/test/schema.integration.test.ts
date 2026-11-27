@@ -136,6 +136,7 @@ suite('database schema and tenant isolation', () => {
       '014_stage0b_control_plane',
       '015_capital_losses_concurrency_and_revisions',
       '016_case_notices',
+      '017_practice_ops',
     ]);
   });
 
