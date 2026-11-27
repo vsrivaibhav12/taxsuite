@@ -181,9 +181,7 @@ amount and no confirmed tax fact. Persisting category intent would require inven
 so it waits for the income-entry screen. The wizard also never sets lifecycle status — the single
 create call produces a Draft case — and never certifies facts.
 
-Screenshots: `12-wizard-client.png`, `13-wizard-profile.png`, `14-wizard-period.png`,
-`15-wizard-setup.png`, `16-wizard-income.png`, `17-wizard-review.png`, `18-wizard-created.png`,
-`19-wizard-stale-profile.png`, `20-wizard-role-denied.png`, `21-wizard-new-client.png`.
+Screenshots (the six-step wizard was deleted on 27 November 2026; these are the current `/cases/new` intake, which replaced it): `12-rapid-client.png`, `13-rapid-profile.png` (profile step for a new client), `16-rapid-setup.png`, `17-rapid-review.png` (review before creating), `18-rapid-created.png`, `19-rapid-stale-profile.png`, `20-rapid-role-denied.png`, `21-rapid-new-client.png`. The earlier wizard screenshots (`12-wizard-client.png` to `21-wizard-new-client.png`) were removed with it and remain in git history.
 
 Limitations: server-side draft/resume is WF-001B, so abandoning the wizard loses the in-progress
 selection after confirmation; the income-category selection is not persisted beyond creation; and
