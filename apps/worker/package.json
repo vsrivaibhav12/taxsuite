@@ -14,6 +14,7 @@
     "@taxsuite/application": "workspace:*",
     "@taxsuite/database": "workspace:*",
     "@taxsuite/document-ingestion": "workspace:*",
+    "@taxsuite/security": "workspace:*",
     "@taxsuite/storage": "workspace:*",
     "bullmq": "^6.7.6",
     "pg": "^8.23.1",

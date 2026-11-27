@@ -25,3 +25,110 @@ export function checkImportIdentity(
   if (clientPanFingerprint === null) return 'CLIENT_HAS_NO_PAN';
   return protector.protect(normalised).fingerprint === clientPanFingerprint ? 'MATCH' : 'MISMATCH';
 }
+
+/** Masks a PAN for any message, log or audit entry: only the last four characters survive. */
+export function maskPan(pan: string): string {
+  const value = pan.trim().toUpperCase();
+  return value.length <= 4 ? 'XXXXXXXXXX' : `${'X'.repeat(value.length - 4)}${value.slice(-4)}`;
+}
+
+/**
+ * Normalises an assessment-year label (`2026-27`, `AY 2026-27`, `2026-2027`) to
+ * `YYYY-YY`, or null when it is not one.
+ */
+export function normaliseAssessmentYear(label: string | null | undefined): string | null {
+  if (!label) return null;
+  const match = /(\d{4})\s*[-/\u2013]\s*(\d{4}|\d{2})\b/.exec(label);
+  if (!match) return null;
+  const start = Number(match[1]);
+  const end = (match[2] as string).slice(-2);
+  return (start + 1) % 100 === Number(end) ? `${start}-${end}` : null;
+}
+
+/** What the file itself declares; transient, compared and then discarded. */
+export interface DeclaredImportIdentity {
+  pan?: string;
+  assessmentYears: readonly string[];
+  /** Structured TaxSuite contract (hard guard) versus OCR/PDF text (flag only). */
+  structured: boolean;
+}
+
+/** The case's side of the comparison. */
+export interface ImportIdentityContext {
+  clientPanFingerprint: string | null;
+  /** The case's assessment-year label, for example `AY 2026-27`. */
+  assessmentYearLabel: string | null;
+}
+
+/** Read port for the case's side; implemented by the workflow repository. */
+export interface ImportIdentityContextProvider {
+  loadImportIdentityContext(firmId: string, caseId: string): Promise<ImportIdentityContext | null>;
+}
+
+export type IdentityFindingKind =
+  'PAN_MISMATCH' | 'AY_MISMATCH' | 'CLIENT_HAS_NO_PAN' | 'PAN_UNVERIFIABLE';
+
+export interface IdentityFinding {
+  kind: IdentityFindingKind;
+  /** Safe to log or show: any PAN in it is masked. */
+  message: string;
+  /** Whether a structured contract must be rejected for this finding. */
+  blocking: boolean;
+}
+
+/**
+ * Advisory association guard. Pure given the protector: compares the identity a
+ * file declares with the case's client and assessment year. It never echoes the
+ * file's PAN or any fingerprint, only the masked form.
+ */
+export function assessImportIdentity(
+  protector: SensitiveFieldProtector | null,
+  context: ImportIdentityContext,
+  declared: DeclaredImportIdentity,
+): IdentityFinding[] {
+  const findings: IdentityFinding[] = [];
+  const caseYear = normaliseAssessmentYear(context.assessmentYearLabel);
+
+  if (caseYear !== null) {
+    for (const year of declared.assessmentYears) {
+      const normalised = normaliseAssessmentYear(year);
+      if (normalised === caseYear) continue;
+      findings.push({
+        kind: 'AY_MISMATCH',
+        blocking: declared.structured,
+        message:
+          normalised === null
+            ? `The file declares an assessment year that could not be read; this case is for assessment year ${caseYear}`
+            : `The file declares assessment year ${normalised} but this case is for assessment year ${caseYear}`,
+      });
+      break;
+    }
+  }
+
+  if (declared.pan !== undefined) {
+    const masked = maskPan(declared.pan);
+    if (protector === null) {
+      findings.push({
+        kind: 'PAN_UNVERIFIABLE',
+        blocking: declared.structured,
+        message: `The PAN in the file (${masked}) could not be verified because field protection is not configured here`,
+      });
+    } else {
+      const outcome = checkImportIdentity(protector, context.clientPanFingerprint, declared.pan);
+      if (outcome === 'MISMATCH' || outcome === 'MALFORMED') {
+        findings.push({
+          kind: 'PAN_MISMATCH',
+          blocking: declared.structured,
+          message: `The PAN in the file (${masked}) does not match this case's client`,
+        });
+      } else if (outcome === 'CLIENT_HAS_NO_PAN') {
+        findings.push({
+          kind: 'CLIENT_HAS_NO_PAN',
+          blocking: false,
+          message: `The file carries a PAN (${masked}) but the client has no PAN on record, so it could not be matched to the client`,
+        });
+      }
+    }
+  }
+  return findings;
+}

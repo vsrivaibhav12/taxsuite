@@ -29,10 +29,25 @@ export interface CandidateFact {
   provenance: SourceProvenance;
 }
 
+/**
+ * Identity the file itself declares, read for the case-association guard only.
+ * It is transient: the application compares it with the case and discards it, so
+ * it must never be copied into a candidate, a warning or a log. `pan` is the raw
+ * file value; only a masked form may leave the comparison.
+ */
+export interface DeclaredIdentity {
+  pan?: string;
+  /** Assessment-year labels the file declares (for example `2026-27`). */
+  assessmentYears: readonly string[];
+  /** True for the structured TaxSuite contracts (hard guard); false for OCR/PDF (flag only). */
+  structured: boolean;
+}
+
 export interface ExtractionResult {
   status: 'COMPLETED' | 'PARTIAL' | 'FAILED';
   candidates: readonly CandidateFact[];
   warnings: readonly string[];
+  declaredIdentity?: DeclaredIdentity;
 }
 
 /** Extraction proposes facts; only a preparer or deterministic reconciliation confirms them. */

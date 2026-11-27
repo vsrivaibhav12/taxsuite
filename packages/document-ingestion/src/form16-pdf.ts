@@ -373,7 +373,16 @@ export class Form16PdfExtractor implements DocumentExtractor {
         );
       }
       const status = missing.length > 0 || !partA || !partB ? 'PARTIAL' : 'COMPLETED';
-      return { status, candidates, warnings };
+      const year = candidates.find((entry) => entry.factCode === 'ASSESSMENT_YEAR')?.value;
+      return {
+        status,
+        candidates,
+        warnings,
+        // Text read from a PDF is never a hard guard: a different year is only flagged for the preparer.
+        ...(typeof year === 'string'
+          ? { declaredIdentity: { assessmentYears: [year], structured: false } }
+          : {}),
+      };
     } catch (error) {
       return {
         status: 'FAILED',

@@ -2,6 +2,7 @@ import type { DocumentExtractor, ExtractionInput, ExtractionResult } from '../in
 import {
   amount,
   candidate,
+  declaredIdentityOf,
   failed,
   object,
   optionalAmount,
@@ -223,6 +224,7 @@ export class AisJsonExtractor implements DocumentExtractor {
               `${unknown.length} field(s) outside the contract were not read; the original file is retained`,
             ]
           : [],
+      declaredIdentity: declaredIdentityOf(meta),
     };
   }
 }

@@ -351,6 +351,9 @@ importers:
       '@taxsuite/document-ingestion':
         specifier: workspace:*
         version: link:../../packages/document-ingestion
+      '@taxsuite/security':
+        specifier: workspace:*
+        version: link:../../packages/security
       '@taxsuite/storage':
         specifier: workspace:*
         version: link:../../packages/storage

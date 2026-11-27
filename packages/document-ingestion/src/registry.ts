@@ -139,5 +139,13 @@ export function assertExtractionResult(
     status: result.status,
     candidates: Object.freeze(result.candidates.map((item) => Object.freeze({ ...item }))),
     warnings: Object.freeze([...result.warnings]),
+    ...(result.declaredIdentity
+      ? {
+          declaredIdentity: Object.freeze({
+            ...result.declaredIdentity,
+            assessmentYears: Object.freeze([...result.declaredIdentity.assessmentYears]),
+          }),
+        }
+      : {}),
   });
 }

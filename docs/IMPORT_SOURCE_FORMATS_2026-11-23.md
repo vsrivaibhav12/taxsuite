@@ -37,7 +37,7 @@ Excel and text are not read; JSON is rejected because it is not an official form
 
 ### `taxsuite.ais.v1`
 
-`{ contract, source: { origin, retrievedOn, assessmentYear? }, records: [...] }`. Record types and fields:
+`{ contract, source: { origin, retrievedOn, assessmentYear?, taxpayerPan? }, records: [...] }`. The optional `taxpayerPan` (and `assessmentYear`) is used only to reject a file that belongs to another client or year; it is never stored in a fact. Record types and fields:
 
 - `TDS`: `deductor { name, tan }`, `section`, `amountPaid`, `taxDeducted`
 - `SALARY`: `employer { name, tan }`, `reportedAmount`, optional `taxDeducted`
@@ -50,7 +50,7 @@ Reported, processed and derived amounts stay separate fields; none replaces anot
 ### `taxsuite.form26as.v1`
 
 Comment lines `#contract=taxsuite.form26as.v1` and `#retrievedOn=YYYY-MM-DD` (optional `#origin=`,
-`#assessmentYear=`), a header row, then one TDS credit per row with the columns `section, deductorName,
+`#assessmentYear=`, `#taxpayerPan=`), a header row, then one TDS credit per row with the columns `section, deductorName,
 deductorTan, amountPaid, taxDeducted, taxDeposited, transactionDate, bookingStatus`.
 
 ### `taxsuite.prefill.v1`

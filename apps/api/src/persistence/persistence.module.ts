@@ -20,6 +20,7 @@ import {
   type ComputationRepository,
   type ReturnPackageRepository,
   type TaxpayerIdentityRepository,
+  type ImportIdentityContextProvider,
   type JobQueue,
   type ObjectStorage,
   type SessionRepository,
@@ -280,8 +281,13 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         repository: WorkflowRepository,
         storage: ObjectStorage,
         executor: ExtractionExecutor,
-      ) => new ExtractionService(repository, storage, executor),
-      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, EXTRACTION_EXECUTOR],
+        protector: SensitiveFieldProtector,
+      ) =>
+        new ExtractionService(repository, storage, executor, {
+          provider: repository as WorkflowRepository & ImportIdentityContextProvider,
+          protector: protector instanceof UnconfiguredFieldProtector ? null : protector,
+        }),
+      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, EXTRACTION_EXECUTOR, SENSITIVE_FIELD_PROTECTOR],
     },
     {
       provide: JOB_QUEUE,

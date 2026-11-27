@@ -192,7 +192,11 @@ function ImportForm({
       });
       if (!registered.ok) throw new Error(await problemText(registered));
       const body = (await registered.json()) as {
-        job: { status: string; result?: { status?: string; warnings?: string[] } | null };
+        job: {
+          status: string;
+          errorMessage?: string | null;
+          result?: { status?: string; warnings?: string[] } | null;
+        };
       };
       const result = body.job.result;
       if (body.job.status === 'SUCCEEDED' && result?.status !== 'FAILED') {
@@ -206,7 +210,9 @@ function ImportForm({
           message: `${file.name} was stored but could not be read as ${kind.contract}${
             result?.warnings?.length
               ? `: ${result.warnings.join(' ')}`
-              : '. Check that the file follows the contract, then upload it again.'
+              : body.job.errorMessage
+                ? `: ${body.job.errorMessage}`
+                : '. Check that the file follows the contract, then upload it again.'
           } No records were proposed.`,
         });
       }

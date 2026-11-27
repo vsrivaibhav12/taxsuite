@@ -51,4 +51,4 @@ Expected result for every real download today: `OFFICIAL_SOURCE_NO_ADAPTER`. `BL
 3. Approve a mapping per format and revision; only then is an official adapter built, beside the contract adapters, with synthetic fixtures that copy structure only.
 4. The register entry changes to `VERIFIED` only after genuine authorised samples pass.
 
-PAN-based client matching (`checkImportIdentity`) is **not** wired into any parser until the official field mapping is approved.
+PAN and assessment-year matching is wired for the TaxSuite contracts only (`source.taxpayerPan` / `#taxpayerPan=`, see `IMPORT_VALIDATION_FRAMEWORK.md` §7); a raw portal file is not matched until the official field mapping is approved.

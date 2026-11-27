@@ -3,6 +3,25 @@ import type { UUID } from '@taxsuite/domain';
 import { ServiceError } from './errors';
 import type { WorkflowRepository } from './document-workflow';
 import type { ObjectStorage } from './storage';
+import {
+  assessImportIdentity,
+  type DeclaredImportIdentity,
+  type IdentityFinding,
+  type ImportIdentityContextProvider,
+} from './import-identity';
+import type { SensitiveFieldProtector } from '@taxsuite/security';
+
+/** Fact code of the preparer-facing flag raised for an OCR/PDF identity discrepancy (R12). */
+export const IDENTITY_FLAG_FACT_CODE = 'IDENTITY.MISMATCH_FLAG';
+/** Failure code recorded when a structured import belongs to another client or year. */
+export const IMPORT_IDENTITY_MISMATCH = 'IMPORT_IDENTITY_MISMATCH';
+
+/** Case-association guard dependencies; absent means no association check is made. */
+export interface ImportIdentityGuard {
+  provider: ImportIdentityContextProvider;
+  /** Null when field protection is not configured; a declared PAN then cannot be verified. */
+  protector: SensitiveFieldProtector | null;
+}
 
 /** One candidate proposed by a parser, before any human confirmation. */
 export interface ExtractionCandidate {
@@ -19,6 +38,8 @@ export interface ExtractionOutcome {
   extractorVersion: string;
   candidates: readonly ExtractionCandidate[];
   warnings: readonly string[];
+  /** Transient: compared with the case by the association guard, never persisted. */
+  declaredIdentity?: DeclaredImportIdentity;
 }
 
 export interface ExtractionRequest {
@@ -37,6 +58,27 @@ export interface ExtractionRequest {
  */
 export interface ExtractionExecutor {
   execute(request: ExtractionRequest): Promise<ExtractionOutcome>;
+}
+
+function stripIdentity(outcome: ExtractionOutcome): ExtractionOutcome {
+  return {
+    status: outcome.status,
+    extractorName: outcome.extractorName,
+    extractorVersion: outcome.extractorVersion,
+    candidates: outcome.candidates,
+    warnings: outcome.warnings,
+  };
+}
+
+function identityFlag(finding: IdentityFinding): ExtractionCandidate {
+  return {
+    factCode: IDENTITY_FLAG_FACT_CODE,
+    value: { kind: finding.kind, message: finding.message },
+    // A flag is a prompt to look, not a measurement: low confidence, and like every
+    // candidate it stays PENDING until a preparer reviews it (R12).
+    confidence: 0.5,
+    locator: { section: 'identity-check' },
+  };
 }
 
 export class ExtractionTimeoutError extends Error {
@@ -61,6 +103,7 @@ export class ExtractionService {
     private readonly repository: WorkflowRepository,
     private readonly storage: ObjectStorage,
     private readonly executor: ExtractionExecutor,
+    private readonly identityGuard?: ImportIdentityGuard,
   ) {}
 
   /**
@@ -96,8 +139,10 @@ export class ExtractionService {
     });
 
     try {
-      const outcome = await withTimeout(this.executeOnce(context), job.timeoutMs);
+      const executed = await withTimeout(this.executeOnce(context), job.timeoutMs);
       await this.repository.heartbeatJob(firmId, jobId);
+      const guarded = await this.applyIdentityGuard(firmId, context.document.caseId, executed);
+      const outcome = guarded.outcome;
 
       if (outcome.status === 'FAILED') {
         await this.repository.failExtraction({
@@ -105,7 +150,7 @@ export class ExtractionService {
           jobId,
           runId: context.run.id,
           documentId: context.document.id,
-          code: 'EXTRACTION_FAILED',
+          code: guarded.rejected ? IMPORT_IDENTITY_MISMATCH : 'EXTRACTION_FAILED',
           message: outcome.warnings.join('; ') || 'The extractor rejected the document',
           retryable: false,
         });
@@ -150,6 +195,51 @@ export class ExtractionService {
         retryable: isTimeout || !(error instanceof ServiceError),
       });
     }
+  }
+
+  /**
+   * Compares the identity a file declares with the case. A structured TaxSuite
+   * contract that belongs to another client or year is rejected (no facts are
+   * kept); OCR/PDF text only raises a flagged proposal for the preparer (R12).
+   * The declared PAN is masked in everything that leaves this method.
+   */
+  private async applyIdentityGuard(
+    firmId: UUID,
+    caseId: UUID,
+    outcome: ExtractionOutcome,
+  ): Promise<{ outcome: ExtractionOutcome; rejected: boolean }> {
+    const declared = outcome.declaredIdentity;
+    if (!declared || !this.identityGuard || outcome.status === 'FAILED') {
+      return { outcome: stripIdentity(outcome), rejected: false };
+    }
+    const context = await this.identityGuard.provider.loadImportIdentityContext(firmId, caseId);
+    if (!context) return { outcome: stripIdentity(outcome), rejected: false };
+    const findings = assessImportIdentity(this.identityGuard.protector, context, declared);
+    const blocking = findings.filter((finding) => finding.blocking);
+    if (blocking.length > 0) {
+      return {
+        rejected: true,
+        outcome: {
+          status: 'FAILED',
+          extractorName: outcome.extractorName,
+          extractorVersion: outcome.extractorVersion,
+          candidates: [],
+          warnings: [
+            `Import rejected: ${blocking.map((finding) => finding.message).join('; ')}. ` +
+              'Nothing was imported; upload the file that belongs to this client and year.',
+          ],
+        },
+      };
+    }
+    if (findings.length === 0) return { outcome: stripIdentity(outcome), rejected: false };
+    return {
+      rejected: false,
+      outcome: {
+        ...stripIdentity(outcome),
+        candidates: [...outcome.candidates, ...findings.map((finding) => identityFlag(finding))],
+        warnings: [...outcome.warnings, ...findings.map((finding) => finding.message)],
+      },
+    };
   }
 
   private async executeOnce(
