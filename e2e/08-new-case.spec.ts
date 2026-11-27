@@ -25,8 +25,17 @@ async function createNewClient(page: Page, name: string): Promise<void> {
   await page.getByLabel('Display name').fill(name);
 }
 
+/** Validates the form and opens the review step (or shows the validation alert). */
+async function reviewCase(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Review case' }).click();
+}
+
+/** Review, then confirm. A new client's profile step is skipped unless the test asks for it. */
 async function createCase(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Create Draft case' }).click();
+  const skip = page.getByRole('radio', { name: /^Skip for now/ });
+  if (await skip.isVisible()) await skip.check();
+  await reviewCase(page);
+  await page.getByRole('button', { name: 'Confirm and create case' }).click();
 }
 
 const SELF_REVIEW = 'The reviewer must be a different person from the preparer.';
@@ -37,7 +46,7 @@ test.describe('new-case intake (/cases/new)', () => {
 
     test('completes the intake and opens the created canvas', async ({ page }) => {
       await openIntake(page);
-      await createCase(page);
+      await reviewCase(page);
       await expect(alert(page, 'Select an existing client')).toBeVisible();
 
       // Existing client masters are searchable and listed with masked identifiers.
@@ -68,12 +77,12 @@ test.describe('new-case intake (/cases/new)', () => {
       await openIntake(page);
       await chooseSyntheticClient(page);
       await page.getByRole('radio', { name: 'New client' }).check();
-      await createCase(page);
+      await reviewCase(page);
       await expect(alert(page, 'The new-client details are incomplete or invalid.')).toBeVisible();
 
       await page.getByLabel('Display name').fill(`Synthetic Invalid PAN ${RUN}`);
       await page.getByLabel('PAN (optional)').fill('NOTAPAN');
-      await createCase(page);
+      await reviewCase(page);
       await expect(alert(page, 'The new-client details are incomplete or invalid.')).toBeVisible();
       await expect(page).toHaveURL(/\/cases\/new$/);
 
@@ -82,10 +91,66 @@ test.describe('new-case intake (/cases/new)', () => {
       await expect(page.getByText(/Income-tax Act, 1961 · /)).toBeVisible();
     });
 
+    test('shows a review step and can go back without saving anything', async ({ page }) => {
+      await openIntake(page);
+      await chooseSyntheticClient(page);
+      await reviewCase(page);
+      const review = page.getByRole('region', { name: 'Review before creating' });
+      await expect(review).toBeVisible();
+      await expect(review).toContainText('Synthetic Dev Client');
+      await expect(review).toContainText('The stored profile is used as it is');
+      await review.getByRole('button', { name: 'Back to edit' }).click();
+      await expect(review).toHaveCount(0);
+      await expect(page.getByLabel('Search clients')).toBeVisible();
+      await expect(page).toHaveURL(/\/cases\/new$/);
+    });
+
+    test('collects the profile of a new client, or skips it, before the case exists', async ({
+      page,
+    }) => {
+      const name = `Synthetic Profile Step ${RUN}`;
+      await openIntake(page);
+      await createNewClient(page, name);
+      await page.getByLabel('Tax period').selectOption('TY2026-27');
+      await expect(
+        page.getByRole('radio', { name: /^Enter it after the client is created/ }),
+      ).toBeChecked();
+      await reviewCase(page);
+      const review = page.getByRole('region', { name: 'Review before creating' });
+      await expect(review).toContainText(name);
+      await expect(review).toContainText('Entered next, after the client is created');
+      await page.getByRole('button', { name: 'Confirm and create case' }).click();
+
+      const profile = page.getByRole('region', { name: `Taxpayer profile for ${name}` });
+      await expect(profile).toBeVisible();
+      await profile.getByLabel('Taxpayer category').fill('Individual');
+      // Unsaved edits block "Continue", but the profile can still be skipped explicitly.
+      await profile.getByRole('button', { name: 'Continue and create case' }).click();
+      await expect(alert(page, 'unsaved changes')).toBeVisible();
+      await profile.getByRole('button', { name: 'Save profile' }).click();
+      await expect(profile.getByText(/saved/i).first()).toBeVisible();
+      await profile.getByRole('button', { name: 'Continue and create case' }).click();
+      await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
+    });
+
+    test('asks before discarding a started intake and keeps it on request', async ({ page }) => {
+      await openIntake(page);
+      await chooseSyntheticClient(page);
+      await page.getByRole('link', { name: '← Work dashboard' }).click();
+      await expect(alert(page, 'Discard this new case and leave?')).toBeVisible();
+      await expect(page).toHaveURL(/\/cases\/new$/);
+      await page.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(alert(page, 'Discard this new case and leave?')).toHaveCount(0);
+      await page.getByRole('link', { name: '← Work dashboard' }).click();
+      await page.getByRole('link', { name: 'Discard and leave' }).click();
+      await page.waitForURL(/\/$/);
+    });
+
     test('leaves through the dashboard link without creating a case', async ({ page }) => {
       await openIntake(page);
       await chooseSyntheticClient(page);
       await page.getByRole('link', { name: '← Work dashboard' }).click();
+      await page.getByRole('link', { name: 'Discard and leave' }).click();
       await page.waitForURL(/\/$/);
       await expect(page.getByRole('heading', { name: 'Work dashboard' })).toBeVisible();
     });
@@ -152,9 +217,12 @@ test.describe('new-case intake (/cases/new)', () => {
       await page.getByRole('checkbox', { name: /^Capital gains/ }).check();
       await capture(page, '21-rapid-new-client.png');
 
+      await page.getByRole('radio', { name: /^Skip for now/ }).check();
+      await reviewCase(page);
+      await expect(page.getByRole('region', { name: 'Review before creating' })).toBeVisible();
       await page.evaluate(() => {
         const button = [...document.querySelectorAll('button')].find(
-          (candidate) => candidate.textContent?.trim() === 'Create Draft case',
+          (candidate) => candidate.textContent?.trim() === 'Confirm and create case',
         );
         (button as HTMLButtonElement | undefined)?.click();
         (button as HTMLButtonElement | undefined)?.click();
@@ -192,7 +260,7 @@ test.describe('new-case intake (/cases/new)', () => {
       await expect(alert(page, SELF_REVIEW)).toBeVisible();
 
       await chooseSyntheticClient(page);
-      await createCase(page);
+      await reviewCase(page);
       await expect(alert(page, SELF_REVIEW)).toBeVisible();
       await expect(page).toHaveURL(/\/cases\/new$/);
 
@@ -211,7 +279,7 @@ test.describe('new-case intake (/cases/new)', () => {
       await expect(
         page.getByRole('heading', { name: 'Your role cannot create cases' }),
       ).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Create Draft case' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Review case' })).toHaveCount(0);
       await capture(page, '20-rapid-role-denied.png');
     });
   });

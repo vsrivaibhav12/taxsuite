@@ -155,7 +155,9 @@ test.describe('preparer: set up the case', () => {
     await page.getByLabel('Reviewer').selectOption({ label: 'Dev Reviewer' });
     await page.getByRole('checkbox', { name: /^Salary/ }).check();
     await page.getByRole('checkbox', { name: /^Other sources/ }).check();
-    await page.getByRole('button', { name: 'Create Draft case' }).click();
+    await page.getByRole('radio', { name: /^Skip for now/ }).check();
+    await page.getByRole('button', { name: 'Review case' }).click();
+    await page.getByRole('button', { name: 'Confirm and create case' }).click();
     await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
     journey.caseId = page.url().split('/').at(-2) as string;
 

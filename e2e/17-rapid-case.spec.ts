@@ -45,14 +45,14 @@ test.describe('rapid case creation (/cases/new)', () => {
       await expect(page.getByRole('link', { name: 'full six-step wizard' })).toHaveCount(0);
 
       // Existing client is required before creating a case.
-      await page.getByRole('button', { name: 'Create Draft case' }).click();
+      await page.getByRole('button', { name: 'Review case' }).click();
       await expect(
         page.locator('main [role="alert"]').filter({ hasText: 'Select an existing client' }),
       ).toBeVisible();
 
       // Maker-checker warning fires when preparer === reviewer (if any member matches).
       await page.getByRole('radio', { name: 'New client' }).check();
-      await page.getByRole('button', { name: 'Create Draft case' }).click();
+      await page.getByRole('button', { name: 'Review case' }).click();
       await expect(
         page
           .locator('main [role="alert"]')
@@ -103,7 +103,9 @@ test.describe('rapid case creation (/cases/new)', () => {
       await page.getByLabel('PAN (optional)').fill('');
       await page.getByLabel('Reviewer').selectOption({ label: 'Dev Reviewer' });
 
-      await page.getByRole('button', { name: 'Create Draft case' }).click();
+      await page.getByRole('radio', { name: /^Skip for now/ }).check();
+      await page.getByRole('button', { name: 'Review case' }).click();
+      await page.getByRole('button', { name: 'Confirm and create case' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Case created' })).toBeVisible();
       await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
 
@@ -138,7 +140,9 @@ test.describe('rapid case creation (/cases/new)', () => {
       await page.getByRole('radio', { name: 'New client' }).check();
       const clientName = `Rapid TrackB ${RUN}`;
       await page.getByLabel('Display name').fill(clientName);
-      await page.getByRole('button', { name: 'Create Draft case' }).click();
+      await page.getByRole('radio', { name: /^Skip for now/ }).check();
+      await page.getByRole('button', { name: 'Review case' }).click();
+      await page.getByRole('button', { name: 'Confirm and create case' }).click();
       await page.waitForURL(/\/cases\/[0-9a-f-]{36}\/canvas$/);
 
       await expect(
@@ -174,7 +178,7 @@ test.describe('rapid case creation (/cases/new)', () => {
       await expect(
         page.getByRole('heading', { name: 'Your role cannot create cases' }),
       ).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Create Draft case' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Review case' })).toHaveCount(0);
     });
   });
 });
