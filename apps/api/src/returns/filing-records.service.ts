@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDIT_ACTIONS,
@@ -12,7 +11,7 @@ import type { UUID } from '@taxsuite/domain';
 import { ROLE_PERMISSIONS, type SensitiveFieldProtector } from '@taxsuite/security';
 import {
   BusinessRuleSet,
-  CANDIDATE_ITR1_SCHEMA_V1_1,
+  candidatePinForSha,
   Draft04StructuralValidator,
   PRODUCTION_BUSINESS_RULES,
   type ValidationIssue,
@@ -21,7 +20,7 @@ import type { Pool, PoolClient } from 'pg';
 import { PG_POOL, SENSITIVE_FIELD_PROTECTOR } from '../persistence/persistence.module.js';
 import {
   mayViewIdentity,
-  resolveSchemaDir,
+  resolveSchemaFile,
   type DraftActor,
 } from './return-drafts.service.js';
 
@@ -267,7 +266,8 @@ export class FilingRecordsService {
     schemaSha256: string,
     schemaApprovalStatus: 'CANDIDATE' | 'APPROVED',
   ): Draft04StructuralValidator {
-    if (schemaSha256 !== CANDIDATE_ITR1_SCHEMA_V1_1.schemaSha256) {
+    const candidate = candidatePinForSha(schemaSha256);
+    if (!candidate) {
       throw new ServiceError(
         'CONFLICT',
         `No pinned local schema artifact matches schemaSha256 ${schemaSha256}`,
@@ -277,12 +277,10 @@ export class FilingRecordsService {
     const cached = this.structuralValidators.get(cacheKey);
     if (cached) return cached;
 
-    const bytes = readFileSync(
-      path.join(resolveSchemaDir(), CANDIDATE_ITR1_SCHEMA_V1_1.schemaFileName),
-    );
+    const bytes = readFileSync(resolveSchemaFile(candidate));
     const validator = new Draft04StructuralValidator(
       {
-        pin: { ...CANDIDATE_ITR1_SCHEMA_V1_1, approvalStatus: schemaApprovalStatus },
+        pin: { ...candidate, approvalStatus: schemaApprovalStatus },
         schemaBytes: bytes,
       },
       { allowCandidate: schemaApprovalStatus !== 'APPROVED' },

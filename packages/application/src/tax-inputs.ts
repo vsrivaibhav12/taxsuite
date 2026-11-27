@@ -659,8 +659,13 @@ export function assessCompleteness(input: {
   if (input.income.length === 0) {
     blocker('INCOME_ITEMS_PRESENT', 'No structured income item has been recorded');
   }
-  if (salaryItems.length === 0) {
-    blocker('SALARY_INCOME_PRESENT', 'The ITR-1 slice requires at least one SALARY income item');
+  // The supported slices are ITR-1 (salary) and ITR-4 (presumptive business, with or without salary).
+  const businessItems = input.income.filter((item) => item.headCode === 'BUSINESS_PROFESSION');
+  if (salaryItems.length === 0 && businessItems.length === 0) {
+    blocker(
+      'SALARY_INCOME_PRESENT',
+      'The supported slices need at least one SALARY or presumptive BUSINESS_PROFESSION income item',
+    );
   }
   if (salaryItems.length > 0 && !factOf('SALARY_TAXABLE')) {
     blocker(

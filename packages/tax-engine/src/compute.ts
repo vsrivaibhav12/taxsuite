@@ -936,7 +936,15 @@ function presumptiveDetail(result: PresumptiveComputation): SelectedRegimeDetail
       receiptsOther: formatDecimal(line.receiptsOther),
       totalReceipts: formatDecimal(line.totalReceipts),
       presumptiveIncome: formatDecimal(line.presumptiveIncome),
+      incomeAtDigitalRate: formatDecimal(line.incomeAtDigitalRate),
+      incomeAtOtherRate: formatDecimal(line.incomeAtOtherRate),
       declaredIncome: formatDecimal(line.declaredIncome),
+      vehicles: line.vehicles.map((vehicle) => ({
+        kind: vehicle.kind,
+        grossWeightKg: formatDecimal(vehicle.grossWeightKg),
+        months: vehicle.months,
+        amount: formatDecimal(vehicle.amount),
+      })),
     })),
     income: formatDecimal(result.income),
   };

@@ -2973,7 +2973,16 @@ export interface components {
                         receiptsOther: components["schemas"]["DecimalString"];
                         totalReceipts: components["schemas"]["DecimalString"];
                         presumptiveIncome: components["schemas"]["DecimalString"];
+                        incomeAtDigitalRate: components["schemas"]["DecimalString"];
+                        incomeAtOtherRate: components["schemas"]["DecimalString"];
                         declaredIncome: components["schemas"]["DecimalString"];
+                        vehicles: {
+                            /** @enum {string} */
+                            kind: "HEAVY" | "OTHER";
+                            grossWeightKg: components["schemas"]["DecimalString"];
+                            months: number;
+                            amount: components["schemas"]["DecimalString"];
+                        }[];
                     }[];
                     income: components["schemas"]["DecimalString"];
                 };
@@ -3180,7 +3189,7 @@ export interface components {
             /** Format: uuid */
             runId: string;
             /** @enum {string} */
-            formCode: "ITR-1";
+            formCode: "ITR-1" | "ITR-4";
             /** @enum {string} */
             assessmentYear: "2026-27";
             adapterVersion: string;

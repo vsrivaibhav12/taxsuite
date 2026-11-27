@@ -5,6 +5,10 @@
  * knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1. Rule numbers below are that
  * document's Category A serial numbers; a Category A defect stops the upload.
  *
+ * ITR-4 rules come from "ITR 4 - Validation Rules for AY 2026-27", version 1.0, 15 May 2026
+ * (archived in ITR_4). The arithmetic shared with ITR-1 is checked once and renumbered to the
+ * ITR-4 serials; the ITR-4 presumptive-income rules are checked in checkItr4Presumptive.
+ *
  * Pure and deterministic: no clock, network or filesystem. It reports; it never edits.
  * Rules that need schedules the product does not build yet (80G, 80D details, TDS
  * schedules, house property) are not covered here.
@@ -62,18 +66,65 @@ export function checkPortalRules(
   payload: unknown,
   options: { tolerance?: number } = {},
 ): PortalRuleViolation[] {
+  const root = node(node(payload)?.['ITR']);
+  if (node(root?.['ITR4'])) return checkArithmetic(payload, 'ITR-4', options);
+  return checkArithmetic(payload, 'ITR-1', options);
+}
+
+/** The ITR-1 serial of a shared rule, and the serial the same rule has in the ITR-4 document. */
+const ITR1_TO_ITR4_RULE: Record<number, number> = {
+  60: 64,
+  62: 66,
+  61: 65,
+  112: 143,
+  215: 262,
+  168: 195,
+  17: 18,
+  18: 19,
+  146: 183,
+  24: 46,
+  174: 196,
+  22: 49,
+  46: 55,
+  43: 57,
+  47: 60,
+  162: 0,
+  48: 154,
+  49: 61,
+  117: 267,
+  25: 52,
+  26: 53,
+  27: 56,
+  140: 54,
+  104: 127,
+  106: 129,
+  105: 128,
+  191: 227,
+  23: 51,
+};
+
+function checkArithmetic(
+  payload: unknown,
+  form: 'ITR-1' | 'ITR-4',
+  options: { tolerance?: number },
+): PortalRuleViolation[] {
+  const isItr4 = form === 'ITR-4';
   const tolerance = options.tolerance ?? 0;
-  const itr = node(node(node(payload)?.['ITR'])?.['ITR1']);
+  const itr = node(node(node(payload)?.['ITR'])?.[isItr4 ? 'ITR4' : 'ITR1']);
   if (!itr) return [];
   const violations: PortalRuleViolation[] = [];
-  const base = '/ITR/ITR1';
-  const inc = node(itr['ITR1_IncomeDeductions']);
-  const tax = node(itr['ITR1_TaxComputation']);
+  const base = isItr4 ? '/ITR/ITR4' : '/ITR/ITR1';
+  const inc = node(itr[isItr4 ? 'IncomeDeductions' : 'ITR1_IncomeDeductions']);
+  const tax = node(itr[isItr4 ? 'TaxComputation' : 'ITR1_TaxComputation']);
   const paid = node(itr['TaxPaid']);
   const taxesPaid = node(paid?.['TaxesPaid']);
   const refund = node(itr['Refund']);
   const filing = node(itr['FilingStatus']);
-  const newRegime = filing?.['OptOutNewTaxRegime'] === 'N';
+  // ITR-1 states the regime directly; ITR-4 states it through Form 10-IEA (old regime only
+  // with a filed form for this year).
+  const newRegime = isItr4
+    ? filing?.['F10IEACurrAYOldRegime'] !== 'Y'
+    : filing?.['OptOutNewTaxRegime'] === 'N';
 
   const equal = (
     rule: number,
@@ -92,8 +143,8 @@ export function checkPortalRules(
     }
   };
 
-  const incomePath = `${base}/ITR1_IncomeDeductions`;
-  const taxPath = `${base}/ITR1_TaxComputation`;
+  const incomePath = `${base}/${isItr4 ? 'IncomeDeductions' : 'ITR1_IncomeDeductions'}`;
+  const taxPath = `${base}/${isItr4 ? 'TaxComputation' : 'ITR1_TaxComputation'}`;
   const gti = num(inc, 'GrossTotIncome');
   const vi = node(inc?.['DeductUndChapVIA']);
   const viTotal = num(vi, 'TotalChapVIADeductions');
@@ -228,12 +279,13 @@ export function checkPortalRules(
   const incomeOtherSources = num(inc, 'IncomeOthSrc');
   if (gti !== undefined && salaryIncome !== undefined && incomeOtherSources !== undefined) {
     const houseProperty = hp === undefined ? 0 : newRegime && hp < 0 ? 0 : hp;
+    const business = num(inc, 'IncomeFromBusinessProf') ?? 0;
     equal(
       newRegime ? 174 : 22,
       `${incomePath}/GrossTotIncome`,
       gti,
-      salaryIncome + houseProperty + incomeOtherSources,
-      'Gross total income is salary plus house property plus other sources',
+      salaryIncome + houseProperty + incomeOtherSources + business,
+      'Gross total income is business, salary, house property and other sources',
     );
   }
 
@@ -338,7 +390,15 @@ export function checkPortalRules(
   const grossTax = num(tax, 'GrossTaxLiability');
   const section89 = num(tax, 'Section89') ?? 0;
   const netTax = num(tax, 'NetTaxLiability');
-  const totalInterest = num(tax, 'TotalIntrstPay');
+  const interestBlock = node(tax?.['IntrstPay']);
+  const totalInterest =
+    num(tax, 'TotalIntrstPay') ??
+    (isItr4 && interestBlock
+      ? ['IntrstPayUs234A', 'IntrstPayUs234B', 'IntrstPayUs234C', 'LateFilingFee234F'].reduce(
+          (total, key) => total + (num(interestBlock, key) ?? 0),
+          0,
+        )
+      : undefined);
   const totalWithInterest = num(tax, 'TotTaxPlusIntrstPay');
   if (totalTaxPayable !== undefined && rebate !== undefined) {
     equal(
@@ -445,5 +505,243 @@ export function checkPortalRules(
     }
   }
 
+  if (isItr4) {
+    violations.push(...checkItr4Presumptive(itr, incomePath, base, tolerance));
+    return violations
+      .filter((violation) => !(violation.rule === 28))
+      .map((violation) => {
+        const mapped = ITR1_TO_ITR4_RULE[violation.rule];
+        return mapped === undefined || violation.rule >= 1000
+          ? violation
+          : { ...violation, rule: mapped };
+      });
+  }
   return violations;
+}
+
+/**
+ * Presumptive-income rules of the ITR-4 document that can be checked from the payload alone. The
+ * rule numbers are already ITR-4 serials, so they are marked (+1000) to survive the renumbering of
+ * the shared arithmetic, then restored.
+ */
+function checkItr4Presumptive(
+  itr: Json,
+  incomePath: string,
+  base: string,
+  tolerance: number,
+): PortalRuleViolation[] {
+  const out: PortalRuleViolation[] = [];
+  const mark = 1000;
+  const flag = (rule: number, pointer: string, message: string): void => {
+    out.push({ rule: rule + mark, pointer, message });
+  };
+  const inc = node(itr['IncomeDeductions']);
+  const bp = node(itr['ScheduleBP']);
+  const bpPath = `${base}/ScheduleBP`;
+  const ad = node(bp?.['PersumptiveInc44AD']);
+  const ada = node(bp?.['PersumptiveInc44ADA']);
+  const ae = node(bp?.['PersumptiveInc44AE']);
+  const business = num(inc, 'IncomeFromBusinessProf');
+
+  // 1, 2, 140: business income and Schedule BP agree, and presumptive income is not left out.
+  const scheduleTotal =
+    (num(ad, 'TotPersumptiveInc44AD') ?? 0) +
+    (num(ada, 'TotPersumptiveInc44ADA') ?? 0) +
+    (num(ae, 'IncChargeableUnderBus') ?? 0);
+  if (business !== undefined && business > 0 && !ad && !ada && !ae) {
+    flag(1, `${bpPath}`, 'Business income is reported but Schedule BP is not filled');
+  }
+  if (
+    business !== undefined &&
+    (ad || ada || ae) &&
+    Math.abs(business - scheduleTotal) > tolerance
+  ) {
+    flag(
+      2,
+      `${incomePath}/IncomeFromBusinessProf`,
+      `Business income ${business} differs from Schedule BP ${scheduleTotal}`,
+    );
+  }
+
+  // 3, 4: totals of the financial particulars.
+  const fin = node(bp?.['FinanclPartclrOfBusiness']);
+  if (fin) {
+    const sumOf = (keys: string[]): number =>
+      keys.reduce((total, key) => total + (num(fin, key) ?? 0), 0);
+    const liabilities = sumOf([
+      'PartnerMemberOwnCapital',
+      'SecuredLoans',
+      'UnSecuredLoans',
+      'Advances',
+      'SundryCreditors',
+      'OthrCurrLiab',
+    ]);
+    const assets = sumOf([
+      'FixedAssets',
+      'Investments',
+      'Inventories',
+      'SundryDebtors',
+      'BalWithBanks',
+      'CashInHand',
+      'LoansAndAdvances',
+      'OtherAssets',
+    ]);
+    const totalLiabilities = num(fin, 'TotCapLiabilities');
+    const totalAssets = num(fin, 'TotalAssets');
+    if (totalLiabilities !== undefined && Math.abs(totalLiabilities - liabilities) > tolerance) {
+      flag(
+        3,
+        `${bpPath}/FinanclPartclrOfBusiness/TotCapLiabilities`,
+        'Total capital and liabilities is the sum of its lines',
+      );
+    }
+    if (totalAssets !== undefined && Math.abs(totalAssets - assets) > tolerance) {
+      flag(
+        4,
+        `${bpPath}/FinanclPartclrOfBusiness/TotalAssets`,
+        'Total assets is the sum of its lines',
+      );
+    }
+  }
+  if (
+    !fin &&
+    (ad || ada) &&
+    ((num(ad, 'GrsTotalTrnOver') ?? 0) > 0 || (num(ada, 'GrsReceipt') ?? 0) > 0)
+  ) {
+    flag(
+      139,
+      `${bpPath}/FinanclPartclrOfBusiness`,
+      'Turnover is reported but the financial particulars (creditors, inventories, debtors, cash) are not filled',
+    );
+  }
+
+  if (ad) {
+    const bank = num(ad, 'GrsTrnOverBank') ?? 0;
+    const cash = num(ad, 'GrsTotalTrnOverInCash') ?? 0;
+    const other = num(ad, 'GrsTrnOverAnyOthMode') ?? 0;
+    const total = num(ad, 'GrsTotalTrnOver');
+    const income = num(ad, 'TotPersumptiveInc44AD');
+    // 240: the three receipt buckets make up the turnover.
+    if (total !== undefined && Math.abs(total - (bank + cash + other)) > tolerance) {
+      flag(
+        240,
+        `${bpPath}/PersumptiveInc44AD/GrsTotalTrnOver`,
+        'Turnover is the sum of bank, cash and other receipts',
+      );
+    }
+    if (income !== undefined) {
+      // 5-7: not less than 6% of digital and 8% of other receipts (a higher figure is allowed).
+      const floor = bank * 0.06 + (cash + other) * 0.08;
+      if (income < Math.round(floor) - 1) {
+        flag(
+          7,
+          `${bpPath}/PersumptiveInc44AD/TotPersumptiveInc44AD`,
+          `Presumptive income ${income} is below 6% of bank receipts plus 8% of other receipts (${Math.round(floor)})`,
+        );
+      }
+      if (total !== undefined && income > total) {
+        flag(
+          8,
+          `${bpPath}/PersumptiveInc44AD/TotPersumptiveInc44AD`,
+          'Presumptive income cannot exceed turnover',
+        );
+      }
+    }
+    if (total !== undefined && total > 30000000) {
+      flag(
+        9,
+        `${bpPath}/PersumptiveInc44AD/GrsTotalTrnOver`,
+        'ITR-4 cannot be used when s.44AD turnover exceeds Rs 3 crore',
+      );
+    }
+    // 237: above Rs 2 crore with cash over 5% needs an audit, so ITR-3.
+    if (total !== undefined && total > 20000000 && total > 0 && (cash + other) / total > 0.05) {
+      flag(
+        237,
+        `${bpPath}/PersumptiveInc44AD`,
+        'Turnover above Rs 2 crore with more than 5% cash needs a tax audit; ITR-3 applies',
+      );
+    }
+  }
+
+  if (ada) {
+    const receipts = num(ada, 'GrsReceipt');
+    const bank = num(ada, 'GrsTrnOverBank44ADA') ?? 0;
+    const cash = num(ada, 'GrsTotalTrnOverInCash44ADA') ?? 0;
+    const other = num(ada, 'GrsTrnOverAnyOthMode44ADA') ?? 0;
+    const income = num(ada, 'TotPersumptiveInc44ADA');
+    if (receipts !== undefined && Math.abs(receipts - (bank + cash + other)) > tolerance) {
+      flag(
+        239,
+        `${bpPath}/PersumptiveInc44ADA/GrsReceipt`,
+        'Gross receipts are the sum of bank, cash and other receipts',
+      );
+    }
+    if (receipts !== undefined && income !== undefined) {
+      if (income < Math.round(receipts * 0.5) - 1) {
+        flag(
+          14,
+          `${bpPath}/PersumptiveInc44ADA/TotPersumptiveInc44ADA`,
+          'Presumptive income is less than 50% of gross receipts',
+        );
+      }
+      if (income > receipts) {
+        flag(
+          13,
+          `${bpPath}/PersumptiveInc44ADA/TotPersumptiveInc44ADA`,
+          'Presumptive income cannot exceed gross receipts',
+        );
+      }
+      if (receipts > 5000000 && receipts > 0 && (cash + other) / receipts > 0.05) {
+        flag(
+          238,
+          `${bpPath}/PersumptiveInc44ADA`,
+          'Receipts above Rs 50 lakh with more than 5% cash need a tax audit; ITR-3 applies',
+        );
+      }
+    }
+  }
+
+  if (ae) {
+    const goods = bp?.['GoodsDtlsUs44AE'];
+    let sum = 0;
+    let months = 0;
+    if (Array.isArray(goods)) {
+      goods.forEach((row, index) => {
+        const vehicle = node(row);
+        const tonnes = num(vehicle, 'TonnageCapacity');
+        const held = num(vehicle, 'HoldingPeriod');
+        const income = num(vehicle, 'PresumptiveIncome');
+        sum += income ?? 0;
+        months += held ?? 0;
+        if (tonnes !== undefined && held !== undefined && income !== undefined) {
+          const floor = tonnes > 12 ? tonnes * 1000 * held : 7500 * held;
+          if (income < floor) {
+            flag(
+              144,
+              `${bpPath}/GoodsDtlsUs44AE/${index}/PresumptiveIncome`,
+              `Income ${income} is below the minimum ${floor} for this goods carriage`,
+            );
+          }
+        }
+      });
+      if (months > 120 || goods.some((row) => (num(node(row), 'HoldingPeriod') ?? 0) > 12)) {
+        flag(
+          141,
+          `${bpPath}/GoodsDtlsUs44AE`,
+          'A goods carriage is held for at most 12 months and the total is at most 120 months',
+        );
+      }
+      const declared = num(ae, 'TotPersumInc44AE');
+      if (declared !== undefined && Math.abs(declared - sum) > tolerance) {
+        flag(
+          136,
+          `${bpPath}/PersumptiveInc44AE/TotPersumInc44AE`,
+          `Presumptive income ${declared} differs from the goods carriage total ${sum}`,
+        );
+      }
+    }
+  }
+  // Restore the marked serials.
+  return out.map((violation) => ({ ...violation, rule: violation.rule - mark }));
 }

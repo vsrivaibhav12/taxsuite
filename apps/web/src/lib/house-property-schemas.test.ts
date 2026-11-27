@@ -7,6 +7,7 @@ import {
   formatPaise,
   housePropertyFormSchema,
   housePropertyPatchForChanges,
+  housePropertyDetailDefaults,
   housePropertyProvenance,
   isValidCoOwnerPercent,
   subheadForItem,
@@ -15,7 +16,10 @@ import {
   type HousePropertyFormValues,
 } from './house-property-schemas';
 
+const blankDetails = housePropertyDetailDefaults({});
+
 const baseForm: HousePropertyFormValues = {
+  ...blankDetails,
   subheadCode: 'LET_OUT',
   propertyName: 'Flat 402, Sea View Apartments',
   coOwnerSharePercent: '50.00',
@@ -231,5 +235,50 @@ describe('house property resolution and BigInt totals', () => {
     expect(formatPaise(sumGrossPaise(items))).toBe('0.30');
     expect(formatPaise(sumDetailAmountPaise(items, 'municipalTaxesPaid'))).toBe('151.00');
     expect(formatPaise(sumDetailAmountPaise(items, 'housingLoanInterest'))).toBe('240000.50');
+  });
+});
+
+describe('house property details carried into the return', () => {
+  it('nests address and loan details only when something was entered', () => {
+    const bare = buildHousePropertyPayload({ ...baseForm });
+    expect(bare.details).not.toHaveProperty('address');
+    expect(bare.details).not.toHaveProperty('loan');
+    const full = buildHousePropertyPayload({
+      ...baseForm,
+      tenantName: 'Ravi Kumar',
+      rentNotRealized: '10000.00',
+      addrDetail: '14 Park Street',
+      addrCity: 'Pune',
+      addrStateCode: '27',
+      addrCountryCode: '91',
+      addrPinCode: '411001',
+      loanLender: 'B',
+      loanLenderName: 'Example Bank',
+      loanAccountNo: 'LN12345',
+      loanDate: '2020-06-15',
+      loanTotalAmount: '3000000.00',
+      loanOutstandingAmount: '2500000.00',
+    });
+    expect(full.details).toMatchObject({
+      tenantName: 'Ravi Kumar',
+      rentNotRealized: '10000.00',
+      address: { addrDetail: '14 Park Street', cityOrTownOrDistrict: 'Pune', stateCode: '27' },
+      loan: { lender: 'B', accountNo: 'LN12345', totalLoanAmount: '3000000.00' },
+    });
+  });
+
+  it('reads a saved item back into the form and resends details when one changes', () => {
+    const saved = buildHousePropertyPayload({ ...baseForm, tenantName: 'Ravi Kumar' });
+    const back = housePropertyDetailDefaults(saved.details);
+    expect(back.tenantName).toBe('Ravi Kumar');
+    expect(back.addrCountryCode).toBe('91');
+    const patch = housePropertyPatchForChanges(baseForm, { ...baseForm, tenantName: 'Asha' });
+    expect(patch?.details).toMatchObject({ tenantName: 'Asha' });
+  });
+
+  it('rejects a malformed tenant PAN, PIN and loan date', () => {
+    for (const bad of [{ tenantPan: 'ABC' }, { addrPinCode: '0123' }, { loanDate: '15/06/2020' }]) {
+      expect(housePropertyFormSchema.safeParse({ ...baseForm, ...bad }).success).toBe(false);
+    }
   });
 });

@@ -5,8 +5,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * House Property subheads (occupancy types) stored on `IncomeItem.subheadCode`.
- * No s.23 annual-value formula, s.24(a) 30% standard deduction, or s.24(b)
- * interest cap is computed here or asserted by this schedule (R2, R7).
+ * This schedule only records figures. The s.23 annual value, the s.24(a) 30% deduction and the
+ * s.24(b) interest caps are computed by the engine from the released rule parameters (R2, R7).
  */
 export const HOUSE_PROPERTY_SUBHEADS = [
   {
@@ -84,6 +84,61 @@ export const housePropertyFormSchema = z.object({
     .string()
     .trim()
     .max(120, { message: 'Keep the lender reference to 120 characters or fewer.' }),
+  rentNotRealized: optionalAmount(
+    'Enter unrealised rent as a number with up to two decimals, or leave it empty.',
+  ),
+  arrearsRentReceived: optionalAmount(
+    'Enter arrears of rent received as a number with up to two decimals, or leave it empty.',
+  ),
+  tenantName: z.string().trim().max(125, { message: 'Keep the tenant name to 125 characters.' }),
+  tenantPan: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((value) => value === '' || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value), {
+      message: 'Enter a 10-character PAN such as ABCDE1234F, or leave it empty.',
+    }),
+  addrDetail: z.string().trim().max(150, { message: 'Keep the address to 150 characters.' }),
+  addrCity: z.string().trim().max(50, { message: 'Keep the city to 50 characters.' }),
+  addrStateCode: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\d{1,2}$/.test(value), {
+      message: 'Enter the portal state code, such as 27.',
+    }),
+  addrCountryCode: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\d{1,3}$/.test(value), {
+      message: 'Enter the country code, 91 for India.',
+    }),
+  addrPinCode: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^[1-9]\d{5}$/.test(value), {
+      message: 'Enter a 6-digit PIN code, or leave it empty.',
+    }),
+  loanLender: z.enum(['', 'B', 'I'], { message: 'Choose Bank or Institution, or leave it empty.' }),
+  loanLenderName: z
+    .string()
+    .trim()
+    .max(125, { message: 'Keep the lender name to 125 characters.' }),
+  loanAccountNo: z
+    .string()
+    .trim()
+    .max(50, { message: 'Keep the account number to 50 characters.' }),
+  loanDate: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), {
+      message: 'Enter the loan date as YYYY-MM-DD, or leave it empty.',
+    }),
+  loanTotalAmount: optionalAmount(
+    'Enter the loan amount as a number with up to two decimals, or leave it empty.',
+  ),
+  loanOutstandingAmount: optionalAmount(
+    'Enter the outstanding amount as a number with up to two decimals, or leave it empty.',
+  ),
   sourceDocumentId: z
     .string()
     .trim()
@@ -128,24 +183,106 @@ export interface HousePropertyPayload {
   description?: string;
   sourceDocumentId: string | null;
   sourceReference: string;
-  details: Record<string, string>;
+  details: Record<string, DetailValue>;
 }
 
 export type HousePropertyPatch = Omit<HousePropertyPayload, 'headCode' | 'description'> & {
   description: string | null;
 };
 
-function buildDetails(values: HousePropertyFormValues): Record<string, string> {
-  const details: Record<string, string> = {
+type DetailValue = string | Record<string, string>;
+
+/** A nested block with only the entries that were filled in; undefined when none were. */
+function block(entries: Record<string, string>): Record<string, string> | undefined {
+  const filled = Object.entries(entries).filter(([, value]) => value !== '');
+  return filled.length > 0 ? Object.fromEntries(filled) : undefined;
+}
+
+function buildDetails(values: HousePropertyFormValues): Record<string, DetailValue> {
+  const details: Record<string, DetailValue> = {
     propertyName: values.propertyName,
     occupancyType: values.subheadCode,
     coOwnerSharePercent: values.coOwnerSharePercent,
   };
-  if (values.municipalTaxesPaid !== '') details.municipalTaxesPaid = values.municipalTaxesPaid;
-  if (values.housingLoanInterest !== '') details.housingLoanInterest = values.housingLoanInterest;
-  if (values.lenderReference !== '') details.lenderReference = values.lenderReference;
+  const optional: Array<[string, string]> = [
+    ['municipalTaxesPaid', values.municipalTaxesPaid],
+    ['housingLoanInterest', values.housingLoanInterest],
+    ['lenderReference', values.lenderReference],
+    ['rentNotRealized', values.rentNotRealized],
+    ['arrearsRentReceived', values.arrearsRentReceived],
+    ['tenantName', values.tenantName],
+    ['tenantPan', values.tenantPan],
+  ];
+  for (const [key, value] of optional) {
+    if (value !== '') details[key] = value;
+  }
+  const address = block({
+    addrDetail: values.addrDetail,
+    cityOrTownOrDistrict: values.addrCity,
+    stateCode: values.addrStateCode,
+    countryCode: values.addrCountryCode,
+    pinCode: values.addrPinCode,
+  });
+  // The country code defaults to 91; on its own it is not an address.
+  if (address && Object.keys(address).some((key) => key !== 'countryCode')) {
+    details.address = address;
+  }
+  const loan = block({
+    lender: values.loanLender,
+    lenderName: values.loanLenderName,
+    accountNo: values.loanAccountNo,
+    loanDate: values.loanDate,
+    totalLoanAmount: values.loanTotalAmount,
+    outstandingAmount: values.loanOutstandingAmount,
+  });
+  if (loan) details.loan = loan;
   return details;
 }
+
+/** Form values for the fields kept in `details`, read back from a saved item. */
+export function housePropertyDetailDefaults(
+  details: Record<string, unknown> | null | undefined,
+): Pick<HousePropertyFormValues, (typeof DETAIL_FIELDS)[number]> {
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+  const address = (details?.['address'] ?? {}) as Record<string, unknown>;
+  const loan = (details?.['loan'] ?? {}) as Record<string, unknown>;
+  const lender = text(loan['lender']);
+  return {
+    rentNotRealized: text(details?.['rentNotRealized']),
+    arrearsRentReceived: text(details?.['arrearsRentReceived']),
+    tenantName: text(details?.['tenantName']),
+    tenantPan: text(details?.['tenantPan']),
+    addrDetail: text(address['addrDetail']),
+    addrCity: text(address['cityOrTownOrDistrict']),
+    addrStateCode: text(address['stateCode']),
+    addrCountryCode: text(address['countryCode']) || '91',
+    addrPinCode: text(address['pinCode']),
+    loanLender: lender === 'B' || lender === 'I' ? lender : '',
+    loanLenderName: text(loan['lenderName']),
+    loanAccountNo: text(loan['accountNo']),
+    loanDate: text(loan['loanDate']),
+    loanTotalAmount: text(loan['totalLoanAmount']),
+    loanOutstandingAmount: text(loan['outstandingAmount']),
+  };
+}
+
+export const DETAIL_FIELDS = [
+  'rentNotRealized',
+  'arrearsRentReceived',
+  'tenantName',
+  'tenantPan',
+  'addrDetail',
+  'addrCity',
+  'addrStateCode',
+  'addrCountryCode',
+  'addrPinCode',
+  'loanLender',
+  'loanLenderName',
+  'loanAccountNo',
+  'loanDate',
+  'loanTotalAmount',
+  'loanOutstandingAmount',
+] as const;
 
 export function buildHousePropertyPayload(values: HousePropertyFormValues): HousePropertyPayload {
   return {
@@ -193,7 +330,8 @@ export function housePropertyPatchForChanges(
     next.coOwnerSharePercent !== previous.coOwnerSharePercent ||
     next.municipalTaxesPaid !== previous.municipalTaxesPaid ||
     next.housingLoanInterest !== previous.housingLoanInterest ||
-    next.lenderReference !== previous.lenderReference
+    next.lenderReference !== previous.lenderReference ||
+    DETAIL_FIELDS.some((key) => next[key] !== previous[key])
   ) {
     patch.details = buildDetails(next);
   }

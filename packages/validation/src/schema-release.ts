@@ -87,5 +87,39 @@ export const CANDIDATE_ITR1_SCHEMA_V1_1: SchemaReleasePin = Object.freeze({
   approvalStatus: 'CANDIDATE',
 });
 
+/**
+ * ITR-4 V1.1 for AY 2026-27, archived locally. Owner-unverified like the ITR-1 pin. The
+ * retrieval date is the knowledge-base archive date; the portal's own utility version for the
+ * JSON schema is not stated in the archive, so the Excel utility version (1.2) is recorded.
+ */
+export const CANDIDATE_ITR4_SCHEMA_V1_1: SchemaReleasePin = Object.freeze({
+  schemaReleaseId: 'c1d0f0a0-0000-4000-8000-000000000011',
+  formCode: 'ITR-4',
+  assessmentYear: '2026-27',
+  utilityVersion: '1.2',
+  schemaFileName: 'ITR-4_2026_Main_V1.1.json',
+  schemaVersion: 'V1.1',
+  releaseDate: '2026-06-30',
+  schemaSha256: '5e9af50083ad92faa684a02ae51693189b43df16b92c1da5a184026fc5cdc2ac',
+  sourceUrl:
+    'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-4_2026_Main_V1.1.json',
+  retrievedOn: '2026-11-15',
+  approvalStatus: 'CANDIDATE',
+});
+
+/** Candidate schema pins by form and by file hash; the application looks a pin up here. */
+export const CANDIDATE_SCHEMA_PINS: readonly SchemaReleasePin[] = Object.freeze([
+  CANDIDATE_ITR1_SCHEMA_V1_1,
+  CANDIDATE_ITR4_SCHEMA_V1_1,
+]);
+
+export function candidatePinForForm(formCode: string): SchemaReleasePin | undefined {
+  return CANDIDATE_SCHEMA_PINS.find((pin) => pin.formCode === formCode);
+}
+
+export function candidatePinForSha(sha256: string): SchemaReleasePin | undefined {
+  return CANDIDATE_SCHEMA_PINS.find((pin) => pin.schemaSha256 === sha256);
+}
+
 /** Populated only after the CA reviewer approves an exact release combination. */
 export const PINNED_SCHEMA_RELEASES: readonly SchemaReleasePin[] = Object.freeze([]);

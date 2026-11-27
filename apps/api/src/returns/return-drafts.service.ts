@@ -17,14 +17,15 @@ import type { UUID } from '@taxsuite/domain';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
+  buildItr4Ay2026_27Draft,
   checkPortalRules,
   classifyDraftIssues,
   type ClassifiedDraftIssue,
   type MappingEntry,
 } from '@taxsuite/itr-adapters';
 import {
-  CANDIDATE_ITR1_SCHEMA_V1_1,
   Draft04StructuralValidator,
+  candidatePinForForm,
   type SchemaReleasePin,
 } from '@taxsuite/validation';
 
@@ -58,6 +59,27 @@ export function resolveSchemaDir(
     }
     dir = parent;
   }
+}
+
+/**
+ * The schema file of a pinned release. ITR_SCHEMA_DIR names the ITR-1 folder; another form's
+ * folder is its sibling (ITR_4 next to ITR_1), unless the file is also in the named folder.
+ */
+export function resolveSchemaFile(pin: Pick<SchemaReleasePin, 'formCode' | 'schemaFileName'>): string {
+  const primary = path.join(resolveSchemaDir(), pin.schemaFileName);
+  if (existsSync(primary)) return primary;
+  const sibling = path.join(
+    resolveSchemaDir(),
+    '..',
+    `ITR_${pin.formCode.replace(/\D/g, '')}`,
+    pin.schemaFileName,
+  );
+  return existsSync(sibling) ? sibling : primary;
+}
+
+/** ITR-4 when the run has business or professional income, otherwise ITR-1. */
+export function formForRun(output: { incomeByHead: Record<string, string | undefined> }): 'ITR-1' | 'ITR-4' {
+  return output.incomeByHead['BUSINESS_PROFESSION'] !== undefined ? 'ITR-4' : 'ITR-1';
 }
 
 export interface ReturnDraftGate {
@@ -106,7 +128,7 @@ function child(node: unknown, key: string): Json | undefined {
  */
 export function maskPayloadForDisplay(payload: Json): Json {
   const copy = structuredClone(payload) as Json;
-  const itr = child(child(copy, 'ITR'), 'ITR1');
+  const itr = child(child(copy, 'ITR'), 'ITR1') ?? child(child(copy, 'ITR'), 'ITR4');
   if (!itr) return copy;
 
   const personal = child(itr, 'PersonalInfo');
@@ -146,6 +168,7 @@ export function releaseGates(basis: {
   finalRun: boolean;
   schemaApprovalStatus: 'CANDIDATE' | 'APPROVED';
   schemaVersion: string;
+  formCode?: 'ITR-1' | 'ITR-4';
 }): ReturnDraftGate[] {
   return [
     {
@@ -160,7 +183,7 @@ export function releaseGates(basis: {
     },
     {
       id: 'GATE_A',
-      label: 'Mapping verification - ITR-1 field subset and mapping',
+      label: `Mapping verification - ${basis.formCode ?? 'ITR-1'} field subset and mapping`,
       status: 'UNVERIFIED',
       detail: 'The mapping in this draft is built from the published form and has not yet been verified by the owner.',
     },
@@ -192,7 +215,7 @@ export interface ReturnDraftView {
   caseId: UUID;
   clientId: UUID;
   runId: UUID;
-  formCode: 'ITR-1';
+  formCode: 'ITR-1' | 'ITR-4';
   assessmentYear: '2026-27';
   adapterVersion: string;
   schemaRelease: Pick<
@@ -252,7 +275,7 @@ function softwareIdentityFromEnv() {
 
 @Injectable()
 export class ReturnDraftService {
-  private validator: Draft04StructuralValidator | null = null;
+  private readonly validators = new Map<string, Draft04StructuralValidator>();
 
   constructor(
     private readonly computations: ComputationService,
@@ -260,18 +283,18 @@ export class ReturnDraftService {
     private readonly profiles: TaxpayerProfileService,
   ) {}
 
-  private structuralValidator(): Draft04StructuralValidator {
-    if (!this.validator) {
-      const bytes = readFileSync(
-        path.join(resolveSchemaDir(), CANDIDATE_ITR1_SCHEMA_V1_1.schemaFileName),
-      );
+  private structuralValidator(pin: SchemaReleasePin): Draft04StructuralValidator {
+    let validator = this.validators.get(pin.schemaSha256);
+    if (!validator) {
+      const bytes = readFileSync(resolveSchemaFile(pin));
       // Hash and Draft-04 checks run inside the constructor; a mismatch throws.
-      this.validator = new Draft04StructuralValidator(
-        { pin: CANDIDATE_ITR1_SCHEMA_V1_1, schemaBytes: bytes },
+      validator = new Draft04StructuralValidator(
+        { pin, schemaBytes: bytes },
         { allowCandidate: true },
       );
+      this.validators.set(pin.schemaSha256, validator);
     }
-    return this.validator;
+    return validator;
   }
 
   async build(actor: DraftActor, caseId: UUID, runId: UUID): Promise<ReturnDraftView> {
@@ -298,7 +321,7 @@ export class ReturnDraftService {
     ) {
       throw new ServiceError(
         'CONFLICT',
-        'The ITR-1 candidate adapter covers AY 2026-27 under the Income-tax Act, 1961 only',
+        'The ITR-1 and ITR-4 candidate adapters cover AY 2026-27 under the Income-tax Act, 1961 only',
       );
     }
 
@@ -314,7 +337,13 @@ export class ReturnDraftService {
         { purpose, caseId },
       );
     }
-    const draft = buildItr1Ay2026_27Draft({
+    const formCode = formForRun(run.output);
+    const pin = candidatePinForForm(formCode);
+    if (!pin) {
+      throw new ServiceError('CONFLICT', `No schema release is pinned for ${formCode}`);
+    }
+    const build = formCode === 'ITR-4' ? buildItr4Ay2026_27Draft : buildItr1Ay2026_27Draft;
+    const draft = build({
       input,
       computation: run.output,
       engineeringRelease,
@@ -322,7 +351,7 @@ export class ReturnDraftService {
       wholeRupeeRounding: !engineeringRelease,
       ...softwareIdentityFromEnv(),
     });
-    const result = this.structuralValidator().validate(draft.payload);
+    const result = this.structuralValidator(pin).validate(draft.payload);
     // Portal Category A arithmetic rules count as validation issues: a return that breaks one
     // would be rejected at upload, so it must not become a filing package.
     const portalViolations = checkPortalRules(draft.payload);
@@ -352,20 +381,19 @@ export class ReturnDraftService {
         mappingStatus: entry.status,
       });
     }
-    const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
-
     const gates = releaseGates({
       engineeringRelease,
       finalRun: run.computationMode === 'FINAL',
       schemaApprovalStatus: pin.approvalStatus,
       schemaVersion: pin.schemaVersion,
+      formCode,
     });
 
     const view: ReturnDraftView = {
       caseId,
       clientId: input.case.clientId,
       runId,
-      formCode: 'ITR-1',
+      formCode,
       assessmentYear: '2026-27',
       adapterVersion: ITR1_AY2026_27_ADAPTER_VERSION,
       schemaRelease: {

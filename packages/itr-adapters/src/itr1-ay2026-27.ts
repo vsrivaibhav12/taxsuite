@@ -41,9 +41,11 @@ export interface MappingEntry {
   note?: string;
 }
 
+export type SupportedForm = 'ITR-1' | 'ITR-4';
+
 export interface Itr1DraftResult {
   adapterVersion: string;
-  formCode: 'ITR-1';
+  formCode: SupportedForm;
   assessmentYear: '2026-27';
   payload: Record<string, unknown>;
   mapping: MappingEntry[];
@@ -121,7 +123,7 @@ export interface Itr1DraftInput {
 
 type Json = Record<string, unknown>;
 
-class DraftBuilder {
+export class DraftBuilder {
   constructor(private readonly wholeRupeeRounding = false) {}
 
   readonly payload: Json = {};
@@ -590,6 +592,346 @@ function mapHouseProperty(
   });
 }
 
+const OWNERSHIP_CODE: Record<string, 'OWN' | 'LEASE' | 'HIRED'> = {
+  OWN: 'OWN',
+  OWNED: 'OWN',
+  LEASE: 'LEASE',
+  LEASED: 'LEASE',
+  HIRED: 'HIRED',
+};
+
+/**
+ * ITR-4 asks about Form 10-IEA instead of an opt-out flag: a person with business income can
+ * only leave the new regime by filing that form. The acknowledgement number and date are facts
+ * the preparer must confirm; they are never invented (assumption A-032).
+ */
+function mapItr4Regime(
+  b: DraftBuilder,
+  base: string,
+  input: TaxCaseInput,
+  regimeCode: TaxComputationOutput['selectedRegimeCode'],
+): void {
+  const status = `${base}/FilingStatus`;
+  if (regimeCode === 'NEW') {
+    b.set(
+      `${status}/Form10IEAEarlierAYOldRegime`,
+      'NA',
+      'MAPPED_DERIVED',
+      'new regime applied; no Form 10-IEA is needed (assumption A-032)',
+    );
+    return;
+  }
+  if (regimeCode !== 'OLD') {
+    b.gap(`${status}/Form10IEAEarlierAYOldRegime`, 'SOURCE_NOT_ASSERTED', 'selectedRegimeCode');
+    return;
+  }
+  const fact = (code: string): unknown =>
+    input.facts.find((item) => item.factCode === code && item.status === 'CONFIRMED')?.value;
+  const ack = fact('FORM_10IEA_ACK_NO');
+  const filedOn = fact('FORM_10IEA_DATE');
+  const ackNumber = typeof ack === 'string' && /^\d{15}$/.test(ack) ? Number(ack) : undefined;
+  if (
+    ackNumber !== undefined &&
+    typeof filedOn === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(filedOn)
+  ) {
+    b.set(
+      `${status}/Form10IEAEarlierAYOldRegime`,
+      'N',
+      'MAPPED_DERIVED',
+      'Form 10-IEA is filed for this year',
+    );
+    b.set(
+      `${status}/F10IEACurrAYOldRegime`,
+      'Y',
+      'MAPPED_DERIVED',
+      'confirmed fact FORM_10IEA_ACK_NO',
+    );
+    b.set(
+      `${status}/F10IEADateCurrAYOldTax`,
+      filedOn,
+      'MAPPED_DIRECT',
+      'confirmed fact FORM_10IEA_DATE',
+    );
+    b.set(
+      `${status}/F10IEAAckNoCurrAYOldTax`,
+      ackNumber,
+      'MAPPED_DIRECT',
+      'confirmed fact FORM_10IEA_ACK_NO',
+    );
+  } else {
+    b.gap(
+      `${status}/F10IEACurrAYOldRegime`,
+      'NO_SOURCE',
+      'facts',
+      'The old regime with business income needs Form 10-IEA: confirm facts FORM_10IEA_ACK_NO (15 digits) and FORM_10IEA_DATE',
+    );
+  }
+}
+
+/**
+ * Schedule BP for presumptive income. The amounts are the engine's; the receipts split follows the
+ * engine's two buckets (digital and other), with "other" reported as cash (assumption A-034).
+ */
+function mapScheduleBp(
+  b: DraftBuilder,
+  base: string,
+  inc: string,
+  input: TaxCaseInput,
+  computation: TaxComputationOutput,
+): void {
+  const lines = computation.selectedRegimeDetail?.presumptive?.lines ?? [];
+  if (lines.length === 0) {
+    b.set(`${inc}/IncomeFromBusinessProf`, 0, 'MAPPED_DERIVED', 'no business income in the case');
+    return;
+  }
+  const bp = `${base}/ScheduleBP`;
+  const sum = (values: string[]): string =>
+    formatDecimal(values.reduce((total, value) => total.plus(parseMoney(value)), parseMoney('0')));
+  const itemOf = (id: string) => input.incomeItems.find((candidate) => candidate.id === id);
+  const natureRow = (line: (typeof lines)[number], codeKey: 'CodeAD' | 'CodeADA' | 'CodeAE') => ({
+    NameOfBusiness: (text(itemOf(line.itemId)?.sourceName) ?? 'Business').slice(0, 75),
+    [codeKey]: line.natureOfBusiness,
+  });
+
+  const ad = lines.filter((line) => line.scheme === 'S44AD');
+  if (ad.length > 0) {
+    b.set(
+      `${bp}/NatOfBus44AD`,
+      ad.map((line) => natureRow(line, 'CodeAD')),
+      'MAPPED_DIRECT',
+      'income item natureOfBusiness',
+    );
+    const p = `${bp}/PersumptiveInc44AD`;
+    b.amount(
+      `${p}/GrsTotalTrnOver`,
+      sum(ad.map((l) => l.totalReceipts)),
+      'presumptive.lines totalReceipts',
+      true,
+    );
+    b.amount(
+      `${p}/GrsTrnOverBank`,
+      sum(ad.map((l) => l.receiptsDigital)),
+      'presumptive.lines receiptsDigital',
+      true,
+    );
+    b.amount(
+      `${p}/GrsTotalTrnOverInCash`,
+      sum(ad.map((l) => l.receiptsOther)),
+      'presumptive.lines receiptsOther (reported as cash, A-034)',
+      true,
+    );
+    b.set(
+      `${p}/GrsTrnOverAnyOthMode`,
+      0,
+      'MAPPED_DERIVED',
+      'the engine has one non-digital bucket, reported as cash (A-034)',
+    );
+    b.amount(
+      `${p}/PersumptiveInc44AD6Per`,
+      sum(ad.map((l) => l.incomeAtDigitalRate)),
+      'presumptive.lines incomeAtDigitalRate',
+      true,
+    );
+    b.amount(
+      `${p}/PersumptiveInc44AD8Per`,
+      sum(ad.map((l) => l.incomeAtOtherRate)),
+      'presumptive.lines incomeAtOtherRate',
+      true,
+    );
+    b.amount(
+      `${p}/TotPersumptiveInc44AD`,
+      sum(ad.map((l) => l.declaredIncome)),
+      'presumptive.lines declaredIncome',
+      true,
+    );
+  }
+
+  const ada = lines.filter((line) => line.scheme === 'S44ADA');
+  if (ada.length > 0) {
+    b.set(
+      `${bp}/NatOfBus44ADA`,
+      ada.map((line) => natureRow(line, 'CodeADA')),
+      'MAPPED_DIRECT',
+      'income item natureOfBusiness',
+    );
+    const p = `${bp}/PersumptiveInc44ADA`;
+    b.amount(
+      `${p}/GrsReceipt`,
+      sum(ada.map((l) => l.totalReceipts)),
+      'presumptive.lines totalReceipts',
+      true,
+    );
+    b.amount(
+      `${p}/GrsTrnOverBank44ADA`,
+      sum(ada.map((l) => l.receiptsDigital)),
+      'presumptive.lines receiptsDigital',
+      true,
+    );
+    b.amount(
+      `${p}/GrsTotalTrnOverInCash44ADA`,
+      sum(ada.map((l) => l.receiptsOther)),
+      'presumptive.lines receiptsOther (reported as cash, A-034)',
+      true,
+    );
+    b.set(
+      `${p}/GrsTrnOverAnyOthMode44ADA`,
+      0,
+      'MAPPED_DERIVED',
+      'the engine has one non-digital bucket, reported as cash (A-034)',
+    );
+    b.amount(
+      `${p}/TotPersumptiveInc44ADA`,
+      sum(ada.map((l) => l.declaredIncome)),
+      'presumptive.lines declaredIncome',
+      true,
+    );
+  }
+
+  const ae = lines.filter((line) => line.scheme === 'S44AE');
+  if (ae.length > 0) {
+    b.set(
+      `${bp}/NatOfBus44AE`,
+      ae.map((line) => natureRow(line, 'CodeAE')),
+      'MAPPED_DIRECT',
+      'income item natureOfBusiness',
+    );
+    const rows: Array<Record<string, unknown>> = [];
+    for (const line of ae) {
+      const raw = (itemOf(line.itemId)?.details as Record<string, unknown> | undefined)?.[
+        'vehicles'
+      ];
+      const entered = Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : [];
+      line.vehicles.forEach((vehicle, index) => {
+        const record = entered[index] ?? {};
+        const registration = text(record['registrationNo']);
+        const ownership = OWNERSHIP_CODE[String(record['ownership'] ?? '').toUpperCase()];
+        const path = `${bp}/GoodsDtlsUs44AE/${rows.length}`;
+        if (!registration || !ownership) {
+          b.gap(
+            path,
+            'NO_SOURCE',
+            'income item details.vehicles',
+            'Each goods carriage needs a registration number (up to 11 characters) and ownership OWN, LEASE or HIRED',
+          );
+          rows.push({});
+          return;
+        }
+        const tonnes = parseMoney(vehicle.grossWeightKg).dividedBy(1000).ceil();
+        rows.push({
+          RegNumberGoodsCarriage: registration.slice(0, 11),
+          OwnedLeasedHiredFlag: ownership,
+          TonnageCapacity: tonnes.toNumber(),
+          HoldingPeriod: vehicle.months,
+          PresumptiveIncome: parseMoney(vehicle.amount).toDecimalPlaces(0, 4).toNumber(),
+        });
+      });
+    }
+    if (rows.every((row) => Object.keys(row).length > 0)) {
+      b.set(`${bp}/GoodsDtlsUs44AE`, rows, 'MAPPED_DIRECT', 'presumptive.lines vehicles');
+    }
+    const p = `${bp}/PersumptiveInc44AE`;
+    const vehicleTotal = sum(ae.flatMap((l) => l.vehicles.map((v) => v.amount)));
+    b.amount(`${p}/TotPersumInc44AE`, vehicleTotal, 'presumptive.lines vehicles amount', true);
+    b.amount(
+      `${p}/TotalPersumptiveInc`,
+      sum(ae.map((l) => l.declaredIncome)),
+      'presumptive.lines declaredIncome',
+      true,
+    );
+    b.amount(
+      `${p}/IncChargeableUnderBus`,
+      sum(ae.map((l) => l.declaredIncome)),
+      'presumptive.lines declaredIncome (no firm salary or interest, A-033)',
+      true,
+    );
+  }
+
+  // Financial particulars (portal rules 3, 4, 139). Needed whenever turnover or receipts are reported.
+  if (ad.length > 0 || ada.length > 0) {
+    mapFinancialParticulars(
+      b,
+      bp,
+      input,
+      [...ad, ...ada].map((line) => itemOf(line.itemId)),
+    );
+  }
+
+  b.amount(
+    `${inc}/IncomeFromBusinessProf`,
+    sum(lines.map((l) => l.declaredIncome)),
+    'presumptive.income',
+    true,
+  );
+}
+
+const FINANCIAL_LIABILITIES = [
+  ['PartnerMemberOwnCapital', 'partnerMemberOwnCapital'],
+  ['SecuredLoans', 'securedLoans'],
+  ['UnSecuredLoans', 'unsecuredLoans'],
+  ['Advances', 'advances'],
+  ['SundryCreditors', 'sundryCreditors'],
+  ['OthrCurrLiab', 'othrCurrLiab'],
+] as const;
+const FINANCIAL_ASSETS = [
+  ['FixedAssets', 'fixedAssets'],
+  ['Investments', 'investments'],
+  ['Inventories', 'inventories'],
+  ['SundryDebtors', 'sundryDebtors'],
+  ['BalWithBanks', 'balWithBanks'],
+  ['CashInHand', 'cashInHand'],
+  ['LoansAndAdvances', 'loansAndAdvances'],
+  ['OtherAssets', 'otherAssets'],
+] as const;
+/** The portal wants these four whenever turnover or receipts are shown (rule 139). */
+const FINANCIAL_REQUIRED = ['sundryCreditors', 'inventories', 'sundryDebtors', 'cashInHand'];
+
+/**
+ * Financial particulars of the business as on 31 March, from `details.financials` of the first
+ * business item that has them. The totals are the sums of the entered lines (rules 3 and 4).
+ */
+function mapFinancialParticulars(
+  b: DraftBuilder,
+  bp: string,
+  input: TaxCaseInput,
+  items: Array<TaxCaseInput['incomeItems'][number] | undefined>,
+): void {
+  const block = items
+    .map((item) => (item?.details as Record<string, unknown> | undefined)?.['financials'])
+    .find((value) => typeof value === 'object' && value !== null) as
+    Record<string, unknown> | undefined;
+  const path = `${bp}/FinanclPartclrOfBusiness`;
+  void input;
+  const missing = FINANCIAL_REQUIRED.filter((key) => text(block?.[key]) === undefined);
+  if (!block || missing.length > 0) {
+    b.gap(
+      path,
+      'NO_SOURCE',
+      'income item details.financials',
+      `Enter the business's financial particulars as on 31 March (still needed: ${(missing.length > 0 ? missing : FINANCIAL_REQUIRED).join(', ')}); the portal rejects turnover without them (rule 139)`,
+    );
+    return;
+  }
+  const value = (key: string): string => text(block[key]) ?? '0.00';
+  let liabilities = parseMoney('0');
+  for (const [field, key] of FINANCIAL_LIABILITIES) {
+    b.amount(`${path}/${field}`, value(key), 'income item details.financials');
+    liabilities = liabilities.plus(parseMoney(value(key)).toDecimalPlaces(0, 4));
+  }
+  b.amount(
+    `${path}/TotCapLiabilities`,
+    formatDecimal(liabilities),
+    'sum of the liability lines',
+    true,
+  );
+  let assets = parseMoney('0');
+  for (const [field, key] of FINANCIAL_ASSETS) {
+    b.amount(`${path}/${field}`, value(key), 'income item details.financials');
+    assets = assets.plus(parseMoney(value(key)).toDecimalPlaces(0, 4));
+  }
+  b.amount(`${path}/TotalAssets`, formatDecimal(assets), 'sum of the asset lines', true);
+}
+
 function payloadNumber(payload: Json, pointer: string): number | undefined {
   const value = pointer
     .split('/')
@@ -605,13 +947,49 @@ function payloadNumber(payload: Json, pointer: string): number | undefined {
  * written, the totals are recomputed from them so every identity holds, and any change
  * from the engine's own figure is recorded on the mapping entry (assumption A-021).
  */
-function reconcileToPortalRules(b: DraftBuilder, base: string): void {
-  const tax = `${base}/ITR1_TaxComputation`;
+function reconcileToPortalRules(b: DraftBuilder, base: string, taxKey: string): void {
+  const tax = `${base}/${taxKey}`;
   const afterRebate = payloadNumber(b.payload, `${tax}/TaxPayableOnRebate`);
   const cess = payloadNumber(b.payload, `${tax}/EducationCess`);
-  const interest = payloadNumber(b.payload, `${tax}/TotalIntrstPay`);
+  // ITR-1 carries a total; ITR-4 has only the components (and the late filing fee), which
+  // portal rule 54 adds to the net tax.
+  const pay = `${tax}/IntrstPay`;
+  const components = [
+    'IntrstPayUs234A',
+    'IntrstPayUs234B',
+    'IntrstPayUs234C',
+    'LateFilingFee234F',
+  ].map((key) => payloadNumber(b.payload, `${pay}/${key}`));
+  const interest =
+    payloadNumber(b.payload, `${tax}/TotalIntrstPay`) ??
+    (components.every((value) => value !== undefined)
+      ? (components as number[]).reduce((total, value) => total + value, 0)
+      : undefined);
   if (afterRebate === undefined || cess === undefined || interest === undefined) return;
 
+  if (base.endsWith('ITR4')) {
+    const inc = `${base}/IncomeDeductions`;
+    const heads = [
+      'IncomeFromBusinessProf',
+      'IncomeFromSal',
+      'TotalIncomeChargeableUnHP',
+      'IncomeOthSrc',
+    ].map((key) => payloadNumber(b.payload, `${inc}/${key}`));
+    if (heads.every((value) => value !== undefined)) {
+      const grossTotal = (heads as number[]).reduce((total, value) => total + value, 0);
+      for (const key of ['GrossTotIncome', 'GrossTotIncomeIncLTCG112A']) {
+        const before = payloadNumber(b.payload, `${inc}/${key}`);
+        b.override(
+          `${inc}/${key}`,
+          grossTotal,
+          'sum of the rounded income heads (portal rule 196)',
+          before !== undefined && before !== grossTotal
+            ? `Tied to the rounded heads; the engine's figure was ${before} (assumption A-021)`
+            : undefined,
+        );
+      }
+    }
+  }
   const section89 = payloadNumber(b.payload, `${tax}/Section89`) ?? 0;
   const gross = afterRebate + cess;
   const net = Math.max(0, gross - section89);
@@ -650,26 +1028,52 @@ function reconcileToPortalRules(b: DraftBuilder, base: string): void {
 }
 
 export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
+  return buildDraft(request, 'ITR-1');
+}
+
+/**
+ * ITR-4 (Sugam) for AY 2026-27: the same personal, salary, house property, Chapter VI-A,
+ * tax and refund mapping as ITR-1, plus Schedule BP for presumptive income.
+ */
+export function buildItr4Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResult {
+  return buildDraft(request, 'ITR-4');
+}
+
+function buildDraft(request: Itr1DraftInput, form: SupportedForm): Itr1DraftResult {
   const { input, computation } = request;
   const b = new DraftBuilder(request.wholeRupeeRounding === true);
-  const base = '/ITR/ITR1';
+  const isItr4 = form === 'ITR-4';
+  const base = isItr4 ? '/ITR/ITR4' : '/ITR/ITR1';
+  const formKey = isItr4 ? 'Form_ITR4' : 'Form_ITR1';
+  const incomeKey = isItr4 ? 'IncomeDeductions' : 'ITR1_IncomeDeductions';
+  const taxKey = isItr4 ? 'TaxComputation' : 'ITR1_TaxComputation';
 
   // Constants fixed by the pinned schema, not by the case.
-  b.set(`${base}/Form_ITR1/FormName`, 'ITR-1', 'MAPPED_DIRECT', 'schema constant (pattern ITR-1)');
+  b.set(`${base}/${formKey}/FormName`, form, 'MAPPED_DIRECT', `schema constant (pattern ${form})`);
   b.set(
-    `${base}/Form_ITR1/AssessmentYear`,
+    `${base}/${formKey}/AssessmentYear`,
     '2026',
     'MAPPED_DIRECT',
     'schema constant (pattern 2026)',
   );
   b.set(
-    `${base}/Form_ITR1/SchemaVer`,
+    `${base}/${formKey}/SchemaVer`,
     'Ver1.0',
     'MAPPED_DIRECT',
     'schema constant (pattern Ver1.0)',
   );
-  b.set(`${base}/Form_ITR1/FormVer`, 'Ver1.0', 'MAPPED_DIRECT', 'schema constant (pattern Ver1.0)');
-  b.set(`${base}/Form_ITR1/Description`, 'FORM ITR-1 SAHAJ', 'MAPPED_DIRECT', 'schema constant');
+  b.set(
+    `${base}/${formKey}/FormVer`,
+    'Ver1.0',
+    'MAPPED_DIRECT',
+    'schema constant (pattern Ver1.0)',
+  );
+  b.set(
+    `${base}/${formKey}/Description`,
+    isItr4 ? 'FORM ITR-4 SUGAM' : 'FORM ITR-1 SAHAJ',
+    'MAPPED_DIRECT',
+    'schema constant',
+  );
   const software = request.softwareIdentity;
   if (software) {
     const info = `${base}/CreationInfo`;
@@ -703,6 +1107,14 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     );
   }
   mapIdentity(b, base, request.identity);
+  if (isItr4) {
+    b.set(
+      `${base}/PersonalInfo/Status`,
+      'I',
+      'MAPPED_DERIVED',
+      'individual assessee (assumption A-033)',
+    );
+  }
   const who = request.identity?.identity;
   if (request.identity?.pan && who) {
     const name = [who.firstName, who.middleName, who.surnameOrOrgName].filter(Boolean).join(' ');
@@ -737,23 +1149,28 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     );
   }
 
-  // Regime election: ITR-1 asks whether the assessee opts out of the new regime.
-  if (computation.selectedRegimeCode === 'OLD') {
-    b.set(
-      `${base}/FilingStatus/OptOutNewTaxRegime`,
-      'Y',
-      'MAPPED_DERIVED',
-      'selectedRegimeCode=OLD',
-    );
-  } else if (computation.selectedRegimeCode === 'NEW') {
-    b.set(
-      `${base}/FilingStatus/OptOutNewTaxRegime`,
-      'N',
-      'MAPPED_DERIVED',
-      'selectedRegimeCode=NEW',
-    );
+  // Regime election. ITR-1 asks whether the assessee opts out of the new regime; ITR-4 asks
+  // about Form 10-IEA, which is the only way a person with business income opts out.
+  if (!isItr4) {
+    if (computation.selectedRegimeCode === 'OLD') {
+      b.set(
+        `${base}/FilingStatus/OptOutNewTaxRegime`,
+        'Y',
+        'MAPPED_DERIVED',
+        'selectedRegimeCode=OLD',
+      );
+    } else if (computation.selectedRegimeCode === 'NEW') {
+      b.set(
+        `${base}/FilingStatus/OptOutNewTaxRegime`,
+        'N',
+        'MAPPED_DERIVED',
+        'selectedRegimeCode=NEW',
+      );
+    } else {
+      b.gap(`${base}/FilingStatus/OptOutNewTaxRegime`, 'SOURCE_NOT_ASSERTED', 'selectedRegimeCode');
+    }
   } else {
-    b.gap(`${base}/FilingStatus/OptOutNewTaxRegime`, 'SOURCE_NOT_ASSERTED', 'selectedRegimeCode');
+    mapItr4Regime(b, base, input, computation.selectedRegimeCode);
   }
   const dueDate = input.facts.find(
     (fact) => fact.factCode === 'ITR_DUE_DATE' && fact.status === 'CONFIRMED',
@@ -803,8 +1220,8 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
   }
 
   // Income and deductions.
-  const inc = `${base}/ITR1_IncomeDeductions`;
-  if (computation.incomeByHead['BUSINESS_PROFESSION'] !== undefined) {
+  const inc = `${base}/${incomeKey}`;
+  if (!isItr4 && computation.incomeByHead['BUSINESS_PROFESSION'] !== undefined) {
     b.gap(
       `${base}`,
       'NO_SOURCE',
@@ -812,6 +1229,7 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'Business or professional income cannot be reported in ITR-1; this return needs ITR-4',
     );
   }
+  if (isItr4) mapScheduleBp(b, base, inc, input, computation);
   b.amount(`${inc}/GrossSalary`, traceAmount(computation, 'SALARY.GROSS'), 'trace SALARY.GROSS');
   // On a statutory FINAL run the engine omits a head with no income items; the form wants 0.
   const finalStatutory = !request.engineeringRelease && computation.computationMode === 'FINAL';
@@ -914,6 +1332,7 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     }
     let claimedTotal = parseMoney('0');
     for (const field of everySection) {
+      if (isItr4 && field === 'Section80GGA') continue; // ITR-4 has no 80GGA
       const allowed = allowedBySection.get(field) ?? '0.00';
       const claimed = claimedBySection.get(field) ?? '0.00';
       claimedTotal = claimedTotal.plus(parseMoney(claimed));
@@ -950,7 +1369,7 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
   }
 
   // Tax computation.
-  const tax = `${base}/ITR1_TaxComputation`;
+  const tax = `${base}/${taxKey}`;
   b.amount(`${tax}/Rebate87A`, computation.rebate, 'rebate');
   b.amount(`${tax}/EducationCess`, computation.cess, 'cess');
   b.amount(
@@ -1031,7 +1450,9 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       'grossTaxLiability less interest, less section 89 relief (0)',
       true,
     );
-    b.amount(`${tax}/TotalIntrstPay`, formatDecimal(interestTotal), 'interest.total', true);
+    if (!isItr4) {
+      b.amount(`${tax}/TotalIntrstPay`, formatDecimal(interestTotal), 'interest.total', true);
+    }
     b.amount(
       `${tax}/TotTaxPlusIntrstPay`,
       computation.grossTaxLiability,
@@ -1039,7 +1460,9 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
       true,
     );
   } else {
-    for (const field of ['NetTaxLiability', 'TotalIntrstPay', 'TotTaxPlusIntrstPay']) {
+    for (const field of isItr4
+      ? ['NetTaxLiability', 'TotTaxPlusIntrstPay']
+      : ['NetTaxLiability', 'TotalIntrstPay', 'TotTaxPlusIntrstPay']) {
       b.gap(`${tax}/${field}`, 'SOURCE_NOT_ASSERTED', 'interest', 'Needs fully computed interest');
     }
   }
@@ -1140,11 +1563,11 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
     );
   }
 
-  if (request.wholeRupeeRounding === true) reconcileToPortalRules(b, base);
+  if (request.wholeRupeeRounding === true) reconcileToPortalRules(b, base, taxKey);
 
   return {
     adapterVersion: ITR1_AY2026_27_ADAPTER_VERSION,
-    formCode: 'ITR-1',
+    formCode: form,
     assessmentYear: '2026-27',
     payload: b.payload,
     mapping: b.mapping,

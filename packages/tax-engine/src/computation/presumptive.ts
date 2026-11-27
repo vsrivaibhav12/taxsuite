@@ -28,6 +28,9 @@ export interface PresumptiveLine {
   totalReceipts: Decimal;
   /** Deemed profit under the scheme, before any higher declaration. */
   presumptiveIncome: Decimal;
+  /** s.44AD only: the part of the deemed profit at the digital-receipts rate, and at the other rate. */
+  incomeAtDigitalRate: Decimal;
+  incomeAtOtherRate: Decimal;
   /** What the assessee declares (never below the presumptive figure). */
   declaredIncome: Decimal;
   vehicles: PresumptiveVehicle[];
@@ -93,6 +96,8 @@ export function computePresumptiveIncome(args: {
     let receiptsDigital = ZERO;
     let receiptsOther = ZERO;
     let presumptive = ZERO;
+    let incomeAtDigitalRate = ZERO;
+    let incomeAtOtherRate = ZERO;
     const vehicles: PresumptiveVehicle[] = [];
 
     if (scheme === 'S44AD' || scheme === 'S44ADA') {
@@ -118,7 +123,9 @@ export function computePresumptiveIncome(args: {
       if (scheme === 'S44AD') {
         const rateDigital = parseMoney(reader.decimal('PRESUMPTIVE.44AD.RATE_DIGITAL'));
         const rateOther = parseMoney(reader.decimal('PRESUMPTIVE.44AD.RATE_OTHER'));
-        presumptive = receiptsDigital.times(rateDigital).plus(receiptsOther.times(rateOther));
+        incomeAtDigitalRate = receiptsDigital.times(rateDigital);
+        incomeAtOtherRate = receiptsOther.times(rateOther);
+        presumptive = incomeAtDigitalRate.plus(incomeAtOtherRate);
       } else {
         presumptive = total.times(parseMoney(reader.decimal('PRESUMPTIVE.44ADA.RATE')));
       }
@@ -195,6 +202,8 @@ export function computePresumptiveIncome(args: {
       receiptsOther,
       totalReceipts: receiptsDigital.plus(receiptsOther),
       presumptiveIncome: presumptive,
+      incomeAtDigitalRate,
+      incomeAtOtherRate,
       declaredIncome: declared,
       vehicles,
     });

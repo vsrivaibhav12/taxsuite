@@ -14,6 +14,8 @@ import {
   MANUAL_ENTRY_REFERENCE,
   buildHousePropertyPayload,
   formatPaise,
+  DETAIL_FIELDS,
+  housePropertyDetailDefaults,
   housePropertyFormSchema,
   housePropertyPatchForChanges,
   housePropertyProvenance,
@@ -47,6 +49,7 @@ function defaultsFor(item: IncomeItem | null): HousePropertyFormValues {
     municipalTaxesPaid: detail(item?.details?.municipalTaxesPaid),
     housingLoanInterest: detail(item?.details?.housingLoanInterest),
     lenderReference: detail(item?.details?.lenderReference),
+    ...housePropertyDetailDefaults(item?.details),
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     description: item?.description ?? '',
@@ -62,6 +65,10 @@ function normalized(values: HousePropertyFormValues): HousePropertyFormValues {
     municipalTaxesPaid: values.municipalTaxesPaid.trim(),
     housingLoanInterest: values.housingLoanInterest.trim(),
     lenderReference: values.lenderReference.trim(),
+    ...(Object.fromEntries(DETAIL_FIELDS.map((key) => [key, values[key].trim()])) as Pick<
+      HousePropertyFormValues,
+      (typeof DETAIL_FIELDS)[number]
+    >),
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
     description: values.description.trim(),
@@ -270,7 +277,7 @@ function HousePropertyForm({
         </Field>
         <Field
           id="hp-municipal-tax"
-          label="Municipal taxes paid (recorded)"
+          label="Municipal taxes paid"
           error={errors.municipalTaxesPaid?.message}
         >
           <input
@@ -283,7 +290,7 @@ function HousePropertyForm({
         </Field>
         <Field
           id="hp-loan-interest"
-          label="Housing loan interest s.24(b) (recorded)"
+          label="Housing loan interest s.24(b)"
           error={errors.housingLoanInterest?.message}
         >
           <input
@@ -311,9 +318,88 @@ function HousePropertyForm({
           Exempt amount
           <input id="hp-exempt" value={HOUSE_PROPERTY_EXEMPT_AMOUNT} readOnly disabled />
           <span className="small muted">
-            Fixed at zero: s.24(a) 30% deduction and s.24(b) interest caps are not computed here.
+            Fixed at zero: the 30% deduction and the interest caps are applied by the computation,
+            not entered here.
           </span>
         </label>
+        <Field
+          id="hp-rent-unrealised"
+          label="Rent not realised"
+          error={errors.rentNotRealized?.message}
+        >
+          <input id="hp-rent-unrealised" inputMode="decimal" {...register('rentNotRealized')} />
+        </Field>
+        <Field
+          id="hp-arrears"
+          label="Arrears of rent received"
+          error={errors.arrearsRentReceived?.message}
+        >
+          <input id="hp-arrears" inputMode="decimal" {...register('arrearsRentReceived')} />
+        </Field>
+        <Field id="hp-tenant" label="Tenant name (let-out)" error={errors.tenantName?.message}>
+          <input id="hp-tenant" maxLength={125} {...register('tenantName')} />
+        </Field>
+        <Field id="hp-tenant-pan" label="Tenant PAN (optional)" error={errors.tenantPan?.message}>
+          <input id="hp-tenant-pan" maxLength={10} {...register('tenantPan')} />
+        </Field>
+        <Field
+          id="hp-addr"
+          label="Property address (for the return)"
+          error={errors.addrDetail?.message}
+        >
+          <input id="hp-addr" maxLength={150} {...register('addrDetail')} />
+        </Field>
+        <Field id="hp-city" label="City or town" error={errors.addrCity?.message}>
+          <input id="hp-city" maxLength={50} {...register('addrCity')} />
+        </Field>
+        <Field id="hp-state" label="State code" error={errors.addrStateCode?.message}>
+          <input
+            id="hp-state"
+            inputMode="numeric"
+            placeholder="27"
+            {...register('addrStateCode')}
+          />
+        </Field>
+        <Field id="hp-country" label="Country code" error={errors.addrCountryCode?.message}>
+          <input id="hp-country" inputMode="numeric" {...register('addrCountryCode')} />
+        </Field>
+        <Field id="hp-pin" label="PIN code" error={errors.addrPinCode?.message}>
+          <input id="hp-pin" inputMode="numeric" maxLength={6} {...register('addrPinCode')} />
+        </Field>
+        <Field id="hp-loan-from" label="Loan taken from" error={errors.loanLender?.message}>
+          <select id="hp-loan-from" {...register('loanLender')}>
+            <option value="">No loan details</option>
+            <option value="B">Bank</option>
+            <option value="I">Institution</option>
+          </select>
+        </Field>
+        <Field id="hp-loan-name" label="Lender name" error={errors.loanLenderName?.message}>
+          <input id="hp-loan-name" maxLength={125} {...register('loanLenderName')} />
+        </Field>
+        <Field
+          id="hp-loan-account"
+          label="Loan account number"
+          error={errors.loanAccountNo?.message}
+        >
+          <input id="hp-loan-account" maxLength={50} {...register('loanAccountNo')} />
+        </Field>
+        <Field id="hp-loan-date" label="Date of loan (YYYY-MM-DD)" error={errors.loanDate?.message}>
+          <input id="hp-loan-date" placeholder="2020-06-15" {...register('loanDate')} />
+        </Field>
+        <Field id="hp-loan-total" label="Total loan amount" error={errors.loanTotalAmount?.message}>
+          <input id="hp-loan-total" inputMode="decimal" {...register('loanTotalAmount')} />
+        </Field>
+        <Field
+          id="hp-loan-outstanding"
+          label="Outstanding on 31 March"
+          error={errors.loanOutstandingAmount?.message}
+        >
+          <input
+            id="hp-loan-outstanding"
+            inputMode="decimal"
+            {...register('loanOutstandingAmount')}
+          />
+        </Field>
         <Field id="hp-document" label="Source document" error={errors.sourceDocumentId?.message}>
           <select id="hp-document" {...register('sourceDocumentId')}>
             <option value="">No source document — manual entry</option>
@@ -348,8 +434,8 @@ function HousePropertyForm({
       </div>
       <p className="small muted">
         {item
-          ? 'Edits save automatically about a second after you stop typing, through the versioned API; Save now forces an immediate save. Neither s.24(a) nor s.24(b) is calculated here.'
-          : 'Figures are recorded as entered with provenance. Neither s.24(a) 30% deduction nor s.24(b) interest caps are calculated here.'}
+          ? 'Edits save automatically about a second after you stop typing, through the versioned API; Save now forces an immediate save. Tenant, address and loan details are carried into the return.'
+          : 'Figures are recorded as entered with provenance. The computation applies the 30% deduction and the interest caps.'}
       </p>
       {itemId ? (
         <div className="autosave-status">
@@ -486,11 +572,11 @@ export function HousePropertySchedule({
       </div>
 
       <p className="notice" role="note">
-        <strong>Awaiting approved House Property rule release (R2 / R7):</strong> Section 24(a) 30%
-        standard deduction, Section 24(b) interest caps (including New Regime s.115BAC self-occupied
-        disallowance), and loss set-off limits are not computed until an approved House Property
-        rule release exists. Preview and final computation runs stop with a blocker when House
-        Property entries are present rather than guessing.
+        <strong>Computed from the released rules, not yet verified by the owner:</strong> the 30%
+        deduction, the interest caps (including the new-regime self-occupied disallowance) and the
+        loss set-off limit come from release ACT1961.AY2026-27.R1 (assumptions A-025 and A-026). A
+        loss that must be carried forward, any brought-forward house property loss, or more than two
+        properties needs ITR-2 and shows as a gap on the return rather than being dropped.
       </p>
 
       {locked ? (
@@ -602,19 +688,18 @@ export function HousePropertySchedule({
               </tbody>
             </table>
           </div>
-          <ul className="small muted" aria-label="Recorded house property figures (uncomputed)">
+          <ul className="small muted" aria-label="Recorded house property figures">
             <li>
               Recorded gross rent / annual value: {formatPaise(sumGrossPaise(rows))} across{' '}
               {rows.length} {rows.length === 1 ? 'property' : 'properties'}
             </li>
             <li>
               Recorded municipal taxes:{' '}
-              {formatPaise(sumDetailAmountPaise(rows, 'municipalTaxesPaid'))} (not netted)
+              {formatPaise(sumDetailAmountPaise(rows, 'municipalTaxesPaid'))} (as entered)
             </li>
             <li>
               Recorded housing loan interest:{' '}
-              {formatPaise(sumDetailAmountPaise(rows, 'housingLoanInterest'))} (24(b) caps not
-              applied)
+              {formatPaise(sumDetailAmountPaise(rows, 'housingLoanInterest'))} (as entered)
             </li>
           </ul>
         </>
@@ -667,20 +752,20 @@ export function HousePropertySchedule({
       ) : null}
 
       <div className="wizard-subsection">
-        <h3>What this schedule does not compute</h3>
+        <h3>What this schedule does not cover</h3>
         <ul>
           <li>
-            <strong>Section 23 &amp; 24(a)</strong> — Net Annual Value and the 30% standard
-            deduction are not computed here; gross rent and municipal taxes are stored separately.
+            <strong>Pre-construction interest</strong> - the one-fifth instalments of interest paid
+            before the year of completion are not modelled; enter only the interest for the year.
           </li>
           <li>
-            <strong>Section 24(b) &amp; s.115BAC</strong> — interest caps (₹2,00,000 Old Regime
-            self-occupied / ₹0 New Regime self-occupied) and pre-construction amortization await an
-            approved House Property rule release.
+            <strong>More than two properties, or a loss to carry forward</strong> - the computation
+            handles them, but ITR-1 and ITR-4 cannot report them, so the return shows a gap until
+            ITR-2 is built.
           </li>
           <li>
-            <strong>Inter-head set-off cap (s.71(3A))</strong> — ₹2,00,000 house property loss
-            set-off limit is not calculated in the browser.
+            <strong>The browser</strong> - nothing is calculated on this screen; the figures come
+            from the computation run.
           </li>
         </ul>
       </div>

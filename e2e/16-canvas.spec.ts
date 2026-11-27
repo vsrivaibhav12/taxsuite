@@ -514,7 +514,7 @@ test.describe('single-canvas workspace', () => {
 
     const hp = page.locator('#sheet-house-property');
     await expect(hp).toBeVisible();
-    await expect(hp.locator('.canvas-gated').getByText('UNSUPPORTED_INCOME_HEAD')).toBeVisible();
+    await expect(hp.locator('.canvas-gated').getByText(/owner-unverified/)).toBeVisible();
     await hp.getByRole('button', { name: 'Add property' }).click();
     await hp.locator('#hp-property-name').fill('Flat 402');
     await hp.locator('#hp-gross').fill('240000');

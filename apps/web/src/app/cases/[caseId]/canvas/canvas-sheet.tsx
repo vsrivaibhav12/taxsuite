@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CapitalGainsSchedule } from '../../../../components/capital-gains-schedule';
 import { CreditSchedule } from '../../../../components/credit-schedule';
+import { BusinessSchedule } from '../../../../components/business-schedule';
 import { HousePropertySchedule } from '../../../../components/house-property-schedule';
 import { LossBalancesSchedule } from '../../../../components/loss-balances-schedule';
 import { InlineCredits, InlineDeductions, InlineOtherSources } from './rows/inline-tables';
@@ -283,9 +284,8 @@ export function CanvasSheet({
             onChanged={onChanged}
           />
           <Gated>
-            Recorded for the return and not computed. This release has no approved house-property
-            rule, so a computation run is blocked (UNSUPPORTED_INCOME_HEAD) while a house-property
-            entry exists.
+            Computed by release ACT1961.AY2026-27.R1 (owner-unverified, A-025 and A-026). Tenant,
+            address and loan details feed the return; a loss to carry forward needs ITR-2.
           </Gated>
         </Card>
       ) : null}
@@ -321,8 +321,16 @@ export function CanvasSheet({
       ) : null}
       {shown.has('business') ? (
         <Card section={find('business')} title="Business and profession" tone={null}>
+          <BusinessSchedule
+            caseId={taxCase.id}
+            items={data.income}
+            documents={data.documents}
+            locked={locked}
+            onChanged={onChanged}
+          />
           <Gated>
-            Business income, Tally mapping and Form 3CD are not available in this phase.
+            Only presumptive income (ss.44AD, 44ADA, 44AE) is supported. Regular books, Tally
+            mapping and Form 3CD are not available.
           </Gated>
         </Card>
       ) : null}

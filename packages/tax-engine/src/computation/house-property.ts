@@ -47,13 +47,32 @@ export interface HousePropertyComputation {
   sourceItemIds: UUID[];
 }
 
+/**
+ * The workspace's house property schedule stores some figures under its own names; both spellings
+ * are read so an entry made on the canvas computes without a translation step.
+ */
+const DETAIL_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  propertyType: ['occupancyType'],
+  interestOnBorrowedCapital: ['housingLoanInterest'],
+  localTaxes: ['municipalTaxesPaid'],
+  assesseeSharePercent: ['coOwnerSharePercent'],
+};
+
+function detailValue(item: IncomeItem, key: string): unknown {
+  for (const name of [key, ...(DETAIL_ALIASES[key] ?? [])]) {
+    const value = item.details[name];
+    if (value !== undefined && value !== null && value !== '') return value;
+  }
+  return undefined;
+}
+
 function detailMoney(
   item: IncomeItem,
   key: string,
   issues: IssueCollector,
   fallback = '0',
 ): Decimal {
-  const raw = item.details[key];
+  const raw = detailValue(item, key);
   if (raw === undefined || raw === null || raw === '') return parseMoney(fallback);
   if (typeof raw !== 'string') {
     issues.blocker(
@@ -105,7 +124,7 @@ export function computeHouseProperty(args: {
 
   const lines: HousePropertyLine[] = [];
   for (const item of items) {
-    const type = String(item.details['propertyType'] ?? '');
+    const type = String(detailValue(item, 'propertyType') ?? item.subheadCode ?? '');
     if (!TYPES.has(type)) {
       issues.blocker(
         'HOUSE_PROPERTY_TYPE_REQUIRED',

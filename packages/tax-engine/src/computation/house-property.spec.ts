@@ -207,3 +207,29 @@ describe('house property in the full computation (new regime)', () => {
     expect(output.selectedRegimeDetail?.houseProperty.contribution).toBe('138000.00');
   });
 });
+
+describe('house property entered on the workspace canvas', () => {
+  it('computes from the schedule\u2019s own field names and the item subhead', () => {
+    // Same figures as the let-out case above, spelled the way the canvas form saves them.
+    const item = {
+      id: ID(1),
+      headCode: 'HOUSE_PROPERTY',
+      subheadCode: 'LET_OUT',
+      sourceName: 'Flat',
+      grossAmount: '360000.00',
+      exemptAmount: '0.00',
+      currencyCode: 'INR',
+      details: {
+        occupancyType: 'LET_OUT',
+        municipalTaxesPaid: '20000.00',
+        housingLoanInterest: '100000.00',
+        coOwnerSharePercent: '100.00',
+      },
+    } as unknown as IncomeItem;
+    const { result } = run('NEW', [item]);
+    expect(amounts(result).income).toBe('138000.00');
+    // The subhead alone is enough to name the type.
+    const bare = { ...item, details: {} } as unknown as IncomeItem;
+    expect(amounts(run('NEW', [bare]).result).income).toBe('252000.00');
+  });
+});

@@ -4295,7 +4295,7 @@ components:
                   type: array
                   items:
                     type: object
-                    required: [itemId, scheme, natureOfBusiness, receiptsDigital, receiptsOther, totalReceipts, presumptiveIncome, declaredIncome]
+                    required: [itemId, scheme, natureOfBusiness, receiptsDigital, receiptsOther, totalReceipts, presumptiveIncome, incomeAtDigitalRate, incomeAtOtherRate, declaredIncome, vehicles]
                     properties:
                       itemId: { type: string, format: uuid }
                       scheme: { type: string, enum: [S44AD, S44ADA, S44AE] }
@@ -4304,7 +4304,19 @@ components:
                       receiptsOther: { $ref: '#/components/schemas/DecimalString' }
                       totalReceipts: { $ref: '#/components/schemas/DecimalString' }
                       presumptiveIncome: { $ref: '#/components/schemas/DecimalString' }
+                      incomeAtDigitalRate: { $ref: '#/components/schemas/DecimalString' }
+                      incomeAtOtherRate: { $ref: '#/components/schemas/DecimalString' }
                       declaredIncome: { $ref: '#/components/schemas/DecimalString' }
+                      vehicles:
+                        type: array
+                        items:
+                          type: object
+                          required: [kind, grossWeightKg, months, amount]
+                          properties:
+                            kind: { type: string, enum: [HEAVY, OTHER] }
+                            grossWeightKg: { $ref: '#/components/schemas/DecimalString' }
+                            months: { type: integer }
+                            amount: { $ref: '#/components/schemas/DecimalString' }
                 income: { $ref: '#/components/schemas/DecimalString' }
             houseProperty:
               type: object
@@ -4535,7 +4547,7 @@ components:
         caseId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         runId: { type: string, format: uuid }
-        formCode: { type: string, enum: ['ITR-1'] }
+        formCode: { type: string, enum: ['ITR-1', 'ITR-4'] }
         assessmentYear: { type: string, enum: ['2026-27'] }
         adapterVersion: { type: string }
         schemaRelease:

@@ -300,7 +300,15 @@ export interface SelectedRegimeDetail {
       receiptsOther: DecimalString;
       totalReceipts: DecimalString;
       presumptiveIncome: DecimalString;
+      incomeAtDigitalRate: DecimalString;
+      incomeAtOtherRate: DecimalString;
       declaredIncome: DecimalString;
+      vehicles: Array<{
+        kind: 'HEAVY' | 'OTHER';
+        grossWeightKg: DecimalString;
+        months: number;
+        amount: DecimalString;
+      }>;
     }>;
     income: DecimalString;
   };
