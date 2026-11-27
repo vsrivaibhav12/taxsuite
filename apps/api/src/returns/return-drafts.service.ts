@@ -338,6 +338,20 @@ export class ReturnDraftService {
         }),
       ),
     ];
+    // A field the draft could not source is a validation issue even when the schema does not
+    // require it: a filing package must not silently leave out income or a schedule.
+    const covered = new Set(classified.map((issue) => issue.pointer));
+    for (const entry of draft.mapping) {
+      if (entry.status.startsWith('MAPPED') || covered.has(entry.path)) continue;
+      classified.push({
+        code: 'MAPPING_GAP',
+        path: entry.path,
+        pointer: entry.path,
+        message: `Not mapped (${entry.status}): ${entry.note ?? entry.source}`,
+        category: 'INCOMPLETE_MAPPING',
+        mappingStatus: entry.status,
+      });
+    }
     const pin = CANDIDATE_ITR1_SCHEMA_V1_1;
 
     const gates = releaseGates({
@@ -387,7 +401,7 @@ export class ReturnDraftService {
       view,
       rawPayload: draft.payload,
       run: { outputSha256: run.outputSha256, resultStatus: run.resultStatus },
-      validationIssueCount: result.issues.length + portalViolations.length,
+      validationIssueCount: classified.length,
     };
   }
 }

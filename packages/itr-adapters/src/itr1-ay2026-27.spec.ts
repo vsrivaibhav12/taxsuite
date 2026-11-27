@@ -177,6 +177,7 @@ describe('ITR-1 AY 2026-27 adapter, statutory-release mapping', () => {
           professionalTax: '0.00',
           deductionsAllowedByCode: {},
           deductionsClaimedByCode: {},
+          presumptive: { lines: [], income: '0.00' },
           houseProperty: {
             properties: [],
             incomeBeforeSetOff: '0.00',

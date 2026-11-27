@@ -2961,6 +2961,22 @@ export interface components {
                 deductionsClaimedByCode: {
                     [key: string]: components["schemas"]["DecimalString"];
                 };
+                /** @description Presumptive business lines (ss.44AD, 44ADA, 44AE) for the applied regime. */
+                presumptive: {
+                    lines: {
+                        /** Format: uuid */
+                        itemId: string;
+                        /** @enum {string} */
+                        scheme: "S44AD" | "S44ADA" | "S44AE";
+                        natureOfBusiness: string;
+                        receiptsDigital: components["schemas"]["DecimalString"];
+                        receiptsOther: components["schemas"]["DecimalString"];
+                        totalReceipts: components["schemas"]["DecimalString"];
+                        presumptiveIncome: components["schemas"]["DecimalString"];
+                        declaredIncome: components["schemas"]["DecimalString"];
+                    }[];
+                    income: components["schemas"]["DecimalString"];
+                };
                 /** @description House property lines and the loss set-off, for the applied regime. */
                 houseProperty: {
                     properties: {

@@ -22,12 +22,14 @@ import { applyTaxCredits } from './computation/credits';
 import { computeInterest } from './computation/interest';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
+import { computePresumptiveIncome, type PresumptiveComputation } from './computation/presumptive';
 
 const ZERO = parseMoney('0');
 const SUPPORTED_HEADS = new Set([
   'SALARY',
   'OTHER_SOURCES',
   'HOUSE_PROPERTY',
+  'BUSINESS_PROFESSION',
   'EXEMPT',
   'AGRICULTURAL',
 ]);
@@ -92,6 +94,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   reportSnapshotGaps(input, issues, mode);
 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues });
+  const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
   if (regimes.length === 0 && !issues.hasBlockers()) {
     issues.blocker(
@@ -109,13 +112,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     const houseProperty = computeHouseProperty({
       input,
       regime,
-      otherIncome: salary.income.plus(otherSources.taxable),
+      otherIncome: salary.income.plus(otherSources.taxable).plus(presumptive.income),
       reader,
       trace,
       issues,
     });
     const grossTotalIncome = salary.income
       .plus(otherSources.taxable)
+      .plus(presumptive.income)
       .plus(houseProperty.contribution);
     trace.add({
       lineCode: `GTI.${regime}`,
@@ -347,6 +351,9 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   if (otherSources.sourceItemIds.length > 0) {
     incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
   }
+  if (presumptive.sourceItemIds.length > 0) {
+    incomeByHead['BUSINESS_PROFESSION'] = formatDecimal(presumptive.income);
+  }
   if (chosen.houseProperty.sourceItemIds.length > 0) {
     incomeByHead['HOUSE_PROPERTY'] = formatDecimal(chosen.houseProperty.contribution);
   }
@@ -374,6 +381,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     })),
     selectedRegimeDetail: {
       houseProperty: housePropertyDetail(chosen.houseProperty),
+      presumptive: presumptiveDetail(presumptive),
       salaryGross: formatDecimal(chosen.salary.gross),
       standardDeduction: formatDecimal(chosen.salary.standardDeduction),
       professionalTax: formatDecimal(chosen.salary.professionalTax),
@@ -915,5 +923,21 @@ function housePropertyDetail(
     lossSetOffAgainstOtherHeads: formatDecimal(result.lossSetOffAgainstOtherHeads),
     lossCarriedForward: formatDecimal(result.lossCarriedForward),
     contribution: formatDecimal(result.contribution),
+  };
+}
+
+function presumptiveDetail(result: PresumptiveComputation): SelectedRegimeDetail['presumptive'] {
+  return {
+    lines: result.lines.map((line) => ({
+      itemId: line.itemId,
+      scheme: line.scheme,
+      natureOfBusiness: line.natureOfBusiness,
+      receiptsDigital: formatDecimal(line.receiptsDigital),
+      receiptsOther: formatDecimal(line.receiptsOther),
+      totalReceipts: formatDecimal(line.totalReceipts),
+      presumptiveIncome: formatDecimal(line.presumptiveIncome),
+      declaredIncome: formatDecimal(line.declaredIncome),
+    })),
+    income: formatDecimal(result.income),
   };
 }

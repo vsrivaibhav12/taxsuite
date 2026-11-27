@@ -4275,7 +4275,7 @@ components:
         selectedRegimeDetail:
           type: object
           description: Section 16 and Chapter VI-A figures of the applied regime. Absent on older runs.
-          required: [salaryGross, standardDeduction, professionalTax, deductionsAllowedByCode, deductionsClaimedByCode, houseProperty]
+          required: [salaryGross, standardDeduction, professionalTax, deductionsAllowedByCode, deductionsClaimedByCode, houseProperty, presumptive]
           properties:
             salaryGross: { $ref: '#/components/schemas/DecimalString' }
             standardDeduction: { $ref: '#/components/schemas/DecimalString' }
@@ -4286,6 +4286,26 @@ components:
             deductionsClaimedByCode:
               type: object
               additionalProperties: { $ref: '#/components/schemas/DecimalString' }
+            presumptive:
+              type: object
+              description: Presumptive business lines (ss.44AD, 44ADA, 44AE) for the applied regime.
+              required: [lines, income]
+              properties:
+                lines:
+                  type: array
+                  items:
+                    type: object
+                    required: [itemId, scheme, natureOfBusiness, receiptsDigital, receiptsOther, totalReceipts, presumptiveIncome, declaredIncome]
+                    properties:
+                      itemId: { type: string, format: uuid }
+                      scheme: { type: string, enum: [S44AD, S44ADA, S44AE] }
+                      natureOfBusiness: { type: string }
+                      receiptsDigital: { $ref: '#/components/schemas/DecimalString' }
+                      receiptsOther: { $ref: '#/components/schemas/DecimalString' }
+                      totalReceipts: { $ref: '#/components/schemas/DecimalString' }
+                      presumptiveIncome: { $ref: '#/components/schemas/DecimalString' }
+                      declaredIncome: { $ref: '#/components/schemas/DecimalString' }
+                income: { $ref: '#/components/schemas/DecimalString' }
             houseProperty:
               type: object
               description: House property lines and the loss set-off, for the applied regime.

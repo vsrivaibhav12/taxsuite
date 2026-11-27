@@ -291,6 +291,19 @@ export interface SelectedRegimeDetail {
   deductionsAllowedByCode: Record<string, DecimalString>;
   /** Chapter VI-A amount claimed per provision code, for the applied regime. */
   deductionsClaimedByCode: Record<string, DecimalString>;
+  presumptive: {
+    lines: Array<{
+      itemId: UUID;
+      scheme: 'S44AD' | 'S44ADA' | 'S44AE';
+      natureOfBusiness: string;
+      receiptsDigital: DecimalString;
+      receiptsOther: DecimalString;
+      totalReceipts: DecimalString;
+      presumptiveIncome: DecimalString;
+      declaredIncome: DecimalString;
+    }>;
+    income: DecimalString;
+  };
   houseProperty: {
     properties: Array<{
       itemId: UUID;

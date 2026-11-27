@@ -804,6 +804,14 @@ export function buildItr1Ay2026_27Draft(request: Itr1DraftInput): Itr1DraftResul
 
   // Income and deductions.
   const inc = `${base}/ITR1_IncomeDeductions`;
+  if (computation.incomeByHead['BUSINESS_PROFESSION'] !== undefined) {
+    b.gap(
+      `${base}`,
+      'NO_SOURCE',
+      'income head BUSINESS_PROFESSION',
+      'Business or professional income cannot be reported in ITR-1; this return needs ITR-4',
+    );
+  }
   b.amount(`${inc}/GrossSalary`, traceAmount(computation, 'SALARY.GROSS'), 'trace SALARY.GROSS');
   // On a statutory FINAL run the engine omits a head with no income items; the form wants 0.
   const finalStatutory = !request.engineeringRelease && computation.computationMode === 'FINAL';

@@ -78,6 +78,20 @@ const P: Record<string, unknown> = {
   ],
   'SURCHARGE.MARGINAL_RELIEF': true,
   'CESS.RATE': '0.04',
+  // Presumptive taxation: ss.44AD, 44ADA, 44AE.
+  'PRESUMPTIVE.44AD.LIMIT': '20000000.00',
+  'PRESUMPTIVE.44AD.LIMIT_MOSTLY_DIGITAL': '30000000.00',
+  'PRESUMPTIVE.44AD.OTHER_SHARE_FOR_HIGHER_LIMIT': '0.05',
+  'PRESUMPTIVE.44AD.RATE_DIGITAL': '0.06',
+  'PRESUMPTIVE.44AD.RATE_OTHER': '0.08',
+  'PRESUMPTIVE.44ADA.LIMIT': '5000000.00',
+  'PRESUMPTIVE.44ADA.LIMIT_MOSTLY_DIGITAL': '7500000.00',
+  'PRESUMPTIVE.44ADA.OTHER_SHARE_FOR_HIGHER_LIMIT': '0.05',
+  'PRESUMPTIVE.44ADA.RATE': '0.50',
+  'PRESUMPTIVE.44AE.MAX_VEHICLES': '10',
+  'PRESUMPTIVE.44AE.HEAVY_THRESHOLD_KG': '12000',
+  'PRESUMPTIVE.44AE.HEAVY_PER_TONNE_MONTH': '1000.00',
+  'PRESUMPTIVE.44AE.OTHER_PER_MONTH': '7500.00',
   // Income from house property: ss.22-27, s.71(3A), s.71B, s.115BAC(2).
   'HP.STANDARD_DEDUCTION_RATE': '0.30',
   'HP.SELF_OCCUPIED_INTEREST_CAP.OLD': '200000.00',
@@ -319,6 +333,72 @@ const SOURCES: Record<string, RuleParameterSource> = {
     'TDS, TCS, advance tax and self-assessment tax are credited.',
   ),
   'CREDITS.REFUND_EXCESS': cite('s.237', ITA, 'Excess credit is refundable.'),
+  'PRESUMPTIVE.44AD.LIMIT': cite(
+    's.44AD(1)',
+    ITA,
+    A(
+      'A-028',
+      'Turnover up to Rs 2 crore; eligibility is not tested beyond the released limits (resident individual, HUF or firm other than an LLP, no agency business).',
+    ),
+  ),
+  'PRESUMPTIVE.44AD.LIMIT_MOSTLY_DIGITAL': cite(
+    's.44AD(1) first proviso',
+    ITA,
+    'Limit rises to Rs 3 crore when cash receipts are at most 5% of total receipts.',
+  ),
+  'PRESUMPTIVE.44AD.OTHER_SHARE_FOR_HIGHER_LIMIT': cite(
+    's.44AD(1) first proviso',
+    ITA,
+    'Cash receipts of at most 5% of total receipts.',
+  ),
+  'PRESUMPTIVE.44AD.RATE_DIGITAL': cite(
+    's.44AD(1)',
+    ITA,
+    '6% of turnover received by account payee cheque or draft, ECS or other prescribed electronic mode before the due date of filing.',
+  ),
+  'PRESUMPTIVE.44AD.RATE_OTHER': cite('s.44AD(1)', ITA, '8% of any other turnover.'),
+  'PRESUMPTIVE.44ADA.LIMIT': cite(
+    's.44ADA(1)',
+    ITA,
+    A(
+      'A-028',
+      'Gross receipts up to Rs 50 lakh; the eligible professions are not checked (the preparer supplies the nature code).',
+    ),
+  ),
+  'PRESUMPTIVE.44ADA.LIMIT_MOSTLY_DIGITAL': cite(
+    's.44ADA(1) proviso',
+    ITA,
+    'Limit rises to Rs 75 lakh when cash receipts are at most 5% of total receipts.',
+  ),
+  'PRESUMPTIVE.44ADA.OTHER_SHARE_FOR_HIGHER_LIMIT': cite(
+    's.44ADA(1) proviso',
+    ITA,
+    'Cash receipts of at most 5% of total receipts.',
+  ),
+  'PRESUMPTIVE.44ADA.RATE': cite('s.44ADA(1)', ITA, '50% of gross receipts.'),
+  'PRESUMPTIVE.44AE.MAX_VEHICLES': cite(
+    's.44AE(1)',
+    ITA,
+    'At most ten goods carriages owned or hired at any time in the year.',
+  ),
+  'PRESUMPTIVE.44AE.HEAVY_THRESHOLD_KG': cite(
+    's.44AE(2) Explanation',
+    ITA,
+    'Heavy goods vehicle: gross vehicle weight above 12,000 kg.',
+  ),
+  'PRESUMPTIVE.44AE.HEAVY_PER_TONNE_MONTH': cite(
+    's.44AE(2)',
+    ITA,
+    A(
+      'A-029',
+      'Rs 1,000 per tonne of gross vehicle weight per month, part tonnes rounded up; ownership months are supplied per vehicle.',
+    ),
+  ),
+  'PRESUMPTIVE.44AE.OTHER_PER_MONTH': cite(
+    's.44AE(2)',
+    ITA,
+    'Rs 7,500 per month for a goods carriage other than a heavy one; a part month counts as a full month.',
+  ),
   'HP.STANDARD_DEDUCTION_RATE': cite(
     's.24(a)',
     ITA,
