@@ -918,6 +918,13 @@ function housePropertyDetail(
       arrearsAfterDeduction: formatDecimal(line.arrearsAfterDeduction),
       income: formatDecimal(line.income),
     })),
+    broughtForward: result.broughtForwardLines.map((line) => ({
+      lossId: line.lossId,
+      originPeriodCode: line.originPeriodCode,
+      opening: formatDecimal(line.opening),
+      setOff: formatDecimal(line.setOff),
+      closing: formatDecimal(line.closing),
+    })),
     incomeBeforeSetOff: formatDecimal(result.incomeBeforeSetOff),
     broughtForwardSetOff: formatDecimal(result.broughtForwardSetOff),
     lossSetOffAgainstOtherHeads: formatDecimal(result.lossSetOffAgainstOtherHeads),

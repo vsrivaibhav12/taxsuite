@@ -3004,6 +3004,15 @@ export interface components {
                         arrearsAfterDeduction: components["schemas"]["DecimalString"];
                         income: components["schemas"]["DecimalString"];
                     }[];
+                    /** @description Brought-forward house property losses by origin year, oldest first, with the part used this year. */
+                    broughtForward?: {
+                        /** Format: uuid */
+                        lossId: string;
+                        originPeriodCode: string;
+                        opening: components["schemas"]["DecimalString"];
+                        setOff: components["schemas"]["DecimalString"];
+                        closing: components["schemas"]["DecimalString"];
+                    }[];
                     incomeBeforeSetOff: components["schemas"]["DecimalString"];
                     broughtForwardSetOff: components["schemas"]["DecimalString"];
                     lossSetOffAgainstOtherHeads: components["schemas"]["DecimalString"];

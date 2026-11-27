@@ -4341,6 +4341,18 @@ components:
                       interestAllowed: { $ref: '#/components/schemas/DecimalString' }
                       arrearsAfterDeduction: { $ref: '#/components/schemas/DecimalString' }
                       income: { $ref: '#/components/schemas/DecimalString' }
+                broughtForward:
+                  type: array
+                  description: Brought-forward house property losses by origin year, oldest first, with the part used this year.
+                  items:
+                    type: object
+                    required: [lossId, originPeriodCode, opening, setOff, closing]
+                    properties:
+                      lossId: { type: string, format: uuid }
+                      originPeriodCode: { type: string }
+                      opening: { $ref: '#/components/schemas/DecimalString' }
+                      setOff: { $ref: '#/components/schemas/DecimalString' }
+                      closing: { $ref: '#/components/schemas/DecimalString' }
                 incomeBeforeSetOff: { $ref: '#/components/schemas/DecimalString' }
                 broughtForwardSetOff: { $ref: '#/components/schemas/DecimalString' }
                 lossSetOffAgainstOtherHeads: { $ref: '#/components/schemas/DecimalString' }

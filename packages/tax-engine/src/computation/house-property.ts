@@ -32,8 +32,22 @@ export interface HousePropertyLine {
   income: Decimal;
 }
 
+/** One brought-forward house property loss balance and how much of it this year's income used. */
+export interface BroughtForwardLossLine {
+  lossId: UUID;
+  originPeriodCode: string;
+  opening: Decimal;
+  setOff: Decimal;
+  closing: Decimal;
+}
+
 export interface HousePropertyComputation {
   lines: HousePropertyLine[];
+  /**
+   * The balances behind `broughtForwardSetOff`, oldest first. The earliest loss is set off first
+   * (assumption A-037); the return reports each year's loss separately.
+   */
+  broughtForwardLines: BroughtForwardLossLine[];
   /** Sum of the properties before any set-off; negative for a loss. */
   incomeBeforeSetOff: Decimal;
   /** Brought-forward house property loss set off against house property income (s.71B). */
@@ -102,6 +116,7 @@ export function computeHouseProperty(args: {
   const items = input.incomeItems.filter((item) => item.headCode === 'HOUSE_PROPERTY');
   const empty: HousePropertyComputation = {
     lines: [],
+    broughtForwardLines: [],
     incomeBeforeSetOff: ZERO,
     broughtForwardSetOff: ZERO,
     lossSetOffAgainstOtherHeads: ZERO,
@@ -109,13 +124,15 @@ export function computeHouseProperty(args: {
     contribution: ZERO,
     sourceItemIds: [],
   };
-  const broughtForward = input.losses
+  const balances = input.losses
     .filter((loss) => loss.lossHeadCode === 'HOUSE_PROPERTY')
-    .reduce(
-      (total, loss) =>
-        total.plus(safeMoney(loss.closingAmount, `losses[${loss.id}].closingAmount`, issues)),
-      ZERO,
-    );
+    .map((loss) => ({
+      lossId: loss.id,
+      originPeriodCode: loss.originPeriodCode,
+      opening: safeMoney(loss.closingAmount, `losses[${loss.id}].closingAmount`, issues),
+    }))
+    .sort((a, b) => a.originPeriodCode.localeCompare(b.originPeriodCode));
+  const broughtForward = balances.reduce((total, balance) => total.plus(balance.opening), ZERO);
   if (items.length === 0 && broughtForward.isZero()) return empty;
 
   const standardRate = parseMoney(reader.decimal('HP.STANDARD_DEDUCTION_RATE'));
@@ -210,6 +227,14 @@ export function computeHouseProperty(args: {
     afterBroughtForward = incomeBeforeSetOff.minus(broughtForwardSetOff);
   }
 
+  // The earliest year's loss is used first.
+  let remainingSetOff = broughtForwardSetOff;
+  const broughtForwardLines: BroughtForwardLossLine[] = balances.map((balance) => {
+    const used = balance.opening.lessThan(remainingSetOff) ? balance.opening : remainingSetOff;
+    remainingSetOff = remainingSetOff.minus(used);
+    return { ...balance, setOff: used, closing: balance.opening.minus(used) };
+  });
+
   // s.71(3A): a current-year loss is set off against other heads up to the cap.
   let lossSetOff = ZERO;
   let carriedForward = broughtForward.minus(broughtForwardSetOff);
@@ -242,6 +267,7 @@ export function computeHouseProperty(args: {
 
   return {
     lines,
+    broughtForwardLines,
     incomeBeforeSetOff,
     broughtForwardSetOff,
     lossSetOffAgainstOtherHeads: lossSetOff,

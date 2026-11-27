@@ -233,3 +233,50 @@ describe('house property entered on the workspace canvas', () => {
     expect(amounts(run('NEW', [bare]).result).income).toBe('252000.00');
   });
 });
+
+describe('brought-forward house property loss by year', () => {
+  it('sets off the earliest year first and reports what each year keeps', () => {
+    // Property income 1,38,000; balances 50,000 (FY2022-23) and 1,00,000 (FY2023-24).
+    // 1,38,000 uses 50,000 of the first and 88,000 of the second, leaving 12,000.
+    const items = [
+      property(1, 'LET_OUT', '360000.00', {
+        localTaxes: '20000.00',
+        interestOnBorrowedCapital: '100000.00',
+      }),
+    ];
+    const losses = [
+      {
+        id: ID(92),
+        lossHeadCode: 'HOUSE_PROPERTY',
+        lossTypeCode: 'HP_LOSS',
+        originPeriodCode: 'FY2023-24',
+        openingAmount: '100000.00',
+        utilisedAmount: '0.00',
+        closingAmount: '100000.00',
+        verified: true,
+      },
+      {
+        id: ID(91),
+        lossHeadCode: 'HOUSE_PROPERTY',
+        lossTypeCode: 'HP_LOSS',
+        originPeriodCode: 'FY2022-23',
+        openingAmount: '50000.00',
+        utilisedAmount: '0.00',
+        closingAmount: '50000.00',
+        verified: true,
+      },
+    ] as LossBalance[];
+    const { result } = run('NEW', items, { losses });
+    expect(
+      result.broughtForwardLines.map((line) => [
+        line.originPeriodCode,
+        line.setOff.toFixed(2),
+        line.closing.toFixed(2),
+      ]),
+    ).toEqual([
+      ['FY2022-23', '50000.00', '0.00'],
+      ['FY2023-24', '88000.00', '12000.00'],
+    ]);
+    expect(amounts(result)).toMatchObject({ bf: '138000.00', carried: '12000.00' });
+  });
+});

@@ -327,6 +327,14 @@ export interface SelectedRegimeDetail {
       arrearsAfterDeduction: DecimalString;
       income: DecimalString;
     }>;
+    /** Absent on runs stored before the per-year allocation existed. */
+    broughtForward?: Array<{
+      lossId: UUID;
+      originPeriodCode: string;
+      opening: DecimalString;
+      setOff: DecimalString;
+      closing: DecimalString;
+    }>;
     incomeBeforeSetOff: DecimalString;
     broughtForwardSetOff: DecimalString;
     lossSetOffAgainstOtherHeads: DecimalString;
