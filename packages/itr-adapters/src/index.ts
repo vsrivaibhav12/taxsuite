@@ -23,6 +23,7 @@ export type {
   ValidationCategory,
 } from './validation-catalogue';
 export { checkCategoryBD, ITR1_CATEGORY_BD_BUSINESS_RULES } from './portal-rules-warnings';
+export { checkCategoryBDItr4, ITR4_CATEGORY_BD_BUSINESS_RULES } from './portal-rules-warnings-itr4';
 export type { CategoryFinding } from './portal-rules-warnings';
 export {
   buildFilingPack,

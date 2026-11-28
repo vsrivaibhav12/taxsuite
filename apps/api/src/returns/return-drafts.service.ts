@@ -30,6 +30,7 @@ import {
   buildFilingPack,
   checkPortalRules,
   ITR1_CATEGORY_BD_BUSINESS_RULES,
+  ITR4_CATEGORY_BD_BUSINESS_RULES,
   type ItrDraftResult,
   type PresumptiveSummaryRow,
   type RegimeComparisonReport,
@@ -507,13 +508,16 @@ export class ReturnDraftService {
             severity: 'ERROR',
           }),
         ),
-        ...(formCode === 'ITR-1'
-          ? ITR1_CATEGORY_BD_BUSINESS_RULES.flatMap((rule) =>
+        ...(formCode === 'ITR-1' || formCode === 'ITR-4'
+          ? (formCode === 'ITR-1'
+              ? ITR1_CATEGORY_BD_BUSINESS_RULES
+              : ITR4_CATEGORY_BD_BUSINESS_RULES
+            ).flatMap((rule) =>
               rule.evaluate(draft.payload, {
-                  formCode,
-                  assessmentYear: '2026-27',
-                  schemaReleaseId: pin.schemaReleaseId,
-                }),
+                formCode,
+                assessmentYear: '2026-27',
+                schemaReleaseId: pin.schemaReleaseId,
+              }),
             )
           : []),
       ],
