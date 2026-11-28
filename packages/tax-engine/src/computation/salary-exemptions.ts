@@ -16,13 +16,7 @@ export interface ExemptionResult {
 }
 
 export type SalaryExemptionType =
-  | 'HRA'
-  | 'LTA'
-  | 'GRATUITY'
-  | 'COMMUTED_PENSION'
-  | 'LEAVE_ENCASHMENT'
-  | 'RETRENCHMENT'
-  | 'VRS';
+  'HRA' | 'LTA' | 'GRATUITY' | 'COMMUTED_PENSION' | 'LEAVE_ENCASHMENT' | 'RETRENCHMENT' | 'VRS';
 
 const SUPPORTED_EXEMPTION_TYPES: Set<string> = new Set([
   'HRA',
@@ -47,7 +41,9 @@ function detailBoolean(item: IncomeItem, field: string): boolean {
 
 function detailMoney(item: IncomeItem, field: string, issues: IssueCollector): Decimal {
   const raw = detailString(item, field);
-  return raw === undefined ? parseMoney('0') : safeMoney(raw, `incomeItems[${item.id}].details.${field}`, issues);
+  return raw === undefined
+    ? parseMoney('0')
+    : safeMoney(raw, `incomeItems[${item.id}].details.${field}`, issues);
 }
 
 function detailInteger(item: IncomeItem, field: string): number {

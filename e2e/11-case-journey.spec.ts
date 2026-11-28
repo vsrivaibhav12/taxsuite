@@ -799,16 +799,16 @@ test.describe('preparer: changes after approval and a failed run', () => {
     );
   });
 
-  test('a second employer blocks the computation and the failed run cannot be approved', async ({
+  test('a duplicate employer entry blocks the computation and the failed run cannot be approved', async ({
     page,
   }) => {
     await page.goto(workspaceUrl());
     const income = sheetCard(page, 'Income from salary and HRA');
     await income.getByRole('button', { name: 'Add salary' }).click();
     const form = income.getByRole('form', { name: 'Add salary' });
-    await form.getByLabel('Employer').fill('Synthetic Second Employer');
+    await form.getByLabel('Employer').fill(EMPLOYER);
     await form.getByLabel('Gross salary').fill('200000.00');
-    await form.getByLabel('Source reference').fill('Synthetic second employer');
+    await form.getByLabel('Source reference').fill('Synthetic duplicate employer entry');
     await form.getByLabel('Source document').selectOption({ index: 1 });
     await form.getByRole('button', { name: 'Add salary' }).click();
     await expect(income.getByText('Salary item added.')).toBeVisible();
@@ -822,7 +822,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     await expect(area.getByText('Inputs the next preview will use')).toBeVisible();
     const override = area.getByLabel('Reason for previewing incomplete data');
     if (await override.isVisible()) {
-      await override.fill('Synthetic second employer is not supported by the engine');
+      await override.fill('Synthetic duplicate employer entry is blocked by the engine');
     }
     await area.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
     await expect(area.getByText('Inputs used by this run')).toBeVisible();
@@ -831,7 +831,7 @@ test.describe('preparer: changes after approval and a failed run', () => {
     const failed = all.find((run) => run.runSequence === journey.seqB + 2) as RunView;
     expect(failed.status).toBe('FAILED');
     expect(failed.blockers.map((blocker) => blocker.code).join(' ')).toContain(
-      'MULTIPLE_EMPLOYERS',
+      'DUPLICATE_EMPLOYER',
     );
     await openDrawer(page, 'Review & Sign');
     await expect(readinessCard(page, 'approval')).toHaveAttribute('data-state', 'BLOCKED');

@@ -76,7 +76,10 @@ export function checkDifferentialInvariants(output: TaxComputationOutput): Invar
       violations.push({
         invariantCode: 'DEDUCTIONS_CAPPED_BY_GTI',
         message: `Deductions ${output.deductionsAllowed} exceed gross total income ${output.grossTotalIncome}`,
-        values: { deductionsAllowed: output.deductionsAllowed, grossTotalIncome: output.grossTotalIncome },
+        values: {
+          deductionsAllowed: output.deductionsAllowed,
+          grossTotalIncome: output.grossTotalIncome,
+        },
       });
     }
 

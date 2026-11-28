@@ -340,12 +340,18 @@ const SOURCES: Record<string, RuleParameterSource> = {
   'SALARY.COMMUTED_PENSION.CAP': cite(
     's.10(10A)',
     ITA,
-    A('A-051', 'Commuted pension exemption is fraction-based; a nominal high cap prevents overflow (owner-unverified).'),
+    A(
+      'A-051',
+      'Commuted pension exemption is fraction-based; a nominal high cap prevents overflow (owner-unverified).',
+    ),
   ),
   'SALARY.LEAVE_ENCASHMENT.CAP': cite(
     's.10(10AA)',
     ITA,
-    A('A-052', 'Leave encashment exemption ceiling of Rs 25,00,000 for non-government employees (owner-unverified).'),
+    A(
+      'A-052',
+      'Leave encashment exemption ceiling of Rs 25,00,000 for non-government employees (owner-unverified).',
+    ),
   ),
   'SALARY.RETRENCHMENT.CAP': cite(
     's.10(10B)',

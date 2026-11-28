@@ -117,7 +117,10 @@ async function main(): Promise<void> {
     const reference = await runner.run(scenario.referenceInput);
     const result = compareScenario(scenarioWithReferenceInput(scenario), ours, reference);
     const invariantResult = checkDifferentialInvariants(ours);
-    const resultWithInvariants: ResultWithInvariants = { ...result, invariantViolations: invariantResult.violations };
+    const resultWithInvariants: ResultWithInvariants = {
+      ...result,
+      invariantViolations: invariantResult.violations,
+    };
     results.push(resultWithInvariants);
     const status = invariantResult.violations.length > 0 ? 'INVARIANT_FAIL' : result.status;
     console.log(`${status.padEnd(12)} ${result.id} — ${result.description}`);
@@ -160,7 +163,9 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
   if (invariantFailures > 0) {
-    console.error(`${invariantFailures} invariant violation(s) found. The engine output is structurally inconsistent.`);
+    console.error(
+      `${invariantFailures} invariant violation(s) found. The engine output is structurally inconsistent.`,
+    );
     process.exitCode = 1;
   }
 }

@@ -333,7 +333,7 @@ suite('other sources schedule through the API and the engine preview', () => {
     // 20000.00 savings + 30000.00 fixed deposit + 5500.00 dividends, all recorded as entered.
     expect(other?.amount).toBe('55500.00');
     // Only the savings category feeds the engine's bank-interest component.
-    expect(other?.explanation).toContain('bank interest component 20000.00');
+    expect(other?.explanation).toContain('bank interest 20000.00');
     expect(run.body.output.incomeByHead.OTHER_SOURCES).toBe('55500.00');
     expect(run.body.output.computationMode).toBe('PREVIEW');
   });

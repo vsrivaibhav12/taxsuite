@@ -708,7 +708,7 @@ test.describe('work dashboard', () => {
       await expect(row).not.toContainText('RECORD_ONLY');
     });
 
-    test('a second employer stops the preview with a blocker instead of a warning', async ({
+    test('a duplicate employer entry stops the preview with a blocker instead of a warning', async ({
       page,
     }) => {
       await page.goto(canvasUrl(state.readiness.caseId));
@@ -716,13 +716,10 @@ test.describe('work dashboard', () => {
 
       await income.getByRole('button', { name: 'Add salary' }).click();
       const form = income.getByRole('form', { name: 'Add salary' });
-      await form.getByLabel('Employer').fill('Second E2E Employer');
+      await form.getByLabel('Employer').fill('Synthetic E2E Employer');
       await form.getByLabel('Gross salary').fill('300000.00');
       await form.getByRole('button', { name: 'Add salary' }).click();
       await expect(income.getByText('Salary item added.')).toBeVisible();
-      await expect(
-        income.getByText('No approved rule defines how to aggregate salary'),
-      ).toBeVisible();
 
       const runs = await openDrawer(page, 'Explain');
       await runs
@@ -736,13 +733,14 @@ test.describe('work dashboard', () => {
       }
       await runs.getByRole('button', { name: /^Create preview( with override)?$/ }).click();
       await expect(runs.getByText(/Preview run #\d+ was recorded as failed\./)).toBeVisible();
-      await expect(
-        runs.getByText('no approved rule defines how to aggregate salary across employers').first(),
-      ).toBeVisible();
+      await expect(runs.getByText(/appear to be the same employer/).first()).toBeVisible();
       await capture(page, '35-preview-blocked-employers.png');
 
       await page.keyboard.press('Escape');
-      const second = income.getByRole('row').filter({ hasText: 'Second E2E Employer' });
+      const second = income
+        .getByRole('row')
+        .filter({ hasText: 'Synthetic E2E Employer' })
+        .filter({ hasText: '300000.00' });
       await second.getByRole('button', { name: 'Remove' }).click();
       await second.getByRole('button', { name: 'Confirm remove' }).click();
       await expect(income.getByText('Salary item removed.')).toBeVisible();

@@ -584,8 +584,9 @@ export function SalarySchedule({
           {new Set(rows.map((row) => detail(row.details?.employerName) || row.sourceName)).size >
           1 ? (
             <p className="notice">
-              More than one employer is recorded. No approved rule defines how to aggregate salary
-              across employers, so a preview stops with a blocker instead of merging the entries.
+              More than one employer is recorded. Salary is added across employers. Two entries for
+              the same employer stop a preview with a blocker unless they are confirmed as separate
+              employments.
             </p>
           ) : null}
           <div className="table-scroll">

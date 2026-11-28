@@ -3,9 +3,9 @@
   "releases": {
     "1d48adc8-aa7e-4748-b7b6-e81f29249268": {
       "release_code": "ACT1961.AY2026-27.R1",
-      "bundle_sha256": "ed262fc8bdbfd5a13a8917f24d2e41ca7a69f18626d447b7631e4f5346228206",
+      "bundle_sha256": "238b75484a4568b31d02bcceb96d9daa58f77ee0501476ee4ba53c9dc3f54eaf",
       "owner_verified": false,
-      "locked_at": "2026-11-28T05:57:36.424Z"
+      "locked_at": "2026-11-28T06:39:02.299Z"
     }
   }
 }

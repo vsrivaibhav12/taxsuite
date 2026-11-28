@@ -1293,7 +1293,7 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     const codes = (run: { blockers: Array<{ code: string }> }) =>
       run.blockers.map((blocker) => blocker.code);
 
-    it('blocks more than one employer', async () => {
+    it('aggregates more than one employer instead of blocking', async () => {
       const target = await prepare('Two Employers Client', [
         {
           sourceName: 'Employer A',
@@ -1307,9 +1307,9 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
         },
       ]);
       const { run } = await preview(target);
-      expect(run.status).toBe('FAILED');
-      expect(run.output).toBeNull();
-      expect(codes(run)).toContain('MULTIPLE_EMPLOYERS_UNSUPPORTED');
+      expect(run.status).toBe('SUCCEEDED');
+      expect(codes(run)).not.toContain('MULTIPLE_EMPLOYERS_UNSUPPORTED');
+      expect(run.output.selectedRegimeDetail.salaryGross).toBe('1500000.00');
     });
 
     it('stores a record-only exemption claim without applying it and blocks the preview', async () => {

@@ -65,3 +65,5 @@ Where an exact legal source was missing or ambiguous, the build proceeds from th
 New assumptions are appended with the next ID. When the owner confirms or changes one, set its status to `CONFIRMED` or `CHANGED` and link the ticket.
 
 Rule 168 fix (2026-11-27): the new regime now allows no professional-tax deduction (`SALARY.PROFESSIONAL_TAX_CAP.NEW` = 0, s.115BAC(2)(ii)); before this the engine deducted it in both regimes.
+
+Relock (2026-11-28): `ACT1961.AY2026-27.R1` was relocked in `packages/tax-rules/releases/code-release-lock.json` after the salary-exemption parameters (A-049 to A-055) were added to the in-code bundle. The release remains owner-unverified. Multiple employers are now aggregated; two entries for the same employer raise `DUPLICATE_EMPLOYER` unless confirmed as separate employments.

@@ -1,8 +1,7 @@
 import type { IncomeItem, TaxCaseInput } from '@taxsuite/domain';
 import { describe, expect, it } from 'vitest';
-import { AY2026_27_RELEASE_CODE, createAy202627Bundle } from '../ay2026-27-release';
+import { createAy202627Bundle } from '../ay2026-27-release';
 import { computeTaxCase } from '../compute';
-import { parseMoney } from '../money';
 import { computeSalaryExemption } from './salary-exemptions';
 import { IssueCollector } from './blockers';
 import { CalculationTraceBuilder } from '../trace';
@@ -28,7 +27,12 @@ function reader(): RuleParameterReader {
 describe('salary exemptions', () => {
   it('exports a supported exemption type list', () => {
     const result = computeSalaryExemption({
-      item: item({ exemptionType: 'HRA', hraReceived: '100000', rentPaid: '120000', basicSalary: '500000' }),
+      item: item({
+        exemptionType: 'HRA',
+        hraReceived: '100000',
+        rentPaid: '120000',
+        basicSalary: '500000',
+      }),
       regime: 'OLD',
       reader: reader(),
       trace: new CalculationTraceBuilder(),
@@ -62,7 +66,12 @@ describe('salary exemptions', () => {
   it('disallows HRA in the new regime', () => {
     const issues = new IssueCollector();
     const result = computeSalaryExemption({
-      item: item({ exemptionType: 'HRA', hraReceived: '100000', rentPaid: '200000', basicSalary: '500000' }),
+      item: item({
+        exemptionType: 'HRA',
+        hraReceived: '100000',
+        rentPaid: '200000',
+        basicSalary: '500000',
+      }),
       regime: 'NEW',
       reader: reader(),
       trace: new CalculationTraceBuilder(),
@@ -203,8 +212,24 @@ describe('salary income with exemptions', () => {
         version: 1,
       },
       facts: [
-        { id: '00000000-0000-4000-8000-00000000fa01', caseId: '00000000-0000-4000-8000-00000000ca5e', factCode: 'ITR_DUE_DATE', value: '2026-07-31', status: 'CONFIRMED', provenance: {}, version: 1 },
-        { id: '00000000-0000-4000-8000-00000000fa02', caseId: '00000000-0000-4000-8000-00000000ca5e', factCode: 'ITR_FILING_DATE', value: '2026-07-28', status: 'CONFIRMED', provenance: {}, version: 1 },
+        {
+          id: '00000000-0000-4000-8000-00000000fa01',
+          caseId: '00000000-0000-4000-8000-00000000ca5e',
+          factCode: 'ITR_DUE_DATE',
+          value: '2026-07-31',
+          status: 'CONFIRMED',
+          provenance: {},
+          version: 1,
+        },
+        {
+          id: '00000000-0000-4000-8000-00000000fa02',
+          caseId: '00000000-0000-4000-8000-00000000ca5e',
+          factCode: 'ITR_FILING_DATE',
+          value: '2026-07-28',
+          status: 'CONFIRMED',
+          provenance: {},
+          version: 1,
+        },
       ],
       incomeItems: items,
       capitalTransactions: [],
@@ -239,7 +264,11 @@ describe('salary income with exemptions', () => {
       engineVersion: '0.1.0',
       computedAt: '2026-11-27T00:00:00Z',
       mode: 'FINAL',
-      snapshot: { id: '00000000-0000-4000-8000-00000000d1ff', sha256: 'a'.repeat(64), confirmed: true },
+      snapshot: {
+        id: '00000000-0000-4000-8000-00000000d1ff',
+        sha256: 'a'.repeat(64),
+        confirmed: true,
+      },
     });
     expect(output.selectedRegimeCode).toBe('NEW'); // default
     const newRegime = output.regimeComparison?.find((entry) => entry.regimeCode === 'OLD');
@@ -272,7 +301,11 @@ describe('salary income with exemptions', () => {
       engineVersion: '0.1.0',
       computedAt: '2026-11-27T00:00:00Z',
       mode: 'FINAL',
-      snapshot: { id: '00000000-0000-4000-8000-00000000d1ff', sha256: 'a'.repeat(64), confirmed: true },
+      snapshot: {
+        id: '00000000-0000-4000-8000-00000000d1ff',
+        sha256: 'a'.repeat(64),
+        confirmed: true,
+      },
     });
     const newRegime = output.regimeComparison?.find((entry) => entry.regimeCode === 'NEW');
     expect(newRegime!.totalIncome).toBe('1125000.00'); // 1.2M - 75k standard

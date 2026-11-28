@@ -2,6 +2,24 @@ import type { TaxComputationOutput } from '@taxsuite/domain';
 import { describe, expect, it } from 'vitest';
 import { checkDifferentialInvariants, DIFFERENTIAL_INVARIANTS } from './differential-invariants';
 
+const BASE_DETAIL = {
+  salaryGross: '600000.00',
+  standardDeduction: '75000.00',
+  professionalTax: '0.00',
+  deductionsAllowedByCode: {},
+  deductionsClaimedByCode: {},
+  houseProperty: {
+    properties: [],
+    broughtForward: [],
+    incomeBeforeSetOff: '0.00',
+    broughtForwardSetOff: '0.00',
+    lossSetOffAgainstOtherHeads: '0.00',
+    lossCarriedForward: '0.00',
+    contribution: '0.00',
+  },
+  presumptive: { lines: [], income: '0.00' },
+};
+
 function baseOutput(overrides: Partial<TaxComputationOutput> = {}): TaxComputationOutput {
   return {
     caseId: '00000000-0000-4000-8000-00000000ca5e',
@@ -10,6 +28,7 @@ function baseOutput(overrides: Partial<TaxComputationOutput> = {}): TaxComputati
       releaseCode: 'ACT1961.AY2026-27.R1',
       framework: 'ACT_1961',
       engineCompatibility: '^0.1.0',
+      sourceManifestHash: 'b'.repeat(64),
       status: 'RELEASED',
     },
     engineVersion: '0.1.0',
@@ -80,7 +99,9 @@ describe('differential invariants', () => {
 
   it('rejects negative total income', () => {
     const output = baseOutput({
-      regimeComparison: [{ regimeCode: 'NEW', applied: true, totalIncome: '-1.00', taxBeforeInterest: '0.00' }],
+      regimeComparison: [
+        { regimeCode: 'NEW', applied: true, totalIncome: '-1.00', taxBeforeInterest: '0.00' },
+      ],
     });
     const result = checkDifferentialInvariants(output);
     expect(result.passed).toBe(false);
@@ -91,12 +112,17 @@ describe('differential invariants', () => {
 
   it('rejects negative tax before interest', () => {
     const output = baseOutput({
-      regimeComparison: [{ regimeCode: 'NEW', applied: true, totalIncome: '0.00', taxBeforeInterest: '-10.00' }],
+      regimeComparison: [
+        { regimeCode: 'NEW', applied: true, totalIncome: '0.00', taxBeforeInterest: '-10.00' },
+      ],
     });
     const result = checkDifferentialInvariants(output);
     expect(result.passed).toBe(false);
     expect(result.violations).toContainEqual(
-      expect.objectContaining({ invariantCode: 'TAX_BEFORE_INTEREST_NON_NEGATIVE', regimeCode: 'NEW' }),
+      expect.objectContaining({
+        invariantCode: 'TAX_BEFORE_INTEREST_NON_NEGATIVE',
+        regimeCode: 'NEW',
+      }),
     );
   });
 
@@ -112,7 +138,7 @@ describe('differential invariants', () => {
   it('rejects a standard deduction above gross salary', () => {
     const output = baseOutput({
       selectedRegimeDetail: {
-        ...baseOutput().selectedRegimeDetail,
+        ...BASE_DETAIL,
         salaryGross: '50000.00',
         standardDeduction: '75000.00',
       },
@@ -128,7 +154,7 @@ describe('differential invariants', () => {
     const output = baseOutput({
       selectedRegimeCode: 'OLD',
       selectedRegimeDetail: {
-        ...baseOutput().selectedRegimeDetail,
+        ...BASE_DETAIL,
         salaryGross: '1000000.00',
         standardDeduction: '75000.00',
       },
@@ -149,6 +175,8 @@ describe('differential invariants', () => {
     });
     const result = checkDifferentialInvariants(output);
     expect(result.passed).toBe(false);
-    expect(result.violations).toContainEqual(expect.objectContaining({ invariantCode: 'CESS_RATE' }));
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ invariantCode: 'CESS_RATE' }),
+    );
   });
 });

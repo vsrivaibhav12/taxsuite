@@ -78,7 +78,9 @@ export function computeSalaryIncome(args: {
       const exemption = computeSalaryExemption({ item, regime, reader, trace, issues });
       exemptions = exemptions.plus(exemption.exemptAmount);
       const type = String(item.details['exemptionType']).toUpperCase();
-      exemptionsByType[type] = (exemptionsByType[type] ?? parseMoney('0')).plus(exemption.exemptAmount);
+      exemptionsByType[type] = (exemptionsByType[type] ?? parseMoney('0')).plus(
+        exemption.exemptAmount,
+      );
     } else if (safeMoney(item.exemptAmount, `incomeItems[${item.id}].exemptAmount`, issues).gt(0)) {
       issues.blocker(
         'SALARY_EXEMPTION_UNSUPPORTED',
@@ -145,7 +147,9 @@ export function computeSalaryIncome(args: {
     professionalTax = professionalTaxCap;
   }
 
-  const income = DecimalMaxZero(grossAfterExemptions.minus(standardDeduction).minus(professionalTax));
+  const income = DecimalMaxZero(
+    grossAfterExemptions.minus(standardDeduction).minus(professionalTax),
+  );
   const citation = reader.citation(standardDeductionParameter);
 
   trace.add({
@@ -166,10 +170,9 @@ export function computeSalaryIncome(args: {
     amount: formatDecimal(exemptions),
     method: 'approved exemption rules applied per item',
     sourceFactIds: sourceItemIds,
-    explanation:
-      exemptions.isZero()
-        ? 'No approved salary exemptions apply.'
-        : `Approved exemptions total ${formatDecimal(exemptions)}; gross after exemptions ${formatDecimal(grossAfterExemptions)}.`,
+    explanation: exemptions.isZero()
+      ? 'No approved salary exemptions apply.'
+      : `Approved exemptions total ${formatDecimal(exemptions)}; gross after exemptions ${formatDecimal(grossAfterExemptions)}.`,
   });
 
   trace.add({
@@ -201,10 +204,19 @@ export function computeSalaryIncome(args: {
     method: 'gross salary - exemptions - standard deduction - professional tax',
     legalProvision: 'Section 15 to section 17',
     sourceFactIds: sourceItemIds,
-    explanation: 'Salary head income after approved exemptions and the deductions permitted by section 16.',
+    explanation:
+      'Salary head income after approved exemptions and the deductions permitted by section 16.',
   });
 
-  return { gross, exemptions, exemptionsByType, standardDeduction, professionalTax, income, sourceItemIds };
+  return {
+    gross,
+    exemptions,
+    exemptionsByType,
+    standardDeduction,
+    professionalTax,
+    income,
+    sourceItemIds,
+  };
 }
 
 interface EmployerGroup {

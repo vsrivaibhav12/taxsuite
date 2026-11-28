@@ -409,7 +409,10 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       salaryGross: formatDecimal(chosen.salary.gross),
       salaryExemptions: formatDecimal(chosen.salary.exemptions ?? ZERO),
       salaryExemptionsByType: Object.fromEntries(
-        Object.entries(chosen.salary.exemptionsByType ?? {}).map(([type, amount]) => [type, formatDecimal(amount)]),
+        Object.entries(chosen.salary.exemptionsByType ?? {}).map(([type, amount]) => [
+          type,
+          formatDecimal(amount),
+        ]),
       ),
       standardDeduction: formatDecimal(chosen.salary.standardDeduction),
       professionalTax: formatDecimal(chosen.salary.professionalTax),
