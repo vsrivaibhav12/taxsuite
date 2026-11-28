@@ -1,4 +1,10 @@
-import type { CapitalTransaction, TaxCaseInput, UUID } from '@taxsuite/domain';
+import {
+  capitalLossTerm,
+  isCapitalGainsLossHead,
+  type CapitalTransaction,
+  type TaxCaseInput,
+  type UUID,
+} from '@taxsuite/domain';
 import { formatDecimal, parseMoney, type Decimal } from '../money';
 import type { CalculationTraceBuilder } from '../trace';
 import type { IssueCollector } from './blockers';
@@ -553,14 +559,14 @@ function classify(args: {
   };
 }
 
-const INCOME_YEAR_CODE = /^FY(\d{4})/;
+const INCOME_YEAR_CODE = /^(?:FY|TY)(\d{4})/;
 
 function readBroughtForwardLosses(
   input: TaxCaseInput,
   reader: RuleParameterReader,
   issues: IssueCollector,
 ): BroughtForwardCapitalLoss[] {
-  const recorded = input.losses.filter((loss) => loss.lossHeadCode === 'CAPITAL_GAINS');
+  const recorded = input.losses.filter((loss) => isCapitalGainsLossHead(loss.lossHeadCode));
   if (recorded.length === 0) return [];
   const limit = Number(reader.decimal('CG.LOSS_CARRY_FORWARD_YEARS'));
   const current = Number(INCOME_YEAR_CODE.exec(input.case.taxPeriod.periodCode)?.[1] ?? NaN);
@@ -568,16 +574,11 @@ function readBroughtForwardLosses(
   for (const loss of [...recorded].sort((a, b) =>
     a.originPeriodCode.localeCompare(b.originPeriodCode),
   )) {
-    const type =
-      loss.lossTypeCode === 'SHORT_TERM' || loss.lossTypeCode === 'STCL'
-        ? 'SHORT_TERM'
-        : loss.lossTypeCode === 'LONG_TERM' || loss.lossTypeCode === 'LTCL'
-          ? 'LONG_TERM'
-          : undefined;
+    const type = capitalLossTerm(loss.lossHeadCode, loss.lossTypeCode);
     if (!type) {
       issues.blocker(
         'CAPITAL_LOSS_TYPE_UNKNOWN',
-        `brought-forward capital loss ${loss.id} needs lossTypeCode SHORT_TERM or LONG_TERM`,
+        `brought-forward capital loss ${loss.id} needs a short-term or long-term loss head (CAPITAL_GAINS_STCL or CAPITAL_GAINS_LTCL)`,
         `losses[${loss.id}].lossTypeCode`,
       );
       continue;

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  CapitalTransaction,
   DeductionClaim,
   IncomeItem,
   ISODateTime,
@@ -230,6 +231,7 @@ interface SnapshotPayload {
   taxCredits?: unknown;
   taxElections?: unknown;
   lossBalances?: unknown;
+  capitalTransactions?: unknown;
 }
 
 /** Reads the election definitions the engineering bundle actually carries. */
@@ -712,7 +714,11 @@ export function buildTaxCaseInput(
       toFact(fact, record.id),
     ),
     incomeItems: (payload.incomeItems as Array<Record<string, unknown>>).map(toIncomeItem),
-    capitalTransactions: [],
+    // Snapshots taken before capital transactions were frozen hold none; they are also reported
+    // as not current, so a computation from one is never mistaken for the case's present state.
+    capitalTransactions: Array.isArray(payload.capitalTransactions)
+      ? (payload.capitalTransactions as Array<Record<string, unknown>>).map(toCapitalTransaction)
+      : [],
     deductions: (payload.deductionClaims as Array<Record<string, unknown>>).map(toDeduction),
     credits: (payload.taxCredits as Array<Record<string, unknown>>).map(toCredit),
     // Recorded loss balances reach the engine so it can block; an empty list is
@@ -725,6 +731,44 @@ export function buildTaxCaseInput(
   };
 
   return caseInput;
+}
+
+const TRANSACTION_TYPES: ReadonlyArray<CapitalTransaction['transactionType']> = [
+  'ACQUISITION',
+  'TRANSFER',
+  'CORPORATE_ACTION',
+  'OTHER',
+];
+
+function toCapitalTransaction(raw: Record<string, unknown>): CapitalTransaction {
+  const id = text(raw['id'], 'capitalTransaction.id');
+  const transactionType = TRANSACTION_TYPES.find((type) => type === raw['transactionType']);
+  if (!transactionType) {
+    bad(`/capitalTransactions/${id}/transactionType`, 'transactionType is not recognised');
+  }
+  const optionalText = (key: string): string | undefined =>
+    typeof raw[key] === 'string' && raw[key] !== '' ? (raw[key] as string) : undefined;
+  const acquisitionDate = optionalText('acquisitionDate');
+  const transferDate = optionalText('transferDate');
+  const quantity = optionalText('quantity');
+  const grossConsideration = optionalText('grossConsideration');
+  const acquisitionCost = optionalText('acquisitionCost');
+  const assetIdentifier = optionalText('assetIdentifier');
+  return {
+    id,
+    assetClass: text(raw['assetClass'], 'capitalTransaction.assetClass'),
+    ...(assetIdentifier ? { assetIdentifier } : {}),
+    transactionType,
+    ...(acquisitionDate ? { acquisitionDate } : {}),
+    ...(transferDate ? { transferDate } : {}),
+    ...(quantity ? { quantity } : {}),
+    ...(grossConsideration ? { grossConsideration } : {}),
+    transferExpenses: text(raw['transferExpenses'], 'capitalTransaction.transferExpenses'),
+    ...(acquisitionCost ? { acquisitionCost } : {}),
+    improvementCost: text(raw['improvementCost'], 'capitalTransaction.improvementCost'),
+    sttAmount: text(raw['sttAmount'], 'capitalTransaction.sttAmount'),
+    details: objectOf(raw['details']),
+  };
 }
 
 function toLoss(raw: Record<string, unknown>): LossBalance {

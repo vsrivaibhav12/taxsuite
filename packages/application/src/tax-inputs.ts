@@ -6,7 +6,7 @@ import type {
   TaxCreditType,
   UUID,
 } from '@taxsuite/domain';
-import { isCatalogueDeductionCode } from '@taxsuite/domain';
+import { isCapitalGainsLossHead, isCatalogueDeductionCode } from '@taxsuite/domain';
 import { canonicalJson } from './canonical';
 import type { RuleReleaseSummary } from './computations';
 import type {
@@ -214,6 +214,30 @@ export interface LossBalanceRecord {
   utilisedAmount: DecimalString;
   closingAmount: DecimalString;
   verifiedStatus: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
+}
+
+/**
+ * A capital-asset transaction held for the case. The snapshot freezes these so a computation
+ * run works from exactly the transactions that were confirmed, not from whatever the case holds
+ * when it is re-run.
+ */
+export interface CapitalTransactionSnapshotRecord {
+  id: UUID;
+  assetClass: string;
+  assetIdentifier: string | null;
+  transactionType: string;
+  acquisitionDate: string | null;
+  transferDate: string | null;
+  quantity: DecimalString | null;
+  grossConsideration: DecimalString | null;
+  transferExpenses: DecimalString;
+  acquisitionCost: DecimalString | null;
+  improvementCost: DecimalString;
+  sttAmount: DecimalString;
+  sourceDocumentId: UUID | null;
+  sourceReference: string | null;
+  details: Record<string, unknown>;
+  version: number;
 }
 
 export const REVISION_ENTITY_TYPES = [
@@ -453,6 +477,10 @@ export interface TaxInputRepository {
 
   listTaxElections(firmId: UUID, caseId: UUID): Promise<TaxElectionRecord[]>;
   listLossBalances(firmId: UUID, caseId: UUID): Promise<LossBalanceRecord[]>;
+  listCapitalTransactionsForSnapshot(
+    firmId: UUID,
+    caseId: UUID,
+  ): Promise<CapitalTransactionSnapshotRecord[]>;
   findTaxElection(firmId: UUID, caseId: UUID, itemId: UUID): Promise<TaxElectionRecord | null>;
   insertTaxElection(input: TaxElectionInsert): Promise<TaxElectionRecord>;
   updateTaxElection(input: TaxElectionUpdate): Promise<TaxElectionRecord | null>;
@@ -564,6 +592,7 @@ const INPUT_STATE_KEYS = [
   'taxCredits',
   'taxElections',
   'lossBalances',
+  'capitalTransactions',
 ] as const;
 
 /**
@@ -589,6 +618,7 @@ export function buildInputState(input: {
   credits: TaxCreditRecord[];
   elections: TaxElectionRecord[];
   losses: LossBalanceRecord[];
+  capitalTransactions: CapitalTransactionSnapshotRecord[];
 }) {
   return {
     confirmedFacts: [...input.facts]
@@ -607,6 +637,7 @@ export function buildInputState(input: {
     taxCredits: input.credits.map(stripCredit),
     taxElections: input.elections.map(stripElection),
     lossBalances: [...input.losses].sort((a, b) => a.id.localeCompare(b.id)),
+    capitalTransactions: [...input.capitalTransactions].sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
 
@@ -706,7 +737,7 @@ export function assessCompleteness(input: {
   // Capital-gains losses are set off by the engine (s.74); other heads still have no loss rule.
   const relevantLosses = (input.losses ?? []).filter(
     (loss) =>
-      loss.lossHeadCode !== 'CAPITAL_GAINS' &&
+      !isCapitalGainsLossHead(loss.lossHeadCode) &&
       (paise(loss.openingAmount) > 0n ||
         paise(loss.utilisedAmount) > 0n ||
         paise(loss.closingAmount) > 0n),
@@ -1455,14 +1486,16 @@ export class TaxInputService {
     options: SnapshotCreateOptions = {},
   ): Promise<InputSnapshotRecord> {
     const taxCase = await this.requireCase(actor, caseId, { editable: false });
-    const [income, deductions, credits, elections, facts, losses] = await Promise.all([
-      this.inputs.listIncomeItems(actor.firmId, caseId),
-      this.inputs.listDeductionClaims(actor.firmId, caseId),
-      this.inputs.listTaxCredits(actor.firmId, caseId),
-      this.inputs.listTaxElections(actor.firmId, caseId),
-      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-      this.inputs.listLossBalances(actor.firmId, caseId),
-    ]);
+    const [income, deductions, credits, elections, facts, losses, capitalTransactions] =
+      await Promise.all([
+        this.inputs.listIncomeItems(actor.firmId, caseId),
+        this.inputs.listDeductionClaims(actor.firmId, caseId),
+        this.inputs.listTaxCredits(actor.firmId, caseId),
+        this.inputs.listTaxElections(actor.firmId, caseId),
+        this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+        this.inputs.listLossBalances(actor.firmId, caseId),
+        this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
+      ]);
 
     const assessment = assessCompleteness({
       income,
@@ -1532,7 +1565,15 @@ export class TaxInputService {
           token: overrideUsed ? token : null,
         },
       },
-      ...buildInputState({ facts, income, deductions, credits, elections, losses }),
+      ...buildInputState({
+        facts,
+        income,
+        deductions,
+        credits,
+        elections,
+        losses,
+        capitalTransactions,
+      }),
     };
     const { sha256 } = stablePayload(payload);
     const snapshot = await this.inputs.createSnapshot({
@@ -1618,17 +1659,27 @@ export class TaxInputService {
    */
   async snapshotCurrency(actor: ActorContext, caseId: UUID): Promise<SnapshotCurrency> {
     await this.requireCase(actor, caseId, { editable: false });
-    const [list, income, deductions, credits, elections, facts, losses] = await Promise.all([
-      this.inputs.listSnapshots(actor.firmId, caseId),
-      this.inputs.listIncomeItems(actor.firmId, caseId),
-      this.inputs.listDeductionClaims(actor.firmId, caseId),
-      this.inputs.listTaxCredits(actor.firmId, caseId),
-      this.inputs.listTaxElections(actor.firmId, caseId),
-      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-      this.inputs.listLossBalances(actor.firmId, caseId),
-    ]);
+    const [list, income, deductions, credits, elections, facts, losses, capitalTransactions] =
+      await Promise.all([
+        this.inputs.listSnapshots(actor.firmId, caseId),
+        this.inputs.listIncomeItems(actor.firmId, caseId),
+        this.inputs.listDeductionClaims(actor.firmId, caseId),
+        this.inputs.listTaxCredits(actor.firmId, caseId),
+        this.inputs.listTaxElections(actor.firmId, caseId),
+        this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+        this.inputs.listLossBalances(actor.firmId, caseId),
+        this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
+      ]);
     const currentStateSha256 = inputStateSha256(
-      buildInputState({ facts, income, deductions, credits, elections, losses }),
+      buildInputState({
+        facts,
+        income,
+        deductions,
+        credits,
+        elections,
+        losses,
+        capitalTransactions,
+      }),
     );
     const latest = [...list].sort((a, b) => b.snapshotVersion - a.snapshotVersion)[0] ?? null;
     if (!latest) {

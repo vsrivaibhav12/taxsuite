@@ -1,8 +1,9 @@
-import type {
-  DecimalString,
-  SelectedRegimeDetail,
-  TaxCaseInput,
-  TaxComputationOutput,
+import {
+  isCapitalGainsLossHead,
+  type DecimalString,
+  type SelectedRegimeDetail,
+  type TaxCaseInput,
+  type TaxComputationOutput,
 } from '@taxsuite/domain';
 import { parseIsoDate, validateTaxPeriod, RuleRoutingError } from './routing';
 import type { TaxEngineRequest } from './interfaces';
@@ -698,7 +699,8 @@ function reportSnapshotGaps(
   // other loss head still needs a loss rule this release does not contain.
   if (
     input.losses.some(
-      (loss) => loss.lossHeadCode !== 'HOUSE_PROPERTY' && loss.lossHeadCode !== 'CAPITAL_GAINS',
+      (loss) =>
+        loss.lossHeadCode !== 'HOUSE_PROPERTY' && !isCapitalGainsLossHead(loss.lossHeadCode),
     )
   ) {
     issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off for this loss head requires a loss rule');

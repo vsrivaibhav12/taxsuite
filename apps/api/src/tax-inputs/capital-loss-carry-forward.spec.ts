@@ -70,7 +70,7 @@ function build(options: {
           ? {
               id,
               clientId: options.targetClient ?? CLIENT,
-              periodCode: options.targetPeriod ?? 'FY2026-27',
+              periodCode: options.targetPeriod ?? 'TY2026-27',
             }
           : null,
   };
@@ -84,9 +84,11 @@ function build(options: {
 
 describe('nextPeriodCode', () => {
   it('moves to the following income year and keeps any suffix', () => {
-    expect(nextPeriodCode('FY2025-26')).toBe('FY2026-27');
-    expect(nextPeriodCode('FY2099-00')).toBe('FY2100-01');
-    expect(nextPeriodCode('FY2025-26-abc')).toBe('FY2026-27-abc');
+    expect(nextPeriodCode('FY2024-25')).toBe('FY2025-26');
+    expect(nextPeriodCode('FY2025-26')).toBe('TY2026-27');
+    expect(nextPeriodCode('TY2026-27')).toBe('TY2027-28');
+    expect(nextPeriodCode('TY2099-00')).toBe('TY2100-01');
+    expect(nextPeriodCode('FY2025-26-abc')).toBe('TY2026-27-abc');
     expect(nextPeriodCode('AY2026-27')).toBeUndefined();
   });
 });
@@ -95,7 +97,7 @@ describe('capital-loss carry-forward', () => {
   it('proposes the current-year losses and what is left of each live brought-forward loss', async () => {
     const { service } = build({ gains: capitalGains() });
     const proposal = await service.proposal(actor, SOURCE, RUN);
-    expect(proposal.nextPeriodCode).toBe('FY2026-27');
+    expect(proposal.nextPeriodCode).toBe('TY2026-27');
     expect(proposal.items).toEqual([
       { lossTypeCode: 'SHORT_TERM', originPeriodCode: 'FY2025-26', amount: '20000.00', source: 'CURRENT_YEAR' },
       { lossTypeCode: 'LONG_TERM', originPeriodCode: 'FY2025-26', amount: '100000.00', source: 'CURRENT_YEAR' },
@@ -116,8 +118,8 @@ describe('capital-loss carry-forward', () => {
     expect(created).toHaveLength(3);
     expect(created[0]).toMatchObject({
       caseId: TARGET,
-      lossHeadCode: 'CAPITAL_GAINS',
-      lossTypeCode: 'SHORT_TERM',
+      lossHeadCode: 'CAPITAL_GAINS_STCL',
+      lossTypeCode: 'BROUGHT_FORWARD',
       originPeriodCode: 'FY2025-26',
       openingAmount: '20000.00',
       utilisedAmount: '0.00',
@@ -125,7 +127,12 @@ describe('capital-loss carry-forward', () => {
       verifiedStatus: 'UNVERIFIED',
     });
     expect(created[0]?.['details']).toMatchObject({ sourceRunId: RUN, sourceCaseId: SOURCE });
-    expect(created[2]).toMatchObject({ originPeriodCode: 'FY2022-23', closingAmount: '50000.00' });
+    expect(created[1]).toMatchObject({ lossHeadCode: 'CAPITAL_GAINS_LTCL' });
+    expect(created[2]).toMatchObject({
+      lossHeadCode: 'CAPITAL_GAINS_LTCL',
+      originPeriodCode: 'FY2022-23',
+      closingAmount: '50000.00',
+    });
   });
 
   it('does nothing twice for the same run', async () => {
@@ -158,7 +165,7 @@ describe('capital-loss carry-forward', () => {
         RUN,
         TARGET,
       ),
-    ).rejects.toThrow(/FY2026-27/);
+    ).rejects.toThrow(/TY2026-27/);
   });
 
   it('records nothing when no loss is left', async () => {

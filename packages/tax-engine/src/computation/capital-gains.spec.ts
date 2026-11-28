@@ -297,6 +297,27 @@ describe('capital losses carried forward and brought forward (s.74)', () => {
     expect(output.specialRateTax).toBe('30000.00');
   });
 
+  it('reads a loss entered in the web form (head CAPITAL_GAINS_STCL, type BROUGHT_FORWARD)', () => {
+    const formLoss: LossBalance = {
+      ...lossBalance('l4', 'BROUGHT_FORWARD', 'FY2023-24', '50000.00'),
+      lossHeadCode: 'CAPITAL_GAINS_STCL',
+    };
+    const output = run(
+      [
+        txn('d4', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+        }),
+      ],
+      true,
+      [formLoss],
+    );
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('150000.00');
+    expect(output.specialRateTax).toBe('30000.00');
+  });
+
   it('does not use a long-term loss against a short-term gain', () => {
     const output = run(
       [

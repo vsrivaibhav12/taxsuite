@@ -15,6 +15,7 @@ import {
   type TaxCreditRecord,
   type TaxCreditUpdate,
   type TaxElectionInsert,
+  type CapitalTransactionSnapshotRecord,
   type LossBalanceRecord,
   type TaxElectionRecord,
   type TaxElectionUpdate,
@@ -624,6 +625,63 @@ export class PgTaxInputRepository implements TaxInputRepository {
         utilisedAmount: row.utilised_amount,
         closingAmount: row.closing_amount,
         verifiedStatus: row.verified_status,
+      }));
+    });
+  }
+
+  async listCapitalTransactionsForSnapshot(
+    firmId: UUID,
+    caseId: UUID,
+  ): Promise<CapitalTransactionSnapshotRecord[]> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        asset_class: string;
+        asset_identifier: string | null;
+        transaction_type: string;
+        acquisition_date: string | null;
+        transfer_date: string | null;
+        quantity: string | null;
+        gross_consideration: string | null;
+        transfer_expenses: string;
+        acquisition_cost: string | null;
+        improvement_cost: string;
+        stt_amount: string;
+        source_document_id: string | null;
+        source_reference: string | null;
+        transaction_metadata: Record<string, unknown> | null;
+        version: number;
+      }>(
+        `SELECT t.id, t.asset_class, t.asset_identifier, t.transaction_type,
+                t.acquisition_date::text AS acquisition_date, t.transfer_date::text AS transfer_date,
+                t.quantity::text AS quantity, t.gross_consideration::text AS gross_consideration,
+                t.transfer_expenses::text AS transfer_expenses,
+                t.acquisition_cost::text AS acquisition_cost,
+                t.improvement_cost::text AS improvement_cost, t.stt_amount::text AS stt_amount,
+                t.source_document_id, t.source_reference, t.transaction_metadata, t.version
+           FROM capital_transactions t
+           JOIN tax_cases c ON c.id = t.tax_case_id
+          WHERE c.firm_id = $1 AND c.id = $2
+          ORDER BY t.created_at, t.id`,
+        [firmId, caseId],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        assetClass: row.asset_class,
+        assetIdentifier: row.asset_identifier,
+        transactionType: row.transaction_type,
+        acquisitionDate: row.acquisition_date,
+        transferDate: row.transfer_date,
+        quantity: row.quantity,
+        grossConsideration: row.gross_consideration,
+        transferExpenses: row.transfer_expenses,
+        acquisitionCost: row.acquisition_cost,
+        improvementCost: row.improvement_cost,
+        sttAmount: row.stt_amount,
+        sourceDocumentId: row.source_document_id,
+        sourceReference: row.source_reference,
+        details: row.transaction_metadata ?? {},
+        version: row.version,
       }));
     });
   }

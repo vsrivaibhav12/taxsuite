@@ -39,12 +39,18 @@ export interface CarryForwardProposal {
   note: string;
 }
 
-/** The income-year code that follows `FY2025-26`, which is `FY2026-27`. */
+/**
+ * The period code of the year that follows `code`. Income years up to FY2025-26 are financial
+ * years under the 1961 Act (`FY...`); from 2026-27 they are tax years under the 2025 Act
+ * (`TY...`), so `FY2025-26` is followed by `TY2026-27` and `TY2026-27` by `TY2027-28`.
+ * A suffix after the year range is kept.
+ */
 export function nextPeriodCode(code: string): string | undefined {
-  const match = /^FY(\d{4})-\d{2}(.*)$/.exec(code);
+  const match = /^(?:FY|TY)(\d{4})-\d{2}(.*)$/.exec(code);
   if (!match) return undefined;
   const next = Number(match[1]) + 1;
-  return `FY${next}-${String((next + 1) % 100).padStart(2, '0')}${match[2] ?? ''}`;
+  const prefix = next >= 2026 ? 'TY' : 'FY';
+  return `${prefix}${next}-${String((next + 1) % 100).padStart(2, '0')}${match[2] ?? ''}`;
 }
 
 @Injectable()
@@ -163,8 +169,11 @@ export class CapitalLossCarryForwardService {
     for (const item of proposal.items) {
       created.push(
         await this.losses.createLossBalance(actor, targetCaseId, {
-          lossHeadCode: 'CAPITAL_GAINS',
-          lossTypeCode: item.lossTypeCode,
+          // The codes the loss-balance form writes, so the row is editable there and the
+          // engine reads its term from the head.
+          lossHeadCode:
+            item.lossTypeCode === 'SHORT_TERM' ? 'CAPITAL_GAINS_STCL' : 'CAPITAL_GAINS_LTCL',
+          lossTypeCode: 'BROUGHT_FORWARD',
           originPeriodCode: item.originPeriodCode,
           openingAmount: item.amount,
           utilisedAmount: '0.00',
