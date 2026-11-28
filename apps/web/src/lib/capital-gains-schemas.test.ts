@@ -28,6 +28,13 @@ const baseForm: CapitalTransactionFormValues = {
   transferExpenses: '450.25',
   sttAmount: '295.00',
   fmv31Jan2018: '962.00',
+  exemptionSection: '',
+  propertyKind: '',
+  newAssetCost: '',
+  newAssetDate: '',
+  newAssetKind: 'PURCHASE',
+  cgasDeposit: '',
+  ownsOtherHouse: '',
   sourceDocumentId: '',
   sourceReference: 'Zerodha Tax P&L FY25-26',
   note: 'Pre-31-Jan-2018 lot',
@@ -219,5 +226,60 @@ describe('capital gains provenance and exact totals', () => {
   it('sums decimal strings in exact BigInt paise without floating point', () => {
     const total = sumOptionalAmountPaise(['0.10', '0.20', null, undefined, '295000.00']);
     expect(formatPaise(total)).toBe('295000.30');
+  });
+});
+
+describe('reinvestment exemption details', () => {
+  const house: CapitalTransactionFormValues = {
+    ...baseForm,
+    assetClass: 'IMMOVABLE_PROPERTY',
+    propertyKind: 'RESIDENTIAL_HOUSE',
+    exemptionSection: '54',
+    newAssetCost: '1200000.00',
+    newAssetDate: '2026-01-15',
+    newAssetKind: 'PURCHASE',
+    cgasDeposit: '50000.00',
+  };
+
+  it('writes the details the engine reads', () => {
+    expect(buildCapitalTransactionPayload(house).details).toMatchObject({
+      propertyKind: 'RESIDENTIAL_HOUSE',
+      exemptionSection: '54',
+      newAssetCost: '1200000.00',
+      newAssetDate: '2026-01-15',
+      newAssetKind: 'PURCHASE',
+      cgasDeposit: '50000.00',
+    });
+    expect(buildCapitalTransactionPayload(baseForm).details).not.toHaveProperty('exemptionSection');
+  });
+
+  it('asks the questions each section needs', () => {
+    const missingDate = capitalTransactionFormSchema.safeParse({ ...house, newAssetDate: '' });
+    expect(missingDate.success).toBe(false);
+    const notHouse = capitalTransactionFormSchema.safeParse({ ...house, propertyKind: '' });
+    expect(notHouse.success).toBe(false);
+    const unsaid = capitalTransactionFormSchema.safeParse({
+      ...baseForm,
+      exemptionSection: '54F',
+      newAssetCost: '500000.00',
+      newAssetDate: '2026-01-15',
+    });
+    expect(unsaid.success).toBe(false);
+    const answered = capitalTransactionFormSchema.safeParse({
+      ...baseForm,
+      exemptionSection: '54F',
+      newAssetCost: '500000.00',
+      newAssetDate: '2026-01-15',
+      ownsOtherHouse: 'false',
+    });
+    expect(answered.success).toBe(true);
+  });
+
+  it('resends the details when an exemption field changes', () => {
+    expect(
+      capitalTransactionPatchForChanges(house, { ...house, newAssetCost: '900000.00' }),
+    ).toEqual({
+      details: expect.objectContaining({ newAssetCost: '900000.00' }),
+    });
   });
 });

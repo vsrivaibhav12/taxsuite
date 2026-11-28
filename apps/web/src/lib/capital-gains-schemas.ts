@@ -89,6 +89,20 @@ export function isCalendarDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+export const EXEMPTION_SECTIONS = [
+  { code: '', label: 'No reinvestment exemption' },
+  { code: '54', label: 's.54 — new residential house (gain on a residential house)' },
+  { code: '54F', label: 's.54F — new residential house (gain on any other long-term asset)' },
+  { code: '54EC', label: 's.54EC — specified bonds (gain on land or building)' },
+] as const;
+
+const optionalDate = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || isCalendarDate(value), {
+    message: 'Use a valid calendar date in YYYY-MM-DD form, or leave it empty.',
+  });
+
 export const capitalTransactionFormSchema = z
   .object({
     assetClass: z.enum(CATEGORY_CODES, { message: 'Choose the asset category.' }),
@@ -136,6 +150,21 @@ export const capitalTransactionFormSchema = z
     fmv31Jan2018: optionalAmount(
       'Enter FMV on 31-Jan-2018 as a decimal string with up to two places.',
     ),
+    exemptionSection: z.enum(['', '54', '54F', '54EC'], { message: 'Choose the exemption.' }),
+    propertyKind: z.enum(['', 'RESIDENTIAL_HOUSE', 'OTHER'], {
+      message: 'Choose the property kind.',
+    }),
+    newAssetCost: optionalAmount(
+      'Enter the cost of the new house or bonds as a decimal string with up to two places.',
+    ),
+    newAssetDate: optionalDate,
+    newAssetKind: z.enum(['PURCHASE', 'CONSTRUCTION'], {
+      message: 'Choose purchase or construction.',
+    }),
+    cgasDeposit: optionalAmount(
+      'Enter the Capital Gains Account deposit as a decimal string with up to two places.',
+    ),
+    ownsOtherHouse: z.enum(['', 'true', 'false'], { message: 'Answer yes or no.' }),
     sourceDocumentId: z
       .string()
       .trim()
@@ -159,6 +188,29 @@ export const capitalTransactionFormSchema = z
         path: ['transferDate'],
         message: 'Transfer date cannot be earlier than acquisition date.',
       });
+    }
+    if (values.exemptionSection !== '') {
+      if (values.exemptionSection === '54F' && values.ownsOtherHouse === '') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ownsOtherHouse'],
+          message: 'State whether the taxpayer owns more than one other residential house.',
+        });
+      }
+      if (values.newAssetCost !== '' && values.newAssetDate === '') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['newAssetDate'],
+          message: 'Enter the date the new house or bonds were bought or completed.',
+        });
+      }
+      if (values.exemptionSection === '54' && values.propertyKind !== 'RESIDENTIAL_HOUSE') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['propertyKind'],
+          message: 's.54 applies to a residential house; mark the property accordingly.',
+        });
+      }
     }
     if (values.transactionType === 'TRANSFER' && values.grossConsideration === '') {
       ctx.addIssue({
@@ -203,6 +255,21 @@ function buildDetails(values: CapitalTransactionFormValues): Record<string, unkn
   }
   if (values.note !== '') {
     details.note = values.note;
+  }
+  if (values.assetClass === 'IMMOVABLE_PROPERTY' && values.propertyKind !== '') {
+    details.propertyKind = values.propertyKind;
+  }
+  if (values.exemptionSection !== '') {
+    details.exemptionSection = values.exemptionSection;
+    if (values.newAssetCost !== '') details.newAssetCost = values.newAssetCost;
+    if (values.newAssetDate !== '') details.newAssetDate = values.newAssetDate;
+    if (values.exemptionSection !== '54EC') {
+      details.newAssetKind = values.newAssetKind;
+      if (values.cgasDeposit !== '') details.cgasDeposit = values.cgasDeposit;
+    }
+    if (values.exemptionSection === '54F' && values.ownsOtherHouse !== '') {
+      details.ownsOtherHouse = values.ownsOtherHouse;
+    }
   }
   return details;
 }
@@ -274,7 +341,14 @@ export function capitalTransactionPatchForChanges(
     next.assetClass !== previous.assetClass ||
     next.assetDescription !== previous.assetDescription ||
     next.fmv31Jan2018 !== previous.fmv31Jan2018 ||
-    next.note !== previous.note
+    next.note !== previous.note ||
+    next.exemptionSection !== previous.exemptionSection ||
+    next.propertyKind !== previous.propertyKind ||
+    next.newAssetCost !== previous.newAssetCost ||
+    next.newAssetDate !== previous.newAssetDate ||
+    next.newAssetKind !== previous.newAssetKind ||
+    next.cgasDeposit !== previous.cgasDeposit ||
+    next.ownsOtherHouse !== previous.ownsOtherHouse
   ) {
     patch.details = buildDetails(next);
   }

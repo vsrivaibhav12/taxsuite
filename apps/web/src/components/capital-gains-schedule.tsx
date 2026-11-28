@@ -11,6 +11,7 @@ import { problemText } from '../lib/workbench';
 import {
   CAPITAL_ASSET_CATEGORIES,
   CAPITAL_TRANSACTION_TYPES,
+  EXEMPTION_SECTIONS,
   MANUAL_ENTRY_REFERENCE,
   assetCategoryOf,
   buildCapitalTransactionPayload,
@@ -52,6 +53,19 @@ function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormVal
     transferExpenses: item?.transferExpenses ?? '0.00',
     sttAmount: item?.sttAmount ?? '0.00',
     fmv31Jan2018: detail(item?.details?.fmv31Jan2018),
+    exemptionSection: (['54', '54F', '54EC'].includes(detail(item?.details?.exemptionSection))
+      ? detail(item?.details?.exemptionSection)
+      : '') as CapitalTransactionFormValues['exemptionSection'],
+    propertyKind: (['RESIDENTIAL_HOUSE', 'OTHER'].includes(detail(item?.details?.propertyKind))
+      ? detail(item?.details?.propertyKind)
+      : '') as CapitalTransactionFormValues['propertyKind'],
+    newAssetCost: detail(item?.details?.newAssetCost),
+    newAssetDate: detail(item?.details?.newAssetDate),
+    newAssetKind: item?.details?.newAssetKind === 'CONSTRUCTION' ? 'CONSTRUCTION' : 'PURCHASE',
+    cgasDeposit: detail(item?.details?.cgasDeposit),
+    ownsOtherHouse: (['true', 'false'].includes(detail(item?.details?.ownsOtherHouse))
+      ? detail(item?.details?.ownsOtherHouse)
+      : '') as CapitalTransactionFormValues['ownsOtherHouse'],
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     note: detail(item?.details?.note),
@@ -73,6 +87,13 @@ function normalized(values: CapitalTransactionFormValues): CapitalTransactionFor
     transferExpenses: values.transferExpenses.trim(),
     sttAmount: values.sttAmount.trim(),
     fmv31Jan2018: values.fmv31Jan2018.trim(),
+    exemptionSection: values.exemptionSection,
+    propertyKind: values.propertyKind,
+    newAssetCost: values.newAssetCost.trim(),
+    newAssetDate: values.newAssetDate.trim(),
+    newAssetKind: values.newAssetKind,
+    cgasDeposit: values.cgasDeposit.trim(),
+    ownsOtherHouse: values.ownsOtherHouse,
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
     note: values.note.trim(),
@@ -370,6 +391,110 @@ function CapitalTransactionForm({
               rule release.
             </span>
           </Field>
+        ) : null}
+        {watch('assetClass') === 'IMMOVABLE_PROPERTY' ? (
+          <Field id="cg-property-kind" label="Property kind" error={errors.propertyKind?.message}>
+            <select id="cg-property-kind" {...register('propertyKind')}>
+              <option value="">Not stated</option>
+              <option value="RESIDENTIAL_HOUSE">Residential house</option>
+              <option value="OTHER">Land or other building</option>
+            </select>
+          </Field>
+        ) : null}
+        <Field
+          id="cg-exemption"
+          label="Reinvestment exemption (long-term gains)"
+          error={errors.exemptionSection?.message}
+          wide
+        >
+          <select id="cg-exemption" {...register('exemptionSection')}>
+            {EXEMPTION_SECTIONS.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <span className="small muted">
+            Applied by the engine from an owner-unverified release (A-070 to A-072); lock-in periods
+            are not tracked.
+          </span>
+        </Field>
+        {watch('exemptionSection') !== '' ? (
+          <>
+            <Field
+              id="cg-new-cost"
+              label={
+                watch('exemptionSection') === '54EC'
+                  ? 'Amount invested in bonds'
+                  : 'Cost of new house'
+              }
+              error={errors.newAssetCost?.message}
+            >
+              <input
+                id="cg-new-cost"
+                inputMode="decimal"
+                placeholder="0.00"
+                aria-invalid={Boolean(errors.newAssetCost)}
+                {...register('newAssetCost')}
+              />
+            </Field>
+            <Field
+              id="cg-new-date"
+              label={
+                watch('exemptionSection') === '54EC'
+                  ? 'Date bonds bought'
+                  : 'Date bought or completed'
+              }
+              error={errors.newAssetDate?.message}
+            >
+              <input
+                id="cg-new-date"
+                placeholder="YYYY-MM-DD"
+                aria-invalid={Boolean(errors.newAssetDate)}
+                {...register('newAssetDate')}
+              />
+            </Field>
+            {watch('exemptionSection') !== '54EC' ? (
+              <>
+                <Field
+                  id="cg-new-kind"
+                  label="New house acquired by"
+                  error={errors.newAssetKind?.message}
+                >
+                  <select id="cg-new-kind" {...register('newAssetKind')}>
+                    <option value="PURCHASE">Purchase</option>
+                    <option value="CONSTRUCTION">Construction</option>
+                  </select>
+                </Field>
+                <Field
+                  id="cg-cgas"
+                  label="Deposit in Capital Gains Account Scheme"
+                  error={errors.cgasDeposit?.message}
+                >
+                  <input
+                    id="cg-cgas"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    aria-invalid={Boolean(errors.cgasDeposit)}
+                    {...register('cgasDeposit')}
+                  />
+                </Field>
+              </>
+            ) : null}
+            {watch('exemptionSection') === '54F' ? (
+              <Field
+                id="cg-other-house"
+                label="Owns more than one other residential house?"
+                error={errors.ownsOtherHouse?.message}
+              >
+                <select id="cg-other-house" {...register('ownsOtherHouse')}>
+                  <option value="">Not stated</option>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </Field>
+            ) : null}
+          </>
         ) : null}
         <Field id="cg-document" label="Source document" error={errors.sourceDocumentId?.message}>
           <select id="cg-document" {...register('sourceDocumentId')}>
