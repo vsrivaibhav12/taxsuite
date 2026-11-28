@@ -4754,7 +4754,7 @@ components:
         decidedAt: { type: string, format: date-time }
     FilingPack:
       type: object
-      required: [caseId, runId, formCode, assessmentYear, payloadSha256, readiness, blockers, regimeComparison, markdown]
+      required: [caseId, runId, formCode, assessmentYear, payloadSha256, readiness, blockers, regimeComparison, presumptive, markdown]
       properties:
         caseId: { type: string, format: uuid }
         runId: { type: string, format: uuid }
@@ -4781,6 +4781,21 @@ components:
             lowestRegimeCode: { type: string }
             appliedMinusLowest: { type: string }
             note: { type: string }
+        presumptive:
+          type: array
+          items:
+            type: object
+            required: [scheme, natureOfBusiness, totalReceipts, receiptsDigital, receiptsOther, presumptiveIncome, declaredIncome, aboveMinimum, vehicleCount]
+            properties:
+              scheme: { type: string, enum: [S44AD, S44ADA, S44AE] }
+              natureOfBusiness: { type: string }
+              totalReceipts: { type: string }
+              receiptsDigital: { type: string }
+              receiptsOther: { type: string }
+              presumptiveIncome: { type: string }
+              declaredIncome: { type: string }
+              aboveMinimum: { type: string }
+              vehicleCount: { type: integer }
         markdown: { type: string }
     AdvanceTaxProjection:
       type: object

@@ -3391,6 +3391,18 @@ export interface components {
                 appliedMinusLowest: string;
                 note: string;
             };
+            presumptive: {
+                /** @enum {string} */
+                scheme: "S44AD" | "S44ADA" | "S44AE";
+                natureOfBusiness: string;
+                totalReceipts: string;
+                receiptsDigital: string;
+                receiptsOther: string;
+                presumptiveIncome: string;
+                declaredIncome: string;
+                aboveMinimum: string;
+                vehicleCount: number;
+            }[];
             markdown: string;
         };
         AdvanceTaxProjection: {

@@ -31,6 +31,7 @@ import {
   checkPortalRules,
   ITR1_CATEGORY_BD_BUSINESS_RULES,
   type ItrDraftResult,
+  type PresumptiveSummaryRow,
   type RegimeComparisonReport,
   classifyDraftIssues,
   type ClassifiedDraftIssue,
@@ -254,6 +255,7 @@ export interface FilingPackView {
   readiness: 'READY_FOR_REVIEW' | 'BLOCKED';
   blockers: string[];
   regimeComparison: RegimeComparisonReport;
+  presumptive: PresumptiveSummaryRow[];
   /** Reviewer-readable pack; carries no identity data. */
   markdown: string;
 }
@@ -545,6 +547,7 @@ export class ReturnDraftService {
       readiness: pack.readiness,
       blockers: pack.blockers,
       regimeComparison: pack.regimeComparison,
+      presumptive: pack.presumptive,
       markdown: pack.markdown,
     };
   }

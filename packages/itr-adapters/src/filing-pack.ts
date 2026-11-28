@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { TaxComputationOutput } from '@taxsuite/domain';
 import type { ValidationIssue } from '@taxsuite/validation';
+import { formatDecimal, parseMoney } from '@taxsuite/tax-engine';
 import type { ItrDraftResult } from './itr1-ay2026-27';
 
 /**
@@ -42,6 +43,19 @@ export interface RegimeComparisonReport {
   note: string;
 }
 
+export interface PresumptiveSummaryRow {
+  scheme: 'S44AD' | 'S44ADA' | 'S44AE';
+  natureOfBusiness: string;
+  totalReceipts: string;
+  receiptsDigital: string;
+  receiptsOther: string;
+  presumptiveIncome: string;
+  declaredIncome: string;
+  /** Declared income above the deemed minimum (s.44AD(2) / 44ADA(2)); negative is not allowed. */
+  aboveMinimum: string;
+  vehicleCount: number;
+}
+
 export interface FilingPack {
   formCode: string;
   assessmentYear: string;
@@ -49,6 +63,8 @@ export interface FilingPack {
   readiness: 'READY_FOR_REVIEW' | 'BLOCKED';
   blockers: string[];
   regimeComparison: RegimeComparisonReport;
+  /** One row per presumptive line (ss.44AD, 44ADA, 44AE); empty when the case has none. */
+  presumptive: PresumptiveSummaryRow[];
   json: Record<string, unknown>;
   markdown: string;
 }
@@ -98,6 +114,25 @@ export function buildRegimeComparison(computation: TaxComputationOutput): Regime
 
 const money = (value: string | undefined): string => value ?? '-';
 
+export function buildPresumptiveSummary(
+  computation: TaxComputationOutput,
+): PresumptiveSummaryRow[] {
+  return (computation.selectedRegimeDetail?.presumptive.lines ?? []).map((line) => {
+    const above = parseMoney(line.declaredIncome).minus(parseMoney(line.presumptiveIncome));
+    return {
+      scheme: line.scheme,
+      natureOfBusiness: line.natureOfBusiness,
+      totalReceipts: line.totalReceipts,
+      receiptsDigital: line.receiptsDigital,
+      receiptsOther: line.receiptsOther,
+      presumptiveIncome: line.presumptiveIncome,
+      declaredIncome: line.declaredIncome,
+      aboveMinimum: formatDecimal(above),
+      vehicleCount: line.vehicles.length,
+    };
+  });
+}
+
 export function buildFilingPack(input: FilingPackInput): FilingPack {
   const { computation, draft, validationIssues, gapPaths } = input;
   const hash = input.payloadSha256 ?? payloadSha256(draft.payload);
@@ -117,6 +152,7 @@ export function buildFilingPack(input: FilingPackInput): FilingPack {
     );
   }
   const comparison = buildRegimeComparison(computation);
+  const presumptive = buildPresumptiveSummary(computation);
   const readiness = blockers.length === 0 ? 'READY_FOR_REVIEW' : 'BLOCKED';
 
   const lines: string[] = [];
@@ -161,6 +197,24 @@ export function buildFilingPack(input: FilingPackInput): FilingPack {
   }
   lines.push(comparison.note);
   lines.push('');
+  if (presumptive.length > 0) {
+    lines.push('## Presumptive income');
+    lines.push('');
+    lines.push(
+      '| Scheme | Business | Receipts | Digital | Other | Deemed minimum | Declared | Above minimum |',
+    );
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    for (const row of presumptive) {
+      lines.push(
+        `| ${row.scheme} | ${row.natureOfBusiness} | ${row.totalReceipts} | ${row.receiptsDigital} | ${row.receiptsOther} | ${row.presumptiveIncome} | ${row.declaredIncome} | ${row.aboveMinimum} |`,
+      );
+    }
+    lines.push('');
+    lines.push(
+      'Declared income below the deemed minimum takes the case out of the presumptive scheme (books and audit rules apply). The limits and rates come from the rule release (owner-unverified).',
+    );
+    lines.push('');
+  }
   lines.push('## Computation summary');
   lines.push('');
   lines.push('| Line | Amount |');
@@ -220,6 +274,7 @@ export function buildFilingPack(input: FilingPackInput): FilingPack {
     readiness,
     blockers,
     regimeComparison: comparison,
+    presumptive,
     json: {
       formCode: draft.formCode,
       assessmentYear: draft.assessmentYear,
@@ -231,6 +286,7 @@ export function buildFilingPack(input: FilingPackInput): FilingPack {
       readiness,
       blockers,
       regimeComparison: comparison,
+      presumptive,
       validation: { errors: errors.length, warnings: warnings.length },
       gapCount: gapPaths.length,
     },

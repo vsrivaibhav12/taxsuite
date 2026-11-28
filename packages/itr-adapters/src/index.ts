@@ -24,10 +24,16 @@ export type {
 } from './validation-catalogue';
 export { checkCategoryBD, ITR1_CATEGORY_BD_BUSINESS_RULES } from './portal-rules-warnings';
 export type { CategoryFinding } from './portal-rules-warnings';
-export { buildFilingPack, buildRegimeComparison, payloadSha256 } from './filing-pack';
+export {
+  buildFilingPack,
+  buildPresumptiveSummary,
+  buildRegimeComparison,
+  payloadSha256,
+} from './filing-pack';
 export type {
   FilingPack,
   FilingPackInput,
+  PresumptiveSummaryRow,
   RegimeComparisonReport,
   RegimeComparisonRow,
 } from './filing-pack';

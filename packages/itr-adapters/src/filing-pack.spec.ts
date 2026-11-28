@@ -147,3 +147,75 @@ describe('filing pack', () => {
     expect(one.payloadSha256).not.toBe(two.payloadSha256);
   });
 });
+
+describe('presumptive section of the filing pack', () => {
+  const withPresumptive = computation({
+    selectedRegimeDetail: {
+      salaryGross: '0.00',
+      standardDeduction: '0.00',
+      professionalTax: '0.00',
+      deductionsAllowedByCode: {},
+      deductionsClaimedByCode: {},
+      houseProperty: {
+        properties: [],
+        broughtForward: [],
+        incomeBeforeSetOff: '0.00',
+        broughtForwardSetOff: '0.00',
+        lossSetOffAgainstOtherHeads: '0.00',
+        lossCarriedForward: '0.00',
+        contribution: '0.00',
+      },
+      presumptive: {
+        income: '160000.00',
+        lines: [
+          {
+            itemId: '00000000-0000-4000-8000-0000000000b1',
+            scheme: 'S44AD',
+            natureOfBusiness: 'Retail trade',
+            receiptsDigital: '2000000.00',
+            receiptsOther: '500000.00',
+            totalReceipts: '2500000.00',
+            presumptiveIncome: '160000.00',
+            incomeAtDigitalRate: '120000.00',
+            incomeAtOtherRate: '40000.00',
+            declaredIncome: '175000.00',
+            vehicles: [],
+          },
+        ],
+      },
+    },
+  } as Partial<TaxComputationOutput>);
+
+  it('adds a presumptive table and the amount declared above the deemed minimum', () => {
+    const pack = buildFilingPack({
+      computation: withPresumptive,
+      draft: draft(),
+      validationIssues: [],
+      gapPaths: [],
+      generatedAt: 'x',
+      ownerVerified: false,
+    });
+    expect(pack.presumptive).toEqual([
+      expect.objectContaining({
+        scheme: 'S44AD',
+        aboveMinimum: '15000.00',
+        presumptiveIncome: '160000.00',
+      }),
+    ]);
+    expect(pack.markdown).toContain('## Presumptive income');
+    expect(pack.markdown).toContain('| S44AD | Retail trade | 2500000.00');
+  });
+
+  it('has no presumptive section for a case without presumptive income', () => {
+    const pack = buildFilingPack({
+      computation: computation(),
+      draft: draft(),
+      validationIssues: [],
+      gapPaths: [],
+      generatedAt: 'x',
+      ownerVerified: false,
+    });
+    expect(pack.presumptive).toEqual([]);
+    expect(pack.markdown).not.toContain('## Presumptive income');
+  });
+});

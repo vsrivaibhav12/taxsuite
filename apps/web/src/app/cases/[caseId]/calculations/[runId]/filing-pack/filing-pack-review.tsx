@@ -116,6 +116,36 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
             <p className="notice">{pack.regimeComparison.note}</p>
           </section>
 
+          {pack.presumptive.length > 0 ? (
+            <section aria-labelledby="presumptive-income">
+              <h2 id="presumptive-income">Presumptive income</h2>
+              <table className="trace-table" aria-label="Presumptive income">
+                <thead>
+                  <tr>
+                    <th scope="col">Scheme</th>
+                    <th scope="col">Business</th>
+                    <th scope="col">Receipts</th>
+                    <th scope="col">Deemed minimum</th>
+                    <th scope="col">Declared</th>
+                    <th scope="col">Above minimum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pack.presumptive.map((row, index) => (
+                    <tr key={`${row.scheme}-${index}`}>
+                      <th scope="row">{row.scheme}</th>
+                      <td>{row.natureOfBusiness}</td>
+                      <td>{row.totalReceipts}</td>
+                      <td>{row.presumptiveIncome}</td>
+                      <td>{row.declaredIncome}</td>
+                      <td>{row.aboveMinimum}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+
           <section aria-labelledby="pack-text">
             <h2 id="pack-text">Full pack</h2>
             <pre className="pack-text">{pack.markdown}</pre>
