@@ -8,6 +8,8 @@ import {
   ITR1_IMPLEMENTED_SERIALS,
   ITR1_SERIAL_BUSINESS_RULES,
   ITR1_VALIDATION_CATALOGUE,
+  ITR4_IMPLEMENTED_SERIALS,
+  ITR4_SERIAL_BUSINESS_RULES,
   ITR4_VALIDATION_CATALOGUE,
   catalogueCoverage,
   type ValidationCatalogue,
@@ -143,6 +145,64 @@ describe('per-serial business rules', () => {
   it('does not run ITR-1 serials against another form', () => {
     for (const rule of ITR1_SERIAL_BUSINESS_RULES) {
       expect(rule.evaluate({}, { formCode: 'ITR-4' } as never)).toEqual([]);
+    }
+  });
+});
+
+describe('ITR-4 per-serial business rules', () => {
+  const bad = {
+    ITR: {
+      ITR4: {
+        IncomeDeductions: { IncomeFromBusinessProf: 100000 },
+        ScheduleBP: {
+          FinanclPartclrOfBusiness: {
+            SundryCreditors: 100,
+            TotCapLiabilities: 100,
+            Inventories: 60,
+            CashInHand: 40,
+            TotalAssets: 900,
+          },
+          PersumptiveInc44AD: {
+            GrsTotalTrnOver: 2500000,
+            GrsTrnOverBank: 2000000,
+            GrsTotalTrnOverInCash: 500000,
+            GrsTrnOverAnyOthMode: 0,
+            TotPersumptiveInc44AD: 100000,
+          },
+        },
+      },
+    },
+  };
+
+  it('implements only serials that exist in the ITR-4 catalogue', () => {
+    const serials = new Set(
+      ITR4_VALIDATION_CATALOGUE.entries.filter((e) => e.category === 'A').map((e) => e.serial),
+    );
+    for (const serial of ITR4_IMPLEMENTED_SERIALS) expect(serials.has(serial)).toBe(true);
+    expect(new Set(ITR4_IMPLEMENTED_SERIALS).size).toBe(ITR4_IMPLEMENTED_SERIALS.length);
+    const coverage = catalogueCoverage('ITR-4');
+    expect(coverage.implementedA.length + coverage.uncoveredA.length).toBe(399);
+    expect(coverage.implementedA.length).toBe(ITR4_IMPLEMENTED_SERIALS.length);
+  });
+
+  it('every serial the checker reports for ITR-4 is implemented and catalogued', () => {
+    const emitted = checkPortalRules(bad).map((violation) => violation.rule);
+    expect(emitted.length).toBeGreaterThan(0);
+    for (const serial of emitted) expect(ITR4_IMPLEMENTED_SERIALS).toContain(serial);
+  });
+
+  it('splitting by serial yields the same findings as the whole checker', () => {
+    const context = { formCode: 'ITR-4' } as never;
+    const split = ITR4_SERIAL_BUSINESS_RULES.flatMap((rule) => rule.evaluate(bad, context));
+    const whole = checkPortalRules(bad);
+    expect(split.map((issue) => issue.code).sort()).toEqual(
+      whole.map((violation) => `PORTAL_RULE_${violation.rule}`).sort(),
+    );
+  });
+
+  it('does not run ITR-4 serials against another form', () => {
+    for (const rule of ITR4_SERIAL_BUSINESS_RULES) {
+      expect(rule.evaluate(bad, { formCode: 'ITR-1' } as never)).toEqual([]);
     }
   });
 });

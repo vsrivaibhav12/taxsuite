@@ -60,6 +60,17 @@ export const ITR1_IMPLEMENTED_SERIALS: readonly number[] = Object.freeze([
   146, 162, 168, 174, 191, 215,
 ]);
 
+/**
+ * ITR-4 Category A serials that `checkPortalRules` evaluates: the arithmetic shared with ITR-1
+ * (renumbered to the ITR-4 document) and the presumptive-income rules. The serial lists were read
+ * from the checker's source with the TypeScript AST; the spec fails when an emitted serial is
+ * missing here or from the catalogue.
+ */
+export const ITR4_IMPLEMENTED_SERIALS: readonly number[] = Object.freeze([
+  1, 2, 3, 4, 7, 8, 9, 13, 14, 18, 19, 46, 49, 51, 52, 53, 54, 55, 56, 57, 60, 61, 64, 65, 66, 127,
+  128, 129, 136, 139, 141, 143, 144, 154, 183, 195, 196, 227, 237, 238, 239, 240, 262, 267,
+]);
+
 export function catalogueFor(formCode: 'ITR-1' | 'ITR-4'): ValidationCatalogue {
   return formCode === 'ITR-4' ? ITR4_VALIDATION_CATALOGUE : ITR1_VALIDATION_CATALOGUE;
 }
@@ -67,14 +78,16 @@ export function catalogueFor(formCode: 'ITR-1' | 'ITR-4'): ValidationCatalogue {
 export interface CatalogueCoverage {
   formCode: 'ITR-1' | 'ITR-4';
   total: Record<ValidationCategory, number>;
-  /** Category A serials checked by this package (ITR-1 only; ITR-4 serials are not mapped yet). */
+  /** Category A serials checked by this package. */
   implementedA: readonly number[];
   uncoveredA: readonly number[];
 }
 
 export function catalogueCoverage(formCode: 'ITR-1' | 'ITR-4'): CatalogueCoverage {
   const catalogue = catalogueFor(formCode);
-  const implemented = formCode === 'ITR-1' ? [...ITR1_IMPLEMENTED_SERIALS] : [];
+  const implemented = [
+    ...(formCode === 'ITR-1' ? ITR1_IMPLEMENTED_SERIALS : ITR4_IMPLEMENTED_SERIALS),
+  ];
   const implementedSet = new Set(implemented);
   return {
     formCode,
@@ -113,6 +126,31 @@ export const ITR1_SERIAL_BUSINESS_RULES: readonly BusinessRule[] = Object.freeze
             message: violation.message,
             severity: 'ERROR' as const,
             source: `${release.releaseId}:${release.sourceVersion}:A${serial}`,
+          }));
+      },
+    });
+  }),
+);
+
+/** One rule per implemented ITR-4 serial, mirroring `ITR1_SERIAL_BUSINESS_RULES`. */
+export const ITR4_SERIAL_BUSINESS_RULES: readonly BusinessRule[] = Object.freeze(
+  ITR4_IMPLEMENTED_SERIALS.map((serial): BusinessRule => {
+    const entry = ITR4_VALIDATION_CATALOGUE.entries.find(
+      (candidate) => candidate.category === 'A' && candidate.serial === serial,
+    );
+    return Object.freeze({
+      code: `ITR4_AY2026_27_A${String(serial).padStart(3, '0')}`,
+      description: `ITR-4 validation rule A${serial} (page ${entry?.page ?? '?'}): ${entry?.text ?? ''}`,
+      evaluate(payload: unknown, context: BusinessValidationContext): ValidationIssue[] {
+        if (context.formCode !== 'ITR-4') return [];
+        return checkPortalRules(payload, { tolerance: 0 })
+          .filter((violation) => violation.rule === serial)
+          .map((violation) => ({
+            code: `PORTAL_RULE_${violation.rule}`,
+            path: violation.pointer,
+            message: violation.message,
+            severity: 'ERROR' as const,
+            source: `${ITR4_VALIDATION_RULES_RELEASE.releaseId}:${ITR4_VALIDATION_RULES_RELEASE.sourceVersion}:A${serial}`,
           }));
       },
     });

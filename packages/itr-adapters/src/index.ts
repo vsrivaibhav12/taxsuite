@@ -9,6 +9,8 @@ export type { PortalValidationRelease } from './portal-rules-business';
 export {
   ITR1_IMPLEMENTED_SERIALS,
   ITR1_SERIAL_BUSINESS_RULES,
+  ITR4_IMPLEMENTED_SERIALS,
+  ITR4_SERIAL_BUSINESS_RULES,
   ITR1_VALIDATION_CATALOGUE,
   ITR4_VALIDATION_CATALOGUE,
   catalogueCoverage,

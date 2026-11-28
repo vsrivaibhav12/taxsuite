@@ -234,7 +234,7 @@ This is a coarse-grained wrapper (one rule for all arithmetic checks). A per-ser
 
 - Serial, category and printed page are machine-extracted and contiguous-checked. The rule wording comes from the PDF text layer and rows can split imperfectly, so treat it as a finding aid and verify against the printed page (owner-unverified, A-019 to A-021).
 - `ITR1_SERIAL_BUSINESS_RULES` splits the arithmetic wrapper into one `BusinessRule` per implemented serial (29 of the 339 Category A rules); `catalogueCoverage('ITR-1')` lists the 310 serials still uncovered, which need schedules not built yet (80G, 80D, TDS/TCS, exempt income, addresses and identity).
-- ITR-4 serials are catalogued but not yet mapped to implemented checks.
+- ITR-4: `ITR4_SERIAL_BUSINESS_RULES` splits the checker the same way for the shared arithmetic (renumbered to the ITR-4 document) and the presumptive-income rules; `catalogueCoverage('ITR-4')` lists the serials still uncovered.
 - Category B and D: `ITR1_CATEGORY_BD_BUSINESS_RULES` evaluates B2 to B9 and D1 from the payload as WARNING-level findings (`portal-rules-warnings.ts`). B1 (PAN-Aadhaar linkage) is checked by the portal against its database and cannot be read from the payload.
 
 ### 8.2 Initial coverage
