@@ -188,15 +188,21 @@ function caseInput(
 
 function build(
   items: unknown[],
-  options: { losses?: unknown[]; regime?: 'OLD' | 'NEW'; questionnaire?: boolean } = {},
+  options: {
+    losses?: unknown[];
+    regime?: 'OLD' | 'NEW';
+    questionnaire?: boolean;
+    capitalTransactions?: unknown[];
+  } = {},
 ) {
+  const base = caseInput(
+    items,
+    options.losses ?? [],
+    options.regime ?? 'OLD',
+    options.questionnaire ?? true,
+  );
   const request = {
-    input: caseInput(
-      items,
-      options.losses ?? [],
-      options.regime ?? 'OLD',
-      options.questionnaire ?? true,
-    ),
+    input: { ...base, capitalTransactions: options.capitalTransactions ?? [] } as typeof base,
     rules: createAy202627Bundle(),
     engineVersion: '0.1.0',
     computedAt: '2026-06-01T10:00:00Z',
@@ -330,6 +336,30 @@ describe('ITR-2 AY 2026-27: house property loss to the official schema', () => {
         '/ITR/ITR2/ScheduleS/Salaries/0/AddressDetail',
       ]),
     );
+  });
+});
+
+describe('ITR-2 AY 2026-27: capital gains are computed but not yet mapped', () => {
+  it('reports a gap instead of writing zero capital gains', () => {
+    const { computation, draft } = build([salary], {
+      capitalTransactions: [
+        {
+          id: '00000000-0000-4000-8000-0000000000c1',
+          assetClass: 'LISTED_EQUITY',
+          transactionType: 'TRANSFER',
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+          transferExpenses: '0.00',
+          improvementCost: '0.00',
+          sttAmount: '500.00',
+          details: {},
+        },
+      ],
+    });
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
+    expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23');
   });
 });
 

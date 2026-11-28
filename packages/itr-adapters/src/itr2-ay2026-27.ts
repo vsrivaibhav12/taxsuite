@@ -102,6 +102,18 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     );
   }
 
+  if (computation.incomeByHead['CAPITAL_GAINS'] !== undefined) {
+    // The engine computes capital gains, but the ITR-2 capital-gain schedules (CG, 112A, 111A,
+    // CYLA, SI and the special-rate tax lines) are not mapped: the zero skeleton would understate
+    // income, so the draft must not pass as complete.
+    b.gap(
+      `${base}/ScheduleCGFor23`,
+      'NO_SOURCE',
+      'capital gains',
+      'Capital gains are computed but the ITR-2 schedules for them are not mapped; do not file from this draft',
+    );
+  }
+
   mapIdentity(b, base, request.identity, {
     personal: `${gen}/PersonalInfo`,
     refund: `${base}/PartB_TTI/Refund/BankAccountDtls`,

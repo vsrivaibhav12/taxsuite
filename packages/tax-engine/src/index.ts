@@ -35,3 +35,9 @@ export {
   createEngineeringTestBundle,
 } from './engineering-test-release';
 export * from './ay2026-27-release';
+export { projectAdvanceTax } from './planning/advance-tax';
+export type {
+  AdvanceTaxInstalment,
+  AdvanceTaxProjection,
+  AdvanceTaxProjectionInput,
+} from './planning/advance-tax';

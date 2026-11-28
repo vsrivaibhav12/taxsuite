@@ -20,3 +20,12 @@ export type {
   ValidationCatalogueEntry,
   ValidationCategory,
 } from './validation-catalogue';
+export { checkCategoryBD, ITR1_CATEGORY_BD_BUSINESS_RULES } from './portal-rules-warnings';
+export type { CategoryFinding } from './portal-rules-warnings';
+export { buildFilingPack, buildRegimeComparison, payloadSha256 } from './filing-pack';
+export type {
+  FilingPack,
+  FilingPackInput,
+  RegimeComparisonReport,
+  RegimeComparisonRow,
+} from './filing-pack';
