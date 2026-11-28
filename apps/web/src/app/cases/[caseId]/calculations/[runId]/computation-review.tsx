@@ -224,6 +224,10 @@ export function ComputationReview({ caseId, runId }: { caseId: string; runId: st
             View the ITR-1 review draft
           </a>{' '}
           <span className="muted small">(read-only, not for filing)</span>
+          <br />
+          <a href={`/cases/${caseId}/calculations/${runId}/filing-pack`}>
+            View the filing pack, regime comparison and advance tax
+          </a>
         </p>
       )}
 

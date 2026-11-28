@@ -1,0 +1,181 @@
+'use client';
+
+import type { components } from '@taxsuite/api-client';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../../../../../lib/api';
+
+type FilingPack = components['schemas']['FilingPack'];
+type Projection = components['schemas']['AdvanceTaxProjection'];
+
+async function readProblem(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: string; code?: string };
+    return body.detail ?? body.code ?? `Request failed with ${response.status}`;
+  } catch {
+    return `Request failed with ${response.status}`;
+  }
+}
+
+async function load<T>(url: string): Promise<{ data?: T; error?: string }> {
+  try {
+    const response = await apiFetch(url);
+    if (!response.ok) return { error: await readProblem(response) };
+    return { data: (await response.json()) as T };
+  } catch (failure) {
+    return { error: failure instanceof Error ? failure.message : String(failure) };
+  }
+}
+
+export function FilingPackReview({ caseId, runId }: { caseId: string; runId: string }) {
+  const [pack, setPack] = useState<FilingPack | null>(null);
+  const [projection, setProjection] = useState<Projection | null>(null);
+  const [packError, setPackError] = useState<string | null>(null);
+  const [projectionError, setProjectionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const base = `/api/v1/tax-cases/${caseId}/calculations/${runId}`;
+    void load<FilingPack>(`${base}/filing-pack`).then((result) => {
+      if (cancelled) return;
+      if (result.data) setPack(result.data);
+      else setPackError(result.error ?? 'Unknown error');
+    });
+    void load<Projection>(`${base}/advance-tax-projection`).then((result) => {
+      if (cancelled) return;
+      if (result.data) setProjection(result.data);
+      else setProjectionError(result.error ?? 'Unknown error');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, runId]);
+
+  return (
+    <main id="main-content" className="review-shell">
+      <h1>Filing pack and regime comparison</h1>
+      <p>
+        <a href={`/cases/${caseId}/calculations/${runId}`}>Back to the computation run</a>
+      </p>
+      <p className="notice" role="note">
+        Read-only review material. It is not a filing approval and the figures come from an
+        owner-unverified rule release.
+      </p>
+
+      {packError ? (
+        <p className="problem" role="alert">
+          The filing pack could not be built: {packError}
+        </p>
+      ) : !pack ? (
+        <p>Building the filing pack…</p>
+      ) : (
+        <>
+          <section aria-labelledby="pack-status">
+            <h2 id="pack-status">
+              Status: {pack.readiness === 'BLOCKED' ? 'Blocked' : 'Ready for review'}
+            </h2>
+            <p>
+              {pack.formCode}, AY {pack.assessmentYear}. Payload hash{' '}
+              <code>{pack.payloadSha256}</code>
+            </p>
+            {pack.blockers.length > 0 ? (
+              <ul>
+                {pack.blockers.map((blocker) => (
+                  <li key={blocker}>{blocker}</li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+
+          <section aria-labelledby="regime-comparison">
+            <h2 id="regime-comparison">Regime comparison</h2>
+            <table className="trace-table" aria-label="Regime comparison">
+              <thead>
+                <tr>
+                  <th scope="col">Regime</th>
+                  <th scope="col">Applied</th>
+                  <th scope="col">Total income</th>
+                  <th scope="col">Tax before interest</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pack.regimeComparison.rows.map((row) => (
+                  <tr key={row.regimeCode}>
+                    <th scope="row">{row.regimeCode}</th>
+                    <td>{row.applied ? 'Yes' : 'No'}</td>
+                    <td>{row.totalIncome}</td>
+                    <td>{row.taxBeforeInterest}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>
+              {pack.regimeComparison.appliedRegimeCode === pack.regimeComparison.lowestRegimeCode
+                ? `${pack.regimeComparison.appliedRegimeCode} is applied and also costs the least.`
+                : `${pack.regimeComparison.appliedRegimeCode} is applied; ${pack.regimeComparison.lowestRegimeCode} would cost ${pack.regimeComparison.appliedMinusLowest} less.`}
+            </p>
+            <p className="notice">{pack.regimeComparison.note}</p>
+          </section>
+
+          <section aria-labelledby="pack-text">
+            <h2 id="pack-text">Full pack</h2>
+            <pre className="pack-text">{pack.markdown}</pre>
+          </section>
+        </>
+      )}
+
+      <section aria-labelledby="advance-tax">
+        <h2 id="advance-tax">Advance tax</h2>
+        {projectionError ? (
+          <p className="problem" role="alert">
+            The advance-tax projection could not be built: {projectionError}
+          </p>
+        ) : !projection ? (
+          <p>Building the projection…</p>
+        ) : projection.status === 'NOT_REQUIRED' ? (
+          <p>{projection.reason}</p>
+        ) : (
+          <>
+            <p>
+              Tax after TDS and TCS: {projection.netTaxPayable}. Paid so far: {projection.totalPaid}
+              . Estimated s.234C interest on the current position:{' '}
+              {projection.estimatedInterest234C}.
+            </p>
+            <table className="trace-table" aria-label="Advance tax instalments">
+              <thead>
+                <tr>
+                  <th scope="col">Due</th>
+                  <th scope="col">Cumulative %</th>
+                  <th scope="col">Required</th>
+                  <th scope="col">Paid by then</th>
+                  <th scope="col">Shortfall</th>
+                  <th scope="col">Estimated interest</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projection.instalments.map((row) => (
+                  <tr key={row.dueDate}>
+                    <th scope="row">{row.dueDate}</th>
+                    <td>{row.cumulativePercent}</td>
+                    <td>{row.cumulativeRequired}</td>
+                    <td>{row.cumulativePaid}</td>
+                    <td>{row.shortfall}</td>
+                    <td>
+                      {row.withinTolerance ? 'None (within tolerance)' : row.estimatedInterest}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        {projection ? (
+          <ul>
+            {projection.caveats.map((caveat) => (
+              <li key={caveat}>{caveat}</li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+    </main>
+  );
+}
