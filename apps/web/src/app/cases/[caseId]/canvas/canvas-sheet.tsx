@@ -299,9 +299,9 @@ export function CanvasSheet({
             onChanged={onChanged}
           />
           <Gated>
-            Recorded for the return and not computed. Gains, exemptions and rates need an approved
-            capital-gains rule release, so a computation run is blocked (CAPITAL_GAINS_UNSUPPORTED)
-            while a transaction exists.
+            Gains are computed for FY 2025-26 transfers from an owner-unverified release (A-060 to
+            A-066). Exemptions under ss.54 to 54F, virtual digital assets and loss carry-forward are
+            not computed.
           </Gated>
         </Card>
       ) : null}

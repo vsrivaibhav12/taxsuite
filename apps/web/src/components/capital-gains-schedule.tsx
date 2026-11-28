@@ -546,11 +546,11 @@ export function CapitalGainsSchedule({
       </div>
 
       <p className="notice" role="note">
-        <strong>Awaiting approved Capital Gains rule release (R2 / R7):</strong> Holding-period
-        classification (STCG/LTCG), s.55(2)(ac) grandfathering, s.111A/112A rates and ₹1.25L
-        exemption, s.115BBH VDA treatment, and s.70/74 set-off are not computed here or in the
-        engine. Recording capital transactions causes computation runs to raise a{' '}
-        <code>CAPITAL_GAINS_UNSUPPORTED</code> blocker until a CA-approved rule release exists.
+        <strong>Computed from an owner-unverified release (A-060 to A-066):</strong> transfers in FY
+        2025-26 are classified short- or long-term, s.111A / s.112 / s.112A rates, the ₹1.25L
+        exemption, 31 January 2018 grandfathering, indexation for old property and s.70/74 set-off
+        are applied by the engine. Virtual digital assets (s.115BBH), exemptions under ss.54 to 54F
+        and capital-loss carry-forward are not computed; a virtual digital asset blocks the run.
       </p>
 
       {locked ? (

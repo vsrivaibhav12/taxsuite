@@ -522,7 +522,7 @@ test.describe('single-canvas workspace', () => {
     await expect(hp.getByText('Flat 402')).toBeVisible();
 
     await expect(
-      page.locator('#sheet-capital-gains .canvas-gated').getByText('CAPITAL_GAINS_UNSUPPORTED'),
+      page.locator('#sheet-capital-gains .canvas-gated').getByText(/owner-unverified release/),
     ).toBeVisible();
     await expect(
       page.locator('#sheet-losses .canvas-gated').getByText('LOSSES_UNSUPPORTED'),
