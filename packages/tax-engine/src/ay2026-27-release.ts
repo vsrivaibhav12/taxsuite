@@ -125,6 +125,7 @@ const P: Record<string, unknown> = {
   'CG.HOLDING_MONTHS.LISTED': '12',
   'CG.HOLDING_MONTHS.OTHER': '24',
   'CG.SURCHARGE_CAP': '0.15',
+  'CG.LOSS_CARRY_FORWARD_YEARS': '8',
   'CG.CII': [
     { year: '2001-02', index: '100' },
     { year: '2002-03', index: '105' },
@@ -521,6 +522,11 @@ const SOURCES: Record<string, RuleParameterSource> = {
       'A-066',
       'Surcharge on tax on these capital gains is capped at 15%; marginal relief on the combined amount is not applied (owner-unverified).',
     ),
+  ),
+  'CG.LOSS_CARRY_FORWARD_YEARS': cite(
+    's.74',
+    ITA,
+    A('A-064', 'Capital losses are carried forward for eight assessment years (owner-unverified).'),
   ),
   'CG.CII': cite(
     's.48 Explanation, notified Cost Inflation Index',

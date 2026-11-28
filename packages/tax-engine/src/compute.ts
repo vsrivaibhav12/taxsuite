@@ -473,6 +473,19 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
                     }
                   : {}),
               })),
+              carryForward: {
+                shortTerm: formatDecimal(capitalGains.unabsorbedShortTermLoss),
+                longTerm: formatDecimal(capitalGains.unabsorbedLongTermLoss),
+              },
+              broughtForward: capitalGains.broughtForward.map((loss) => ({
+                lossId: loss.lossId,
+                originPeriodCode: loss.originPeriodCode,
+                type: loss.type,
+                opening: formatDecimal(loss.opening),
+                used: formatDecimal(loss.used),
+                remaining: formatDecimal(loss.remaining),
+                lapsed: loss.lapsed,
+              })),
               exemption112A: formatDecimal(capitalGains.exemption112A),
               lines: capitalGains.lines.map((line) => ({
                 transactionId: line.transactionId,
@@ -683,7 +696,11 @@ function reportSnapshotGaps(
   }
   // House property losses are handled by the house property module (ss.71(3A), 71B); every
   // other loss head still needs a loss rule this release does not contain.
-  if (input.losses.some((loss) => loss.lossHeadCode !== 'HOUSE_PROPERTY')) {
+  if (
+    input.losses.some(
+      (loss) => loss.lossHeadCode !== 'HOUSE_PROPERTY' && loss.lossHeadCode !== 'CAPITAL_GAINS',
+    )
+  ) {
     issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off for this loss head requires a loss rule');
   }
 }

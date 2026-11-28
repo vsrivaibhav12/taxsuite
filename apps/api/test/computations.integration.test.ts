@@ -1397,7 +1397,7 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
         await client.query(
           `INSERT INTO loss_balances (client_id, tax_period_id, loss_head_code, loss_type_code,
                                        opening_amount, closing_amount, details_json)
-           VALUES ($1,$2,'CAPITAL_GAINS','BROUGHT_FORWARD',50000,50000,'{"originPeriodCode":"FY2023-24"}')`,
+           VALUES ($1,$2,'BUSINESS_PROFESSION','BROUGHT_FORWARD',50000,50000,'{"originPeriodCode":"FY2023-24"}')`,
           [rows[0]?.client_id, rows[0]?.tax_period_id],
         );
       });
@@ -1415,7 +1415,7 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
       );
       expect(stored.body.payload.lossBalances).toEqual([
         expect.objectContaining({
-          lossHeadCode: 'CAPITAL_GAINS',
+          lossHeadCode: 'BUSINESS_PROFESSION',
           closingAmount: '50000.00',
           originPeriodCode: 'FY2023-24',
         }),

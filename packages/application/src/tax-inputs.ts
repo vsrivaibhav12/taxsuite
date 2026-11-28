@@ -703,11 +703,13 @@ export function assessCompleteness(input: {
       );
     }
   }
+  // Capital-gains losses are set off by the engine (s.74); other heads still have no loss rule.
   const relevantLosses = (input.losses ?? []).filter(
     (loss) =>
-      paise(loss.openingAmount) > 0n ||
-      paise(loss.utilisedAmount) > 0n ||
-      paise(loss.closingAmount) > 0n,
+      loss.lossHeadCode !== 'CAPITAL_GAINS' &&
+      (paise(loss.openingAmount) > 0n ||
+        paise(loss.utilisedAmount) > 0n ||
+        paise(loss.closingAmount) > 0n),
   );
   if (relevantLosses.length > 0) {
     warning(

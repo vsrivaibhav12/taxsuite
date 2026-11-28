@@ -33,6 +33,17 @@ export interface CapitalGainBucket {
   rate?: Decimal;
 }
 
+export interface BroughtForwardCapitalLoss {
+  lossId: UUID;
+  originPeriodCode: string;
+  type: 'SHORT_TERM' | 'LONG_TERM';
+  opening: Decimal;
+  used: Decimal;
+  /** Still carried forward; zero once lapsed. */
+  remaining: Decimal;
+  lapsed: boolean;
+}
+
 export interface CapitalGainLine {
   transactionId: UUID;
   bucket: CapitalGainBucketCode;
@@ -50,6 +61,8 @@ export interface CapitalGainsComputation {
   /** Net loss that could not be set off in the year (not carried forward by this module). */
   unabsorbedShortTermLoss: Decimal;
   unabsorbedLongTermLoss: Decimal;
+  /** Brought-forward capital losses and what was done with each (s.74). */
+  broughtForward: BroughtForwardCapitalLoss[];
   exemption112A: Decimal;
   lines: CapitalGainLine[];
   sourceItemIds: UUID[];
@@ -76,6 +89,7 @@ const EMPTY: CapitalGainsComputation = {
   specialTotal: ZERO,
   unabsorbedShortTermLoss: ZERO,
   unabsorbedLongTermLoss: ZERO,
+  broughtForward: [],
   exemption112A: ZERO,
   lines: [],
   sourceItemIds: [],
@@ -326,6 +340,21 @@ export function computeCapitalGains(args: {
   const unabsorbedLong = absorb(longLoss, LONG, 'LONG_TERM');
   const unabsorbedShort = absorb(shortLoss, ALL, 'SHORT_TERM');
 
+  // --- Brought-forward capital losses (s.74), after the current year's own set-off, oldest first.
+  const broughtForward = readBroughtForwardLosses(input, reader, issues);
+  const useBroughtForward = (
+    type: 'SHORT_TERM' | 'LONG_TERM',
+    allowed: CapitalGainBucketCode[],
+  ) => {
+    for (const loss of broughtForward.filter((item) => item.type === type && !item.lapsed)) {
+      const remaining = absorb(loss.remaining, allowed, `BROUGHT_FORWARD_${type}`);
+      loss.used = loss.remaining.minus(remaining);
+      loss.remaining = remaining;
+    }
+  };
+  useBroughtForward('LONG_TERM', LONG);
+  useBroughtForward('SHORT_TERM', ALL);
+
   // --- Annual exemption on s.112A gains.
   const gain112A = gross.get('LTCG_112A') ?? ZERO;
   const exemption = gain112A.lessThan(exemptionLimit) ? gain112A : exemptionLimit;
@@ -380,6 +409,7 @@ export function computeCapitalGains(args: {
     specialTotal,
     unabsorbedShortTermLoss: unabsorbedShort,
     unabsorbedLongTermLoss: unabsorbedLong,
+    broughtForward,
     exemption112A: exemption,
     lines,
     sourceItemIds,
@@ -521,4 +551,65 @@ function classify(args: {
     amount: plainGain,
     method: 'consideration - expenses - cost - improvement, without indexation',
   };
+}
+
+const INCOME_YEAR_CODE = /^FY(\d{4})/;
+
+function readBroughtForwardLosses(
+  input: TaxCaseInput,
+  reader: RuleParameterReader,
+  issues: IssueCollector,
+): BroughtForwardCapitalLoss[] {
+  const recorded = input.losses.filter((loss) => loss.lossHeadCode === 'CAPITAL_GAINS');
+  if (recorded.length === 0) return [];
+  const limit = Number(reader.decimal('CG.LOSS_CARRY_FORWARD_YEARS'));
+  const current = Number(INCOME_YEAR_CODE.exec(input.case.taxPeriod.periodCode)?.[1] ?? NaN);
+  const result: BroughtForwardCapitalLoss[] = [];
+  for (const loss of [...recorded].sort((a, b) =>
+    a.originPeriodCode.localeCompare(b.originPeriodCode),
+  )) {
+    const type =
+      loss.lossTypeCode === 'SHORT_TERM' || loss.lossTypeCode === 'STCL'
+        ? 'SHORT_TERM'
+        : loss.lossTypeCode === 'LONG_TERM' || loss.lossTypeCode === 'LTCL'
+          ? 'LONG_TERM'
+          : undefined;
+    if (!type) {
+      issues.blocker(
+        'CAPITAL_LOSS_TYPE_UNKNOWN',
+        `brought-forward capital loss ${loss.id} needs lossTypeCode SHORT_TERM or LONG_TERM`,
+        `losses[${loss.id}].lossTypeCode`,
+      );
+      continue;
+    }
+    const opening = safeMoney(loss.closingAmount, `losses[${loss.id}].closingAmount`, issues);
+    const origin = Number(INCOME_YEAR_CODE.exec(loss.originPeriodCode)?.[1] ?? NaN);
+    if (Number.isNaN(current) || Number.isNaN(origin)) {
+      issues.blocker(
+        'LOSS_YEAR_UNREADABLE',
+        `the age of brought-forward capital loss ${loss.id} cannot be read from its period code`,
+        `losses[${loss.id}].originPeriodCode`,
+      );
+      continue;
+    }
+    // s.74: carried forward for eight assessment years after the year of the loss.
+    const lapsed = current - origin > limit;
+    if (lapsed) {
+      issues.warning(
+        'CAPITAL_LOSS_LAPSED',
+        `brought-forward capital loss of ${loss.originPeriodCode} is older than ${limit} assessment years and cannot be set off (s.74)`,
+        `losses[${loss.id}]`,
+      );
+    }
+    result.push({
+      lossId: loss.id,
+      originPeriodCode: loss.originPeriodCode,
+      type,
+      opening,
+      used: ZERO,
+      remaining: lapsed ? ZERO : opening,
+      lapsed,
+    });
+  }
+  return result;
 }

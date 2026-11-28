@@ -75,14 +75,18 @@ export function mapEquityCapitalGains(
   const unsupportedLine = detail.lines.find(
     (line) => line.bucket !== 'STCG_111A' && line.bucket !== 'LTCG_112A',
   );
-  const hasLoss = detail.lines.some((line) => parseMoney(line.amount).isNegative());
+  const hasLoss =
+    detail.lines.some((line) => parseMoney(line.amount).isNegative()) ||
+    detail.broughtForward.length > 0 ||
+    parseMoney(detail.carryForward.shortTerm).greaterThan(0) ||
+    parseMoney(detail.carryForward.longTerm).greaterThan(0);
   if (unsupportedBucket || unsupportedLine || hasLoss) {
     b.gap(
       gapPath,
       'NO_SOURCE',
       'capital gains',
       hasLoss
-        ? 'A capital loss is set off in this case; the ITR-2 loss set-off schedules are not mapped, so do not file from this draft'
+        ? 'A capital loss is set off or carried forward in this case; the ITR-2 loss schedules are not mapped, so do not file from this draft'
         : 'Capital gains other than listed equity and equity funds (s.111A and s.112A) are computed but their ITR-2 schedules are not mapped; do not file from this draft',
     );
     return NOT_MAPPED;

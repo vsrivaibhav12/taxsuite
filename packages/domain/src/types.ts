@@ -309,6 +309,18 @@ export interface SelectedRegimeDetail {
       /** Tax at that rate after unused basic exemption; absent for slab-rate gains. */
       tax?: DecimalString;
     }>;
+    /** Net capital loss of the year not absorbed by gains; carried forward under s.74. */
+    carryForward: { shortTerm: DecimalString; longTerm: DecimalString };
+    /** Brought-forward capital losses and how much of each was set off. */
+    broughtForward: Array<{
+      lossId: UUID;
+      originPeriodCode: string;
+      type: 'SHORT_TERM' | 'LONG_TERM';
+      opening: DecimalString;
+      used: DecimalString;
+      remaining: DecimalString;
+      lapsed: boolean;
+    }>;
     /** The s.112A annual exemption used. */
     exemption112A: DecimalString;
     /** Gains before set-off, per transaction. */

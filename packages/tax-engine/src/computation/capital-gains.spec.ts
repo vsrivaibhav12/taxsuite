@@ -1,4 +1,4 @@
-import type { CapitalTransaction, IncomeItem } from '@taxsuite/domain';
+import type { CapitalTransaction, IncomeItem, LossBalance } from '@taxsuite/domain';
 import { describe, expect, it } from 'vitest';
 import { createAy202627Bundle } from '../ay2026-27-release';
 import { computeTaxCase } from '../compute';
@@ -32,7 +32,20 @@ function txn(id: string, overrides: Partial<CapitalTransaction>): CapitalTransac
   };
 }
 
-function run(transactions: CapitalTransaction[], withSalary = true) {
+function lossBalance(id: string, type: string, origin: string, amount: string): LossBalance {
+  return {
+    id: `00000000-0000-4000-8000-0000000000${id}`,
+    lossHeadCode: 'CAPITAL_GAINS',
+    lossTypeCode: type,
+    originPeriodCode: origin,
+    openingAmount: amount,
+    utilisedAmount: '0.00',
+    closingAmount: amount,
+    verified: true,
+  };
+}
+
+function run(transactions: CapitalTransaction[], withSalary = true, losses: LossBalance[] = []) {
   const input = withFyPeriodCode(syntheticInput());
   return computeTaxCase(
     syntheticRequest({
@@ -40,6 +53,7 @@ function run(transactions: CapitalTransaction[], withSalary = true) {
         ...input,
         incomeItems: withSalary ? [SALARY] : [],
         capitalTransactions: transactions,
+        losses,
         deductions: [],
         credits: [],
       },
@@ -246,5 +260,100 @@ describe('capital gains in the AY 2026-27 release', () => {
     ]);
     expect(output.specialRateTax).toBe('0.00');
     expect(output.incomeByHead['CAPITAL_GAINS']).toBe('100000.00');
+  });
+});
+
+describe('capital losses carried forward and brought forward (s.74)', () => {
+  const bigGain = txn('d1', {
+    acquisitionDate: '2024-01-01',
+    transferDate: '2025-08-01',
+    grossConsideration: '800000.00',
+    acquisitionCost: '400000.00',
+  });
+
+  it('sets a brought-forward long-term loss off before the s.112A exemption', () => {
+    const output = run([bigGain], true, [lossBalance('l1', 'LONG_TERM', 'FY2022-23', '100000.00')]);
+    // 4,00,000 - 1,00,000 = 3,00,000; less the 1,25,000 exemption = 1,75,000 x 12.5% = 21,875.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('175000.00');
+    expect(output.specialRateTax).toBe('21875.00');
+    const detail = output.selectedRegimeDetail?.capitalGains;
+    expect(detail?.broughtForward[0]).toMatchObject({ used: '100000.00', remaining: '0.00' });
+  });
+
+  it('sets a brought-forward short-term loss off against a short-term gain at 20%', () => {
+    const output = run(
+      [
+        txn('d2', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+        }),
+      ],
+      true,
+      [lossBalance('l2', 'SHORT_TERM', 'FY2023-24', '50000.00')],
+    );
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('150000.00');
+    expect(output.specialRateTax).toBe('30000.00');
+  });
+
+  it('does not use a long-term loss against a short-term gain', () => {
+    const output = run(
+      [
+        txn('d3', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+        }),
+      ],
+      true,
+      [lossBalance('l3', 'LONG_TERM', 'FY2023-24', '50000.00')],
+    );
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
+    expect(output.selectedRegimeDetail?.capitalGains?.broughtForward[0]).toMatchObject({
+      used: '0.00',
+      remaining: '50000.00',
+    });
+  });
+
+  it('lets a loss older than eight assessment years lapse and says so', () => {
+    const output = run([bigGain], true, [lossBalance('l4', 'LONG_TERM', 'FY2016-17', '100000.00')]);
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('275000.00');
+    expect(output.selectedRegimeDetail?.capitalGains?.broughtForward[0]).toMatchObject({
+      lapsed: true,
+      used: '0.00',
+      remaining: '0.00',
+    });
+    expect(output.warnings.some((warning) => warning.code === 'CAPITAL_LOSS_LAPSED')).toBe(true);
+  });
+
+  it('reports what is still carried forward after a brought-forward loss is used up', () => {
+    const output = run([bigGain], true, [lossBalance('l5', 'LONG_TERM', 'FY2023-24', '500000.00')]);
+    expect(output.selectedRegimeDetail?.capitalGains?.broughtForward[0]).toMatchObject({
+      used: '400000.00',
+      remaining: '100000.00',
+    });
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('0.00');
+  });
+
+  it("reports the year's own unabsorbed loss for carry-forward", () => {
+    const output = run([
+      txn('d6', {
+        assetClass: 'UNLISTED_SHARES',
+        sttAmount: '0.00',
+        acquisitionDate: '2022-01-01',
+        transferDate: '2025-09-01',
+        grossConsideration: '300000.00',
+        acquisitionCost: '400000.00',
+      }),
+    ]);
+    expect(output.selectedRegimeDetail?.capitalGains?.carryForward).toEqual({
+      shortTerm: '0.00',
+      longTerm: '100000.00',
+    });
+    expect(output.warnings.some((warning) => warning.code === 'CAPITAL_LOSS_CARRY_FORWARD')).toBe(
+      true,
+    );
   });
 });
