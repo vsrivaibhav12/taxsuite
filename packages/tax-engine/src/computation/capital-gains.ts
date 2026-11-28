@@ -19,7 +19,7 @@ const ZERO = parseMoney('0');
  * STATUS: OWNER-UNVERIFIED engineering candidate (assumptions A-060 to A-066). Every rate,
  * holding period, exemption and index comes from the release; the module only classifies,
  * computes and sets off. It does not decide residence (resident individual is assumed),
- * handle exemptions under ss.54 to 54F, carry-forward of losses, or non-individual rules.
+ * handle exemptions other than ss.54, 54F and 54EC, carry-forward of losses, or non-individual rules.
  *
  * Buckets:
  *  - STCG_111A   listed equity / equity-oriented fund, STT paid, held 12 months or less (special rate)
@@ -27,9 +27,11 @@ const ZERO = parseMoney('0');
  *  - LTCG_112    other long-term gains, no indexation (special rate)
  *  - LTCG_112_IDX land or building bought before the rate change, indexed option (special rate)
  *  - STCG_SLAB   short-term gains taxed at slab rates (normal income)
+ *  - VDA_115BBH  virtual digital assets: flat rate, only the cost of acquisition is deducted,
+ *                no set-off of losses and no carry-forward, no basic-exemption adjustment
  */
 export type CapitalGainBucketCode =
-  'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB';
+  'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB' | 'VDA_115BBH';
 
 export interface CapitalGainBucket {
   code: CapitalGainBucketCode;
@@ -56,6 +58,8 @@ export interface CapitalGainLine {
   /** Positive gain or negative loss for the transaction, before set-off. */
   amount: Decimal;
   longTerm: boolean;
+  /** Reinvestment exemption already taken off `amount` (ss.54, 54F, 54EC). */
+  exemption?: { section: '54' | '54F' | '54EC'; amount: Decimal };
 }
 
 export interface CapitalGainsComputation {
@@ -191,6 +195,7 @@ export function computeCapitalGains(args: {
 
   const lines: CapitalGainLine[] = [];
   const sourceItemIds: UUID[] = [];
+  const bondsUsed = { amount: ZERO };
 
   for (const transaction of transfers) {
     sourceItemIds.push(transaction.id);
@@ -228,14 +233,6 @@ export function computeCapitalGains(args: {
       );
       continue;
     }
-    if (VIRTUAL_DIGITAL_ASSET.has(transaction.assetClass)) {
-      issues.blocker(
-        'VDA_TAXATION_UNSUPPORTED',
-        `${path} is a virtual digital asset; s.115BBH (flat rate, no cost other than acquisition, no set-off) is not in this release`,
-        path,
-      );
-      continue;
-    }
     const consideration = money(
       transaction.grossConsideration,
       `${path}.grossConsideration`,
@@ -248,6 +245,26 @@ export function computeCapitalGains(args: {
         `${path} needs a consideration and an acquisition cost`,
         path,
       );
+      continue;
+    }
+    if (VIRTUAL_DIGITAL_ASSET.has(transaction.assetClass)) {
+      // s.115BBH: only the cost of acquisition is deducted; expenses and indexation are ignored.
+      const vdaGain = consideration.minus(cost);
+      lines.push({
+        transactionId: transaction.id,
+        bucket: 'VDA_115BBH',
+        amount: vdaGain,
+        longTerm: false,
+      });
+      trace.add({
+        lineCode: `CG.TXN.${transaction.id}`,
+        label: `Virtual digital asset ${transaction.assetIdentifier ?? transaction.assetClass}`,
+        amount: formatDecimal(vdaGain),
+        method: 'consideration - cost of acquisition; no other deduction',
+        legalProvision: 's.115BBH',
+        sourceFactIds: [transaction.id],
+        explanation: 'Taxed at a flat rate; a loss is not set off and is not carried forward.',
+      });
       continue;
     }
     const expenses = safeMoney(transaction.transferExpenses, `${path}.transferExpenses`, issues);
@@ -269,11 +286,24 @@ export function computeCapitalGains(args: {
       issues,
     });
     if (!classified) continue;
+    const exemption = applyReinvestmentExemption({
+      transaction,
+      gain: classified.amount,
+      longTerm: classified.longTerm,
+      consideration,
+      expenses,
+      transferDate,
+      reader,
+      issues,
+      trace,
+      bondsUsed,
+    });
     lines.push({
       transactionId: transaction.id,
       bucket: classified.bucket,
-      amount: classified.amount,
+      amount: exemption ? classified.amount.minus(exemption.amount) : classified.amount,
       longTerm: classified.longTerm,
+      ...(exemption ? { exemption } : {}),
     });
     trace.add({
       lineCode: `CG.TXN.${transaction.id}`,
@@ -292,7 +322,14 @@ export function computeCapitalGains(args: {
   const gross = new Map<CapitalGainBucketCode, Decimal>();
   let shortLoss = ZERO;
   let longLoss = ZERO;
+  let vdaGain = ZERO;
+  let vdaLoss = ZERO;
   for (const line of lines) {
+    if (line.bucket === 'VDA_115BBH') {
+      if (line.amount.isNegative()) vdaLoss = vdaLoss.plus(line.amount.negated());
+      else vdaGain = vdaGain.plus(line.amount);
+      continue;
+    }
     if (line.amount.isNegative()) {
       if (line.longTerm) longLoss = longLoss.plus(line.amount.negated());
       else shortLoss = shortLoss.plus(line.amount.negated());
@@ -389,6 +426,19 @@ export function computeCapitalGains(args: {
     if (gain.isZero()) continue;
     const rate = specialRates[code];
     buckets.push(rate ? { code, gain, rate } : { code, gain });
+  }
+  if (vdaGain.greaterThan(0)) {
+    buckets.push({
+      code: 'VDA_115BBH',
+      gain: vdaGain,
+      rate: parseMoney(reader.decimal('CG.RATE.VDA_115BBH')),
+    });
+  }
+  if (vdaLoss.greaterThan(0)) {
+    issues.warning(
+      'VDA_LOSS_NOT_SET_OFF',
+      `a loss of ${formatDecimal(vdaLoss)} on virtual digital assets is not set off against any income and is not carried forward (s.115BBH)`,
+    );
   }
   const total = buckets.reduce((sum, bucket) => sum.plus(bucket.gain), ZERO);
   const specialTotal = buckets
@@ -557,6 +607,178 @@ function classify(args: {
     amount: plainGain,
     method: 'consideration - expenses - cost - improvement, without indexation',
   };
+}
+
+function applyReinvestmentExemption(args: {
+  transaction: CapitalTransaction;
+  gain: Decimal;
+  longTerm: boolean;
+  consideration: Decimal;
+  expenses: Decimal;
+  transferDate: string;
+  reader: RuleParameterReader;
+  issues: IssueCollector;
+  trace: CalculationTraceBuilder;
+  bondsUsed: { amount: Decimal };
+}): { section: '54' | '54F' | '54EC'; amount: Decimal } | undefined {
+  const { transaction, gain, issues, reader, trace, transferDate } = args;
+  const requested = transaction.details['exemptionSection'];
+  if (requested === undefined || requested === null || requested === '') return undefined;
+  const path = `capitalTransactions[${transaction.id}]`;
+  if (requested !== '54' && requested !== '54F' && requested !== '54EC') {
+    issues.blocker(
+      'EXEMPTION_SECTION_UNSUPPORTED',
+      `${path} claims an exemption under ${String(requested)}; this release supports ss.54, 54F and 54EC only`,
+      `${path}.details.exemptionSection`,
+    );
+    return undefined;
+  }
+  const section = requested;
+  if (!args.longTerm) {
+    issues.warning(
+      'EXEMPTION_NOT_LONG_TERM',
+      `${path} claims s.${section} but the gain is not long-term, so no exemption is given`,
+      path,
+    );
+    return undefined;
+  }
+  if (!gain.greaterThan(0)) return undefined;
+
+  const landOrBuilding = LAND_BUILDING.has(transaction.assetClass);
+  const residential = transaction.details['propertyKind'] === 'RESIDENTIAL_HOUSE';
+  const wrongAsset =
+    section === '54'
+      ? !(landOrBuilding && residential)
+      : section === '54EC'
+        ? !landOrBuilding
+        : landOrBuilding && residential;
+  if (wrongAsset) {
+    issues.blocker(
+      'EXEMPTION_ASSET_NOT_ELIGIBLE',
+      section === '54'
+        ? `${path}: s.54 needs a residential house (assetClass IMMOVABLE_PROPERTY with details.propertyKind RESIDENTIAL_HOUSE)`
+        : section === '54EC'
+          ? `${path}: s.54EC needs land or a building`
+          : `${path}: s.54F is for assets other than a residential house; claim s.54`,
+      `${path}.details.exemptionSection`,
+    );
+    return undefined;
+  }
+
+  const newCost = detailMoney(transaction, 'newAssetCost', issues) ?? ZERO;
+  const newDateRaw = transaction.details['newAssetDate'];
+  const newDate = typeof newDateRaw === 'string' ? newDateRaw : undefined;
+  let qualifying: Decimal;
+  let basis: string;
+
+  if (section === '54EC') {
+    const latest = addMonths(
+      transferDate,
+      Number(reader.decimal('CG.EXEMPTION_54EC.MONTHS_AFTER')),
+    );
+    if (!newDate) {
+      issues.blocker(
+        'EXEMPTION_DATE_MISSING',
+        `${path} claims s.54EC but gives no date for the bond investment (details.newAssetDate)`,
+        `${path}.details.newAssetDate`,
+      );
+      return undefined;
+    }
+    if (newDate < transferDate || newDate > latest) {
+      issues.warning(
+        'EXEMPTION_WINDOW_MISSED',
+        `${path}: the bonds were bought on ${newDate}, outside ${transferDate} to ${latest}, so s.54EC is not allowed`,
+        path,
+      );
+      return undefined;
+    }
+    const cap = parseMoney(reader.decimal('CG.EXEMPTION_54EC.CAP'));
+    const room = cap.minus(args.bondsUsed.amount);
+    qualifying = newCost.lessThan(room) ? newCost : room.isNegative() ? ZERO : room;
+    basis = `bond investment ${formatDecimal(newCost)} within the ${formatDecimal(cap)} limit shared by all transactions`;
+  } else {
+    const deposit = detailMoney(transaction, 'cgasDeposit', issues) ?? ZERO;
+    const kind =
+      transaction.details['newAssetKind'] === 'CONSTRUCTION' ? 'CONSTRUCTION' : 'PURCHASE';
+    let allowedNew = ZERO;
+    if (newCost.greaterThan(0)) {
+      if (!newDate) {
+        issues.blocker(
+          'EXEMPTION_DATE_MISSING',
+          `${path} claims s.${section} but gives no date for the new house (details.newAssetDate)`,
+          `${path}.details.newAssetDate`,
+        );
+        return undefined;
+      }
+      const earliest = addMonths(
+        transferDate,
+        -Number(reader.decimal('CG.EXEMPTION_54.MONTHS_BEFORE')),
+      );
+      const latest = addMonths(
+        transferDate,
+        Number(
+          reader.decimal(
+            kind === 'CONSTRUCTION'
+              ? 'CG.EXEMPTION_54.MONTHS_AFTER_CONSTRUCTION'
+              : 'CG.EXEMPTION_54.MONTHS_AFTER_PURCHASE',
+          ),
+        ),
+      );
+      if ((kind === 'PURCHASE' && newDate < earliest) || newDate > latest) {
+        issues.warning(
+          'EXEMPTION_WINDOW_MISSED',
+          `${path}: the new house dated ${newDate} is outside ${kind === 'PURCHASE' ? earliest : transferDate} to ${latest}, so its cost does not count under s.${section}`,
+          path,
+        );
+      } else {
+        allowedNew = newCost;
+      }
+    }
+    const invested = allowedNew.plus(deposit);
+    const cap = parseMoney(reader.decimal('CG.EXEMPTION_54.COST_CAP'));
+    const recognised = invested.greaterThan(cap) ? cap : invested;
+    if (section === '54') {
+      qualifying = recognised.lessThan(gain) ? recognised : gain;
+      basis = `lower of the gain and the new house cost plus deposit ${formatDecimal(recognised)}`;
+    } else {
+      const other = transaction.details['ownsOtherHouse'];
+      if (other !== 'true' && other !== 'false') {
+        issues.blocker(
+          'EXEMPTION_54F_OTHER_HOUSE_UNKNOWN',
+          `${path} claims s.54F; state whether the taxpayer owns more than one other residential house (details.ownsOtherHouse true or false)`,
+          `${path}.details.ownsOtherHouse`,
+        );
+        return undefined;
+      }
+      if (other === 'true') {
+        issues.warning(
+          'EXEMPTION_54F_OTHER_HOUSE',
+          `${path}: s.54F is not available when the taxpayer owns more than one other residential house`,
+          path,
+        );
+        return undefined;
+      }
+      const net = args.consideration.minus(args.expenses);
+      if (!net.greaterThan(0)) return undefined;
+      qualifying = recognised.greaterThanOrEqualTo(net)
+        ? gain
+        : gain.times(recognised).dividedBy(net).toDecimalPlaces(2, 1);
+      basis = `gain x ${formatDecimal(recognised)} / net consideration ${formatDecimal(net)}`;
+    }
+  }
+  if (!qualifying.greaterThan(0)) return undefined;
+  const amount = qualifying.greaterThan(gain) ? gain : qualifying;
+  if (section === '54EC') args.bondsUsed.amount = args.bondsUsed.amount.plus(amount);
+  trace.add({
+    lineCode: `CG.EXEMPTION.${section}.${transaction.id}`,
+    label: `Exemption under s.${section}`,
+    amount: formatDecimal(amount.negated()),
+    method: basis,
+    legalProvision: `s.${section}`,
+    sourceFactIds: [transaction.id],
+    explanation: `Long-term gain ${formatDecimal(gain)} reduced by ${formatDecimal(amount)}. The new asset must be held for the lock-in period or the exemption is withdrawn; that is not tracked here.`,
+  });
+  return { section, amount };
 }
 
 const INCOME_YEAR_CODE = /^(?:FY|TY)(\d{4})/;

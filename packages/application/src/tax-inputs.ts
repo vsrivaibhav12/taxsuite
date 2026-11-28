@@ -674,6 +674,7 @@ export function assessCompleteness(input: {
   elections: TaxElectionRecord[];
   facts: Array<{ factCode: string; value: unknown }>;
   losses?: LossBalanceRecord[];
+  capitalTransactions?: CapitalTransactionSnapshotRecord[];
 }): SnapshotCompleteness {
   const requirements: SnapshotRequirement[] = [];
   const blocker = (code: string, message: string, evidence?: Record<string, unknown>) =>
@@ -687,15 +688,18 @@ export function assessCompleteness(input: {
   if (input.facts.length === 0) {
     blocker('CONFIRMED_FACTS_PRESENT', 'No confirmed tax fact exists for this case');
   }
-  if (input.income.length === 0) {
+  if (input.income.length === 0 && !(input.capitalTransactions ?? []).length) {
     blocker('INCOME_ITEMS_PRESENT', 'No structured income item has been recorded');
   }
   // The supported slices are ITR-1 (salary) and ITR-4 (presumptive business, with or without salary).
   const businessItems = input.income.filter((item) => item.headCode === 'BUSINESS_PROFESSION');
-  if (salaryItems.length === 0 && businessItems.length === 0) {
+  const hasTransfers = (input.capitalTransactions ?? []).some(
+    (transaction) => transaction.transactionType === 'TRANSFER',
+  );
+  if (salaryItems.length === 0 && businessItems.length === 0 && !hasTransfers) {
     blocker(
       'SALARY_INCOME_PRESENT',
-      'The supported slices need at least one SALARY or presumptive BUSINESS_PROFESSION income item',
+      'The supported slices need at least one SALARY or presumptive BUSINESS_PROFESSION income item, or a recorded capital-asset transfer',
     );
   }
   if (salaryItems.length > 0 && !factOf('SALARY_TAXABLE')) {
@@ -1504,6 +1508,7 @@ export class TaxInputService {
       elections,
       facts,
       losses,
+      capitalTransactions,
     });
     const token = blockerToken(assessment.blockers);
 
@@ -1596,14 +1601,16 @@ export class TaxInputService {
   /** Reports the mandatory inputs without creating a snapshot. */
   async checkCompleteness(actor: ActorContext, caseId: UUID) {
     await this.requireCase(actor, caseId, { editable: false });
-    const [income, deductions, credits, elections, facts, losses] = await Promise.all([
-      this.inputs.listIncomeItems(actor.firmId, caseId),
-      this.inputs.listDeductionClaims(actor.firmId, caseId),
-      this.inputs.listTaxCredits(actor.firmId, caseId),
-      this.inputs.listTaxElections(actor.firmId, caseId),
-      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-      this.inputs.listLossBalances(actor.firmId, caseId),
-    ]);
+    const [income, deductions, credits, elections, facts, losses, capitalTransactions] =
+      await Promise.all([
+        this.inputs.listIncomeItems(actor.firmId, caseId),
+        this.inputs.listDeductionClaims(actor.firmId, caseId),
+        this.inputs.listTaxCredits(actor.firmId, caseId),
+        this.inputs.listTaxElections(actor.firmId, caseId),
+        this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+        this.inputs.listLossBalances(actor.firmId, caseId),
+        this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
+      ]);
     const assessment = assessCompleteness({
       income,
       deductions,
@@ -1611,6 +1618,7 @@ export class TaxInputService {
       elections,
       facts,
       losses,
+      capitalTransactions,
     });
     return { ...assessment, overrideToken: blockerToken(assessment.blockers) };
   }

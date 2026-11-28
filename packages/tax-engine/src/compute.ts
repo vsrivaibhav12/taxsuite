@@ -493,6 +493,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
                 bucket: line.bucket,
                 amount: formatDecimal(line.amount),
                 longTerm: line.longTerm,
+                ...(line.exemption
+                  ? {
+                      exemption: {
+                        section: line.exemption.section,
+                        amount: formatDecimal(line.exemption.amount),
+                      },
+                    }
+                  : {}),
               })),
             },
           }
@@ -1104,7 +1112,13 @@ function computeSpecialRateTax(args: {
   for (const bucket of [...special].sort((a, b) =>
     (b.rate as Decimal).comparedTo(a.rate as Decimal),
   )) {
-    const used = shortfall.lessThan(bucket.gain) ? shortfall : bucket.gain;
+    // s.115BBH income gets no benefit of the unused basic exemption.
+    const used =
+      bucket.code === 'VDA_115BBH'
+        ? ZERO
+        : shortfall.lessThan(bucket.gain)
+          ? shortfall
+          : bucket.gain;
     shortfall = shortfall.minus(used);
     const taxable = bucket.gain.minus(used);
     const tax = taxable.times(bucket.rate as Decimal);
@@ -1115,7 +1129,7 @@ function computeSpecialRateTax(args: {
       label: `${regime} tax on ${bucket.code}`,
       amount: formatDecimal(tax),
       method: `(${formatDecimal(bucket.gain)} - ${formatDecimal(used)} unused basic exemption) x ${formatDecimal(bucket.rate as Decimal)}`,
-      legalProvision: 's.111A, s.112, s.112A',
+      legalProvision: 's.111A, s.112, s.112A, s.115BBH',
       explanation: `Gain ${formatDecimal(bucket.gain)} at the special rate; ${formatDecimal(used)} covered by the unused basic exemption.`,
     });
   }

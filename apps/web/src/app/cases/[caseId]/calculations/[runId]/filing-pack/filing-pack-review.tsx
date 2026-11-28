@@ -33,6 +33,10 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
   const [packError, setPackError] = useState<string | null>(null);
   const [projectionError, setProjectionError] = useState<string | null>(null);
   const [carryForward, setCarryForward] = useState<CarryForward | null>(null);
+  const [nextCaseId, setNextCaseId] = useState<string | null>(null);
+  const [recorded, setRecorded] = useState<string | null>(null);
+  const [recordError, setRecordError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,13 +51,52 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
       if (result.data) setProjection(result.data);
       else setProjectionError(result.error ?? 'Unknown error');
     });
-    void load<CarryForward>(`${base}/capital-loss-carry-forward`).then((result) => {
-      if (!cancelled && result.data) setCarryForward(result.data);
+    void load<CarryForward>(`${base}/capital-loss-carry-forward`).then(async (result) => {
+      if (cancelled || !result.data) return;
+      setCarryForward(result.data);
+      if (result.data.items.length === 0) return;
+      // The client's case for the following year, when one exists.
+      const own = await load<{ clientId: string }>(`/api/v1/tax-cases/${caseId}`);
+      if (!own.data) return;
+      const found = await load<{ items: Array<{ id: string }> }>(
+        `/api/v1/tax-cases?clientId=${own.data.clientId}&periodCode=${encodeURIComponent(result.data.nextPeriodCode)}`,
+      );
+      if (!cancelled) setNextCaseId(found.data?.items[0]?.id ?? null);
     });
     return () => {
       cancelled = true;
     };
   }, [caseId, runId]);
+
+  async function recordCarryForward() {
+    if (!nextCaseId) return;
+    setRecording(true);
+    setRecordError(null);
+    try {
+      const response = await apiFetch(
+        `/api/v1/tax-cases/${caseId}/calculations/${runId}/capital-loss-carry-forward`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ targetCaseId: nextCaseId }),
+        },
+      );
+      if (!response.ok) {
+        setRecordError(await readProblem(response));
+      } else {
+        const body = (await response.json()) as { created: boolean; items: unknown[] };
+        setRecorded(
+          body.created
+            ? `Recorded ${body.items.length} loss balance(s) as unverified.`
+            : `Already recorded: ${body.items.length} loss balance(s).`,
+        );
+      }
+    } catch (failure) {
+      setRecordError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setRecording(false);
+    }
+  }
 
   return (
     <main id="main-content" className="review-shell">
@@ -187,10 +230,30 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
                   ))}
                 </tbody>
               </table>
-              <p className="notice">
-                {carryForward.note} Recording these in {carryForward.nextPeriodCode} is an explicit
-                step on a final run, made through the API.
-              </p>
+              <p className="notice">{carryForward.note}</p>
+              {carryForward.computationMode !== 'FINAL' ? (
+                <p>Only a final run can be carried forward.</p>
+              ) : !nextCaseId ? (
+                <p>
+                  There is no {carryForward.nextPeriodCode} case for this client yet; create it to
+                  record these losses.
+                </p>
+              ) : recorded ? (
+                <p role="status">{recorded}</p>
+              ) : (
+                <button
+                  type="button"
+                  disabled={recording}
+                  onClick={() => void recordCarryForward()}
+                >
+                  Record in the {carryForward.nextPeriodCode} case
+                </button>
+              )}
+              {recordError ? (
+                <p className="problem" role="alert">
+                  {recordError}
+                </p>
+              ) : null}
             </>
           )}
         </section>

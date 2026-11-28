@@ -404,6 +404,46 @@ suite('capital-loss carry-forward against PostgreSQL with RLS', () => {
     expect(badBody.status).toBe(422);
   });
 
+  it('computes a case whose only income is a capital-asset transfer', async () => {
+    const gainsClient = await openClient('Capital Gains Only Client');
+    const gainsCase = await openCase(gainsClient, PERIOD_CODE);
+    const sale = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${gainsCase}/capital-transactions`)
+      .send({
+        assetClass: 'LISTED_EQUITY',
+        transactionType: 'TRANSFER',
+        acquisitionDate: '2025-06-01',
+        transferDate: '2025-09-01',
+        grossConsideration: '400000.00',
+        acquisitionCost: '300000.00',
+        transferExpenses: '0.00',
+        improvementCost: '0.00',
+        sttAmount: '0.00',
+      });
+    expect(sale.status).toBe(201);
+    await withTenant(pool, FIRM_A, async (client) => {
+      await client.query(
+        `INSERT INTO tax_facts (tax_case_id, fact_code, fact_value, value_type, status,
+                                confirmed_by, confirmed_at, created_by)
+         VALUES ($1,'ITR_FILING_DATE',to_jsonb('2026-07-31'::text),'DATE','CONFIRMED',$2,now(),$2),
+                ($1,'ITR_DUE_DATE',to_jsonb('2026-07-31'::text),'DATE','CONFIRMED',$2,now(),$2)`,
+        [gainsCase, PREPARER],
+      );
+    });
+    const election = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${gainsCase}/elections`)
+      .send({ electionCode: 'REGIME_PREFERENCE', selectedValue: 'NEW_REGIME' });
+    expect(election.status).toBe(201);
+    const snapshot = await as('preparer-a').post(`/api/v1/tax-cases/${gainsCase}/input-snapshots`);
+    expect(snapshot.status, JSON.stringify(snapshot.body)).toBe(201);
+    const preview = await as('preparer-a')
+      .post(`/api/v1/tax-cases/${gainsCase}/calculations`)
+      .send({ ruleReleaseCode: STATUTORY_RELEASE, snapshotId: snapshot.body.id, mode: 'PREVIEW' });
+    expect(preview.status, JSON.stringify(preview.body).slice(0, 1500)).toBe(201);
+    expect(preview.body.status).toBe('SUCCEEDED');
+    expect(preview.body.output.incomeByHead.CAPITAL_GAINS).toBe('100000.00');
+  });
+
   it('enforces permissions and firm isolation', async () => {
     const url = `/api/v1/tax-cases/${caseId}/calculations/${finalRunId}/capital-loss-carry-forward`;
     expect((await request(server).get(url)).status).toBe(401);

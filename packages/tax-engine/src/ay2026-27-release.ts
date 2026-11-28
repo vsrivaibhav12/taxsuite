@@ -126,6 +126,13 @@ const P: Record<string, unknown> = {
   'CG.HOLDING_MONTHS.OTHER': '24',
   'CG.SURCHARGE_CAP': '0.15',
   'CG.LOSS_CARRY_FORWARD_YEARS': '8',
+  'CG.RATE.VDA_115BBH': '0.30',
+  'CG.EXEMPTION_54.COST_CAP': '100000000.00',
+  'CG.EXEMPTION_54EC.CAP': '5000000.00',
+  'CG.EXEMPTION_54.MONTHS_BEFORE': '12',
+  'CG.EXEMPTION_54.MONTHS_AFTER_PURCHASE': '24',
+  'CG.EXEMPTION_54.MONTHS_AFTER_CONSTRUCTION': '36',
+  'CG.EXEMPTION_54EC.MONTHS_AFTER': '6',
   'CG.CII': [
     { year: '2001-02', index: '100' },
     { year: '2002-03', index: '105' },
@@ -522,6 +529,56 @@ const SOURCES: Record<string, RuleParameterSource> = {
       'A-066',
       'Surcharge on tax on these capital gains is capped at 15%; marginal relief on the combined amount is not applied (owner-unverified).',
     ),
+  ),
+  'CG.RATE.VDA_115BBH': cite(
+    's.115BBH',
+    ITA,
+    A(
+      'A-073',
+      'Income from transfer of a virtual digital asset is taxed at 30% on consideration less cost of acquisition, with no other deduction, no set-off of loss, no carry-forward and no basic-exemption adjustment; the 15% surcharge cap and no s.87A rebate are assumed (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54.COST_CAP': cite(
+    'ss.54(1) and 54F(1) provisos (Finance Act 2023)',
+    ITA,
+    A(
+      'A-070',
+      'Cost of the new residential house is recognised up to Rs 10 crore for ss.54 and 54F (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54EC.CAP': cite(
+    's.54EC(1) proviso',
+    ITA,
+    A(
+      'A-071',
+      'Investment in specified bonds is exempt up to Rs 50 lakh in a financial year; only land or building gains qualify (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54.MONTHS_BEFORE': cite(
+    's.54(1), s.54F(1)',
+    ITA,
+    A('A-072', 'New house bought one year before the transfer qualifies (owner-unverified).'),
+  ),
+  'CG.EXEMPTION_54.MONTHS_AFTER_PURCHASE': cite(
+    's.54(1), s.54F(1)',
+    ITA,
+    A(
+      'A-072',
+      'New house bought within two years after the transfer qualifies (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54.MONTHS_AFTER_CONSTRUCTION': cite(
+    's.54(1), s.54F(1)',
+    ITA,
+    A(
+      'A-072',
+      'New house constructed within three years after the transfer qualifies (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54EC.MONTHS_AFTER': cite(
+    's.54EC(1)',
+    ITA,
+    A('A-071', 'Bonds must be bought within six months after the transfer (owner-unverified).'),
   ),
   'CG.LOSS_CARRY_FORWARD_YEARS': cite(
     's.74',

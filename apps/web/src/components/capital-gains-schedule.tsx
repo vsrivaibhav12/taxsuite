@@ -549,8 +549,9 @@ export function CapitalGainsSchedule({
         <strong>Computed from an owner-unverified release (A-060 to A-066):</strong> transfers in FY
         2025-26 are classified short- or long-term, s.111A / s.112 / s.112A rates, the ₹1.25L
         exemption, 31 January 2018 grandfathering, indexation for old property and s.70/74 set-off
-        are applied by the engine. Virtual digital assets (s.115BBH), exemptions under ss.54 to 54F
-        and capital-loss carry-forward are not computed; a virtual digital asset blocks the run.
+        and s.115BBH for virtual digital assets are applied by the engine, as are the ss.54, 54F and
+        54EC exemptions when an entry's details name the section and the new asset. Other exemptions
+        (ss.54B, 54D, 54G) are not computed.
       </p>
 
       {locked ? (
@@ -752,8 +753,8 @@ export function CapitalGainsSchedule({
             ₹1,25,000 LTCG exemption are never calculated in the browser.
           </li>
           <li>
-            <strong>VDA (s.115BBH) &amp; set-off</strong> — deduction restrictions and capital loss
-            set-off rules are not evaluated here.
+            <strong>VDA (s.115BBH), exemptions &amp; set-off</strong> — computed by the engine on
+            the server, never in the browser.
           </li>
         </ul>
       </div>

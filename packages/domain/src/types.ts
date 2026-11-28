@@ -302,7 +302,7 @@ export interface SelectedRegimeDetail {
   capitalGains?: {
     /** Net gain per bucket after set-off and the s.112A exemption. */
     buckets: Array<{
-      code: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB';
+      code: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB' | 'VDA_115BBH';
       gain: DecimalString;
       /** Special rate as a fraction ("0.20"); absent for slab-rate gains. */
       rate?: DecimalString;
@@ -326,9 +326,11 @@ export interface SelectedRegimeDetail {
     /** Gains before set-off, per transaction. */
     lines: Array<{
       transactionId: UUID;
-      bucket: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB';
+      bucket: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB' | 'VDA_115BBH';
       amount: DecimalString;
       longTerm: boolean;
+      /** Reinvestment exemption already deducted from `amount`. */
+      exemption?: { section: '54' | '54F' | '54EC'; amount: DecimalString };
     }>;
   };
   presumptive: {

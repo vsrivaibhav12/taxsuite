@@ -219,19 +219,38 @@ describe('capital gains in the AY 2026-27 release', () => {
     expect(output.specialRateTax).toBe('0.00');
   });
 
-  it('blocks a virtual digital asset until s.115BBH is released', () => {
-    expect(() =>
-      run([
-        txn('c13', {
-          assetClass: 'VDA_CRYPTO',
-          sttAmount: '0.00',
-          acquisitionDate: '2025-05-01',
-          transferDate: '2025-09-01',
-          grossConsideration: '500000.00',
+  it('taxes a virtual digital asset at a flat 30% with no loss set-off or exemption (s.115BBH)', () => {
+    const vda = (id: string, gross: string, cost: string) =>
+      txn(id, {
+        assetClass: 'VDA_CRYPTO',
+        sttAmount: '0.00',
+        transferExpenses: '10000.00',
+        acquisitionDate: '2025-05-01',
+        transferDate: '2025-09-01',
+        grossConsideration: gross,
+        acquisitionCost: cost,
+      });
+    const gain = run([vda('c13', '500000.00', '300000.00')], false);
+    // Expenses are not deducted: 2,00,000 x 30% = 60,000, with no basic-exemption relief.
+    expect(gain.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
+    expect(gain.specialRateTax).toBe('60000.00');
+    // A loss on another VDA does not reduce the gain, and a listed-equity loss does not either.
+    const mixed = run(
+      [
+        vda('c14', '500000.00', '300000.00'),
+        vda('c15', '100000.00', '250000.00'),
+        txn('c16', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '100000.00',
           acquisitionCost: '300000.00',
         }),
-      ]),
-    ).toThrow();
+      ],
+      false,
+    );
+    expect(mixed.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
+    expect(mixed.specialRateTax).toBe('60000.00');
+    expect(mixed.selectedRegimeDetail?.capitalGains?.carryForward.shortTerm).toBe('200000.00');
   });
 
   it('blocks a transfer outside FY 2025-26', () => {
@@ -376,5 +395,136 @@ describe('capital losses carried forward and brought forward (s.74)', () => {
     expect(output.warnings.some((warning) => warning.code === 'CAPITAL_LOSS_CARRY_FORWARD')).toBe(
       true,
     );
+  });
+});
+
+describe('reinvestment exemptions (ss.54, 54F, 54EC; assumptions A-070 to A-072)', () => {
+  const house = (details: Record<string, unknown>) =>
+    txn('e1', {
+      assetClass: 'IMMOVABLE_PROPERTY',
+      sttAmount: '0.00',
+      acquisitionDate: '2023-09-01',
+      transferDate: '2025-10-01',
+      grossConsideration: '8000000.00',
+      acquisitionCost: '6000000.00',
+      details: { propertyKind: 'RESIDENTIAL_HOUSE', exemptionSection: '54', ...details },
+    });
+
+  it('s.54 exempts the lower of the gain and the new house cost', () => {
+    const output = run([house({ newAssetCost: '1200000.00', newAssetDate: '2026-01-15' })]);
+    // Gain 20,00,000 less 12,00,000 reinvested.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('800000.00');
+    expect(output.selectedRegimeDetail?.capitalGains?.lines[0]?.exemption).toEqual({
+      section: '54',
+      amount: '1200000.00',
+    });
+  });
+
+  it('s.54 exempts the whole gain when the new house costs more, and counts a deposit', () => {
+    const full = run([house({ newAssetCost: '2500000.00', newAssetDate: '2026-01-15' })]);
+    expect(full.incomeByHead['CAPITAL_GAINS']).toBe('0.00');
+    const deposit = run([house({ cgasDeposit: '500000.00' })]);
+    expect(deposit.incomeByHead['CAPITAL_GAINS']).toBe('1500000.00');
+  });
+
+  it('gives no s.54 exemption for a house bought after the two-year window', () => {
+    const output = run([house({ newAssetCost: '1200000.00', newAssetDate: '2028-01-01' })]);
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('2000000.00');
+  });
+
+  it('allows construction up to three years after the transfer', () => {
+    const output = run([
+      house({
+        newAssetCost: '1200000.00',
+        newAssetDate: '2028-09-30',
+        newAssetKind: 'CONSTRUCTION',
+      }),
+    ]);
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('800000.00');
+  });
+
+  it('s.54F scales the exemption by the share of net consideration reinvested', () => {
+    const output = run([
+      txn('e2', {
+        acquisitionDate: '2023-01-01',
+        transferDate: '2025-08-01',
+        grossConsideration: '1000000.00',
+        acquisitionCost: '400000.00',
+        details: {
+          exemptionSection: '54F',
+          newAssetCost: '500000.00',
+          newAssetDate: '2026-01-15',
+          ownsOtherHouse: 'false',
+        },
+      }),
+    ]);
+    // Gain 6,00,000 x 5,00,000 / 10,00,000 = 3,00,000 exempt; 3,00,000 left less 1,25,000 under s.112A.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('175000.00');
+  });
+
+  it('s.54F is refused when other houses are owned and blocked when that is not stated', () => {
+    const base = {
+      acquisitionDate: '2023-01-01',
+      transferDate: '2025-08-01',
+      grossConsideration: '1000000.00',
+      acquisitionCost: '400000.00',
+    };
+    const owned = run([
+      txn('e3', {
+        ...base,
+        details: {
+          exemptionSection: '54F',
+          newAssetCost: '900000.00',
+          newAssetDate: '2026-01-15',
+          ownsOtherHouse: 'true',
+        },
+      }),
+    ]);
+    expect(owned.incomeByHead['CAPITAL_GAINS']).toBe('475000.00');
+    expect(() =>
+      run([
+        txn('e4', {
+          ...base,
+          details: {
+            exemptionSection: '54F',
+            newAssetCost: '900000.00',
+            newAssetDate: '2026-01-15',
+          },
+        }),
+      ]),
+    ).toThrow();
+  });
+
+  it('s.54EC is limited to Rs 50 lakh and to land or buildings', () => {
+    const land = (details: Record<string, unknown>) =>
+      txn('e5', {
+        assetClass: 'LAND',
+        sttAmount: '0.00',
+        acquisitionDate: '2023-09-01',
+        transferDate: '2025-10-01',
+        grossConsideration: '14000000.00',
+        acquisitionCost: '6000000.00',
+        details: { exemptionSection: '54EC', ...details },
+      });
+    const output = run([land({ newAssetCost: '7000000.00', newAssetDate: '2026-02-01' })]);
+    // Gain 80,00,000 less the 50,00,000 limit.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('3000000.00');
+    const late = run([land({ newAssetCost: '7000000.00', newAssetDate: '2026-06-01' })]);
+    expect(late.incomeByHead['CAPITAL_GAINS']).toBe('8000000.00');
+    expect(() =>
+      run([
+        txn('e6', {
+          acquisitionDate: '2023-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '1000000.00',
+          acquisitionCost: '400000.00',
+          details: {
+            exemptionSection: '54EC',
+            newAssetCost: '500000.00',
+            newAssetDate: '2025-09-01',
+          },
+        }),
+      ]),
+    ).toThrow();
   });
 });
