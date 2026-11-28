@@ -10,6 +10,7 @@ import {
   type TrialBalanceLedger,
 } from './books-trial-balance';
 import { ServiceError, type ActorContext } from './errors';
+import { HttpTallySource } from './tally-connector';
 
 export * from './books-trial-balance';
 
@@ -137,7 +138,7 @@ export interface TallyHandshake {
 }
 
 /**
- * Port to the SVMD Tally Connector (backlog IMP-004A, IMP-004B). Read-only by construction: there
+ * Port to the SVMD Tally Connector (backlog IMP-004A, IMP-004B; client in `tally-connector.ts`). Read-only by construction: there
  * is no write method, so nothing can change a company in Tally (R14). `fetchTrialBalance` returns
  * the normalised trial balance for exactly the requested period or throws.
  */
@@ -196,34 +197,9 @@ export function resolveTallyConnectorUrl(raw: string | undefined): {
   return { url: parsed.toString().replace(/\/$/, '') };
 }
 
-/**
- * A connector at a validated loopback address whose wire protocol is not fixed yet. It exists so
- * the handshake and import wiring are exercised end to end; the two calls below are the only
- * places to fill in once the connector's contract is known.
- */
-export class LoopbackTallySource implements TallySource {
-  constructor(private readonly url: string) {}
-
-  handshake(): Promise<TallyHandshake> {
-    return Promise.resolve({
-      status: 'PROTOCOL_PENDING',
-      reason: `Connector address ${this.url} is accepted, but its protocol is not implemented yet`,
-    });
-  }
-
-  fetchTrialBalance(): Promise<TrialBalance> {
-    return Promise.reject(
-      new ServiceError(
-        'SERVICE_UNAVAILABLE',
-        'The Tally connector protocol is not implemented yet. Import an export file instead.',
-      ),
-    );
-  }
-}
-
 export function tallySourceFromEnv(raw: string | undefined): TallySource {
   const resolved = resolveTallyConnectorUrl(raw);
-  if (resolved.url) return new LoopbackTallySource(resolved.url);
+  if (resolved.url) return new HttpTallySource(resolved.url);
   return new UnconfiguredTallySource(resolved.problem);
 }
 

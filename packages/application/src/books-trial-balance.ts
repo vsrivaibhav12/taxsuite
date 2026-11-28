@@ -253,6 +253,9 @@ const PRIMARY_GROUP_CLASS: Readonly<Record<string, StatementClass>> = Object.fre
   'current assets': 'ASSET',
   'misc. expenses (asset)': 'ASSET',
   'branch / divisions': 'ASSET',
+  // A ledger sitting directly under Tally's root is its reserved "Profit & Loss A/c": the profit or
+  // loss brought forward, which belongs with the owners' funds (assumption A-056).
+  primary: 'LIABILITY',
   'suspense a/c': 'SUSPENSE',
   'sales accounts': 'INCOME',
   'direct incomes': 'INCOME',

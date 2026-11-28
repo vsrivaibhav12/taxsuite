@@ -1727,7 +1727,7 @@ export interface paths {
         };
         /**
          * Handshake with the SVMD Tally Connector
-         * @description Reports whether a Tally connector is configured and reachable. The connector address must be loopback (client books never leave the machine). Read-only; nothing is written to Tally.
+         * @description Reports whether the SVMD Tally Connector is configured and reachable, and which company is open in Tally with its books period. The connector address must be loopback (client books never leave the machine). Status AVAILABLE with a companyName means exactly one company is open; AVAILABLE with only a reason means several are open and the preparer must leave the client's company open alone. PROTOCOL_PENDING is retained for compatibility and is no longer returned. Read-only; nothing is written to Tally.
          */
         get: operations["getTallyConnectorStatus"];
         put?: never;
@@ -1774,7 +1774,7 @@ export interface paths {
         put?: never;
         /**
          * Pull the case period's trial balance from the Tally connector
-         * @description Read-only towards Tally. Returns 503 while no connector protocol is wired.
+         * @description Read-only towards Tally. Fetches the groups and ledger balances for exactly the case period from the connector (TallyConnector 2.0.1 protocol), builds the normalised trial balance and stores it as a REVIEW_REQUIRED proposal. Returns 503 when the connector or Tally is not reachable, and 409 when several companies are open or the open company's books do not cover the case period.
          */
         post: operations["importBooksFromConnector"];
         delete?: never;

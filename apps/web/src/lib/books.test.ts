@@ -36,8 +36,16 @@ describe('books helpers', () => {
   it('describes the connector honestly for every status', () => {
     expect(connectorMessage(null)).toMatch(/Checking/);
     expect(connectorMessage({ status: 'NOT_CONFIGURED' })).toMatch(/No Tally connector/);
-    expect(connectorMessage({ status: 'PROTOCOL_PENDING' })).toMatch(/not wired/);
     expect(connectorMessage({ status: 'UNREACHABLE' })).toMatch(/could not be reached/);
+    expect(
+      connectorMessage({ status: 'UNREACHABLE', reason: 'No company is open in TallyPrime' }),
+    ).toMatch(/could not be reached\. No company is open in TallyPrime\. You can import/);
+    expect(
+      connectorMessage({
+        status: 'AVAILABLE',
+        reason: 'Several companies are open in Tally (A, B).',
+      }),
+    ).toMatch(/available\. Several companies are open in Tally \(A, B\)\./);
     expect(connectorMessage({ status: 'AVAILABLE', companyName: 'Acme' })).toMatch(/Acme/);
   });
 

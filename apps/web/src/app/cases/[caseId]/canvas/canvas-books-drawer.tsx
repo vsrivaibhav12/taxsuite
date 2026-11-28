@@ -180,7 +180,7 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
     return unmappedLedgers(detail.ledgers, live);
   }, [detail, draft, unmappedOnly]);
 
-  const connectorUsable = handshake?.status === 'AVAILABLE';
+  const connectorUsable = handshake?.status === 'AVAILABLE' && Boolean(handshake.companyName);
 
   return (
     <div className="canvas-books">
@@ -214,7 +214,11 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
           type="button"
           className="canvas-drawer-btn"
           disabled={!editable || busy || !connectorUsable}
-          title={connectorUsable ? undefined : 'Available once a Tally connector is connected'}
+          title={
+            connectorUsable
+              ? undefined
+              : 'Available once the connector reports exactly one open company'
+          }
           onClick={() => void pullFromConnector()}
         >
           Pull from Tally

@@ -35,17 +35,16 @@ export function formatFromFileName(name: string): 'JSON' | 'CSV' | null {
 
 export function connectorMessage(handshake: TallyHandshake | null): string {
   if (!handshake) return 'Checking the Tally connector…';
+  const reason = handshake.reason ? ` ${handshake.reason.replace(/\.?$/, '.')}` : '';
   switch (handshake.status) {
     case 'AVAILABLE':
       return handshake.companyName
         ? `Connected to ${handshake.companyName}.`
-        : 'The Tally connector is available.';
+        : `The Tally connector is available.${reason}`;
     case 'NOT_CONFIGURED':
       return 'No Tally connector is configured. Import an export file instead.';
-    case 'PROTOCOL_PENDING':
-      return 'A Tally connector address is set, but its protocol is not wired yet. Import an export file instead.';
     default:
-      return 'The Tally connector could not be reached. Import an export file instead.';
+      return `The Tally connector could not be reached.${reason} You can import an export file instead.`;
   }
 }
 

@@ -6,12 +6,8 @@ import {
   parseTrialBalanceCsv,
   parseTrialBalanceJson,
 } from './books-trial-balance';
-import {
-  LoopbackTallySource,
-  UnconfiguredTallySource,
-  resolveTallyConnectorUrl,
-  tallySourceFromEnv,
-} from './books';
+import { HttpTallySource } from './tally-connector';
+import { UnconfiguredTallySource, resolveTallyConnectorUrl, tallySourceFromEnv } from './books';
 
 describe('trial balance statements (accounting tie-outs, A-041)', () => {
   it('ties out the hand-worked synthetic books', () => {
@@ -118,14 +114,13 @@ describe('Tally connector slot', () => {
     }
   });
 
-  it('reports itself honestly and never fetches while the protocol is pending', async () => {
+  it('reports itself honestly when unconfigured and wires the live client for a loopback address', async () => {
     expect(tallySourceFromEnv(undefined)).toBeInstanceOf(UnconfiguredTallySource);
     expect((await tallySourceFromEnv(undefined).handshake()).status).toBe('NOT_CONFIGURED');
-    const live = tallySourceFromEnv('http://127.0.0.1:9000');
-    expect(live).toBeInstanceOf(LoopbackTallySource);
-    expect((await live.handshake()).status).toBe('PROTOCOL_PENDING');
     await expect(
-      live.fetchTrialBalance({ start: '2025-04-01', end: '2026-03-31' }),
-    ).rejects.toThrow(/not implemented/);
+      tallySourceFromEnv(undefined).fetchTrialBalance({ start: '2025-04-01', end: '2026-03-31' }),
+    ).rejects.toThrow(/not available/);
+    expect(tallySourceFromEnv('http://127.0.0.1:4318')).toBeInstanceOf(HttpTallySource);
+    expect(tallySourceFromEnv('http://10.0.0.5:4318')).toBeInstanceOf(UnconfiguredTallySource);
   });
 });

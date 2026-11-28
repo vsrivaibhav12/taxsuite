@@ -1,0 +1,2106 @@
+{
+  "status": {
+    "state": "green",
+    "label": "Active and Healthy",
+    "message": "All good.",
+    "connectorVersion": "2.0.1",
+    "tallyVersion": null,
+    "tallyConnected": true,
+    "companyOpen": true,
+    "openCompanies": [
+      {
+        "name": "Demo Traders (P) Ltd",
+        "startDate": "2025-04-01",
+        "endDate": "2026-03-31"
+      }
+    ],
+    "checkedAt": "2026-11-28T06:29:47.154Z",
+    "lastActivity": "Connector quick check completed successfully.",
+    "lastActivityAt": "2026-11-28T06:29:47.154Z",
+    "busy": false,
+    "queueWaiting": 0,
+    "queueMessage": ""
+  },
+  "groups": {
+    "schemaVersion": "1.0",
+    "data": [
+      {
+        "name": "Capital Account",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Current Assets",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Bank Accounts",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Current Assets",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Cash-in-Hand",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Current Assets",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Sundry Debtors",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Current Assets",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Current Liabilities",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Sundry Creditors",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Current Liabilities",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Duties & Taxes",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Current Liabilities",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Fixed Assets",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Sales Accounts",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": true,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Purchase Accounts",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": true,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Direct Expenses",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": true,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Indirect Expenses",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": true,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Indirect Incomes",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": true,
+        "isDeemedPositive": null,
+        "isReserved": null
+      },
+      {
+        "name": "Suspense A/c",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "isRevenue": false,
+        "isDeemedPositive": null,
+        "isReserved": null
+      }
+    ],
+    "report": {
+      "recordsReturned": 15,
+      "tallyReportedCount": null,
+      "countMatch": null,
+      "periodRequested": null,
+      "periodCovered": [],
+      "windowsFetched": {
+        "total": 0,
+        "split": 0,
+        "retried": 0
+      },
+      "duplicatesSeen": 0,
+      "sourceChangedDuringFetch": null,
+      "checksNotPossible": ["Tally does not provide an independent count for groups."],
+      "connectorVersion": "2.0.1",
+      "tallyVersion": null,
+      "fetchStarted": "2026-11-28T06:29:47.251Z",
+      "fetchEnded": "2026-11-28T06:29:47.253Z"
+    }
+  },
+  "ledgerBalances": {
+    "schemaVersion": "1.0",
+    "data": [
+      {
+        "name": "HDFC Bank",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Bank Accounts",
+        "openingBalance": {
+          "amount": "500000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "712313.07",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "SBI Bank",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Bank Accounts",
+        "openingBalance": {
+          "amount": "250000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "192004.7",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Cash",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Cash-in-Hand",
+        "openingBalance": {
+          "amount": "50000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "50991.27",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 1 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "10000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "10000",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 2 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 3 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 4 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "10300",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "10300",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 5 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 6 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 7 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "10600",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "10600",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 8 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 9 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 10 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "10900",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "10900",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 11 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "40006.77",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 12 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 13 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "11200",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "11200",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 14 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 15 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 16 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "11500",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "11500",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 17 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 18 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 19 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "11800",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "11800",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 20 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 21 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 22 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "12100",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "12100",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 23 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 24 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 25 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "12400",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "12400",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 26 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 27 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 28 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "12700",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "12700",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 29 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 30 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 31 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "13000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "13000",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 32 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 33 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "87575.57",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 34 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "13300",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "13300",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 35 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 36 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 37 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "13600",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "13600",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 38 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 39 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "56868.48",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 40 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "13900",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "13900",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 41 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 42 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 43 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "14200",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "14200",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 44 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 45 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "55337.9",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 46 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "14500",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "51184.44",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 47 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 48 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "56874.92",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 49 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "14800",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "14800",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 50 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "66901.16",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 51 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "100778.74",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 52 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "15100",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "15100",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 53 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 54 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 55 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "15400",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "15400",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 56 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "73257.76",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 57 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 58 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "15700",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "15700",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 59 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "45027.04",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Customer 60 & Co",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Debtors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 1 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "8000",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "8000",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 2 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 3 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 4 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 5 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "8200",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "8200",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 6 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 7 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 8 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 9 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "8400",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "8400",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 10 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 11 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 12 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "17013.2",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 13 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "8600",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "8600",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 14 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 15 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 16 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 17 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "8800",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "8800",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 18 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 19 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 20 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 21 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "9000",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "9000",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 22 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 23 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 24 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 25 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "9200",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "9200",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 26 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 27 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 28 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 29 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "9400",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "9400",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 30 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 31 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 32 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 33 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "9600",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "9600",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 34 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 35 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 36 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 37 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "9800",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "24545.75",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 38 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 39 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Supplier 40 (P) Ltd",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sundry Creditors",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Sales - Domestic",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sales Accounts",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "63546.01",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Sales - Export",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sales Accounts",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "195682.18",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Fees - Certification",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Sales Accounts",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "104894.98",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Purchases - Goods",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Purchase Accounts",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "12496.39",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Purchases - Services",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Purchase Accounts",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "14417.96",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Rent",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "70383.51",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Salary",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "153274.74",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Telephone & Internet Charges",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "4199.52",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Electricity Charges",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "14979.4",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Software Charges",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "58311.63",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Travelling",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "99125.88",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Bank Charges",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "72111.35",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Professional Fees",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Expenses",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Interest Received",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Indirect Incomes",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "56446.24",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Input CGST",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Duties & Taxes",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "2422.3",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Input SGST",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Duties & Taxes",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "2422.3",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Output CGST",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Duties & Taxes",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "34195.02",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Output SGST",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Duties & Taxes",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "34195.02",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Partner - A",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Capital Account",
+        "openingBalance": {
+          "amount": "574000",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "574000",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Partner - B",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Capital Account",
+        "openingBalance": {
+          "amount": "574000",
+          "side": "credit"
+        },
+        "closingBalance": {
+          "amount": "574000",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Computers",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Fixed Assets",
+        "openingBalance": {
+          "amount": "120000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "120000",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Furniture",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Fixed Assets",
+        "openingBalance": {
+          "amount": "60000",
+          "side": "debit"
+        },
+        "closingBalance": {
+          "amount": "60000",
+          "side": "debit"
+        },
+        "isDeemedPositive": null
+      },
+      {
+        "name": "Profit & Loss A/c",
+        "tallyGuid": null,
+        "tallyMasterId": null,
+        "parent": "Primary",
+        "openingBalance": {
+          "amount": "0",
+          "side": null
+        },
+        "closingBalance": {
+          "amount": "109125.53",
+          "side": "credit"
+        },
+        "isDeemedPositive": null
+      }
+    ],
+    "report": {
+      "recordsReturned": 126,
+      "tallyReportedCount": null,
+      "countMatch": null,
+      "periodRequested": {
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "periodCovered": [
+        {
+          "from": "2025-04-01",
+          "to": "2026-03-31"
+        }
+      ],
+      "windowsFetched": {
+        "total": 0,
+        "split": 0,
+        "retried": 0
+      },
+      "duplicatesSeen": 0,
+      "sourceChangedDuringFetch": null,
+      "checksNotPossible": ["Tally does not provide an independent ledger-balance row count."],
+      "connectorVersion": "2.0.1",
+      "tallyVersion": null,
+      "fetchStarted": "2026-11-28T06:29:47.255Z",
+      "fetchEnded": "2026-11-28T06:29:47.259Z"
+    }
+  },
+  "_provenance": "Captured 2026-11-28 by running SVMD Tally Connector 2.0.1 (owner-supplied TallyConnector.zip) against its bundled mock Tally server (mock-tally.js, seed 7, 24 vouchers, books 2025-04-01 to 2026-03-31). Synthetic data, no client. Not a live TallyPrime."
+}

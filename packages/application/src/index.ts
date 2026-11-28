@@ -16,6 +16,7 @@ export * from './import-reconciliation-service';
 export * from './job-queue';
 export * from './notices';
 export * from './books';
+export * from './tally-connector';
 export { syntheticTrialBalance } from './books-fixture';
 export * from './problem-details';
 export * from './practice-ops';
