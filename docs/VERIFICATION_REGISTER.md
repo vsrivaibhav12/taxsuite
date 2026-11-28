@@ -25,5 +25,6 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | House property (engine, canvas data entry, ITR-1 and ITR-4 mapping) | A-025, A-027, A-036 | UNVERIFIED | | Built 2026-11-27 |
 | Loss set-off (house property only) | A-026, A-037 | UNVERIFIED | | Other loss heads still block the run; per-year allocation of brought-forward loss added for ITR-2 |
 | ITR-2 adapter and JSON export | A-038 to A-040 | UNVERIFIED | | Built 2026-11-27; journey in `e2e/26-itr2-journey.spec.ts`; portal rules not coded; needs a portal upload test |
+| Books import (Tally trial balance, tie-outs, ledger classification) | A-041, A-042 | UNVERIFIED | | Built 2026-11-28; file fallback only, connector protocol pending; nothing computes from books |
 | Capital gains | | UNVERIFIED | | Not built yet |
 | Canvas workspace and design system | | UNVERIFIED | | |

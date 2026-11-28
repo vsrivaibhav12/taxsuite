@@ -22,6 +22,8 @@ tags:
     description: Client master data for the authenticated firm. PAN, email and mobile are returned masked.
   - name: Tax Cases
     description: Case registration, assignment and lifecycle within an open tax period.
+  - name: Books
+    description: Accounting books imported from Tally as a trial balance; proposals until confirmed.
   - name: Notices
     description: >-
       Workflow-only register of tax notices received per case (notice details, due dates,
@@ -2742,6 +2744,154 @@ paths:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases/{caseId}/books/connector:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Books]
+      operationId: getTallyConnectorStatus
+      summary: Handshake with the SVMD Tally Connector
+      description: >-
+        Reports whether a Tally connector is configured and reachable. The connector address must
+        be loopback (client books never leave the machine). Read-only; nothing is written to Tally.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Connector status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TallyHandshake' }
+  /tax-cases/{caseId}/books/imports:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Books]
+      operationId: listBooksImports
+      summary: List trial balance snapshots imported for a case
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Imports, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksImportList' }
+    post:
+      tags: [Books]
+      operationId: importBooksFile
+      summary: Import a trial balance export as a proposal
+      description: >-
+        File fallback for the Tally connector. The content is the normalised JSON
+        (schemaVersion svmd-tally-tb/1) or the CSV form. The snapshot must cover exactly the case
+        period, is stored with its SHA-256 and accounting tie-outs, and stays REVIEW_REQUIRED
+        until a preparer confirms it (R12). Nothing computes from it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BooksImportFile' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksImportSummary' }
+  /tax-cases/{caseId}/books/imports/from-connector:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Books]
+      operationId: importBooksFromConnector
+      summary: Pull the case period's trial balance from the Tally connector
+      description: Read-only towards Tally. Returns 503 while no connector protocol is wired.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksImportSummary' }
+  /tax-cases/{caseId}/books/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: importId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Books]
+      operationId: getBooksImport
+      summary: One snapshot with its ledgers and the client's ledger classification
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Snapshot detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksImportDetail' }
+  /tax-cases/{caseId}/books/imports/{importId}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: importId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Books]
+      operationId: confirmBooksImport
+      summary: Confirm a snapshot as the preparer's accepted books
+      description: >-
+        Moves REVIEW_REQUIRED to IMPORTED. A trial balance whose debits and credits differ cannot
+        be confirmed.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksImportSummary' }
+  /tax-cases/{caseId}/books/mappings:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    put:
+      tags: [Books]
+      operationId: saveLedgerMappings
+      summary: Save the client's ledger classification
+      description: >-
+        Per client, so next year's import is classified the same way. A working classification,
+        not an ITR schedule line.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LedgerMappingsInput' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerMappingsInput' }
   /tax-cases/{caseId}/notices:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4976,3 +5126,152 @@ components:
           type: array
           items: { $ref: '#/components/schemas/UdinEntry' }
         nextCursor: { type: [string, 'null'] }
+    BalanceSide:
+      type: string
+      enum: [DR, CR]
+    SidedAmount:
+      type: object
+      required: [amount, side]
+      properties:
+        amount: { type: string }
+        side: { $ref: '#/components/schemas/BalanceSide' }
+    TrialBalanceLedger:
+      type: object
+      required: [ledgerName, tallyGroup, primaryGroup, opening, debit, credit, closing]
+      properties:
+        ledgerName: { type: string }
+        tallyGroup: { type: string }
+        primaryGroup: { type: string }
+        opening: { $ref: '#/components/schemas/SidedAmount' }
+        debit: { type: string }
+        credit: { type: string }
+        closing: { $ref: '#/components/schemas/SidedAmount' }
+    BooksLine:
+      type: string
+      enum:
+        - TURNOVER
+        - OTHER_INCOME
+        - PURCHASES
+        - DIRECT_EXPENSES
+        - INDIRECT_EXPENSES
+        - DEPRECIATION
+        - CAPITAL
+        - LOANS
+        - CURRENT_LIABILITIES
+        - FIXED_ASSETS
+        - INVESTMENTS
+        - CURRENT_ASSETS
+        - NOT_APPLICABLE
+    LedgerMapping:
+      type: object
+      required: [ledgerName, line]
+      properties:
+        ledgerName: { type: string, minLength: 1, maxLength: 200 }
+        line: { $ref: '#/components/schemas/BooksLine' }
+    LedgerMappingsInput:
+      type: object
+      required: [mappings]
+      properties:
+        mappings:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/LedgerMapping' }
+    BooksStatements:
+      type: object
+      required: [trialBalance, profitAndLoss, balanceSheet, unclassifiedGroups, ledgerCount]
+      properties:
+        trialBalance:
+          type: object
+          required: [totalDebit, totalCredit, difference]
+          properties:
+            totalDebit: { type: string }
+            totalCredit: { type: string }
+            difference: { type: string }
+        profitAndLoss:
+          type: object
+          required: [income, expense, netProfit]
+          properties:
+            income: { type: string }
+            expense: { type: string }
+            netProfit: { type: string }
+        balanceSheet:
+          type: object
+          required: [assets, liabilities, difference]
+          properties:
+            assets: { type: string }
+            liabilities: { type: string }
+            difference: { type: string }
+        unclassifiedGroups:
+          type: array
+          items: { type: string }
+        ledgerCount: { type: integer }
+    BooksImportFile:
+      type: object
+      required: [format, content]
+      properties:
+        format: { type: string, enum: [JSON, CSV] }
+        content: { type: string, minLength: 1, maxLength: 5242880 }
+    BooksImportSummary:
+      type: object
+      required:
+        - id
+        - caseId
+        - sourceKind
+        - status
+        - companyName
+        - periodStart
+        - periodEnd
+        - connectorVersion
+        - snapshotSha256
+        - ledgerCount
+        - statements
+        - importedAt
+        - importedBy
+        - confirmedAt
+        - confirmedBy
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        sourceKind: { type: string, enum: [FILE_JSON, FILE_CSV, CONNECTOR] }
+        status: { type: string, enum: [REVIEW_REQUIRED, IMPORTED, FAILED] }
+        companyName: { type: string }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        connectorVersion: { type: [string, 'null'] }
+        snapshotSha256: { type: string }
+        ledgerCount: { type: integer }
+        statements: { $ref: '#/components/schemas/BooksStatements' }
+        importedAt: { type: string, format: date-time }
+        importedBy: { type: [string, 'null'], format: uuid }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        confirmedBy: { type: [string, 'null'], format: uuid }
+    BooksImportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BooksImportSummary' }
+    BooksImportDetail:
+      allOf:
+        - $ref: '#/components/schemas/BooksImportSummary'
+        - type: object
+          required: [ledgers, mappings]
+          properties:
+            ledgers:
+              type: array
+              items: { $ref: '#/components/schemas/TrialBalanceLedger' }
+            mappings:
+              type: array
+              items: { $ref: '#/components/schemas/LedgerMapping' }
+    TallyHandshake:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [AVAILABLE, NOT_CONFIGURED, PROTOCOL_PENDING, UNREACHABLE] }
+        reason: { type: string }
+        connectorVersion: { type: string }
+        companyName: { type: string }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }

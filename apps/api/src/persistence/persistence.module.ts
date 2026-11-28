@@ -9,7 +9,9 @@ import {
   FirmMemberService,
   ImportReconciliationService,
   InlineJobQueue,
+  BooksService,
   NoticeService,
+  tallySourceFromEnv,
   ServiceError,
   SessionService,
   TaxCaseService,
@@ -34,6 +36,7 @@ import {
   type ExtractionExecutor,
   type FirmMemberRepository,
   type ClientRepository,
+  type BooksRepository,
   type NoticeRepository,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
@@ -43,6 +46,7 @@ import {
   PgControlPlaneRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
+  PgBooksRepository,
   PgNoticeRepository,
   PgAuditLog,
   PgReturnPackageRepository,
@@ -76,6 +80,7 @@ export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
 export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
 export const NOTICE_REPOSITORY = 'NOTICE_REPOSITORY';
+export const BOOKS_REPOSITORY = 'BOOKS_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export const JOB_QUEUE = 'JOB_QUEUE';
 export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
@@ -208,6 +213,18 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       provide: NOTICE_REPOSITORY,
       useFactory: (pg: Pool): NoticeRepository => new PgNoticeRepository(pg),
       inject: [PG_POOL],
+    },
+    {
+      provide: BOOKS_REPOSITORY,
+      useFactory: (pg: Pool): BooksRepository => new PgBooksRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      // The Tally connector address must be loopback; anything else leaves the slot unconfigured.
+      provide: BooksService,
+      useFactory: (repository: BooksRepository) =>
+        new BooksService(repository, tallySourceFromEnv(process.env.TALLY_CONNECTOR_URL)),
+      inject: [BOOKS_REPOSITORY],
     },
     {
       provide: NoticeService,
@@ -438,6 +455,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     ComputationService,
     ControlPlaneService,
     CaseReadinessService,
+    BooksService,
     NoticeService,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,

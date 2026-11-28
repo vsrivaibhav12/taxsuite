@@ -483,7 +483,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 ### Backlog
 
 `docs/backlog.csv` has 77 tickets (data rows counted from the `Status` column):
-**Done 7, In Progress 28, Not Started 34, Blocked 8**. The eight blocked tickets are `QA-001A`,
+**Done 7, In Progress 30, Not Started 32, Blocked 8**. The eight blocked tickets are `QA-001A`,
 `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-005`; the five LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
 Rule 119A interest-base rounding, 2026 Rules interest-base rounding, and the new provision-level

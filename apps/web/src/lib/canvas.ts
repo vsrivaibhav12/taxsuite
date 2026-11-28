@@ -26,7 +26,7 @@ export const DRAWER_AVAILABILITY: Readonly<Record<DrawerId, { ready: boolean; re
     portal: { ready: true, reason: '' },
     review: { ready: true, reason: '' },
     explain: { ready: true, reason: '' },
-    books: { ready: false, reason: 'No books/Tally/3CD endpoint exists in the API yet.' },
+    books: { ready: true, reason: '' },
     ops: { ready: true, reason: '' },
   });
 

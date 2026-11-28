@@ -5,6 +5,7 @@ import { ComputationsModule } from './computations/computations.module.js';
 import { ControlPlaneModule } from './control-plane/control-plane.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthModule } from './health/health.module.js';
+import { BooksModule } from './books/books.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { PersistenceModule } from './persistence/persistence.module.js';
 import { PracticeOpsModule } from './practice-ops/practice-ops.module.js';
@@ -27,6 +28,7 @@ import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
     ControlPlaneModule,
     ReturnsModule,
     PracticeOpsModule,
+    BooksModule,
     NoticesModule,
   ],
 })

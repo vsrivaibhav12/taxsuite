@@ -52,7 +52,8 @@ BEGIN
           'audit_events',
           'tax_input_revisions',
           'input_snapshots',
-          'extracted_fact_history'
+          'extracted_fact_history',
+          'accounting_import_ledgers'
         ]) AS t
        WHERE to_regclass('public.' || t) IS NOT NULL
     LOOP

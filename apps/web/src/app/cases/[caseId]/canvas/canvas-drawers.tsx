@@ -21,6 +21,7 @@ import { CanvasOpsDrawer } from './canvas-ops-drawer';
 import { CanvasPackageReview } from './canvas-package-review';
 import { PriorYearMissingItems } from '../../../../components/prior-year-missing-items';
 import { canvasSectionHref } from '../../../../lib/readiness';
+import { CanvasBooksDrawer } from './canvas-books-drawer';
 import { CanvasNoticesDrawer } from './canvas-notices-drawer';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
@@ -405,6 +406,14 @@ export function CanvasDrawer({
     return (
       <Frame id={id} subtitle="Billing, registers and governance (firm-wide)" onClose={onClose}>
         <CanvasOpsDrawer data={data} />
+      </Frame>
+    );
+  }
+
+  if (id === 'books') {
+    return (
+      <Frame id={id} subtitle="Tally trial balance: proposals until you confirm" onClose={onClose}>
+        <CanvasBooksDrawer data={data} />
       </Frame>
     );
   }

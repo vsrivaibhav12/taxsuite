@@ -1716,6 +1716,138 @@ export interface paths {
         patch: operations["updateUdinEntry"];
         trace?: never;
     };
+    "/tax-cases/{caseId}/books/connector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Handshake with the SVMD Tally Connector
+         * @description Reports whether a Tally connector is configured and reachable. The connector address must be loopback (client books never leave the machine). Read-only; nothing is written to Tally.
+         */
+        get: operations["getTallyConnectorStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/books/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List trial balance snapshots imported for a case */
+        get: operations["listBooksImports"];
+        put?: never;
+        /**
+         * Import a trial balance export as a proposal
+         * @description File fallback for the Tally connector. The content is the normalised JSON (schemaVersion svmd-tally-tb/1) or the CSV form. The snapshot must cover exactly the case period, is stored with its SHA-256 and accounting tie-outs, and stays REVIEW_REQUIRED until a preparer confirms it (R12). Nothing computes from it.
+         */
+        post: operations["importBooksFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/books/imports/from-connector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull the case period's trial balance from the Tally connector
+         * @description Read-only towards Tally. Returns 503 while no connector protocol is wired.
+         */
+        post: operations["importBooksFromConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/books/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                importId: string;
+            };
+            cookie?: never;
+        };
+        /** One snapshot with its ledgers and the client's ledger classification */
+        get: operations["getBooksImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/books/imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                importId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a snapshot as the preparer's accepted books
+         * @description Moves REVIEW_REQUIRED to IMPORTED. A trial balance whose debits and credits differ cannot be confirmed.
+         */
+        post: operations["confirmBooksImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/books/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the client's ledger classification
+         * @description Per client, so next year's import is classified the same way. A working classification, not an ITR schedule line.
+         */
+        put: operations["saveLedgerMappings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/notices": {
         parameters: {
             query?: never;
@@ -3597,6 +3729,99 @@ export interface components {
         UdinEntryPage: {
             items: components["schemas"]["UdinEntry"][];
             nextCursor: string | null;
+        };
+        /** @enum {string} */
+        BalanceSide: "DR" | "CR";
+        SidedAmount: {
+            amount: string;
+            side: components["schemas"]["BalanceSide"];
+        };
+        TrialBalanceLedger: {
+            ledgerName: string;
+            tallyGroup: string;
+            primaryGroup: string;
+            opening: components["schemas"]["SidedAmount"];
+            debit: string;
+            credit: string;
+            closing: components["schemas"]["SidedAmount"];
+        };
+        /** @enum {string} */
+        BooksLine: "TURNOVER" | "OTHER_INCOME" | "PURCHASES" | "DIRECT_EXPENSES" | "INDIRECT_EXPENSES" | "DEPRECIATION" | "CAPITAL" | "LOANS" | "CURRENT_LIABILITIES" | "FIXED_ASSETS" | "INVESTMENTS" | "CURRENT_ASSETS" | "NOT_APPLICABLE";
+        LedgerMapping: {
+            ledgerName: string;
+            line: components["schemas"]["BooksLine"];
+        };
+        LedgerMappingsInput: {
+            mappings: components["schemas"]["LedgerMapping"][];
+        };
+        BooksStatements: {
+            trialBalance: {
+                totalDebit: string;
+                totalCredit: string;
+                difference: string;
+            };
+            profitAndLoss: {
+                income: string;
+                expense: string;
+                netProfit: string;
+            };
+            balanceSheet: {
+                assets: string;
+                liabilities: string;
+                difference: string;
+            };
+            unclassifiedGroups: string[];
+            ledgerCount: number;
+        };
+        BooksImportFile: {
+            /** @enum {string} */
+            format: "JSON" | "CSV";
+            content: string;
+        };
+        BooksImportSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            sourceKind: "FILE_JSON" | "FILE_CSV" | "CONNECTOR";
+            /** @enum {string} */
+            status: "REVIEW_REQUIRED" | "IMPORTED" | "FAILED";
+            companyName: string;
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            connectorVersion: string | null;
+            snapshotSha256: string;
+            ledgerCount: number;
+            statements: components["schemas"]["BooksStatements"];
+            /** Format: date-time */
+            importedAt: string;
+            /** Format: uuid */
+            importedBy: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /** Format: uuid */
+            confirmedBy: string | null;
+        };
+        BooksImportList: {
+            items: components["schemas"]["BooksImportSummary"][];
+        };
+        BooksImportDetail: components["schemas"]["BooksImportSummary"] & {
+            ledgers: components["schemas"]["TrialBalanceLedger"][];
+            mappings: components["schemas"]["LedgerMapping"][];
+        };
+        TallyHandshake: {
+            /** @enum {string} */
+            status: "AVAILABLE" | "NOT_CONFIGURED" | "PROTOCOL_PENDING" | "UNREACHABLE";
+            reason?: string;
+            connectorVersion?: string;
+            companyName?: string;
+            /** Format: date */
+            periodStart?: string;
+            /** Format: date */
+            periodEnd?: string;
         };
     };
     responses: {
@@ -7158,6 +7383,197 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getTallyConnectorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TallyHandshake"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listBooksImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BooksImportList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    importBooksFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BooksImportFile"];
+            };
+        };
+        responses: {
+            /** @description Imported */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BooksImportSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    importBooksFromConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imported */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BooksImportSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getBooksImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Snapshot detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BooksImportDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    confirmBooksImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BooksImportSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    saveLedgerMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerMappingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerMappingsInput"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailure"];
         };
     };

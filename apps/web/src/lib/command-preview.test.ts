@@ -5,13 +5,13 @@ describe('previewCommand', () => {
   it('says nothing for empty input', () => {
     expect(previewCommand('  ', 'ACT_1961')).toBeNull();
   });
-  it('previews navigation and flags drawers with no backing API', () => {
+  it('previews navigation to the drawers and sections', () => {
     expect(previewCommand('portal', 'ACT_1961')).toEqual({ tone: 'ok', text: 'Open Portal JSON' });
     expect(previewCommand('salary', 'ACT_1961')).toEqual({
       tone: 'ok',
       text: 'Go to Salary & HRA',
     });
-    expect(previewCommand('books', 'ACT_1961')?.tone).toBe('warn');
+    expect(previewCommand('books', 'ACT_1961')?.tone).toBe('ok');
   });
   it('previews an entry with the exact amount and the not-confirmed caveat', () => {
     const preview = previewCommand('80d 25k', 'ACT_1961');

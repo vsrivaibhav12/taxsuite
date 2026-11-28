@@ -329,8 +329,9 @@ export function CanvasSheet({
             onChanged={onChanged}
           />
           <Gated>
-            Only presumptive income (ss.44AD, 44ADA, 44AE) is supported. Regular books, Tally
-            mapping and Form 3CD are not available.
+            Only presumptive income (ss.44AD, 44ADA, 44AE) is computed. A Tally trial balance can be
+            imported in the Books drawer, but regular books of account and Form 3CD do not feed a
+            computation yet.
           </Gated>
         </Card>
       ) : null}

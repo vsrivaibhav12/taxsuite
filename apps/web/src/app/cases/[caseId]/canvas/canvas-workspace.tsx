@@ -25,7 +25,7 @@ import { CanvasRail } from './canvas-rail';
 import { CanvasSession } from './canvas-session';
 import { CanvasSheet } from './canvas-sheet';
 
-const TOP_DRAWERS: DrawerId[] = ['ais', 'portal', 'review', 'queue', 'notices', 'ops'];
+const TOP_DRAWERS: DrawerId[] = ['ais', 'portal', 'review', 'queue', 'notices', 'books', 'ops'];
 const SHORT_DRAWER_LABELS: Readonly<Record<DrawerId, string>> = Object.freeze({
   ais: 'Evidence',
   portal: 'Portal',

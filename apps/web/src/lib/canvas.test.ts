@@ -54,7 +54,7 @@ describe('drawer availability', () => {
   it('does not claim endpoints that do not exist', () => {
     expect(DRAWER_AVAILABILITY.queue.ready).toBe(true);
     expect(DRAWER_AVAILABILITY.notices.ready).toBe(true);
-    expect(DRAWER_AVAILABILITY.books.ready).toBe(false);
+    expect(DRAWER_AVAILABILITY.books.ready).toBe(true);
     expect(DRAWER_AVAILABILITY.ops.ready).toBe(true);
     expect(DRAWER_LABELS.notices).toBe('Notices');
   });

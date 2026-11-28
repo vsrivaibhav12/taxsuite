@@ -142,6 +142,7 @@ suite('database schema and tenant isolation', () => {
       '020_itr4_release_rows',
       '021_itr2_release_rows',
       '022_foreign_key_lookup_indexes',
+      '023_books_trial_balance',
     ]);
   });
 
