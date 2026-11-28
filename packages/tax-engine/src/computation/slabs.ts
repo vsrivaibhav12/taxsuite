@@ -16,8 +16,21 @@ export function readSlabs(
   reader: RuleParameterReader,
   regime: string,
   issues: IssueCollector,
+  ageCategory: 'GENERAL' | 'SENIOR' | 'SUPER_SENIOR' = 'GENERAL',
 ): SlabBand[] {
-  return readBands(reader, `TAX.SLABS.${regime}`, issues, 'MISSING_SLABS');
+  const baseCode = `TAX.SLABS.${regime}`;
+  if (regime === 'OLD' && ageCategory !== 'GENERAL') {
+    const ageCode = `${baseCode}.${ageCategory}`;
+    if (reader.objects(ageCode).length > 0) {
+      return readBands(reader, ageCode, issues, 'MISSING_SLABS');
+    }
+    issues.warning(
+      'SENIOR_SLABS_FALLBACK',
+      `${ageCode} is empty or missing; falling back to the general old-regime slabs`,
+      `/parameters/${ageCode}`,
+    );
+  }
+  return readBands(reader, baseCode, issues, 'MISSING_SLABS');
 }
 
 /** Reads a contiguous, open-ended band list from any band-shaped parameter. */
@@ -114,9 +127,14 @@ export function computeSlabTax(args: {
   bands: readonly SlabBand[];
   reader: RuleParameterReader;
   trace: CalculationTraceBuilder;
+  ageCategory?: 'GENERAL' | 'SENIOR' | 'SUPER_SENIOR';
 }): Decimal {
   const { totalIncome, regime, bands, reader, trace } = args;
-  const parameterCode = `TAX.SLABS.${regime}`;
+  const ageCategory = args.ageCategory ?? 'GENERAL';
+  const parameterCode =
+    regime === 'OLD' && ageCategory !== 'GENERAL'
+      ? `TAX.SLABS.${regime}.${ageCategory}`
+      : `TAX.SLABS.${regime}`;
   const citation = reader.citation(parameterCode);
   let tax = ZERO;
 

@@ -32,9 +32,19 @@ Before implementation, each workstream must pin the exact source bytes or record
 
 ## 3. Multiple employers
 
-**Current state:** the engine blocks `MULTIPLE_EMPLOYERS_UNSUPPORTED`.
+**Current state:** the engine now accepts multiple distinct employers and aggregates salary across them.
 
-**Required behaviour:**
+### 3.1 Implementation notes
+
+`packages/tax-engine/src/computation/salary.ts` implements employer identity normalization:
+
+- Employer key is `employerTan` if provided; otherwise normalized `employerName` (or `sourceName` as fallback).
+- Multiple items with the same key are treated as duplicate entries and blocked with `DUPLICATE_EMPLOYER` unless every item in the group has `details.confirmedSeparateEmployment === true`.
+- Same employer name with different TANs produces different keys and is treated as different employers.
+- Gross salary and professional tax are summed across all salary items; the standard deduction and professional-tax cap are applied once per taxpayer.
+- A trace line `SALARY.EMPLOYERS` records the normalized employer count.
+
+### 3.2 Required behaviour
 
 - Accept more than one salary item when each employer is distinct.
 - Aggregate gross salary and professional tax only after employer identity is normalized.
@@ -42,7 +52,7 @@ Before implementation, each workstream must pin the exact source bytes or record
 - Keep employer-level provenance and TDS separate for reconciliation.
 - Continue to block duplicate employer entries that appear to be the same employer unless the preparer confirms they are separate employments.
 
-**Input model:**
+### 3.3 Input model
 
 - employer name;
 - employer TAN where available;
@@ -51,7 +61,7 @@ Before implementation, each workstream must pin the exact source bytes or record
 - professional tax;
 - source document and source reference.
 
-**Golden scenarios:**
+### 3.4 Golden scenarios
 
 - two employers, no exemptions;
 - two employers with professional tax above the annual cap in aggregate;
@@ -88,16 +98,24 @@ Before implementation, each workstream must pin the exact source bytes or record
 
 ## 5. Senior and super-senior slabs
 
-**Current state:** old-regime slabs are for an individual below 60; assumption A-011 remains open.
+**Current state:** age-category resolver and old-regime senior/super-senior slab tables are implemented.
 
-**Required behaviour:**
+### 5.1 Implementation notes
+
+- `packages/tax-engine/src/computation/age-category.ts` resolves `GENERAL` / `SENIOR` / `SUPER_SENIOR` from a `TAXPAYER.DOB` or `PREFILL.DOB` fact as of the case period end.
+- `packages/tax-engine/src/computation/slabs.ts` selects `TAX.SLABS.OLD.SENIOR` or `TAX.SLABS.OLD.SUPER_SENIOR` for the old regime when the tables exist; it falls back to the general table with a `SENIOR_SLABS_FALLBACK` warning if they are missing.
+- `packages/tax-engine/src/compute.ts` resolves the age category once per computation and passes it to `readSlabs` and `computeSlabTax`.
+- New-regime slabs remain age-independent.
+- Senior-citizen advance-tax exemption continues to depend on the `ADVANCE_TAX_EXEMPT_SENIOR` fact; age category is not yet wired to auto-set that fact.
+
+### 5.2 Required behaviour
 
 - Derive age category from confirmed date of birth and the relevant statutory date.
 - Apply the correct old-regime basic exemption and slab table.
 - Keep new-regime slabs age-independent.
 - Apply senior-citizen advance-tax exemption only when the statutory conditions are met.
 
-**Golden scenarios:**
+### 5.3 Golden scenarios
 
 - age 59/60 boundary;
 - age 79/80 boundary;
@@ -106,7 +124,19 @@ Before implementation, each workstream must pin the exact source bytes or record
 
 ## 6. Wider Chapter VI-A deductions
 
-**Current state:** the release models 80C, 80D, 80TTA and 80CCD(2) with simplified caps.
+**Current state:** the release models 80C/80CCC/80CCD(1) under an 80CCE aggregate cap, 80CCD(1B), 80D with self/family/parent/senior/preventive breakdown, 80TTA, 80TTB, 80E, 80G with category/cash/qualifying-limit handling, 80CCD(2) by employer type and Basic+DA, family-pension deduction under s.57(iia), and transcribed section 89 relief. All values remain OWNER-UNVERIFIED.
+
+### 6.1 Implementation notes
+
+- `packages/tax-engine/src/computation/deduction-handlers.ts` routes complex codes to dedicated handlers:
+  - `80D`: self/family, parents, senior-citizen flags and preventive health check-up, with caps read from the release.
+  - `80CCD(2)`: government (14%) and other-employer (10%) percentage of Basic + DA, subject to the aggregate employer-contribution ceiling.
+  - `80TTB`: allowed only for `SENIOR`/`SUPER_SENIOR` taxpayers, capped at the release limit and the senior-citizen deposit-interest base.
+  - `80E`: allowed equal to the interest claimed; warns if the recorded loan period exceeds eight years.
+  - `80G`: category list, cash limit, donee evidence check, qualifying limit as a percentage of gross total income, and 100%/50% deduction percentages are all parameter-driven.
+- `packages/tax-engine/src/computation/deductions.ts` applies the generic per-code cap/base rule for other allowed codes and enforces aggregate group caps (e.g., the s.80CCE cap across 80C/80CCC/80CCD1).
+- `packages/tax-engine/src/computation/other-sources.ts` separates family-pension gross and senior-citizen deposit interest, and applies the s.57(iia) family-pension deduction before the other-sources total enters gross total income.
+- `packages/tax-engine/src/computation/relief.ts` computes section 89 relief as a transcribed amount only; it does not yet compute the relief from Form 10E arrears.
 
 **Required behaviour:**
 
@@ -151,6 +181,32 @@ Before implementation, each workstream must pin the exact source bytes or record
 - `itr-wala` 26AS text parser and AIS schema/redaction helpers may be used as implementation references under MIT attribution.
 - OpenTax validation material may be used as a checklist only after verification against official sources.
 
+### 7.1 Raw import architecture (started)
+
+A versioned raw-importer framework now sits alongside the TaxSuite contract adapters:
+
+- `packages/document-ingestion/src/imports/raw-official-source.ts` — `RawLayoutRegistry`, `RawOfficialSourceExtractor`, `RawLayoutStatus` (`CANDIDATE`/`VERIFIED`/`DEPRECATED`) and identity-redaction helpers.
+- `packages/document-ingestion/src/imports/raw-form26as-text.ts` — a `CANDIDATE` Form 26AS text adapter derived from the itr-wala `parse_26as.py` structure. It reads `^`-delimited detail rows, fails closed on header/row width mismatches, maps to the existing `FORM26AS.TDS_ENTRY` fact shape and is gated as `CANDIDATE_NOT_OFFICIAL_LAYOUT`.
+- `packages/document-ingestion/src/imports/raw-ais-json.ts` — a `CANDIDATE` AIS JSON adapter derived from the itr-wala `ais_schema.py`/`redact_ais.py` structure. It reads `partB.sections[].elements[]`, maps whitelisted table titles to `AIS.*_ENTRY` fact shapes, skips inactive rows, takes the payer from the L2 drill-down and warns on unrecognised tables.
+- `packages/document-ingestion/src/imports/raw-prefill-json.ts` — a `CANDIDATE` taxpayer prefill JSON adapter. It is deliberately narrow, reading only the identity-level fields already used by reconciliation (`PREFILL.NAME`, `PREFILL.RESIDENTIAL_STATUS`, `PREFILL.IDENTITY_CATEGORY`, `PREFILL.CITIZENSHIP`, `PREFILL.ASSESSMENT_YEAR`). PAN, date of birth, address and bank details are not read or stored; unknown sections are recorded as pointers only.
+- Raw document types (`FORM_26AS_RAW`, `AIS_RAW`, `TAXPAYER_PREFILL_RAW`) are wired into import reconciliation.
+- The production registry remains fail-closed: no verified raw layout is registered, so a real portal download is rejected with a visible reason until a CA-reviewed mapping exists.
+
+**Files added/changed:**
+
+- `packages/document-ingestion/src/index.ts` — added `documentType` to `ExtractionInput`; added `TEXT`/`HTML` source formats.
+- `packages/document-ingestion/src/executor.ts` — maps `text/plain` and `text/html` MIME types.
+- `packages/document-ingestion/src/factory.ts` — added `createRawOfficialSourceTestExecutor` (test-only).
+- `packages/document-ingestion/src/imports/raw-official-source.ts`, `raw-form26as-text.ts`, `raw-ais-json.ts`, `raw-prefill-json.ts`, `raw-official-source.spec.ts`, `raw-ais-json.spec.ts`, `raw-prefill-json.spec.ts`, `fixtures.ts`.
+- `packages/application/src/import-reconciliation-service.ts` — included raw document types in reconciliation.
+- `THIRD_PARTY_NOTICES.md` — extended itr-wala attribution to cover the candidate adapter.
+
+**Open until owner verification:**
+
+- The Form 26AS text layout is a candidate, not a verified official mapping.
+- AIS JSON and taxpayer prefill raw adapters are not yet implemented.
+- Real authorised portal downloads are still rejected by the production registry.
+
 ## 8. Official business-validation coverage
 
 **Required behaviour:**
@@ -160,7 +216,19 @@ Before implementation, each workstream must pin the exact source bytes or record
 - Each validation rule records source page/section, severity, JSON path and test case.
 - Validation errors block export; warnings remain visible to the reviewer.
 
-**Initial coverage:**
+### 8.1 Implementation notes
+
+A candidate business-rule wrapper is implemented in `packages/itr-adapters/src/portal-rules-business.ts`:
+
+- Exposes `PORTAL_ARITHMETIC_BUSINESS_RULE`, a `@taxsuite/validation` `BusinessRule` that runs `checkPortalRules` from `portal-rules.ts`.
+- Release metadata objects (`ITR1_VALIDATION_RULES_RELEASE`, `ITR4_VALIDATION_RULES_RELEASE`) pin the official document title, version, URL and retrieval date; the SHA-256 is empty and the mapping is owner-unverified (assumptions A-019/A-020/A-021).
+- Maps every `PortalRuleViolation` to a `ValidationIssue` with severity `ERROR`, the JSON pointer and the release source string.
+- Selects the ITR-1 or ITR-4 release based on `context.formCode`.
+- The `Draft04ReturnValidator` can consume `PORTAL_BUSINESS_RULES` as candidate business rules; production rules remain empty until owner verification.
+
+This is a coarse-grained wrapper (one rule for all arithmetic checks). A per-serial catalogue can be generated once the CA-approved PDF pages and test cases are available.
+
+### 8.2 Initial coverage
 
 - mandatory identity and filing-status fields;
 - salary schedule totals;
@@ -179,7 +247,20 @@ Before implementation, each workstream must pin the exact source bytes or record
 - Consider income heads, number of house properties, capital-gain type, agricultural income, foreign income/assets, business/professional income, presumptive eligibility and total income.
 - Show missing evidence separately from ineligibility.
 
-**Golden scenarios:**
+### 9.1 Implementation notes
+
+A pure advisory router is implemented in `packages/tax-engine/src/computation/form-router.ts`:
+
+- Starts with all three Phase-B forms eligible and removes forms based on disqualifying facts.
+- Removes `ITR-1` for: capital gains, more than one house property, house-property loss set-off/carry-forward, agricultural income above Rs 5,000, special-rate income, total income above Rs 50 lakh.
+- Removes `ITR-4` for: capital gains, more than one house property, house-property loss, no presumptive income, total income above Rs 50 lakh.
+- Returns `UNSUPPORTED` for foreign income/assets or regular business/professional income (ITR-3 / audit cases are outside Phase B).
+- Selects the simplest eligible form in priority order `ITR-1` → `ITR-2` → `ITR-4`.
+- Records missing evidence (e.g., unconfirmed residential status) separately from reasons.
+
+The router does **not** set `case.itrFormCode`; it advises the preparer, who confirms the form separately.
+
+### 9.2 Golden scenarios
 
 - salary + one house property → ITR-1;
 - more than one house property → ITR-2;
@@ -216,13 +297,15 @@ Every Phase B computation change must include:
 
 ## 12. Current open assumptions to close or carry forward
 
-- A-002 multiple employers.
+- A-002 multiple employers (implemented; owner-verify duplicate logic).
 - A-003 record-only exemptions.
-- A-011 senior/super-senior slabs.
-- A-014 simplified 80D.
-- A-015 simplified employer NPS percentage.
+- A-011 senior/super-senior slabs (implemented; owner-verify age boundaries).
+- A-014 expanded 80D caps and detail definitions (implemented; owner-verify).
+- A-015 expanded employer NPS percentage and Basic+DA definition (implemented; owner-verify).
 - A-016 unarchived source bytes for the in-code release.
 - A-017 interest limitations.
-- A-019/A-020/A-021 ITR-1 mapping simplifications.
+- A-019 section 89 transcribed relief (implemented; owner-verify claim shape and cap).
+- A-020/A-021 ITR-1 mapping simplifications.
+- A-043 through A-048 newly introduced assumptions for 80CCD(1B), 80TTB, 80E, 80G, family pension and the 80CCE group cap.
 
 Phase B should close these only with sources and owner-reviewed expected results; otherwise they remain visible assumptions.

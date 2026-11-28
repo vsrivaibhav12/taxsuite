@@ -40,6 +40,7 @@ export const DEDUCTION_CODE_CATALOGUE: readonly DeductionCodeEntry[] = Object.fr
   entry('SEC_80TTA', '80TTA', '80TTA'),
   entry('SEC_80TTB', '80TTB', '80TTB'),
   entry('SEC_80U', '80U', '80U'),
+  entry('SEC_89', 'Section 89 relief', 'SEC89'),
 ]);
 
 const BY_INTERNAL = new Map(

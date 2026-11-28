@@ -2,31 +2,40 @@ import type { TaxCaseInput, UUID } from '@taxsuite/domain';
 import { formatDecimal, parseMoney, type Decimal } from '../money';
 import type { CalculationTraceBuilder } from '../trace';
 import type { IssueCollector } from './blockers';
-import { taxableAmount, safeMoney } from './salary';
+import type { RuleParameterReader } from './parameters';
+import { safeMoney, taxableAmount } from './salary';
 
 export interface OtherSourcesComputation {
   taxable: Decimal;
   exempt: Decimal;
   bankInterest: Decimal;
+  seniorDepositInterest: Decimal;
+  familyPensionDeduction: Decimal;
   sourceItemIds: UUID[];
 }
 
 /**
  * Bank interest and other income taxed under "Income from other sources".
  * Interest is identified by the confirmed subhead so the deduction module can
- * apply interest-specific limits without guessing from descriptions.
+ * apply interest-specific limits without guessing from descriptions. Family
+ * pension and senior-citizen deposit interest are separated here because the
+ * deductions that attach to them are computed against these bases, not against
+ * a generic "other sources" total.
  */
 export function computeOtherSourcesIncome(args: {
   input: TaxCaseInput;
   trace: CalculationTraceBuilder;
   issues: IssueCollector;
+  reader?: RuleParameterReader;
 }): OtherSourcesComputation {
-  const { input, trace, issues } = args;
+  const { input, trace, issues, reader } = args;
   const items = input.incomeItems.filter((item) => item.headCode === 'OTHER_SOURCES');
 
   let taxable = parseMoney('0');
   let exempt = parseMoney('0');
   let bankInterest = parseMoney('0');
+  let seniorDepositInterest = parseMoney('0');
+  let familyPensionGross = parseMoney('0');
   const sourceItemIds: UUID[] = [];
 
   for (const item of items) {
@@ -35,19 +44,32 @@ export function computeOtherSourcesIncome(args: {
     const itemExempt = safeMoney(item.exemptAmount, `incomeItems[${item.id}].exemptAmount`, issues);
     taxable = taxable.plus(itemTaxable);
     exempt = exempt.plus(itemExempt);
-    if (isBankInterest(item.subheadCode) || item.details['isBankInterest'] === true) {
-      bankInterest = bankInterest.plus(itemTaxable);
+    if (isFamilyPension(item.subheadCode)) {
+      familyPensionGross = familyPensionGross.plus(itemTaxable);
+    } else {
+      if (isBankInterest(item.subheadCode) || item.details['isBankInterest'] === true) {
+        bankInterest = bankInterest.plus(itemTaxable);
+      }
+      if (
+        isSeniorDepositInterest(item.subheadCode) ||
+        item.details['isSeniorCitizenDepositInterest'] === true
+      ) {
+        seniorDepositInterest = seniorDepositInterest.plus(itemTaxable);
+      }
     }
   }
+
+  const familyPensionDeduction = computeFamilyPensionDeduction(familyPensionGross, reader);
+  taxable = taxable.minus(familyPensionDeduction);
 
   trace.add({
     lineCode: 'OTHER_SOURCES.TAXABLE',
     label: 'Income from other sources',
     amount: formatDecimal(taxable),
-    method: 'sum of confirmed other-source income items',
+    method: 'sum of confirmed other-source income items less family-pension deduction',
     legalProvision: 'Section 56',
     sourceFactIds: sourceItemIds,
-    explanation: `Sum of ${items.length} other-source item(s); bank interest component ${formatDecimal(bankInterest)}.`,
+    explanation: `Sum of ${items.length} other-source item(s); bank interest ${formatDecimal(bankInterest)}; senior deposit interest ${formatDecimal(seniorDepositInterest)}; family pension deduction ${formatDecimal(familyPensionDeduction)}.`,
   });
 
   if (exempt.gt(0)) {
@@ -62,11 +84,44 @@ export function computeOtherSourcesIncome(args: {
     });
   }
 
-  return { taxable, exempt, bankInterest, sourceItemIds };
+  return {
+    taxable,
+    exempt,
+    bankInterest,
+    seniorDepositInterest,
+    familyPensionDeduction,
+    sourceItemIds,
+  };
+}
+
+function normalizeSubhead(subheadCode: string | undefined): string {
+  if (!subheadCode) return '';
+  return subheadCode.replace(/[^A-Z0-9]/gi, '').toUpperCase();
 }
 
 function isBankInterest(subheadCode: string | undefined): boolean {
-  if (!subheadCode) return false;
-  const normalised = subheadCode.replace(/[^A-Z0-9]/gi, '').toUpperCase();
-  return normalised === 'BANKINTEREST';
+  return normalizeSubhead(subheadCode) === 'BANKINTEREST';
+}
+
+function isSeniorDepositInterest(subheadCode: string | undefined): boolean {
+  return normalizeSubhead(subheadCode) === 'SENIORDEPOSITINTEREST';
+}
+
+function isFamilyPension(subheadCode: string | undefined): boolean {
+  return normalizeSubhead(subheadCode) === 'FAMILYPENSION';
+}
+
+function computeFamilyPensionDeduction(
+  grossPension: Decimal,
+  reader: RuleParameterReader | undefined,
+): Decimal {
+  if (grossPension.lessThanOrEqualTo(parseMoney('0'))) return parseMoney('0');
+  const rate = reader
+    ? parseMoney(reader.decimal('FAMILY_PENSION.DEDUCTION.RATE'))
+    : parseMoney('0.3333333333');
+  const cap = reader
+    ? parseMoney(reader.decimal('FAMILY_PENSION.DEDUCTION.CAP'))
+    : parseMoney('15000.00');
+  const calculated = grossPension.times(rate);
+  return calculated.lessThan(cap) ? calculated : cap;
 }

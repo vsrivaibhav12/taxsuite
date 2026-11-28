@@ -127,20 +127,30 @@ const exemptionClaim = (claimedAmount: string) => ({
 });
 
 describe('salary hardening', () => {
-  it('blocks more than one employer instead of aggregating silently', () => {
+  it('aggregates multiple distinct employers and applies standard deduction once', () => {
     const input = syntheticInput({
       incomeItems: [
-        salaryItem('00000000-0000-4000-8000-0000000000m1', { employerName: 'Employer A' }),
-        salaryItem('00000000-0000-4000-8000-0000000000m2', { employerName: 'Employer B' }),
+        salaryItem('00000000-0000-4000-8000-0000000000m1', {
+          employerName: 'Employer A',
+          employerTan: 'AAAA00000A',
+          professionalTax: '1200.00',
+        }),
+        salaryItem('00000000-0000-4000-8000-0000000000m2', {
+          employerName: 'Employer B',
+          employerTan: 'BBBB11111B',
+          professionalTax: '1200.00',
+        }),
       ],
     });
     const { reader, trace, issues } = testContext();
-    computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
-    expect(issues.list().map((issue) => issue.code)).toContain('MULTIPLE_EMPLOYERS_UNSUPPORTED');
-    expect(issues.hasBlockers()).toBe(true);
+    const result = computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
+    expect(issues.hasBlockers()).toBe(false);
+    expect(formatDecimal(result.gross)).toBe('1800000.00');
+    expect(formatDecimal(result.standardDeduction)).toBe('50000.00');
+    expect(formatDecimal(result.professionalTax)).toBe('2400.00');
   });
 
-  it('treats two entries for the same employer as one employer', () => {
+  it('blocks duplicate entries for the same employer unless confirmed separate', () => {
     const input = syntheticInput({
       incomeItems: [
         salaryItem('00000000-0000-4000-8000-0000000000m3', { employerName: 'Employer A' }),
@@ -149,7 +159,68 @@ describe('salary hardening', () => {
     });
     const { reader, trace, issues } = testContext();
     computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
+    expect(issues.list().map((issue) => issue.code)).toContain('DUPLICATE_EMPLOYER');
+    expect(issues.hasBlockers()).toBe(true);
+  });
+
+  it('allows duplicate-key items when each is confirmed as a separate employment', () => {
+    const input = syntheticInput({
+      incomeItems: [
+        salaryItem('00000000-0000-4000-8000-0000000000m5', {
+          employerName: 'Employer A',
+          confirmedSeparateEmployment: true,
+        }),
+        salaryItem('00000000-0000-4000-8000-0000000000m6', {
+          employerName: 'Employer A',
+          confirmedSeparateEmployment: true,
+        }),
+      ],
+    });
+    const { reader, trace, issues } = testContext();
+    const result = computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
     expect(issues.hasBlockers()).toBe(false);
+    expect(formatDecimal(result.gross)).toBe('1800000.00');
+  });
+
+  it('treats same name with different TAN as different employers', () => {
+    const input = syntheticInput({
+      incomeItems: [
+        salaryItem('00000000-0000-4000-8000-0000000000m7', {
+          employerName: 'Employer A',
+          employerTan: 'AAAA00000A',
+        }),
+        salaryItem('00000000-0000-4000-8000-0000000000m8', {
+          employerName: 'Employer A',
+          employerTan: 'BBBB11111B',
+        }),
+      ],
+    });
+    const { reader, trace, issues } = testContext();
+    const result = computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
+    expect(issues.hasBlockers()).toBe(false);
+    expect(formatDecimal(result.gross)).toBe('1800000.00');
+  });
+
+  it('caps aggregate professional tax across employers at the regime limit', () => {
+    const input = syntheticInput({
+      incomeItems: [
+        salaryItem('00000000-0000-4000-8000-0000000000m9', {
+          employerName: 'Employer A',
+          employerTan: 'AAAA00000A',
+          professionalTax: '2000.00',
+        }),
+        salaryItem('00000000-0000-4000-8000-0000000000ma', {
+          employerName: 'Employer B',
+          employerTan: 'BBBB11111B',
+          professionalTax: '2000.00',
+        }),
+      ],
+    });
+    const { reader, trace, issues } = testContext();
+    const result = computeSalaryIncome({ input, regime: 'OLD', reader, trace, issues });
+    expect(issues.hasBlockers()).toBe(false);
+    expect(formatDecimal(result.professionalTax)).toBe('2500.00');
+    expect(issues.list().map((issue) => issue.code)).toContain('PROFESSIONAL_TAX_CAPPED');
   });
 
   it('blocks a non-zero record-only exemption claim and never reduces taxable salary', () => {

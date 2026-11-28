@@ -66,6 +66,105 @@ export const SYNTHETIC_FORM26AS_CSV = [
   '',
 ].join('\n');
 
+export const SYNTHETIC_FORM26AS_TEXT = [
+  'Form 26AS / Annual Tax Statement',
+  'PART-I ^ Details of Tax Deducted at Source',
+  '',
+  '^ Sr. No. ^ Section ^ Transaction Date ^ Status of Booking ^ Amount Paid / Credited(Rs.) ^ Tax Deducted(Rs.) ^ TDS Deposited(Rs.) ^ Name of Deductor ^ TAN of Deductor',
+  '^ 1 ^ 192 ^ 31-Mar-2026 ^ F ^ 1,500,000.00 ^ 100,000.00 ^ 100,000.00 ^ Synthetic Employer Pvt Ltd ^ SYNE12345A',
+  '^ 2 ^ 194A ^ 28-Feb-2026 ^ F ^ 30,000.00 ^ 3,000.00 ^ 3,000.00 ^ Synthetic FD Bank ^ SYNB12345B',
+  '',
+].join('\n');
+
+export const SYNTHETIC_AIS_OFFICIAL_JSON: Record<string, unknown> = {
+  partB: {
+    sections: [
+      {
+        sectionKey: 'SALARY',
+        heading: 'Salary',
+        elements: [
+          {
+            title: 'Salary',
+            l1: {
+              columnLabel: ['Amount Paid/Credited', 'Status'],
+              columnData: [['1500000.00', 'Active']],
+            },
+            l2: {
+              columnLabel: ['Information Source', 'TSN'],
+              columnData: [['Synthetic Employer Pvt Ltd', 'SYNE12345A']],
+            },
+          },
+        ],
+      },
+      {
+        sectionKey: 'TDS',
+        heading: 'Tax Deducted at Source (TDS)',
+        elements: [
+          {
+            title: 'Tax Deducted at Source (TDS)',
+            l1: {
+              columnLabel: ['Section', 'Amount Paid/Credited', 'TDS Deducted', 'Status'],
+              columnData: [
+                ['192', '1500000.00', '100000.00', 'Active'],
+                ['194A', '30000.00', '3000.00', 'Inactive'],
+              ],
+            },
+            l2: {
+              columnLabel: ['Information Source', 'TSN'],
+              columnData: [
+                ['Synthetic Employer Pvt Ltd', 'SYNE12345A'],
+                ['Synthetic FD Bank', 'SYNB12345B'],
+              ],
+            },
+          },
+        ],
+      },
+      {
+        sectionKey: 'INTEREST',
+        heading: 'Other Interest',
+        elements: [
+          {
+            title: 'Interest on Saving Bank',
+            l1: {
+              columnLabel: ['Interest Amount', 'Status'],
+              columnData: [['12500.00', 'Active']],
+            },
+            l2: {
+              columnLabel: ['Information Source'],
+              columnData: [['Synthetic Savings Bank']],
+            },
+          },
+        ],
+      },
+      {
+        sectionKey: 'UNKNOWN',
+        heading: 'Unsupported table',
+        elements: [
+          {
+            title: 'Some Unsupported Table',
+            l1: {
+              columnLabel: ['Value'],
+              columnData: [['999.00']],
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
+
+export const SYNTHETIC_PREFILL_OFFICIAL_JSON: Record<string, unknown> = {
+  assessmentYear: '2026-27',
+  profile: {
+    name: 'Synthetic Taxpayer',
+    residentialStatus: 'RESIDENT',
+    citizenship: 'Indian',
+    identityCategory: 'INDIVIDUAL',
+  },
+  address: { secret: 'do-not-read' },
+  bankDetails: { secret: 'do-not-read' },
+};
+
 export function syntheticPrefill(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     contract: 'taxsuite.prefill.v1',

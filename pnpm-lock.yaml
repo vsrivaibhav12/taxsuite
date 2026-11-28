@@ -471,10 +471,10 @@ importers:
       '@taxsuite/tax-engine':
         specifier: workspace:*
         version: link:../tax-engine
-    devDependencies:
       '@taxsuite/validation':
         specifier: workspace:*
         version: link:../validation
+    devDependencies:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

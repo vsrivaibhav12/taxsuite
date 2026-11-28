@@ -38,10 +38,31 @@ const P: Record<string, unknown> = {
   'SALARY.PROFESSIONAL_TAX_CAP': '2500.00',
   // s.115BAC(2)(ii): the new regime allows no s.16 deduction except the standard deduction.
   'SALARY.PROFESSIONAL_TAX_CAP.NEW': '0.00',
-  // Old regime, individual below 60 (A-011: senior/super-senior thresholds not modelled).
+  // Section 4 — retirement and salary exemptions (owner-unverified engineering candidates).
+  'SALARY.HRA.METRO_PERCENT': '0.50',
+  'SALARY.HRA.NON_METRO_PERCENT': '0.40',
+  'SALARY.GRATUITY.CAP': '2000000.00',
+  'SALARY.COMMUTED_PENSION.CAP': '99999999999.00',
+  'SALARY.LEAVE_ENCASHMENT.CAP': '2500000.00',
+  'SALARY.RETRENCHMENT.CAP': '1000000.00',
+  'SALARY.VRS.CAP': '500000.00',
+  // Old regime, individual below 60.
   'TAX.SLABS.OLD': [
     { from: '0', to: '250000', rate: '0' },
     { from: '250000', to: '500000', rate: '0.05' },
+    { from: '500000', to: '1000000', rate: '0.20' },
+    { from: '1000000', to: null, rate: '0.30' },
+  ],
+  // Old regime, resident individual aged 60 or above but below 80 during FY 2025-26.
+  'TAX.SLABS.OLD.SENIOR': [
+    { from: '0', to: '300000', rate: '0' },
+    { from: '300000', to: '500000', rate: '0.05' },
+    { from: '500000', to: '1000000', rate: '0.20' },
+    { from: '1000000', to: null, rate: '0.30' },
+  ],
+  // Old regime, resident individual aged 80 or above during FY 2025-26.
+  'TAX.SLABS.OLD.SUPER_SENIOR': [
+    { from: '0', to: '500000', rate: '0' },
     { from: '500000', to: '1000000', rate: '0.20' },
     { from: '1000000', to: null, rate: '0.30' },
   ],
@@ -99,13 +120,70 @@ const P: Record<string, unknown> = {
   'HP.LOSS_SETOFF_CAP.OLD': '200000.00',
   'HP.LOSS_SETOFF_CAP.NEW': '0.00',
   'HP.LOSS_CARRY_FORWARD_YEARS': '8',
-  'DEDUCTION.ALLOWED.OLD': ['80C', '80D', '80TTA'],
-  'DEDUCTION.ALLOWED.NEW': ['80CCD2'],
+  'DEDUCTION.ALLOWED.OLD': [
+    '80C',
+    '80CCC',
+    '80CCD1',
+    '80CCD1B',
+    '80D',
+    '80TTA',
+    '80TTB',
+    '80E',
+    '80G',
+  ],
+  'DEDUCTION.ALLOWED.NEW': ['80CCD1B', '80CCD2'],
   'DEDUCTION.80C.CAP': '150000.00',
-  'DEDUCTION.80D.CAP': '25000.00',
+  'DEDUCTION.80CCE.CAP': '150000.00',
+  'DEDUCTION.80CCC.CAP': '150000.00',
+  'DEDUCTION.80CCD1.CAP': '150000.00',
+  'DEDUCTION.80CCD1B.CAP': '50000.00',
+  'DEDUCTION.80D.SELF_FAMILY.CAP': '25000.00',
+  'DEDUCTION.80D.SELF_FAMILY.SENIOR_CAP': '50000.00',
+  'DEDUCTION.80D.PARENTS.CAP': '25000.00',
+  'DEDUCTION.80D.PARENTS.SENIOR_CAP': '50000.00',
+  'DEDUCTION.80D.PREVENTIVE.CAP': '5000.00',
   'DEDUCTION.80TTA.CAP': '10000.00',
   'DEDUCTION.80TTA.BASE': 'BANK_INTEREST',
+  'DEDUCTION.80TTB.CAP': '50000.00',
   'DEDUCTION.80CCD2.CAP': '750000.00',
+  'DEDUCTION.80CCD2.GOVT_LIMIT_PERCENT': '0.14',
+  'DEDUCTION.80CCD2.OTHER_LIMIT_PERCENT': '0.10',
+  'DEDUCTION.80G.CASH_LIMIT': '2000.00',
+  'DEDUCTION.80G.CATEGORIES': [
+    {
+      code: '100_NOP',
+      deductionPercent: '1.00',
+      qualifyingLimitPercent: '0.00',
+      cashLimit: '2000.00',
+    },
+    {
+      code: '50_NOP',
+      deductionPercent: '0.50',
+      qualifyingLimitPercent: '0.00',
+      cashLimit: '2000.00',
+    },
+    {
+      code: '100_QL',
+      deductionPercent: '1.00',
+      qualifyingLimitPercent: '0.10',
+      cashLimit: '2000.00',
+    },
+    {
+      code: '50_QL',
+      deductionPercent: '0.50',
+      qualifyingLimitPercent: '0.10',
+      cashLimit: '2000.00',
+    },
+  ],
+  'DEDUCTION.GROUPS': [
+    {
+      groupCode: '80CCE',
+      capParameter: 'DEDUCTION.80CCE.CAP',
+      codes: ['80C', '80CCC', '80CCD1'],
+    },
+  ],
+  'FAMILY_PENSION.DEDUCTION.CAP': '15000.00',
+  'FAMILY_PENSION.DEDUCTION.RATE': '0.3333333333',
   'CREDITS.APPLIED_TYPES': ['TDS', 'TCS', 'ADVANCE_TAX', 'SELF_ASSESSMENT_TAX'],
   'CREDITS.REFUND_EXCESS': true,
   'ROUNDING.POLICIES': [
@@ -244,10 +322,55 @@ const SOURCES: Record<string, RuleParameterSource> = {
     ITA,
     'Tax on employment capped at Rs 2,500.',
   ),
+  'SALARY.HRA.METRO_PERCENT': cite(
+    's.10(13A) read with Rule 2A',
+    ITA,
+    A('A-049', 'HRA exemption: 50% of salary for metro cities (owner-unverified).'),
+  ),
+  'SALARY.HRA.NON_METRO_PERCENT': cite(
+    's.10(13A) read with Rule 2A',
+    ITA,
+    A('A-049', 'HRA exemption: 40% of salary for non-metro cities (owner-unverified).'),
+  ),
+  'SALARY.GRATUITY.CAP': cite(
+    's.10(10)',
+    ITA,
+    A('A-050', 'Gratuity exemption ceiling of Rs 20,00,000 (owner-unverified).'),
+  ),
+  'SALARY.COMMUTED_PENSION.CAP': cite(
+    's.10(10A)',
+    ITA,
+    A('A-051', 'Commuted pension exemption is fraction-based; a nominal high cap prevents overflow (owner-unverified).'),
+  ),
+  'SALARY.LEAVE_ENCASHMENT.CAP': cite(
+    's.10(10AA)',
+    ITA,
+    A('A-052', 'Leave encashment exemption ceiling of Rs 25,00,000 for non-government employees (owner-unverified).'),
+  ),
+  'SALARY.RETRENCHMENT.CAP': cite(
+    's.10(10B)',
+    ITA,
+    A('A-053', 'Retrenchment compensation exemption ceiling of Rs 10,00,000 (owner-unverified).'),
+  ),
+  'SALARY.VRS.CAP': cite(
+    's.10(10C)',
+    ITA,
+    A('A-054', 'VRS compensation exemption ceiling of Rs 5,00,000 (owner-unverified).'),
+  ),
   'TAX.SLABS.OLD': cite(
     'Finance Act 2025, First Schedule Part III',
     FA25,
-    A('A-011', 'Old-regime slabs for an individual below 60; age-based slabs are not modelled.'),
+    'Old-regime slabs for an individual below 60.',
+  ),
+  'TAX.SLABS.OLD.SENIOR': cite(
+    'Finance Act 2025, First Schedule Part III',
+    FA25,
+    A('A-011', 'Old-regime slabs for a resident individual aged 60 or above but below 80.'),
+  ),
+  'TAX.SLABS.OLD.SUPER_SENIOR': cite(
+    'Finance Act 2025, First Schedule Part III',
+    FA25,
+    A('A-011', 'Old-regime slabs for a resident individual aged 80 or above.'),
   ),
   'TAX.SLABS.NEW': cite(
     's.115BAC(1A) as amended by Finance Act 2025',
@@ -298,21 +421,68 @@ const SOURCES: Record<string, RuleParameterSource> = {
     A('A-004', 'Marginal relief at the surcharge thresholds.'),
   ),
   'CESS.RATE': cite('Finance Act 2025, First Schedule', FA25, 'Health and education cess at 4%.'),
-  'DEDUCTION.ALLOWED.OLD': cite('Chapter VI-A', ITA, 'Deductions modelled in the old regime.'),
+  'DEDUCTION.ALLOWED.OLD': cite(
+    'Chapter VI-A',
+    ITA,
+    A('A-014', 'Deductions modelled in the old regime including expanded 80D and 80G categories.'),
+  ),
   'DEDUCTION.ALLOWED.NEW': cite(
     's.115BAC(2)',
     ITA,
-    'Only s.80CCD(2) among modelled deductions in the new regime.',
+    A('A-015', 'New regime allows ss.80CCD(1B) and 80CCD(2) among modelled deductions.'),
   ),
   'DEDUCTION.80C.CAP': cite(
     's.80CCE',
     ITA,
     'Aggregate cap Rs 1,50,000 across ss.80C, 80CCC and 80CCD(1).',
   ),
-  'DEDUCTION.80D.CAP': cite(
+  'DEDUCTION.80CCE.CAP': cite(
+    's.80CCE',
+    ITA,
+    'Rs 1,50,000 aggregate cap for ss.80C, 80CCC and 80CCD(1).',
+  ),
+  'DEDUCTION.80CCC.CAP': cite(
+    's.80CCC',
+    ITA,
+    A('A-014', 'Pension-fund contribution; subject to the s.80CCE aggregate cap.'),
+  ),
+  'DEDUCTION.80CCD1.CAP': cite(
+    's.80CCD(1)',
+    ITA,
+    A('A-014', 'Employee NPS contribution; subject to the s.80CCE aggregate cap.'),
+  ),
+  'DEDUCTION.80CCD1B.CAP': cite(
+    's.80CCD(1B)',
+    ITA,
+    'Additional employee NPS deduction up to Rs 50,000 over and above s.80CCE.',
+  ),
+  'DEDUCTION.80D.SELF_FAMILY.CAP': cite(
     's.80D',
     ITA,
-    A('A-014', 'Rs 25,000 self/family; senior-citizen and parent limits are not modelled.'),
+    A('A-014', 'Medical-insurance premium for self/family up to Rs 25,000.'),
+  ),
+  'DEDUCTION.80D.SELF_FAMILY.SENIOR_CAP': cite(
+    's.80D',
+    ITA,
+    A(
+      'A-014',
+      'Medical-insurance premium for self/family where any member is a senior citizen, up to Rs 50,000.',
+    ),
+  ),
+  'DEDUCTION.80D.PARENTS.CAP': cite(
+    's.80D',
+    ITA,
+    A('A-014', 'Medical-insurance premium for parents up to Rs 25,000.'),
+  ),
+  'DEDUCTION.80D.PARENTS.SENIOR_CAP': cite(
+    's.80D',
+    ITA,
+    A('A-014', 'Medical-insurance premium for senior-citizen parents up to Rs 50,000.'),
+  ),
+  'DEDUCTION.80D.PREVENTIVE.CAP': cite(
+    's.80D',
+    ITA,
+    A('A-014', 'Preventive health check-up up to Rs 5,000 within the overall 80D limits.'),
   ),
   'DEDUCTION.80TTA.CAP': cite('s.80TTA', ITA, 'Savings-account interest up to Rs 10,000.'),
   'DEDUCTION.80TTA.BASE': cite(
@@ -320,13 +490,52 @@ const SOURCES: Record<string, RuleParameterSource> = {
     ITA,
     A('A-010', 'Base is savings-bank interest only; fixed-deposit interest is excluded.'),
   ),
+  'DEDUCTION.80TTB.CAP': cite(
+    's.80TTB',
+    ITA,
+    A('A-014', 'Senior-citizen deposit interest up to Rs 50,000.'),
+  ),
   'DEDUCTION.80CCD2.CAP': cite(
     's.80CCD(2); s.17(2)(vii)',
     ITA,
     A(
       'A-015',
-      'Rs 7,50,000 aggregate employer-contribution ceiling; the 14%/10% of salary limit is not modelled.',
+      'Rs 7,50,000 aggregate employer-contribution ceiling; employer-type percentage of Basic+DA applies.',
     ),
+  ),
+  'DEDUCTION.80CCD2.GOVT_LIMIT_PERCENT': cite(
+    's.80CCD(2)',
+    ITA,
+    A('A-015', 'Central/State government employer: 14% of salary (Basic + DA).'),
+  ),
+  'DEDUCTION.80CCD2.OTHER_LIMIT_PERCENT': cite(
+    's.80CCD(2)',
+    ITA,
+    A('A-015', 'Any other employer: 10% of salary (Basic + DA).'),
+  ),
+  'DEDUCTION.80G.CASH_LIMIT': cite(
+    's.80G',
+    ITA,
+    A('A-014', 'Cash donation above Rs 2,000 is not deductible.'),
+  ),
+  'DEDUCTION.80G.CATEGORIES': cite(
+    's.80G',
+    ITA,
+    A(
+      'A-014',
+      'Donation categories with 100%/50% deduction and 10% of adjusted gross total income qualifying limit.',
+    ),
+  ),
+  'DEDUCTION.GROUPS': cite('s.80CCE', ITA, 'Aggregate cap across related Chapter VI-A sections.'),
+  'FAMILY_PENSION.DEDUCTION.CAP': cite(
+    's.57(iia)',
+    ITA,
+    A('A-014', 'Family-pension deduction lower of Rs 15,000 or one-third of the pension.'),
+  ),
+  'FAMILY_PENSION.DEDUCTION.RATE': cite(
+    's.57(iia)',
+    ITA,
+    A('A-014', 'One-third of family pension for the purpose of the deduction cap.'),
   ),
   'CREDITS.APPLIED_TYPES': cite(
     'ss.190-199, 207-210, 140A',

@@ -286,12 +286,18 @@ export interface RegimeComparisonEntry {
  */
 export interface SelectedRegimeDetail {
   salaryGross: DecimalString;
+  /** Approved section 10 exemptions deducted from gross salary. */
+  salaryExemptions?: DecimalString;
+  /** Approved section 10 exemptions broken down by exemption type. */
+  salaryExemptionsByType?: Record<string, DecimalString>;
   standardDeduction: DecimalString;
   professionalTax: DecimalString;
   /** Chapter VI-A amount allowed per provision code, for the applied regime. */
   deductionsAllowedByCode: Record<string, DecimalString>;
   /** Chapter VI-A amount claimed per provision code, for the applied regime. */
   deductionsClaimedByCode: Record<string, DecimalString>;
+  /** Relief under section 89, if any; absent when no relief is recorded. */
+  reliefUnderSection89?: DecimalString;
   presumptive: {
     lines: Array<{
       itemId: UUID;

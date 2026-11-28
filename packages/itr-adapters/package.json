@@ -21,11 +21,11 @@
   },
   "dependencies": {
     "@taxsuite/tax-engine": "workspace:*",
-    "@taxsuite/domain": "workspace:*"
+    "@taxsuite/domain": "workspace:*",
+    "@taxsuite/validation": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "vitest": "^5.1.0",
-    "@taxsuite/validation": "workspace:*"
+    "vitest": "^5.1.0"
   }
 }

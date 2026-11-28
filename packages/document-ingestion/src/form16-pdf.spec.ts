@@ -73,6 +73,7 @@ function input(content: Buffer): ExtractionInput {
   return {
     sourceDocumentId: SOURCE,
     caseId: CASE,
+    documentType: 'FORM_16',
     objectKey: `documents/firm/case/${SOURCE}.pdf`,
     sha256: 'b'.repeat(64),
     mimeType: 'application/pdf',

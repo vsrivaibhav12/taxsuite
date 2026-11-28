@@ -14,6 +14,7 @@ function input(format: ExtractionInput['format'], body: string | object): Extrac
   return {
     sourceDocumentId: '00000000-0000-4000-8000-0000000000d1',
     caseId: '00000000-0000-4000-8000-0000000000c1',
+    documentType: format === 'CSV' ? 'FORM_26AS' : 'AIS',
     objectKey: '',
     sha256: SHA,
     mimeType: format === 'CSV' ? 'text/csv' : 'application/json',
@@ -352,6 +353,7 @@ describe('declared identity for the association guard', () => {
   const input = (content: Buffer, format: 'JSON' | 'CSV') => ({
     sourceDocumentId: '00000000-0000-4000-8000-000000000001',
     caseId: '00000000-0000-4000-8000-000000000002',
+    documentType: format === 'JSON' ? 'AIS' : 'FORM_26AS',
     objectKey: '',
     sha256: 'a'.repeat(64),
     mimeType: format === 'JSON' ? 'application/json' : 'text/csv',

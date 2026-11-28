@@ -3,6 +3,7 @@ import { formatDecimal, parseMoney, type Decimal } from '../money';
 import type { CalculationTraceBuilder } from '../trace';
 import type { IssueCollector } from './blockers';
 import type { RuleParameterReader } from './parameters';
+import { computeSalaryExemption } from './salary-exemptions';
 
 /** Money parsing at the input boundary: invalid data blocks instead of defaulting silently. */
 export function safeMoney(
@@ -37,6 +38,8 @@ export function taxableAmount(item: IncomeItem, issues: IssueCollector): Decimal
 
 export interface SalaryComputation {
   gross: Decimal;
+  exemptions: Decimal;
+  exemptionsByType: Record<string, Decimal>;
   standardDeduction: Decimal;
   professionalTax: Decimal;
   income: Decimal;
@@ -60,17 +63,26 @@ export function computeSalaryIncome(args: {
   const items = input.incomeItems.filter((item) => item.headCode === 'SALARY');
 
   let gross = parseMoney('0');
+  let exemptions = parseMoney('0');
+  const exemptionsByType: Record<string, Decimal> = {};
   let professionalTax = parseMoney('0');
   const sourceItemIds: UUID[] = [];
 
   for (const item of items) {
     sourceItemIds.push(item.id);
-    const taxable = taxableAmount(item, issues);
-    gross = gross.plus(taxable);
-    if (safeMoney(item.exemptAmount, `incomeItems[${item.id}].exemptAmount`, issues).gt(0)) {
+    const itemGross = safeMoney(item.grossAmount, `incomeItems[${item.id}].grossAmount`, issues);
+    gross = gross.plus(itemGross);
+
+    const hasExemptionType = typeof item.details['exemptionType'] === 'string';
+    if (hasExemptionType) {
+      const exemption = computeSalaryExemption({ item, regime, reader, trace, issues });
+      exemptions = exemptions.plus(exemption.exemptAmount);
+      const type = String(item.details['exemptionType']).toUpperCase();
+      exemptionsByType[type] = (exemptionsByType[type] ?? parseMoney('0')).plus(exemption.exemptAmount);
+    } else if (safeMoney(item.exemptAmount, `incomeItems[${item.id}].exemptAmount`, issues).gt(0)) {
       issues.blocker(
         'SALARY_EXEMPTION_UNSUPPORTED',
-        `salary item ${item.id} claims an exemption; no approved salary-exemption rule is in the release`,
+        `salary item ${item.id} claims an exemption but has no supported exemptionType; the exemption is neither applied nor ignored`,
         `incomeItems[${item.id}]`,
       );
     }
@@ -91,23 +103,24 @@ export function computeSalaryIncome(args: {
     }
   }
 
-  const employers = new Set(
-    items.map((item) => String(item.details['employerName'] ?? item.sourceName ?? item.id)),
-  );
-  if (employers.size > 1) {
-    // Combining employers changes how the standard deduction and the
-    // professional-tax cap apply. No approved rule says how, so the run is
-    // blocked rather than summing the employers and hoping the result is right.
-    issues.blocker(
-      'MULTIPLE_EMPLOYERS_UNSUPPORTED',
-      `${employers.size} employers appear in the salary items; no approved rule defines how to aggregate salary across employers`,
-      '/incomeItems',
-    );
-  }
+  const grossAfterExemptions = DecimalMaxZero(gross.minus(exemptions));
+
+  const employerGroups = groupByEmployer(items, issues);
+
+  trace.add({
+    lineCode: 'SALARY.EMPLOYERS',
+    label: 'Employer count',
+    method: 'normalized employer identity from name and TAN',
+    sourceFactIds: sourceItemIds,
+    explanation:
+      employerGroups.length === 0
+        ? 'No salary employers.'
+        : `${employerGroups.length} distinct employer(s) from ${items.length} salary item(s).`,
+  });
 
   const standardDeductionParameter = `SALARY.STANDARD_DEDUCTION.${regime}`;
   const standardDeductionCap = reader.decimal(standardDeductionParameter);
-  const standardDeduction = decimalMin(parseMoney(standardDeductionCap), gross);
+  const standardDeduction = decimalMin(parseMoney(standardDeductionCap), grossAfterExemptions);
   if (standardDeductionCap.startsWith('-')) {
     issues.blocker(
       'INVALID_RULE_PARAMETER',
@@ -132,7 +145,7 @@ export function computeSalaryIncome(args: {
     professionalTax = professionalTaxCap;
   }
 
-  const income = DecimalMaxZero(gross.minus(standardDeduction).minus(professionalTax));
+  const income = DecimalMaxZero(grossAfterExemptions.minus(standardDeduction).minus(professionalTax));
   const citation = reader.citation(standardDeductionParameter);
 
   trace.add({
@@ -144,18 +157,30 @@ export function computeSalaryIncome(args: {
     explanation:
       items.length === 0
         ? 'No salary income items were confirmed for this case.'
-        : `Sum of ${items.length} salary income item(s) after exempt-amount checks.`,
+        : `Sum of ${items.length} salary income item(s).`,
+  });
+
+  trace.add({
+    lineCode: 'SALARY.EXEMPTIONS',
+    label: 'Salary exemptions',
+    amount: formatDecimal(exemptions),
+    method: 'approved exemption rules applied per item',
+    sourceFactIds: sourceItemIds,
+    explanation:
+      exemptions.isZero()
+        ? 'No approved salary exemptions apply.'
+        : `Approved exemptions total ${formatDecimal(exemptions)}; gross after exemptions ${formatDecimal(grossAfterExemptions)}.`,
   });
 
   trace.add({
     lineCode: 'SALARY.STANDARD_DEDUCTION',
     label: 'Standard deduction',
     amount: formatDecimal(standardDeduction),
-    method: `min(gross salary, ${standardDeductionParameter})`,
+    method: `min(gross salary after exemptions, ${standardDeductionParameter})`,
     legalProvision: citation?.legalProvision,
     ruleParameterCode: standardDeductionParameter,
     sourceFactIds: sourceItemIds,
-    explanation: `Standard deduction allowed under the ${regime} regime, limited to gross salary.`,
+    explanation: `Standard deduction allowed under the ${regime} regime, limited to gross salary after exemptions.`,
   });
 
   trace.add({
@@ -173,13 +198,81 @@ export function computeSalaryIncome(args: {
     lineCode: 'SALARY.INCOME',
     label: 'Income from salary',
     amount: formatDecimal(income),
-    method: 'gross salary - standard deduction - professional tax',
+    method: 'gross salary - exemptions - standard deduction - professional tax',
     legalProvision: 'Section 15 to section 17',
     sourceFactIds: sourceItemIds,
-    explanation: 'Salary head income after the deductions permitted by section 16.',
+    explanation: 'Salary head income after approved exemptions and the deductions permitted by section 16.',
   });
 
-  return { gross, standardDeduction, professionalTax, income, sourceItemIds };
+  return { gross, exemptions, exemptionsByType, standardDeduction, professionalTax, income, sourceItemIds };
+}
+
+interface EmployerGroup {
+  key: string;
+  displayName: string;
+  items: IncomeItem[];
+}
+
+function normalizeEmployerName(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeTan(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().toUpperCase().replace(/\s+/g, '');
+}
+
+function employerKey(item: IncomeItem): string {
+  const tan = normalizeTan(item.details['employerTan']);
+  if (tan) return `tan:${tan}`;
+  const name = normalizeEmployerName(item.details['employerName'] ?? item.sourceName);
+  if (name) return `name:${name}`;
+  return `item:${item.id}`;
+}
+
+function employerDisplayName(item: IncomeItem): string {
+  return String(
+    item.details['employerName'] ?? item.details['employerTan'] ?? item.sourceName ?? item.id,
+  );
+}
+
+/**
+ * Groups salary items by normalized employer identity and blocks duplicate entries
+ * unless the preparer has confirmed they are separate employments.
+ *
+ * - Same name + same TAN = same employer (blocked unless confirmed separate).
+ * - Same name + different TAN = different employers (different keys).
+ * - No TAN + same name = ambiguous (blocked unless confirmed separate).
+ */
+function groupByEmployer(items: IncomeItem[], issues: IssueCollector): EmployerGroup[] {
+  const groups = new Map<string, EmployerGroup>();
+  for (const item of items) {
+    const key = employerKey(item);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      groups.set(key, { key, displayName: employerDisplayName(item), items: [item] });
+    }
+  }
+
+  for (const group of groups.values()) {
+    if (group.items.length > 1) {
+      const allConfirmed = group.items.every(
+        (item) => item.details['confirmedSeparateEmployment'] === true,
+      );
+      if (!allConfirmed) {
+        issues.blocker(
+          'DUPLICATE_EMPLOYER',
+          `${group.items.length} salary items appear to be the same employer (${group.displayName}); confirm them as separate employments or remove the duplicate`,
+          '/incomeItems',
+        );
+      }
+    }
+  }
+
+  return [...groups.values()];
 }
 
 export function decimalMin(left: Decimal, right: Decimal): Decimal {

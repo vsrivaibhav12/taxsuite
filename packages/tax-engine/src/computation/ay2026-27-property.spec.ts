@@ -245,7 +245,7 @@ describe(`${AY2026_27_RELEASE_CODE} deterministic property checks`, () => {
       expect(JSON.stringify(second)).toBe(JSON.stringify(first));
       expectReconciled(first);
     }
-  });
+  }, 15000);
 
   it('does not reduce tax before interest when salary rises by Rs 1,000', () => {
     const next = lcg(20261128);

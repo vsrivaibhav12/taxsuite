@@ -14,6 +14,7 @@ function input(overrides: Partial<ExtractionInput> = {}): ExtractionInput {
   return {
     sourceDocumentId: SOURCE,
     caseId: CASE,
+    documentType: 'FORM_16',
     objectKey: `documents/firm/case/${SOURCE}.pdf`,
     sha256: 'a'.repeat(64),
     mimeType: 'application/pdf',

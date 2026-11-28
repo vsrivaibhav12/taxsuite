@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkDifferentialInvariants } from '../src/reference/differential-invariants.js';
 import {
   compareScenario,
   createItrWalaRunner,
@@ -106,13 +107,20 @@ async function main(): Promise<void> {
   const runner = createItrWalaRunner(pin, workspaceRoot, {
     pythonCommand: options.pythonCommand,
   });
-  const results: ScenarioResult[] = [];
+  interface ResultWithInvariants extends ScenarioResult {
+    invariantViolations: ReturnType<typeof checkDifferentialInvariants>['violations'];
+  }
+  const results: ResultWithInvariants[] = [];
+  let invariantFailures = 0;
   for (const scenario of scenarios) {
     const ours = runTaxSuiteScenario(scenario);
     const reference = await runner.run(scenario.referenceInput);
     const result = compareScenario(scenarioWithReferenceInput(scenario), ours, reference);
-    results.push(result);
-    console.log(`${result.status.padEnd(12)} ${result.id} — ${result.description}`);
+    const invariantResult = checkDifferentialInvariants(ours);
+    const resultWithInvariants: ResultWithInvariants = { ...result, invariantViolations: invariantResult.violations };
+    results.push(resultWithInvariants);
+    const status = invariantResult.violations.length > 0 ? 'INVARIANT_FAIL' : result.status;
+    console.log(`${status.padEnd(12)} ${result.id} — ${result.description}`);
     for (const mismatch of result.mismatches) {
       console.log(
         `      ${mismatch.field}: TaxSuite ${mismatch.ours}; itr-wala ${mismatch.reference}`,
@@ -122,6 +130,10 @@ async function main(): Promise<void> {
       console.log(
         `      expected ${expected.field}: TaxSuite ${expected.ours}; itr-wala ${expected.reference} — ${expected.reason}`,
       );
+    }
+    for (const violation of invariantResult.violations) {
+      invariantFailures += 1;
+      console.log(`      INVARIANT ${violation.invariantCode}: ${violation.message}`);
     }
   }
 
@@ -145,6 +157,10 @@ async function main(): Promise<void> {
   const differences = results.filter((result) => result.status === 'DIFF').length;
   if (differences > 0) {
     console.error(`${differences} scenario(s) differ. Adjudicate against primary law before use.`);
+    process.exitCode = 1;
+  }
+  if (invariantFailures > 0) {
+    console.error(`${invariantFailures} invariant violation(s) found. The engine output is structurally inconsistent.`);
     process.exitCode = 1;
   }
 }

@@ -9,6 +9,8 @@ import { type ExtractorRegistry, assertExtractionResult } from './registry';
 const FORMAT_BY_MIME: Readonly<Record<string, SourceFormat>> = Object.freeze({
   'application/json': 'JSON',
   'text/csv': 'CSV',
+  'text/plain': 'TEXT',
+  'text/html': 'HTML',
   'application/pdf': 'PDF',
   'image/png': 'IMAGE',
   'image/jpeg': 'IMAGE',
@@ -64,6 +66,7 @@ export class RegistryExtractionExecutor implements ExtractionExecutor {
     const input = {
       sourceDocumentId: request.documentId,
       caseId: request.caseId,
+      documentType: request.documentType,
       objectKey: '',
       sha256: request.sha256,
       mimeType: request.mimeType,

@@ -224,6 +224,7 @@ export async function validateSample(
   const input: ExtractionInput = {
     sourceDocumentId: '00000000-0000-4000-8000-000000000001',
     caseId: '00000000-0000-4000-8000-000000000002',
+    documentType: entry.sourceType,
     objectKey: '',
     sha256,
     mimeType: adapter.mime,

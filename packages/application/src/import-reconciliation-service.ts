@@ -18,7 +18,14 @@ import {
 import type { TaxCaseRecord, TaxCaseRepository } from './tax-cases';
 
 export const IMPORT_RECONCILIATION_TYPE = 'IMPORTS_VS_ENTERED';
-const IMPORT_DOCUMENT_TYPES = ['AIS', 'FORM_26AS', 'TAXPAYER_PREFILL'] as const;
+const IMPORT_DOCUMENT_TYPES = [
+  'AIS',
+  'AIS_RAW',
+  'FORM_26AS',
+  'FORM_26AS_RAW',
+  'TAXPAYER_PREFILL',
+  'TAXPAYER_PREFILL_RAW',
+] as const;
 const MONEY = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
 
 export type ImportDecision = 'ACCEPT' | 'CORRECT' | 'REJECT' | 'ESCALATE';

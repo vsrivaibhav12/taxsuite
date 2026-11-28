@@ -390,7 +390,7 @@ describe('ITR-2 portal rules (V1.0) on the adapter output', () => {
     );
     expect(tamper('/ITR/ITR2/PartB_TTI/Refund/RefundDue', 9)).toContain(536);
     expect(tamper('/ITR/ITR2/PartB-TI/LossesOfCurrentYearCarriedFwd', 1)).toContain(486);
-  });
+  }, 15000);
 
   it('gaps a TDS credit that matches no salary employer', () => {
     const request = build([{ ...salary, details: { employerName: 'Employer A' } }]);

@@ -17,6 +17,15 @@ import {
   PREFILL_JSON_VERSION,
   PrefillJsonExtractor,
 } from './imports/prefill-json';
+import { AisJsonRawAdapter } from './imports/raw-ais-json';
+import { Form26asTextRawAdapter } from './imports/raw-form26as-text';
+import { PrefillJsonRawAdapter } from './imports/raw-prefill-json';
+import {
+  RAW_OFFICIAL_SOURCE_CODE,
+  RAW_OFFICIAL_SOURCE_VERSION,
+  RawLayoutRegistry,
+  RawOfficialSourceExtractor,
+} from './imports/raw-official-source';
 import { ExtractorRegistry } from './registry';
 
 /**
@@ -71,6 +80,50 @@ export function createDocumentWorkflowTestExecutor(): RegistryExtractionExecutor
     }
     if (request.mimeType === 'application/pdf') {
       return { extractorCode: FORM16_PDF_CODE, parserVersion: FORM16_PDF_VERSION };
+    }
+    return null;
+  });
+}
+
+/**
+ * Test-only registry for raw official-source imports. It registers candidate
+ * layouts (Form 26AS text, AIS JSON and taxpayer prefill JSON) so the DOC-003
+ * path can be exercised with synthetic official-shape files. No verified layout
+ * is registered, so a real portal download still stops at the extractor unless
+ * it matches a candidate exactly. Refuses to construct in production.
+ */
+export function createRawOfficialSourceTestExecutor(): RegistryExtractionExecutor {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Raw official-source extraction is not available in production');
+  }
+  const layouts = new RawLayoutRegistry();
+  layouts.register(new Form26asTextRawAdapter());
+  layouts.register(new AisJsonRawAdapter());
+  layouts.register(new PrefillJsonRawAdapter());
+  const raw = new RawOfficialSourceExtractor(layouts);
+  const registry = new ExtractorRegistry();
+  registry.register(raw);
+  return new RegistryExtractionExecutor(registry, (request: ExtractionRequest) => {
+    if (request.documentType === 'FORM_26AS_RAW' && request.mimeType === 'text/plain') {
+      return {
+        extractorCode: RAW_OFFICIAL_SOURCE_CODE,
+        parserVersion: RAW_OFFICIAL_SOURCE_VERSION,
+      };
+    }
+    if (request.documentType === 'AIS_RAW' && request.mimeType === 'application/json') {
+      return {
+        extractorCode: RAW_OFFICIAL_SOURCE_CODE,
+        parserVersion: RAW_OFFICIAL_SOURCE_VERSION,
+      };
+    }
+    if (
+      request.documentType === 'TAXPAYER_PREFILL_RAW' &&
+      request.mimeType === 'application/json'
+    ) {
+      return {
+        extractorCode: RAW_OFFICIAL_SOURCE_CODE,
+        parserVersion: RAW_OFFICIAL_SOURCE_VERSION,
+      };
     }
     return null;
   });

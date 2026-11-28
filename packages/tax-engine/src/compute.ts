@@ -20,9 +20,11 @@ import { computeSurcharge } from './computation/surcharge';
 import { computeCess } from './computation/cess';
 import { applyTaxCredits } from './computation/credits';
 import { computeInterest } from './computation/interest';
+import { computeSection89Relief } from './computation/relief';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
 import { computePresumptiveIncome, type PresumptiveComputation } from './computation/presumptive';
+import { resolveAgeCategory } from './computation/age-category';
 
 const ZERO = parseMoney('0');
 const SUPPORTED_HEADS = new Set([
@@ -48,7 +50,13 @@ interface RegimeResult {
   surcharge: Decimal;
   cess: Decimal;
   liability: Decimal;
-  salary: { gross: Decimal; standardDeduction: Decimal; professionalTax: Decimal };
+  salary: {
+    gross: Decimal;
+    exemptions?: Decimal;
+    exemptionsByType?: Record<string, Decimal>;
+    standardDeduction: Decimal;
+    professionalTax: Decimal;
+  };
   houseProperty: HousePropertyComputation;
   deductionsByCode: Record<string, { claimed: Decimal; allowed: Decimal }>;
 }
@@ -71,6 +79,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   // Rules are effective for the case period, not for the wall-clock moment of
   // computation: an AY 2026-27 return may be computed months after year end.
   const asOf = input.case.taxPeriod.periodEnd;
+  const ageCategory = resolveAgeCategory(input, { asOf });
   const reader = new RuleParameterReader(rules, asOf, issues);
   const roundingPolicies = readRoundingPolicies({
     reader,
@@ -93,7 +102,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
 
   reportSnapshotGaps(input, issues, mode);
 
-  const otherSources = computeOtherSourcesIncome({ input, trace, issues });
+  const otherSources = computeOtherSourcesIncome({ input, trace, issues, reader });
   const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
   if (regimes.length === 0 && !issues.hasBlockers()) {
@@ -137,6 +146,12 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       reader,
       trace,
       issues,
+      context: {
+        ageCategory,
+        bankInterest: otherSources.bankInterest,
+        seniorDepositInterest: otherSources.seniorDepositInterest,
+        grossTotalIncome,
+      },
     });
     let deductionsAllowed = deductions.totalAllowed;
     if (deductionsAllowed.greaterThan(grossTotalIncome)) {
@@ -162,8 +177,8 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       explanation: `Total income on which the ${regime} regime rates are applied.`,
     });
 
-    const bands = readSlabs(reader, regime, issues);
-    const slabTax = computeSlabTax({ totalIncome, regime, bands, reader, trace });
+    const bands = readSlabs(reader, regime, issues, ageCategory);
+    const slabTax = computeSlabTax({ totalIncome, regime, bands, reader, trace, ageCategory });
     const rebate = computeRebate({
       taxBeforeRebate: slabTax,
       totalIncome,
@@ -209,6 +224,8 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       liability,
       salary: {
         gross: salary.gross,
+        exemptions: salary.exemptions,
+        exemptionsByType: salary.exemptionsByType,
         standardDeduction: salary.standardDeduction,
         professionalTax: salary.professionalTax,
       },
@@ -249,9 +266,17 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     }
   }
 
+  const section89Relief = computeSection89Relief({
+    input,
+    taxBeforeRelief: chosen?.liability ?? ZERO,
+    trace,
+    issues,
+  });
+  const taxBeforeInterest = chosen?.liability.minus(section89Relief.allowed) ?? ZERO;
+
   const interest = computeInterest({
     input,
-    taxBeforeInterest: chosen?.liability ?? ZERO,
+    taxBeforeInterest,
     reader,
     trace,
     issues,
@@ -272,7 +297,6 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       `interest is ${interest.status} and has not been computed; gross liability, credits applied and payable/refund are not asserted, and the missing interest is never treated as zero`,
     );
   }
-  const taxBeforeInterest = chosen?.liability ?? ZERO;
   // Credits still run so the trace shows their caps; the amounts are only
   // published when interest makes the liability complete.
   const assessedLiability = interestComputed
@@ -314,11 +338,11 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     label: 'Gross tax liability',
     amount: interestComputed ? formatDecimal(assessedLiability) : undefined,
     method: interestComputed
-      ? 'tax after rebate + surcharge + cess + interest'
+      ? 'tax after rebate + surcharge + cess - section 89 relief + interest'
       : 'not asserted: interest is not computed',
     explanation: interestComputed
-      ? `Liability before tax credits; interest ${formatDecimal(interest.total as Decimal)}.`
-      : `Tax before interest is ${formatDecimal(taxBeforeInterest)}; interest is ${interest.status}, so the gross liability is not asserted and no interest amount is treated as zero.`,
+      ? `Liability before tax credits; section 89 relief ${formatDecimal(section89Relief.allowed)}; interest ${formatDecimal(interest.total as Decimal)}.`
+      : `Tax before interest and section 89 relief is ${formatDecimal(taxBeforeInterest)}; interest is ${interest.status}, so the gross liability is not asserted and no interest amount is treated as zero.`,
   });
   trace.add({
     lineCode: 'PAYABLE.OR_REFUND',
@@ -383,6 +407,10 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       houseProperty: housePropertyDetail(chosen.houseProperty),
       presumptive: presumptiveDetail(presumptive),
       salaryGross: formatDecimal(chosen.salary.gross),
+      salaryExemptions: formatDecimal(chosen.salary.exemptions ?? ZERO),
+      salaryExemptionsByType: Object.fromEntries(
+        Object.entries(chosen.salary.exemptionsByType ?? {}).map(([type, amount]) => [type, formatDecimal(amount)]),
+      ),
       standardDeduction: formatDecimal(chosen.salary.standardDeduction),
       professionalTax: formatDecimal(chosen.salary.professionalTax),
       deductionsAllowedByCode: Object.fromEntries(
@@ -397,6 +425,9 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
           formatDecimal(entry.claimed),
         ]),
       ),
+      ...(section89Relief.allowed.greaterThan(parseMoney('0'))
+        ? { reliefUnderSection89: formatDecimal(section89Relief.allowed) }
+        : {}),
     },
     incomeByHead,
     grossTotalIncome: formatDecimal(chosen.grossTotalIncome),

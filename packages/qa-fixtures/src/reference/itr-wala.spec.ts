@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TaxComputationOutput } from '@taxsuite/domain';
 import { findPanLikeValues } from '../fixture-manifest';
+import { checkDifferentialInvariants } from './differential-invariants';
 import {
   compareScenario,
   normalizeComparableAmount,
@@ -164,6 +165,15 @@ describe('itr-wala differential scenarios', () => {
     }
   });
 
+  it('satisfies the five differential invariants on every explicit scenario', () => {
+    for (const scenario of ITR_WALA_DIFFERENTIAL_SCENARIOS) {
+      const output = runTaxSuiteScenario(scenario);
+      const invariantResult = checkDifferentialInvariants(output);
+      expect(invariantResult.passed).toBe(true);
+      expect(invariantResult.violations).toEqual([]);
+    }
+  });
+
   it('maps old-regime deduction claims into the reference input', () => {
     const deductions = ITR_WALA_DIFFERENTIAL_SCENARIOS.find(
       (scenario) => scenario.id === 'AY2026-OLD-REGIME-DEDUCTIONS',
@@ -231,6 +241,15 @@ describe('itr-wala fuzz scenario generator', () => {
       const output = runTaxSuiteScenario(scenario);
       expect(output.ruleRelease.releaseCode).toBe('ACT1961.AY2026-27.R1');
       expect(output.regimeComparison?.map((entry) => entry.regimeCode)).toEqual(['OLD', 'NEW']);
+    }
+  });
+
+  it('satisfies the five differential invariants on generated fuzz cases', () => {
+    for (const scenario of createItrWalaFuzzScenarios(25, 20261127)) {
+      const output = runTaxSuiteScenario(scenario);
+      const invariantResult = checkDifferentialInvariants(output);
+      expect(invariantResult.passed).toBe(true);
+      expect(invariantResult.violations).toEqual([]);
     }
   });
 

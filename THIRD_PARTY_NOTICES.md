@@ -2,7 +2,7 @@
 
 ## itr-wala
 
-TaxSuite's QA tooling can run a pinned, development-only checkout of `itr-wala` as a differential reference. The reference checkout is not a production dependency, is not imported by the TaxSuite engine, and its outputs are not treated as golden tax truth.
+TaxSuite's QA tooling can run a pinned, development-only checkout of `itr-wala` as a differential reference. The raw import candidate adapters in `packages/document-ingestion/src/imports/raw-form26as-text.ts` and `packages/document-ingestion/src/imports/raw-ais-json.ts` are TypeScript layouts derived from the structures observed in itr-wala's `parse_26as.py`, `ais_schema.py` and `redact_ais.py`. The reference checkout and the candidate adapters are development-only; they are not production dependencies, are not imported by the TaxSuite tax engine, and their outputs are not treated as golden tax truth.
 
 - Project: `itr-wala`
 - Repository: https://github.com/karanb192/itr-wala

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatDecimal, parseMoney } from '../money';
 import { computeSlabTax, readSlabs, taxForBands } from './slabs';
 import { syntheticBundle, testContext } from './test-support';
+import { createAy202627Bundle } from '../ay2026-27-release';
 
 describe('slab computation', () => {
   it('computes progressive tax at band boundaries', () => {
@@ -81,5 +82,44 @@ describe('slab computation', () => {
     const { reader, issues } = testContext(syntheticBundle({ 'TAX.SLABS.OLD': [] }));
     expect(readSlabs(reader, 'OLD', issues)).toHaveLength(0);
     expect(issues.list().map((issue) => issue.code)).toContain('MISSING_SLABS');
+  });
+
+  it('selects senior old-regime slabs when age category is SENIOR', () => {
+    const { reader, issues, trace } = testContext(createAy202627Bundle());
+    const bands = readSlabs(reader, 'OLD', issues, 'SENIOR');
+    const tax = computeSlabTax({
+      totalIncome: parseMoney('300000'),
+      regime: 'OLD',
+      bands,
+      reader,
+      trace,
+      ageCategory: 'SENIOR',
+    });
+    expect(formatDecimal(tax)).toBe('0.00');
+    expect(trace.build().some((line) => line.ruleParameterCode === 'TAX.SLABS.OLD.SENIOR')).toBe(
+      true,
+    );
+  });
+
+  it('selects super-senior old-regime slabs when age category is SUPER_SENIOR', () => {
+    const { reader, issues, trace } = testContext(createAy202627Bundle());
+    const bands = readSlabs(reader, 'OLD', issues, 'SUPER_SENIOR');
+    const tax = computeSlabTax({
+      totalIncome: parseMoney('500000'),
+      regime: 'OLD',
+      bands,
+      reader,
+      trace,
+      ageCategory: 'SUPER_SENIOR',
+    });
+    expect(formatDecimal(tax)).toBe('0.00');
+  });
+
+  it('falls back to general slabs when senior tables are missing', () => {
+    const bundle = syntheticBundle({ 'TAX.SLABS.OLD.SENIOR': [] });
+    const { reader, issues } = testContext(bundle);
+    const bands = readSlabs(reader, 'OLD', issues, 'SENIOR');
+    expect(bands).toHaveLength(4);
+    expect(issues.list().map((issue) => issue.code)).toContain('SENIOR_SLABS_FALLBACK');
   });
 });
