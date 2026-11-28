@@ -20,10 +20,10 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run",
-    "validate:rules": "tsx scripts/validate-rules.ts",
-    "lock:rules": "tsx scripts/validate-rules.ts --update-lock",
-    "lock:releases": "tsx scripts/validate-rules.ts --update-release-lock",
-    "lock:code-releases": "tsx scripts/validate-rules.ts --update-code-lock",
+    "validate:rules": "pnpm --filter \"@taxsuite/tax-engine...\" build && tsx scripts/validate-rules.ts",
+    "lock:rules": "pnpm --filter \"@taxsuite/tax-engine...\" build && tsx scripts/validate-rules.ts --update-lock",
+    "lock:releases": "pnpm --filter \"@taxsuite/tax-engine...\" build && tsx scripts/validate-rules.ts --update-release-lock",
+    "lock:code-releases": "pnpm --filter \"@taxsuite/tax-engine...\" build && tsx scripts/validate-rules.ts --update-code-lock",
     "generate:types": "json2ts -i src/rule-metadata.schema.json -o src/rule-metadata.generated.ts && json2ts -i src/rule-release.schema.json -o src/rule-release.generated.ts && prettier --write src/rule-metadata.generated.ts src/rule-release.generated.ts"
   },
   "dependencies": {
