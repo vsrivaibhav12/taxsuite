@@ -423,6 +423,43 @@ suite('computation runs and maker-checker decisions against PostgreSQL', () => {
     ).toBe(404);
   });
 
+  it('builds a read-only filing pack with the regime comparison and no identity data', async () => {
+    const url = `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/filing-pack`;
+    const response = await as('preparer-a').get(url);
+    expect(response.status).toBe(200);
+    expect(response.body.formCode).toBe('ITR-1');
+    expect(response.body.readiness).toBe('BLOCKED');
+    expect(response.body.blockers.length).toBeGreaterThan(0);
+    expect(response.body.regimeComparison.rows.length).toBeGreaterThan(1);
+    expect(response.body.regimeComparison.note).toContain('not a reason to change the regime');
+    expect(response.body.markdown).toContain('## Regime comparison');
+    expect(response.body.markdown).not.toMatch(/[A-Z]{5}[0-9]{4}[A-Z]/);
+
+    // Same hash as the draft the reviewer will approve against.
+    const draft = await as('preparer-a').get(
+      `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/return-draft`,
+    );
+    expect(response.body.payloadSha256).toBe(draft.body.payloadSha256);
+
+    expect((await as('readonly-a').get(url)).status).toBe(200);
+    expect((await as('partner-b').get(url)).status).toBe(404);
+    expect((await request(server).get(url)).status).toBe(401);
+  });
+
+  it('projects the advance-tax schedule from the run', async () => {
+    const url = `/api/v1/tax-cases/${caseId}/calculations/${firstRunId}/advance-tax-projection`;
+    const response = await as('preparer-a').get(url);
+    expect(response.status).toBe(200);
+    expect(['SCHEDULE', 'NOT_REQUIRED']).toContain(response.body.status);
+    expect(response.body.netTaxPayable).toMatch(/^\d+\.\d{2}$/);
+    if (response.body.status === 'SCHEDULE') {
+      expect(response.body.instalments).toHaveLength(4);
+    }
+    expect(response.body.caveats.length).toBeGreaterThan(0);
+    expect((await as('partner-b').get(url)).status).toBe(404);
+    expect((await request(server).get(url)).status).toBe(401);
+  });
+
   it('adds identity to the draft for permitted roles, masked in the response', async () => {
     const taxCase = await as('preparer-a').get(`/api/v1/tax-cases/${caseId}`);
     expect(taxCase.status).toBe(200);

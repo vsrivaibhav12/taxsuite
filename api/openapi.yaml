@@ -1758,6 +1758,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReturnDraft' }
+  /tax-cases/{caseId}/calculations/{runId}/filing-pack:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Returns]
+      operationId: getFilingPack
+      summary: Reviewer pack with the regime comparison for a saved calculation run
+      description: >
+        Read-only. Assembles the regime comparison, computation summary, validation findings,
+        unsourced fields and trace for the run, bound to the payload hash. It carries no identity
+        data, persists nothing and is not a filing approval.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Filing pack
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilingPack' }
+  /tax-cases/{caseId}/calculations/{runId}/advance-tax-projection:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Returns]
+      operationId: getAdvanceTaxProjection
+      summary: Advance-tax instalment schedule and s.234C estimate for a saved run
+      description: >
+        Planning aid built from the run's tax before interest, recorded TDS/TCS and advance tax
+        already paid. It is an estimate; the return uses the interest computed by the engine.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Advance-tax projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvanceTaxProjection' }
   /tax-cases/{caseId}/calculations/{runId}/approvals:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4709,6 +4752,65 @@ components:
         note: { type: string }
         payloadSha256: { type: string }
         decidedAt: { type: string, format: date-time }
+    FilingPack:
+      type: object
+      required: [caseId, runId, formCode, assessmentYear, payloadSha256, readiness, blockers, regimeComparison, markdown]
+      properties:
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        formCode: { type: string }
+        assessmentYear: { type: string }
+        payloadSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        readiness: { type: string, enum: [READY_FOR_REVIEW, BLOCKED] }
+        blockers: { type: array, items: { type: string } }
+        regimeComparison:
+          type: object
+          required: [rows, appliedRegimeCode, appliedMinusLowest, lowestRegimeCode, note]
+          properties:
+            rows:
+              type: array
+              items:
+                type: object
+                required: [regimeCode, applied, totalIncome, taxBeforeInterest]
+                properties:
+                  regimeCode: { type: string }
+                  applied: { type: boolean }
+                  totalIncome: { type: string }
+                  taxBeforeInterest: { type: string }
+            appliedRegimeCode: { type: string }
+            lowestRegimeCode: { type: string }
+            appliedMinusLowest: { type: string }
+            note: { type: string }
+        markdown: { type: string }
+    AdvanceTaxProjection:
+      type: object
+      required: [caseId, runId, status, netTaxPayable, threshold, instalments, totalPaid, totalShortfallAtYearEnd, estimatedInterest234C, caveats]
+      properties:
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        status: { type: string, enum: [NOT_REQUIRED, SCHEDULE] }
+        reason: { type: string }
+        netTaxPayable: { type: string }
+        threshold: { type: string }
+        totalPaid: { type: string }
+        totalShortfallAtYearEnd: { type: string }
+        estimatedInterest234C: { type: string }
+        caveats: { type: array, items: { type: string } }
+        instalments:
+          type: array
+          items:
+            type: object
+            required: [dueDate, cumulativePercent, cumulativeRequired, cumulativePaid, shortfall, amountDueThisInstalment, months, estimatedInterest, withinTolerance]
+            properties:
+              dueDate: { type: string, format: date }
+              cumulativePercent: { type: string }
+              cumulativeRequired: { type: string }
+              cumulativePaid: { type: string }
+              shortfall: { type: string }
+              amountDueThisInstalment: { type: string }
+              months: { type: integer }
+              estimatedInterest: { type: string }
+              withinTolerance: { type: boolean }
     ReturnDraft:
       type: object
       required: [caseId, clientId, runId, formCode, assessmentYear, adapterVersion, schemaRelease, disclaimer, payload, payloadSha256, mapping, validation, gates, identityIncluded, payloadMasked, exportable]

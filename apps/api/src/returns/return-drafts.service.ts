@@ -13,13 +13,25 @@ import {
   type ActorContext,
 } from '@taxsuite/application';
 import { ROLE_PERMISSIONS, type RoleCode } from '@taxsuite/security';
-import type { UUID } from '@taxsuite/domain';
+import type { TaxComputationOutput, UUID } from '@taxsuite/domain';
+import {
+  createAy202627Bundle,
+  formatDecimal,
+  parseMoney,
+  projectAdvanceTax,
+  type AdvanceTaxProjection,
+  type Decimal,
+} from '@taxsuite/tax-engine';
 import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
   buildItr2Ay2026_27Draft,
   buildItr4Ay2026_27Draft,
+  buildFilingPack,
   checkPortalRules,
+  ITR1_CATEGORY_BD_BUSINESS_RULES,
+  type ItrDraftResult,
+  type RegimeComparisonReport,
   classifyDraftIssues,
   type ClassifiedDraftIssue,
   type MappingEntry,
@@ -28,6 +40,7 @@ import {
   Draft04StructuralValidator,
   candidatePinForForm,
   type SchemaReleasePin,
+  type ValidationIssue,
 } from '@taxsuite/validation';
 
 const SCHEMA_RELATIVE = path.join(
@@ -232,12 +245,28 @@ export function releaseGates(basis: {
 }
 
 /** Everything a draft or a frozen package needs, including the unmasked payload. */
+export interface FilingPackView {
+  caseId: UUID;
+  runId: UUID;
+  formCode: string;
+  assessmentYear: string;
+  payloadSha256: string;
+  readiness: 'READY_FOR_REVIEW' | 'BLOCKED';
+  blockers: string[];
+  regimeComparison: RegimeComparisonReport;
+  /** Reviewer-readable pack; carries no identity data. */
+  markdown: string;
+}
+
 export interface AssembledDraft {
   view: ReturnDraftView;
   /** Unmasked. Never return this to a browser; it is hashed and encrypted only. */
   rawPayload: Record<string, unknown>;
   run: { outputSha256: string; resultStatus: 'STATUTORY' | 'NOT_A_TAX_RESULT' };
   validationIssueCount: number;
+  computation: TaxComputationOutput;
+  draft: ItrDraftResult;
+  issues: ValidationIssue[];
 }
 
 export interface ReturnDraftView {
@@ -464,6 +493,96 @@ export class ReturnDraftService {
       rawPayload: draft.payload,
       run: { outputSha256: run.outputSha256, resultStatus: run.resultStatus },
       validationIssueCount: classified.length,
+      computation: run.output,
+      draft,
+      issues: [
+        ...result.issues,
+        ...portalViolations.map(
+          (violation): ValidationIssue => ({
+            code: `PORTAL_RULE_${violation.rule}`,
+            path: violation.pointer,
+            message: violation.message,
+            severity: 'ERROR',
+          }),
+        ),
+        ...(formCode === 'ITR-1'
+          ? ITR1_CATEGORY_BD_BUSINESS_RULES.flatMap((rule) =>
+              rule.evaluate(draft.payload, {
+                  formCode,
+                  assessmentYear: '2026-27',
+                  schemaReleaseId: pin.schemaReleaseId,
+                }),
+            )
+          : []),
+      ],
     };
+  }
+
+  /**
+   * Reviewer-facing pack for a run: regime comparison, computation summary, validation, gaps and
+   * trace, bound to the payload hash. It carries no identity data and nothing is persisted.
+   */
+  async filingPack(actor: DraftActor, caseId: UUID, runId: UUID): Promise<FilingPackView> {
+    const assembled = await this.assemble(actor, caseId, runId, 'RETURN_DRAFT');
+    const gapPaths = assembled.draft.mapping
+      .filter((entry) => !entry.status.startsWith('MAPPED'))
+      .map((entry) => entry.path);
+    const pack = buildFilingPack({
+      computation: assembled.computation,
+      draft: assembled.draft,
+      validationIssues: assembled.issues,
+      gapPaths,
+      generatedAt: assembled.computation.computedAt,
+      ownerVerified: false,
+      payloadSha256: assembled.view.payloadSha256,
+    });
+    return {
+      caseId,
+      runId,
+      formCode: pack.formCode,
+      assessmentYear: pack.assessmentYear,
+      payloadSha256: pack.payloadSha256,
+      readiness: pack.readiness,
+      blockers: pack.blockers,
+      regimeComparison: pack.regimeComparison,
+      markdown: pack.markdown,
+    };
+  }
+
+  /** Advance-tax schedule from a run's tax before interest, TDS/TCS and advance tax already paid. */
+  async advanceTaxProjection(
+    actor: DraftActor,
+    caseId: UUID,
+    runId: UUID,
+  ): Promise<AdvanceTaxProjection & { caseId: UUID; runId: UUID }> {
+    const run = await this.computations.getRun(actor, caseId, runId);
+    if (run.status !== 'SUCCEEDED' || !run.output) {
+      throw new ServiceError(
+        'CONFLICT',
+        'This run produced no computation output, so no advance-tax projection can be built',
+      );
+    }
+    const input = await this.computations.getRunInput(actor, caseId, runId);
+    const applied = run.output.regimeComparison?.find((row) => row.applied);
+    const sum = (types: string[]): Decimal =>
+      input.credits
+        .filter((credit) => types.includes(credit.creditType))
+        .reduce((total, credit) => total.plus(parseMoney(credit.amountClaimed)), parseMoney('0'));
+    const presumptive = input.incomeItems.some(
+      (item) => item.headCode === 'BUSINESS_PROFESSION' && item.details['presumptiveScheme'] !== undefined,
+    );
+    const projection = projectAdvanceTax({
+      bundle: createAy202627Bundle(),
+      projectedTaxLiability: applied?.taxBeforeInterest ?? '0.00',
+      expectedTdsTcs: formatDecimal(sum(['TDS', 'TCS'])),
+      paid: input.credits
+        .filter((credit) => credit.creditType === 'ADVANCE_TAX' && credit.paymentDate)
+        .map((credit) => ({
+          paidOn: credit.paymentDate as string,
+          amount: credit.amountClaimed,
+        })),
+      presumptiveBusiness: presumptive,
+    });
+    return { caseId, runId, ...projection };
   }
 }

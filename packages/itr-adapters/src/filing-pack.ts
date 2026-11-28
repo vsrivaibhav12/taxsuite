@@ -22,6 +22,8 @@ export interface FilingPackInput {
   generatedAt: string;
   /** Whether the owner has verified the release behind this computation. */
   ownerVerified: boolean;
+  /** Hash of the payload as the platform binds approvals to it; defaults to this module's own. */
+  payloadSha256?: string;
 }
 
 export interface RegimeComparisonRow {
@@ -98,7 +100,7 @@ const money = (value: string | undefined): string => value ?? '-';
 
 export function buildFilingPack(input: FilingPackInput): FilingPack {
   const { computation, draft, validationIssues, gapPaths } = input;
-  const hash = payloadSha256(draft.payload);
+  const hash = input.payloadSha256 ?? payloadSha256(draft.payload);
   const errors = validationIssues.filter((issue) => issue.severity === 'ERROR');
   const warnings = validationIssues.filter((issue) => issue.severity === 'WARNING');
   const blockers: string[] = [];

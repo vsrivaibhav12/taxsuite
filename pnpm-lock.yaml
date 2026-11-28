@@ -241,6 +241,9 @@ importers:
       '@taxsuite/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@taxsuite/tax-engine':
+        specifier: workspace:*
+        version: link:../../packages/tax-engine
       '@taxsuite/validation':
         specifier: workspace:*
         version: link:../../packages/validation

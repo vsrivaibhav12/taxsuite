@@ -1031,6 +1031,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/calculations/{runId}/filing-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Reviewer pack with the regime comparison for a saved calculation run
+         * @description Read-only. Assembles the regime comparison, computation summary, validation findings, unsourced fields and trace for the run, bound to the payload hash. It carries no identity data, persists nothing and is not a filing approval.
+         */
+        get: operations["getFilingPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/calculations/{runId}/advance-tax-projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Advance-tax instalment schedule and s.234C estimate for a saved run
+         * @description Planning aid built from the run's tax before interest, recorded TDS/TCS and advance tax already paid. It is an estimate; the return uses the interest computed by the engine.
+         */
+        get: operations["getAdvanceTaxProjection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/calculations/{runId}/approvals": {
         parameters: {
             query?: never;
@@ -3321,6 +3367,58 @@ export interface components {
             payloadSha256: string;
             /** Format: date-time */
             decidedAt: string;
+        };
+        FilingPack: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            formCode: string;
+            assessmentYear: string;
+            payloadSha256: string;
+            /** @enum {string} */
+            readiness: "READY_FOR_REVIEW" | "BLOCKED";
+            blockers: string[];
+            regimeComparison: {
+                rows: {
+                    regimeCode: string;
+                    applied: boolean;
+                    totalIncome: string;
+                    taxBeforeInterest: string;
+                }[];
+                appliedRegimeCode: string;
+                lowestRegimeCode: string;
+                appliedMinusLowest: string;
+                note: string;
+            };
+            markdown: string;
+        };
+        AdvanceTaxProjection: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            /** @enum {string} */
+            status: "NOT_REQUIRED" | "SCHEDULE";
+            reason?: string;
+            netTaxPayable: string;
+            threshold: string;
+            totalPaid: string;
+            totalShortfallAtYearEnd: string;
+            estimatedInterest234C: string;
+            caveats: string[];
+            instalments: {
+                /** Format: date */
+                dueDate: string;
+                cumulativePercent: string;
+                cumulativeRequired: string;
+                cumulativePaid: string;
+                shortfall: string;
+                amountDueThisInstalment: string;
+                months: number;
+                estimatedInterest: string;
+                withinTolerance: boolean;
+            }[];
         };
         ReturnDraft: {
             /** Format: uuid */
@@ -6106,6 +6204,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReturnDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFilingPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filing pack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getAdvanceTaxProjection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advance-tax projection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceTaxProjection"];
                 };
             };
             401: components["responses"]["Unauthorized"];

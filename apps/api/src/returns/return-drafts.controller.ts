@@ -28,4 +28,34 @@ export class ReturnDraftsController {
       parse(Uuid, runId) as UUID,
     );
   }
+
+  /** Reviewer pack with the regime comparison. Read-only; nothing is persisted or exportable. */
+  @Get(':caseId/calculations/:runId/filing-pack')
+  @RequirePermission('case:read')
+  async filingPack(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Param('runId') runId: string,
+  ) {
+    return this.drafts.filingPack(
+      actorOf(session),
+      parse(Uuid, caseId) as UUID,
+      parse(Uuid, runId) as UUID,
+    );
+  }
+
+  /** Planning aid: the s.207-211 instalment schedule for the run's tax, with a s.234C estimate. */
+  @Get(':caseId/calculations/:runId/advance-tax-projection')
+  @RequirePermission('case:read')
+  async advanceTaxProjection(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Param('runId') runId: string,
+  ) {
+    return this.drafts.advanceTaxProjection(
+      actorOf(session),
+      parse(Uuid, caseId) as UUID,
+      parse(Uuid, runId) as UUID,
+    );
+  }
 }
