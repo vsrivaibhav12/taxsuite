@@ -1077,6 +1077,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/calculations/{runId}/capital-loss-carry-forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Capital losses a run leaves to carry forward to the next year (s.74)
+         * @description Read-only proposal: the year's unabsorbed short- and long-term losses and what remains of each brought-forward loss that has not lapsed.
+         */
+        get: operations["getCapitalLossCarryForward"];
+        put?: never;
+        /**
+         * Record a final run's carried-forward capital losses in the client's next-year case
+         * @description Explicit action. Only a FINAL run can be carried forward, the target must be the same client's case for the following income year, and the rows are recorded as UNVERIFIED loss balances. Repeating the call for the same run returns the rows already recorded.
+         */
+        post: operations["applyCapitalLossCarryForward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/calculations/{runId}/approvals": {
         parameters: {
             query?: never;
@@ -3367,6 +3394,34 @@ export interface components {
             payloadSha256: string;
             /** Format: date-time */
             decidedAt: string;
+        };
+        CapitalLossCarryForward: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            sourcePeriodCode: string;
+            nextPeriodCode: string;
+            /** @enum {string} */
+            computationMode: "PREVIEW" | "FINAL";
+            note: string;
+            items: {
+                /** @enum {string} */
+                lossTypeCode: "SHORT_TERM" | "LONG_TERM";
+                originPeriodCode: string;
+                amount: string;
+                /** @enum {string} */
+                source: "CURRENT_YEAR" | "BROUGHT_FORWARD";
+                /** Format: uuid */
+                sourceLossId?: string;
+            }[];
+        };
+        CapitalLossCarryForwardResult: {
+            created: boolean;
+            items: {
+                [key: string]: unknown;
+            }[];
+            proposal: components["schemas"]["CapitalLossCarryForward"];
         };
         FilingPack: {
             /** Format: uuid */
@@ -6270,6 +6325,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdvanceTaxProjection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCapitalLossCarryForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Carry-forward proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapitalLossCarryForward"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    applyCapitalLossCarryForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    targetCaseId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rows already recorded for this run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapitalLossCarryForwardResult"];
+                };
+            };
+            /** @description Loss balances recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapitalLossCarryForwardResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];

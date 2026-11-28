@@ -31,4 +31,10 @@ test.describe('Filing pack and advance tax', () => {
     await expect(section).toBeVisible();
     await expect(section.getByText(/Planning estimate only/)).toBeVisible();
   });
+
+  test('says when no capital loss is left to carry forward', async ({ page }) => {
+    await page.goto(`${computationUrl(state.computation.activeRunId)}/filing-pack`);
+    const section = page.getByRole('region', { name: 'Capital losses to carry forward' });
+    await expect(section).toContainText('No capital loss is left to carry forward');
+  });
 });

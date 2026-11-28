@@ -6,6 +6,7 @@ import { apiFetch } from '../../../../../../lib/api';
 
 type FilingPack = components['schemas']['FilingPack'];
 type Projection = components['schemas']['AdvanceTaxProjection'];
+type CarryForward = components['schemas']['CapitalLossCarryForward'];
 
 async function readProblem(response: Response): Promise<string> {
   try {
@@ -31,6 +32,7 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
   const [projection, setProjection] = useState<Projection | null>(null);
   const [packError, setPackError] = useState<string | null>(null);
   const [projectionError, setProjectionError] = useState<string | null>(null);
+  const [carryForward, setCarryForward] = useState<CarryForward | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +46,9 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
       if (cancelled) return;
       if (result.data) setProjection(result.data);
       else setProjectionError(result.error ?? 'Unknown error');
+    });
+    void load<CarryForward>(`${base}/capital-loss-carry-forward`).then((result) => {
+      if (!cancelled && result.data) setCarryForward(result.data);
     });
     return () => {
       cancelled = true;
@@ -152,6 +157,44 @@ export function FilingPackReview({ caseId, runId }: { caseId: string; runId: str
           </section>
         </>
       )}
+
+      {carryForward ? (
+        <section aria-labelledby="loss-carry-forward">
+          <h2 id="loss-carry-forward">Capital losses to carry forward</h2>
+          {carryForward.items.length === 0 ? (
+            <p>No capital loss is left to carry forward from this run.</p>
+          ) : (
+            <>
+              <table className="trace-table" aria-label="Capital losses to carry forward">
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Arose in</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">From</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {carryForward.items.map((item) => (
+                    <tr key={`${item.lossTypeCode}-${item.originPeriodCode}-${item.source}`}>
+                      <th scope="row">
+                        {item.lossTypeCode === 'SHORT_TERM' ? 'Short-term' : 'Long-term'}
+                      </th>
+                      <td>{item.originPeriodCode}</td>
+                      <td>{item.amount}</td>
+                      <td>{item.source === 'CURRENT_YEAR' ? 'This year' : 'Brought forward'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="notice">
+                {carryForward.note} Recording these in {carryForward.nextPeriodCode} is an explicit
+                step on a final run, made through the API.
+              </p>
+            </>
+          )}
+        </section>
+      ) : null}
 
       <section aria-labelledby="advance-tax">
         <h2 id="advance-tax">Advance tax</h2>
