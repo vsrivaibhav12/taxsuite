@@ -3,7 +3,7 @@
   "snapshot_date": "2026-11-15",
   "jurisdiction": "India",
   "owner": "SVMD TaxSuite",
-  "source_count": 59,
+  "source_count": 69,
   "sources": [
     {
       "id": "LAW-1961-ACT-CONSOLIDATED-FA2026",
@@ -676,10 +676,10 @@
       "framework": "ACT_1961",
       "effective_scope": "AY 2026-27",
       "format": "pdf",
-      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-returns",
-      "download_path": "",
+      "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR%201_Schema%20change%20document_AY2026-27_V1.1.pdf",
+      "download_path": "04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Schema_Change_Document_V1.1.pdf",
       "download": false,
-      "notes": "Portal catalogue states Version 1.1, 30 Jun 2026. Direct file URL not captured; retrieve from the official portal in an authorised session, then record URL, date and SHA-256. Blocks LSR-ITR1-07."
+      "notes": "Version 1.1, 30 Jun 2026. Archived 2026-11-28 from the owner-supplied bundle; SHA-256 86fd1bcf287877b5a4c8ff091cc57ddcfd51d21fc41260eacec4ca070811b393, 226726 bytes, identical to the 2026-11-23 research download from the official URL. Only change: ExemptIncAgriOthUs10 SubCategory enum/description and a new Description field. Owner to confirm the release pairing (LSR-ITR1-07 archive step closed; pairing remains with LSR-ITR1-08)."
     },
     {
       "id": "ITR1-UTILITY-AY2026-27",
@@ -771,6 +771,136 @@
       "download_path": "03_Finance_Acts/Taxation_Laws_Amendment_Act_2025_No29__sha256-efaae5fa.pdf",
       "download": true,
       "notes": "Retrieved 2026-11-24 20:52 IST from the official e-Gazette host by one GET (gazette id CG-DL-E-21082025-265618; 502,685 bytes; 4 pages). Identity read from the bytes: 'THE TAXATION LAWS (AMENDMENT) ACT, 2025 No. 29 of 2025 ... 21st August, 2025'. STATUS: RETRIEVED_PENDING_IDENTITY_CONFIRMATION; NOT VERIFIED_ARCHIVED. The extracted text layer is partly doubled, so read the page images when confirming. This Act supplies the conforming amendment that carries the Rs 75,000 new-regime standard deduction to AY 2026-27. SHA-256 efaae5fa7915248ae266fcaf8460a2a3bc0453c8d611ad706585e585d28800ba."
+    },
+    {
+      "id": "FORM3CA3CD-SCHEMA-V2.5",
+      "title": "Form 3CA-3CD JSON Schema (main schema bundle V2.5)",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "json",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CA_3CD/schema_3CA.json",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 188823fd62d1e00450353f3d0895a732114173f365361aeeb5ab87d2419c8a83, 347251 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM3CA3CD-SCHEMA-CHANGE-V2.5",
+      "title": "Form 3CA-3CD Schema Change Document V2.5",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "pdf",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CA_3CD/Form_3CA_3CD_Schema_Change_Document_V2.5.pdf",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 87dd46f369b8ac374493ea5a5b88eea7e89ee14e4c19192a9809baadc976e3b1, 590501 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM3CB3CD-SCHEMA-V2.5",
+      "title": "Form 3CB-3CD JSON Schema (main schema bundle V2.5)",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "json",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CB_3CD/schema_3CB.json",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 875ea96fadd18afb5f7749373ae70049257735d7e6a243856530fb175f5e1913, 344769 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM3CB3CD-SCHEMA-CHANGE-V2.5",
+      "title": "Form 3CB-3CD Schema Change Document V2.5",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "pdf",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CB_3CD/Form_3CB_3CD_Schema_Change_Document_V2.5.pdf",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 afdbfffe4f17114a05b7192d387d362db8c22d7aad5e60dc95ae1d428e0cd4f9, 587869 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM3CEB-SCHEMA-V1.4",
+      "title": "Form 3CEB JSON Schema V1.4",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "json",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CEB/FORM3CEB_MainSchema_V1.4.json",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 e822dfc9eea0e118de68b276a3122191c53a189093682f5d61d96c33d98d8e61, 202077 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM3CEB-SCHEMA-CHANGE-V1.4",
+      "title": "Form 3CEB Schema Change Document V1.4",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "pdf",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CEB/Form_3CEB_Schema_Change_Document_V1.4.pdf",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 bc1b73e85a39f012d53da4caad31853ec4041503496c25279a6e804935ef584e, 242602 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM10B-SCHEMA",
+      "title": "Form 10B (AY 2023-24 onwards) JSON Schema",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "json",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10B/schema_10BNEW.json",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 7ad1df7e62eeb7ad45057d68895e17bc6a244f2e8d406adaedeb7e2d32019984, 387474 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM10B-SCHEMA-CHANGE-V1.6",
+      "title": "Form 10B (AY 2023-24 onwards) Schema Change Document V1.6",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "pdf",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10B/Form_10B_Schema_Change_Document_V1.6.pdf",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 ff5d4270a852c6d2dab3b8ed44c90559beeaccd8410e22ea5eb46d4266141082, 274361 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM10BB-SCHEMA",
+      "title": "Form 10BB (AY 2023-24 onwards) JSON Schema",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "json",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10BB/schema_10BBNEW.json",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 5a416eaeb93ff1c5f5e830f4e7c08e2c7606cb7310f41ec8201ecf75ab10f6e6, 181387 bytes. Reference only; no adapter uses it yet."
+    },
+    {
+      "id": "FORM10BB-SCHEMA-CHANGE-V1.8",
+      "title": "Form 10BB (AY 2023-24 onwards) Schema Change Document V1.8",
+      "category": "forms_schemas_validation",
+      "authority": "Official form schema / change note; technical contract",
+      "framework": "ACT_1961",
+      "effective_scope": "1961 Act statutory forms used for AY 2026-27 (TY 2026-27 audit reporting moves to Form 26 under Rules 2026)",
+      "format": "pdf",
+      "url": "https://www.incometax.gov.in/iec/foportal/downloads/income-tax-forms",
+      "download_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10BB/Form_10BB_Schema_Change_Document_V1.8.pdf",
+      "download": false,
+      "notes": "Owner-supplied 2026-11-28 (10_Source_Register/owner_bundle_2026-11-28.json); exact file URL not recorded. SHA-256 ba85c266b0836cd5683b25dc2d5484bf341ef4fa402f0c30b8ead4e9758f18d4, 362945 bytes. Reference only; no adapter uses it yet."
     }
   ]
 }

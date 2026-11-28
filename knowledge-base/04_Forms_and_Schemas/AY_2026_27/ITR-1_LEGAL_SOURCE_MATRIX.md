@@ -83,7 +83,7 @@ A circular cannot override the Act or Rules. Where a circular is beneficial or a
 | --- | --- | --- | --- |
 | Schema `ITR-1_2026_Main_V1.1.json` | 30 June 2026, path `2026-06` | `6a0ef9f6…8ce763` | Bytes pinned; embedded version text says `Ver1.0`; CA approval pending |
 | Validation `ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf` | V1.0, 15 May 2026, path `2026-05` | `fd0e447a…03a100a` | Bytes pinned; CA approval pending |
-| Schema change document V1.1 | 30 June 2026 | Research hash `86fd1bcf…811b393` | Research-retrieved only (`LSR-ITR1-07` remains open) |
+| Schema change document V1.1 | 30 June 2026 | SHA-256 `86fd1bcf…811b393`, archived 2026-11-28 at `ITR_1/ITR-1_Schema_Change_Document_V1.1.pdf` (owner-supplied copy byte-identical to the research download) | Archived; `LSR-ITR1-07` archive step closed, CA pairing approval still pending |
 | ITR-1 Excel utility V1.2 | 31 July 2026 | Research hash `1bbcdc4e…88588c` | Research-retrieved only |
 | Common Offline Utility v1.2.5 | 16 October 2026 | — | Official URL/metadata only; not archived |
 
@@ -121,7 +121,7 @@ Every row below is required by the first slice. Because the Act text is blocked 
 | LSR-ITR1-04 | Principal Income-tax Rules, 1962 plus amendment chain to 31 March 2026 | Rule 12 base text, Form 16/TDS rules, salary rules | Build a dated consolidation; CA review. |
 | LSR-ITR1-05 | Rule 31 / 31A / 31AB and Form 16 / 26AS evidence requirements | TDS credit reconciliation | Collect current rule text and prescribed forms. |
 | LSR-ITR1-06 | CBDT circular/instruction register for AY 2026-27 | Interpretations, filing relief, eligibility clarifications | Build a feature-specific register with status and treatment. |
-| LSR-ITR1-07 | ITR-1 schema-change document for V1.1 — immutable archive | Adapter scope and field-level changes | Official URL and research bytes/hash are now recorded (2026-11-23). Remaining: immutable archive, identity check and CA-approved pairing. |
+| LSR-ITR1-07 | ITR-1 schema-change document for V1.1 — immutable archive | Adapter scope and field-level changes | Official URL and research bytes/hash are now recorded (2026-11-23). Remaining: immutable archive, identity check and CA-approved pairing. **Update 2026-11-28:** the owner supplied the same bytes; archived in `ITR_1/`, identity confirmed by SHA-256. The document lists only an `ExemptIncAgriOthUs10` change (SubCategory enum/description and a new Description field); it does not mention SchemaVer/FormVer. Only the CA-approved pairing remains. |
 | LSR-ITR1-08 | Confirmed release pairing: FORM ITR-1 + schema V1.1 + validation + exact utility evidence | Official validation and export | Verify on the live portal at build time; archive all artefact hashes and record CA approval of the exact combination. |
 
 ## G. Verification limits

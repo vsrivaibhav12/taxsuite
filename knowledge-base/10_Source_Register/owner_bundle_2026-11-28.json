@@ -1,0 +1,954 @@
+{
+  "record_version": "1.0",
+  "received": "2026-11-28",
+  "supplied_by": "Owner, in chat (Utilities.zip); files described as official AY 2026-27 utilities, schemas and change documents downloaded from the e-filing portal",
+  "retrieval_note": "Exact portal URLs and download dates were not supplied. Identity is by file name and SHA-256; files matching an existing archived copy byte-for-byte are marked ALREADY_ARCHIVED. Nothing here activates a schema (R10): adapters pin their own schema release in packages/validation/src/schema-release.ts.",
+  "framework": "ACT_1961",
+  "items": [
+    {
+      "bundle_path": "10B/CBDT_e-Filing_Form 10B (A.Y. 2023-24 onwards)_Schema_Change_Document_V1.6.pdf",
+      "bytes": 274361,
+      "sha256": "ff5d4270a852c6d2dab3b8ed44c90559beeaccd8410e22ea5eb46d4266141082",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10B/Form_10B_Schema_Change_Document_V1.6.pdf"
+    },
+    {
+      "bundle_path": "10B/Form 10B (A.Y. 2023-24 onwards)_V1.5.zip",
+      "bytes": 123523645,
+      "sha256": "a612fc47caa6f90b0a8e4058c105371dfe32a99c5601d814d78e518e20e193db",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "10B/schema_10BNEW.json",
+      "bytes": 387474,
+      "sha256": "7ad1df7e62eeb7ad45057d68895e17bc6a244f2e8d406adaedeb7e2d32019984",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10B/schema_10BNEW.json"
+    },
+    {
+      "bundle_path": "10BB/CBDT_e-Filing_Form 10BB (A.Y. 2023-24 onwards)_Schema_Change_Document_V1.8.pdf",
+      "bytes": 362945,
+      "sha256": "ba85c266b0836cd5683b25dc2d5484bf341ef4fa402f0c30b8ead4e9758f18d4",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10BB/Form_10BB_Schema_Change_Document_V1.8.pdf"
+    },
+    {
+      "bundle_path": "10BB/Form 10BB (A.Y. 2023-24 onwards)_V1.5.zip",
+      "bytes": 123816418,
+      "sha256": "9bb174b8934ddef5b065af05aa64ab2135f0131c2476086c36ce815415ba7bb0",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "10BB/schema_10BBNEW.json",
+      "bytes": 181387,
+      "sha256": "5a416eaeb93ff1c5f5e830f4e7c08e2c7606cb7310f41ec8201ecf75ab10f6e6",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_10BB/schema_10BBNEW.json"
+    },
+    {
+      "bundle_path": "3CACB/CBDT_e-Filing_Form 3CA3CD_3CB3CD_Schema_Change_Document_V2.5_0.zip",
+      "bytes": 983128,
+      "sha256": "b10549796dd951fa667db8bc928bf92154c851d25252047a89bc46b74afb72fd",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "3CACB/eFiling Utility Setup 1.5.0.zip",
+      "bytes": 144670581,
+      "sha256": "0b892443d80db2e6e3139ebe95f88c992f76276ba4fb32ce5e044fe155379e87",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "3CACB/FORM3CA3CD_3CB3CD_MainSchema_V2.5_0.zip",
+      "bytes": 78129,
+      "sha256": "a67bf828624b4978aabcec8d5b0e343bb839c4909f53a5ab62847b0ed000debf",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "3CEB/CBDT_e-Filing_Form 3CEB_Schema_Change_Document_V1.4.pdf",
+      "bytes": 242602,
+      "sha256": "bc1b73e85a39f012d53da4caad31853ec4041503496c25279a6e804935ef584e",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CEB/Form_3CEB_Schema_Change_Document_V1.4.pdf"
+    },
+    {
+      "bundle_path": "3CEB/FORM3CEB_MainSchema_V1.4.zip",
+      "bytes": 22565,
+      "sha256": "94884393fb5a515f46e8cf92e206fa4676758e6c55ff582ce0535a2f7d379cd8",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "3CEB/FORM3CEB_V1.4.zip",
+      "bytes": 1279614,
+      "sha256": "8df8921b930b8ad7d5b012206a361e8b5d3f037e572887c6c1f0bcaed46b4234",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "Common Utility/ITDe-Filing-2026-Setup-1.2.5.zip",
+      "bytes": 47963254,
+      "sha256": "3b562403b32a69384856f60879007a9788ae29e36d59f2e6a007c2a1675ca493",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR1/CBDT_e-Filing_ITR 1_Validation Rules_AY 2026-27.pdf",
+      "bytes": 555796,
+      "sha256": "fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR1/ITR 1_Schema change document_AY2026-27_V1.1.pdf",
+      "bytes": 226726,
+      "sha256": "86fd1bcf287877b5a4c8ff091cc57ddcfd51d21fc41260eacec4ca070811b393",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Schema_Change_Document_V1.1.pdf"
+    },
+    {
+      "bundle_path": "ITR1/ITR-1_2026_Main_V1.1.json",
+      "bytes": 148921,
+      "sha256": "6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_2026_Main_V1.1.json"
+    },
+    {
+      "bundle_path": "ITR1/ITR1_AY_26-27_V1.2.zip",
+      "bytes": 3818404,
+      "sha256": "1bbcdc4e7c73d385591bfff812c5fcc9709d5856313df8c1b1547521f288588c",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR2/CBDT__e-Filing_ITR 2_Validation Rules_AY 2026-27_V1.0.pdf",
+      "bytes": 740989,
+      "sha256": "2321c5ba2469d3c9eaeee40d906b99abe56176782d547e6d0ec09ffdb529550b",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_2/ITR-2_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR2/ITR 2_Schema change document_AY2026-27_V1.2.pdf",
+      "bytes": 232601,
+      "sha256": "9214dae97bff962690b6270fab3dd6726c759608ec158195681db319560b68da",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_2/ITR-2_Schema_Change_Document_V1.2.pdf"
+    },
+    {
+      "bundle_path": "ITR2/ITR-2_2026_Main_V1.2.json",
+      "bytes": 390622,
+      "sha256": "4e34389cb1cb1a0d9261fc6db8594d9bdfaf761f13d4af6b84c1862510e2aeeb",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_2/ITR-2_2026_Main_V1.2.json"
+    },
+    {
+      "bundle_path": "ITR2/ITR2_AY_26-27_V1.5.zip",
+      "bytes": 9301333,
+      "sha256": "9d85e8ff2cfdd5844a8572ccc67051098c4788b5803e51b141e9606aa32d0b9e",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "ITR3/CBDT_e-filing_ITR-3_Validation Rules_V1.0_AY 26-27.pdf",
+      "bytes": 1112874,
+      "sha256": "60334e821eef769b1af2826b7e8ca2f1aeb76b302886473ed5fec6a0b7cc9d5d",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/ITR-3_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR3/ITR 3_Schema change document_AY2026-27_V1.1_0.pdf",
+      "bytes": 291781,
+      "sha256": "31b6d47ca5d6307a6a83cddb2247f429a9fcfb5b5059dfa2a3a2fc0aead5568b",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/ITR-3_Schema_Change_Document_V1.1.pdf"
+    },
+    {
+      "bundle_path": "ITR3/ITR-3_2026_Main_V1.1.json",
+      "bytes": 1060874,
+      "sha256": "66f4bd705e0e0788fdacb37eb297ace56749d791b84f2f170f4da84236c25e8b",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/ITR-3_2026_Main_V1.1.json"
+    },
+    {
+      "bundle_path": "ITR3/ITR3_AY_26-27_V1.4.zip",
+      "bytes": 11800949,
+      "sha256": "01aa8e5c3275097ebec5a251d815467f0df6fc7705c397b16de58417ca6e586a",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "ITR4/CBDT_e-Filing_ITR 4_Validation Rules_AY 2026-27.pdf",
+      "bytes": 652474,
+      "sha256": "769a8f71aa22c4f9a9e052006e8423a78c4cb130d33088fcdfdeaca9aae126f4",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_4/ITR-4_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR4/ITR 4_Schema change document_AY2026-27_V1.1_0.pdf",
+      "bytes": 225294,
+      "sha256": "7c0d26879efa589e4a387bcd980a516c58ab52d91990d437b6cddc1a9e7695a5",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_4/ITR-4_Schema_Change_Document_V1.1.pdf"
+    },
+    {
+      "bundle_path": "ITR4/ITR-4_2026_Main_V1.1.json",
+      "bytes": 252342,
+      "sha256": "5e9af50083ad92faa684a02ae51693189b43df16b92c1da5a184026fc5cdc2ac",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_4/ITR-4_2026_Main_V1.1.json"
+    },
+    {
+      "bundle_path": "ITR4/ITR4_AY_26-27_V1.2.zip",
+      "bytes": 4822356,
+      "sha256": "8d3bdd230ae0e38cd6f79227e3d0aad3522d34580df3b51027cebb516fc436c0",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR5/CBDT_e-Filing_ITR-5_Validation Rules_V1.0_AY 26-27.pdf",
+      "bytes": 1362482,
+      "sha256": "172353a9614c03fe787fbec95f5fb83b9cdc26ed6b60d0cdefde119f03a7f9d9",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/ITR-5_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR5/ITDe-Filing_5-2026-Setup-1.0.4.exe_ (1).zip",
+      "bytes": 42182129,
+      "sha256": "19db6f377adcbc6783e27b42dc9660800104d63a45e49a0ce4430616c7b05b69",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR5/ITDe-Filing_5-2026-Setup-1.0.4.exe_.zip",
+      "bytes": 42182129,
+      "sha256": "19db6f377adcbc6783e27b42dc9660800104d63a45e49a0ce4430616c7b05b69",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR5/ITR-5_2026_Main_V1.1.json",
+      "bytes": 1027777,
+      "sha256": "3bb5f158f63556c3b91706de2901dba7e4c71039e12ec7a181c4dfc96fead6a9",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/ITR-5_2026_Main_V1.1.json"
+    },
+    {
+      "bundle_path": "ITR5/ITR5_AY_2026-27_V1.6.zip",
+      "bytes": 14242125,
+      "sha256": "56c6a260d23454ee7b1e63b2c8dafe7c3e784a4599da576fe8eb9cb05c38a104",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "ITR6/CBDT__e-Filing_ITR-6_Validation Rules_Version 1.0_AY 2026-27.pdf",
+      "bytes": 1264173,
+      "sha256": "e48fd81e61b238437d1856e8d342fb49f3b17f3708b2aabf70620cdd268a406d",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/ITR-6_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR6/ITDe-Filing_6-2026-Setup-1.0.2.zip",
+      "bytes": 45267581,
+      "sha256": "abc4b3117fd823b6b4e4bb95f0c6ca9728a36300106878392d2c787f084a74e5",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR6/ITR 6_AY 26-27_V1.2.zip",
+      "bytes": 14462055,
+      "sha256": "c4fc173186def61ee203803792cf01ebc0fec6c76e027fdae7afb98f837b808f",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "ITR6/ITR-6_2026_Main_V1.0.json",
+      "bytes": 1260124,
+      "sha256": "15fb24266820944b0ca69b16f35459eea75bdb21f653e5e07e3400d16ed83e6a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/ITR-6_2026_Main_V1.0.json"
+    },
+    {
+      "bundle_path": "ITR7/CBDT_e-Filing_ITR-7_Validation+Rules_V 1.0_AY26-27.pdf",
+      "bytes": 578951,
+      "sha256": "f6824a56714b050739274f3b5e2813e1dc5d9d463b7fe155d0bb7f0eb5bd27b6",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/ITR-7_Validation_Rules_AY_2026-27_V1.0.pdf"
+    },
+    {
+      "bundle_path": "ITR7/ITDe-Filing_7-2026-Setup-1.0.1.zip",
+      "bytes": 40803345,
+      "sha256": "004519426569cc0b4eb70da215b99a157b31afe6709a60bb038164e84ba444fc",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR7/ITR-7_2026_Main_V0.1.json",
+      "bytes": 424421,
+      "sha256": "481460087c828ab0e25e3cbcd1ecc8f6b265814177abcc2921609a4128dc2881",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/ITR-7_2026_Main_V0.1.json"
+    },
+    {
+      "bundle_path": "ITR7/ITR7_AY_26-27_V1.3.zip",
+      "bytes": 6098617,
+      "sha256": "6344ea2345acf255775a8328006d59f201ae53984add49c4b7882bf788680b51",
+      "status": "CONTAINER",
+      "note": "Container; its members are listed separately."
+    },
+    {
+      "bundle_path": "FORM3CA3CD_3CB3CD_MainSchema_V2.5_0.zip!/FORM3CA3CD_3CB3CD_MainSchema_V2.5_0/schema_3CA.json",
+      "bytes": 347251,
+      "sha256": "188823fd62d1e00450353f3d0895a732114173f365361aeeb5ab87d2419c8a83",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CA_3CD/schema_3CA.json"
+    },
+    {
+      "bundle_path": "FORM3CA3CD_3CB3CD_MainSchema_V2.5_0.zip!/FORM3CA3CD_3CB3CD_MainSchema_V2.5_0/schema_3CB.json",
+      "bytes": 344769,
+      "sha256": "875ea96fadd18afb5f7749373ae70049257735d7e6a243856530fb175f5e1913",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CB_3CD/schema_3CB.json"
+    },
+    {
+      "bundle_path": "FORM3CEB_MainSchema_V1.4.zip!/FORM3CEB_MainSchema_V1.4.json",
+      "bytes": 202077,
+      "sha256": "e822dfc9eea0e118de68b276a3122191c53a189093682f5d61d96c33d98d8e61",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CEB/FORM3CEB_MainSchema_V1.4.json"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of 112A and 115AD/CSV_112A and 115AD.csv",
+      "bytes": 561,
+      "sha256": "611a16f59d3ff88a361f7df7e91af643b72923a023fad884c834b328926cd57e",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/112A_and_115AD/CSV_112A and 115AD.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of 112A and 115AD/InstructionsForCSV_updated 112A 115AD.docx",
+      "bytes": 21905,
+      "sha256": "2d930aa475487c9694b74cea302879ab3738d269561023c729fe5904e59978b2",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/112A_and_115AD/InstructionsForCSV_updated 112A 115AD.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table A.csv",
+      "bytes": 171,
+      "sha256": "9e6d0d77396fde84588c1137121b43e68f2640035c257de60eed363505f3fb7c",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table A.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table B.csv",
+      "bytes": 177,
+      "sha256": "8b2a2e6cc0a1bc09b6e6d45d0a7dc8abd409f6b80cf271ccd2a104fb39cfe8ba",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table B.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table C.csv",
+      "bytes": 196,
+      "sha256": "f81d61a1c274fe488db105f9dc86fb649a0dc88214ef3d6cdc8a755b9602aca0",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table C.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table D.csv",
+      "bytes": 422,
+      "sha256": "7a2d681ec96f05496d04ffa5349b180938ae0e4e28386477ce7f97ba1a1e876a",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table D.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table E.csv",
+      "bytes": 527,
+      "sha256": "7b8377a45634ace58d104ba67e5ba079a96da2e09bb99732932a4d1d15461ccb",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table E.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table F.csv",
+      "bytes": 198,
+      "sha256": "bd163934a5d5d7a5f7d7c16aaec2f3dfc36c65de9fd35cee56fa691a3afb1978",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table F.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table G.csv",
+      "bytes": 135,
+      "sha256": "0541677e94dc5bcd3a65f0b88607925ecfcc99ee5fe0132df3d6edcb79d430c6",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table G.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table H.csv",
+      "bytes": 219,
+      "sha256": "8aca7bd488065eac254cf013ed0ae0dc8ce31dd37274c30c6f2becb6b6bd873c",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table H.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table I.csv",
+      "bytes": 191,
+      "sha256": "cec6971c4b9830ba715aee1b53cba91ac690b24e83581a41a38534d8333aa2fa",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table I.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/AL-1 Table J.csv",
+      "bytes": 201,
+      "sha256": "2c5a731b872faa2e01d9c66edbadf5bb6cf4f2e71632d1689d5576d779ed3f81",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/AL-1 Table J.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table A.docx",
+      "bytes": 25780,
+      "sha256": "da65a761884d5df58e7cb3ee5dd9a6040cebe1892b68d6067a3fb40e0a577dd4",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table A.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table B.docx",
+      "bytes": 25756,
+      "sha256": "91fb474d7578bf9bcb0f76b03efd5ebc122976ca515a39373f7f1fc6860d3e45",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table B.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table C.docx",
+      "bytes": 25737,
+      "sha256": "ba5c24f1a7e4ad37380ef6bb09edc9a5eba2b9e7a139d61fc2c1e56cd29ce2a7",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table C.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table D.docx",
+      "bytes": 26026,
+      "sha256": "ca93bb60598e76c901621c5820131bc8506920d849a38dea11552d92819a98c0",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table D.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table E.docx",
+      "bytes": 26466,
+      "sha256": "478bbe92c3256f1fb4467737fa391dd885a53440efa515dabe8d240693acb99c",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table E.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table F.docx",
+      "bytes": 25492,
+      "sha256": "0adb2ad9c30e719a7be2e52cb9587aeda31e0ffac7bc6eeed10158f418fa1682",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table F.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table G.docx",
+      "bytes": 25721,
+      "sha256": "e14a8ab38a47bcaeb187888c90384084b23efbaf11d5bfd55cc06eecd748ab85",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table G.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table H.docx",
+      "bytes": 25772,
+      "sha256": "446e07e9fedeffa9c3a5ea2eb4673f7371e22d5be834c9dfa6144579aacf8654",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table H.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table I.docx",
+      "bytes": 25833,
+      "sha256": "ff376eff77050c1c7c2aeff4c5c931765f008e392349a71852eb589150d78904",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table I.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-1/Instruction_AL-1_Table J.docx",
+      "bytes": 25593,
+      "sha256": "e7404ed001c4074863116d50e375d95f54ba1e04f9ceb696cebad3d3915005b2",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-1/Instruction_AL-1_Table J.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table A.csv",
+      "bytes": 273,
+      "sha256": "979ba490c8fcf7b34a08f3e0d300a0f7481c5956b1dc4e22db5be95bd78193b8",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table A.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table B.csv",
+      "bytes": 264,
+      "sha256": "49005a1421b48631b91acd2ad41eb26e1d5d5fdb5b4c32ba7d5f07e0acabd871",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table B.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table C.csv",
+      "bytes": 373,
+      "sha256": "34e5fc98659d1a402d73b3004977e1d2097f226171c7d2883dcc43332c6939a7",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table C.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table D.csv",
+      "bytes": 347,
+      "sha256": "a976ed169bd0b55f0b4b161ef94f6948ef8ce696cac3a66918c2164ace446e36",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table D.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table E.csv",
+      "bytes": 303,
+      "sha256": "a6e0b0160a8c3b092be847f82a0bc605e8f52cc2e154bdec1df6cec173f4dd94",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table E.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table F.csv",
+      "bytes": 237,
+      "sha256": "e2edbcca9f6d28c06328f683598d5f376ffa8237de7ed7ceea60a9f4a84b615d",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table F.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table G.csv",
+      "bytes": 274,
+      "sha256": "9a774cbe0f30397e40b1df8887eedcf20be0d1e6374d853694179493cdf77893",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table G.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table H.csv",
+      "bytes": 300,
+      "sha256": "431475b33ec56aeb241bbc49c69eb37052708e44c3f68ad41b392edf2eaebab7",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table H.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/AL-2 - Table I.csv",
+      "bytes": 124,
+      "sha256": "c6d06c6b8c82b76fb34128fa6308b5d4bec48ab62b64528700b308c3ed68feb8",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/AL-2 - Table I.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table A.docx",
+      "bytes": 26071,
+      "sha256": "9427e58adc76232a9b6ae44bf028442c107e4424a3a09ef79366b7942fae5d3c",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table A.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table B.docx",
+      "bytes": 26034,
+      "sha256": "463aee1c4e6586cc21e11a44febad2ff1af70b6ad03294be62312b3e1225c383",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table B.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table C.docx",
+      "bytes": 25943,
+      "sha256": "87673e1704b88000fddb58ca77d127da3f92e6c8e2f19d2aa9772bb445513107",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table C.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table D.docx",
+      "bytes": 25600,
+      "sha256": "fc7bce073199c02fb430412c49fcafbd280a9705ab1c49173e0a37fceb6c95aa",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table D.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table E.docx",
+      "bytes": 26100,
+      "sha256": "f9179719f751f7486255a26fdf61a7c6a8084ad4a034ac4f5d7b7a82a62a3150",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table E.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table F.docx",
+      "bytes": 26184,
+      "sha256": "0adf70e7bcbda52f18e1189aea70a3a5011c5f4901908c92da4ace4cd507b738",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table F.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table G.docx",
+      "bytes": 26062,
+      "sha256": "d68c7dc1f4bfa004d6c3035d65c91be2eb4f6e1245abf6ab295886bdad9893ed",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table G.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table H.docx",
+      "bytes": 26020,
+      "sha256": "5f458a9864767504456ec5c18285a09d5c22db65e52544b7e3666ec369a7c437",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table H.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of AL-2/Instruction_AL-2_Table I.docx",
+      "bytes": 25740,
+      "sha256": "e9ea0bcdf224dc01602e52bf5e058ce9dd71cf7e20172887fc2c338365d95ad5",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/AL-2/Instruction_AL-2_Table I.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of IT & TCS/Instruction_IT.docx",
+      "bytes": 22860,
+      "sha256": "8c1bf6aeefb8368ae5cadec70b9a5a569102ff9e7e5c21dd2ecda6ecda349d5f",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/IT_TCS/Instruction_IT.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of IT & TCS/Instruction_TCS_New.docx",
+      "bytes": 28426,
+      "sha256": "6546fd4c1ab96646d06379e9a8dd18c2895571c636634bc3481475abca576b82",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/IT_TCS/Instruction_TCS_New.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of IT & TCS/IT.csv",
+      "bytes": 146,
+      "sha256": "551fd3ae2449311723de6f63e9092f5242fcd8de5cc603b30c568abfab603aec",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/IT_TCS/IT.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of IT & TCS/TCS.csv",
+      "bytes": 581,
+      "sha256": "180d3afa1e194699023250a753997e5c22e4307972c3dfac4bd148d714a2cc44",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/IT_TCS/TCS.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/Instruction_SH-1_Table 1.docx",
+      "bytes": 26395,
+      "sha256": "541591aa50d9bfe223391a056c4f295d30791e8f1c3736e957986524d4e309f7",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/Instruction_SH-1_Table 1.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/Instruction_SH-1_Table 2.docx",
+      "bytes": 26358,
+      "sha256": "41cb391d656c3d84c3c40e17455e3dea104484b5261274edc460b2bef046aa28",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/Instruction_SH-1_Table 2.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/Instruction_SH-1_Table 3.docx",
+      "bytes": 26854,
+      "sha256": "f0aa2db0700ea763b8983a6f9b2e7c8f4ed4a2ce3bd3310d6df201dd090d3d66",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/Instruction_SH-1_Table 3.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/SH-1 - Table 1.csv",
+      "bytes": 353,
+      "sha256": "d5c1968964f32acbb339be7398cd8d9d9fba8b008a941299c3c8ae32575cf8b3",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/SH-1 - Table 1.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/SH-1 - Table 2.csv",
+      "bytes": 370,
+      "sha256": "6f64de2f7bc4d1658847d8a0784dc084922bc6466324c64f685eb119108ccbd8",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/SH-1 - Table 2.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-1/SH-1 - Table 3.csv",
+      "bytes": 501,
+      "sha256": "d3d11fdf87fc4f46d652937966dc4c613d154a07d57136981f891dd22b34c848",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-1/SH-1 - Table 3.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/Instruction_SH-2_Table 1.docx",
+      "bytes": 26436,
+      "sha256": "9fe1a22ff64edf642c9bd418c6ac972ddf4ba2e77f7409fef509e9063116b21b",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/Instruction_SH-2_Table 1.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/Instruction_SH-2_Table 2.docx",
+      "bytes": 26449,
+      "sha256": "642a279ea330f1323e026d0c302eeef5de1379536335c3d44c7beb1e186d389f",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/Instruction_SH-2_Table 2.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/Instruction_SH-2_Table 3.docx",
+      "bytes": 27048,
+      "sha256": "b848e9516e1db44e49dd22b96d1f7744f820c23a5d01eef5cd5f08036497bf67",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/Instruction_SH-2_Table 3.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/SH-2 - Table 1.csv",
+      "bytes": 340,
+      "sha256": "7d1913f2ce66d35aa49d75d88df55e52ba0d30fac64c57c811c7b87f20b5aa4b",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/SH-2 - Table 1.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/SH-2 - Table 2.csv",
+      "bytes": 396,
+      "sha256": "e48faf2ecb739a8176b380c69e26054e9aeb5ffc23d6a49ddf3fe623d19ddd1e",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/SH-2 - Table 2.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of SH-2/SH-2 - Table 3.csv",
+      "bytes": 446,
+      "sha256": "34c74a0b15acc7fcbfdd7578fa81591e55e4432dc92f27699ba1da753f477558",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/SH-2/SH-2 - Table 3.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of TDS/Instruction_TDS_1.docx",
+      "bytes": 22335,
+      "sha256": "044585366d9579d15b2985cc4e5ff51712120ad6eb9c28dc9d6560cf7b517dd4",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/TDS/Instruction_TDS_1.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of TDS/Instruction_TDS_2.docx",
+      "bytes": 22898,
+      "sha256": "7818e6da4cf0bb906c60b3a17e16643d06af0c6e8ab3b8f4d40354a33b4b220f",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_6/utility_templates/ITR_6_AY_26-27_V1.2/TDS/Instruction_TDS_2.docx"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of TDS/TDS1.csv",
+      "bytes": 807,
+      "sha256": "6803cfbb9ed695af4beb81dffab59bcc680a27e27a9cc0437c9b2b9102578e0e",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/CSV & Instruction of TDS/TDS2.csv",
+      "bytes": 853,
+      "sha256": "3842e9a5c5386e28dc8886932b69bf718cfc628c7e607ace749271a46a71ab5a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS2.csv"
+    },
+    {
+      "bundle_path": "ITR 6_AY 26-27_V1.2.zip!/ITR 6_AY 26-27_V1.2/ITR 6_AY 26-27_V1.2.xlsm",
+      "bytes": 15994849,
+      "sha256": "cbafb8f2cb7959207e8480b30310cbcb12f72845dfba742a37c72dbb34050840",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/112A & 115AD/CSV_112A.csv",
+      "bytes": 954,
+      "sha256": "d7e7d21cdf3a3b10d3d4324471dc36bcc2b1d3f46d6530e003860f47222e5296",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/utility_templates/ITR5_AY_2026-27_V1.6/112A_115AD/CSV_112A and 115AD.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/112A & 115AD/CSV_115AD.csv",
+      "bytes": 951,
+      "sha256": "2e28f2d3b55f4cde5b1f0878395cb4c4b6812a4a5acc224a2779fbdd779c422e",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_2/utility_templates/ITR2_AY_26-27_V1.5/112A_115AD/CSV_115AD.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/ITR2_AY_26-27_V1.5.xlsm",
+      "bytes": 10335792,
+      "sha256": "efe68720ad8b96550a4a25fb6ab93b73f331753f7ca972403d9ce11f9fa3d4f2",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/TCS & TDS & IT/CSV_IT.csv",
+      "bytes": 136,
+      "sha256": "37c1877c87769d5eaee0ee1f09de4ded43087bc94b283155b86ccee51d19e4bc",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/utility_templates/ITR5_AY_2026-27_V1.6/TCS_TDS_IT/CSV_IT.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/TCS & TDS & IT/CSV_TCS.csv",
+      "bytes": 581,
+      "sha256": "180d3afa1e194699023250a753997e5c22e4307972c3dfac4bd148d714a2cc44",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/IT_TCS/TCS.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/TCS & TDS & IT/CSV_TDS1.csv",
+      "bytes": 164,
+      "sha256": "a9eb063ef86e7cdfd887cf05f98caef9a03676798bd507278c77bd30eb546f6b",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/utility_templates/ITR3_AY_26-27_V1.4/TCS_TDS_IT/CSV_TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/TCS & TDS & IT/CSV_TDS2.csv",
+      "bytes": 807,
+      "sha256": "6803cfbb9ed695af4beb81dffab59bcc680a27e27a9cc0437c9b2b9102578e0e",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR2_AY_26-27_V1.5.zip!/ITR2_AY_26-27_V1.5/TCS & TDS & IT/CSV_TDS3.csv",
+      "bytes": 853,
+      "sha256": "3842e9a5c5386e28dc8886932b69bf718cfc628c7e607ace749271a46a71ab5a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS2.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/112A & 115AD/CSV_112A and 115AD.csv",
+      "bytes": 563,
+      "sha256": "79a7ab8d0e382410e6e6764ce83f7bfea92c31c145433900fbd084110de86462",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/utility_templates/ITR3_AY_26-27_V1.4/112A_115AD/CSV_112A and 115AD.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/ITR3_AY_26-27_V1.4.xlsm",
+      "bytes": 12517802,
+      "sha256": "5e4721380106570e4f1304bcb40b3107b166465169060087235ccd4050a598f5",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/TCS & TDS & IT/CSV_IT.csv",
+      "bytes": 2386,
+      "sha256": "c58edc2cf7d8b4d51ffb9458be48ac6fcc6f6f6987e108a01b83b62790cd8c2b",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/utility_templates/ITR3_AY_26-27_V1.4/TCS_TDS_IT/CSV_IT.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/TCS & TDS & IT/CSV_TCS.csv",
+      "bytes": 640,
+      "sha256": "c71b90cce6a7be6905bd7076934afda8393bb8724ffb118cdf25567586f6a20b",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/utility_templates/ITR3_AY_26-27_V1.4/TCS_TDS_IT/CSV_TCS.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/TCS & TDS & IT/CSV_TDS1.csv",
+      "bytes": 164,
+      "sha256": "a9eb063ef86e7cdfd887cf05f98caef9a03676798bd507278c77bd30eb546f6b",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_3/utility_templates/ITR3_AY_26-27_V1.4/TCS_TDS_IT/CSV_TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/TCS & TDS & IT/CSV_TDS2.csv",
+      "bytes": 807,
+      "sha256": "6803cfbb9ed695af4beb81dffab59bcc680a27e27a9cc0437c9b2b9102578e0e",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR3_AY_26-27_V1.4.zip!/ITR3_AY_26-27_V1.4/TCS & TDS & IT/CSV_TDS3.csv",
+      "bytes": 853,
+      "sha256": "3842e9a5c5386e28dc8886932b69bf718cfc628c7e607ace749271a46a71ab5a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS2.csv"
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/112A & 115AD/CSV_112A and 115AD.csv",
+      "bytes": 954,
+      "sha256": "d7e7d21cdf3a3b10d3d4324471dc36bcc2b1d3f46d6530e003860f47222e5296",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/utility_templates/ITR5_AY_2026-27_V1.6/112A_115AD/CSV_112A and 115AD.csv"
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/ITR5_AY_2026-27_V1.6.xlsm",
+      "bytes": 15050363,
+      "sha256": "911e5cc58f99681a51dd60c6392c9b1bd87c338ae3db2f246c9bf862c508aecd",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/TCS & TDS & IT/CSV_IT.csv",
+      "bytes": 136,
+      "sha256": "37c1877c87769d5eaee0ee1f09de4ded43087bc94b283155b86ccee51d19e4bc",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_5/utility_templates/ITR5_AY_2026-27_V1.6/TCS_TDS_IT/CSV_IT.csv"
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/TCS & TDS & IT/CSV_TCS.csv",
+      "bytes": 581,
+      "sha256": "180d3afa1e194699023250a753997e5c22e4307972c3dfac4bd148d714a2cc44",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/IT_TCS/TCS.csv"
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/TCS & TDS & IT/CSV_TDS1.csv",
+      "bytes": 807,
+      "sha256": "6803cfbb9ed695af4beb81dffab59bcc680a27e27a9cc0437c9b2b9102578e0e",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR5_AY_2026-27_V1.6.zip!/ITR5_AY_2026-27_V1.6/TCS & TDS & IT/CSV_TDS2.csv",
+      "bytes": 853,
+      "sha256": "3842e9a5c5386e28dc8886932b69bf718cfc628c7e607ace749271a46a71ab5a",
+      "status": "ALREADY_ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS2.csv"
+    },
+    {
+      "bundle_path": "ITR7_AY_26-27_V1.3.zip!/ITR7_AY_26-27_V1.3/CSV & Instruction of IT & TCS/IT.csv",
+      "bytes": 152,
+      "sha256": "f19b0a99b15b78a3da60cb78b6b213ff7f19696159ded198c61b9ec44f9f69b5",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/IT_TCS/IT.csv"
+    },
+    {
+      "bundle_path": "ITR7_AY_26-27_V1.3.zip!/ITR7_AY_26-27_V1.3/CSV & Instruction of IT & TCS/TCS.csv",
+      "bytes": 581,
+      "sha256": "180d3afa1e194699023250a753997e5c22e4307972c3dfac4bd148d714a2cc44",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/IT_TCS/TCS.csv"
+    },
+    {
+      "bundle_path": "ITR7_AY_26-27_V1.3.zip!/ITR7_AY_26-27_V1.3/CSV & Instruction of TDS/TDS1.csv",
+      "bytes": 807,
+      "sha256": "6803cfbb9ed695af4beb81dffab59bcc680a27e27a9cc0437c9b2b9102578e0e",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS1.csv"
+    },
+    {
+      "bundle_path": "ITR7_AY_26-27_V1.3.zip!/ITR7_AY_26-27_V1.3/CSV & Instruction of TDS/TDS2.csv",
+      "bytes": 853,
+      "sha256": "3842e9a5c5386e28dc8886932b69bf718cfc628c7e607ace749271a46a71ab5a",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/AY_2026_27/ITR_7/utility_templates/ITR7_AY_26-27_V1.3/TDS/TDS2.csv"
+    },
+    {
+      "bundle_path": "ITR7_AY_26-27_V1.3.zip!/ITR7_AY_26-27_V1.3/ITR7_AY_26-27_V1.3.xlsm",
+      "bytes": 9104100,
+      "sha256": "792e12b36628054404156b337a0b3dfcbd1e605cea1db8350e568f07f69e7360",
+      "status": "NOT_ARCHIVED_UTILITY_PROGRAM",
+      "note": "Official offline utility program or macro workbook; recorded by hash only, not stored in the repository. Download from the portal when needed."
+    },
+    {
+      "bundle_path": "(bundle)",
+      "bytes": 681635429,
+      "sha256": "40ccd665811a94edf5f1fc3da77d17291c7c526bbda0cc31e08051c818674ec1",
+      "status": "CONTAINER",
+      "note": "Owner-supplied bundle as received."
+    },
+    {
+      "bundle_path": "CBDT_e-Filing_Form 3CA3CD_3CB3CD_Schema_Change_Document_V2.5_0.zip!/…/CBDT_e-Filing_Form 3CA3CD_Schema_Change_Document_V2.5.pdf",
+      "bytes": 590501,
+      "sha256": "87dd46f369b8ac374493ea5a5b88eea7e89ee14e4c19192a9809baadc976e3b1",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CA_3CD/Form_3CA_3CD_Schema_Change_Document_V2.5.pdf"
+    },
+    {
+      "bundle_path": "CBDT_e-Filing_Form 3CA3CD_3CB3CD_Schema_Change_Document_V2.5_0.zip!/…/CBDT_e-Filing_Form 3CB3CD_Schema_Change_Document_V2.5.pdf",
+      "bytes": 587869,
+      "sha256": "afdbfffe4f17114a05b7192d387d362db8c22d7aad5e60dc95ae1d428e0cd4f9",
+      "status": "ARCHIVED",
+      "local_path": "04_Forms_and_Schemas/Statutory_Forms_1961/Form_3CB_3CD/Form_3CB_3CD_Schema_Change_Document_V2.5.pdf"
+    }
+  ]
+}

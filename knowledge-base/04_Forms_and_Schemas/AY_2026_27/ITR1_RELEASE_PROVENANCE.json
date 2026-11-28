@@ -89,15 +89,16 @@
       "catalogue_release_date": "2026-06-30",
       "version": "1.1",
       "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR%201_Schema%20change%20document_AY2026-27_V1.1.pdf",
-      "local_path": null,
+      "local_path": "knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1/ITR-1_Schema_Change_Document_V1.1.pdf",
       "retrieved_at": "2026-11-23",
       "retrieved_path": ".dev/stage0a-research/itr1-schema-change-v1.1.pdf",
       "retrieved_bytes": 226726,
       "retrieved_sha256": "86fd1bcf287877b5a4c8ff091cc57ddcfd51d21fc41260eacec4ca070811b393",
-      "sha256": null,
-      "status": "RESEARCH_RETRIEVED_NOT_ARCHIVED",
+      "sha256": "86fd1bcf287877b5a4c8ff091cc57ddcfd51d21fc41260eacec4ca070811b393",
+      "status": "ARCHIVED_OWNER_VERIFY_PENDING",
       "blocking_ticket": "LSR-ITR1-07",
-      "notes": "Official URL is now captured and research bytes/hashes were recorded. Move the exact bytes to immutable knowledge-base storage, confirm identity and archive before treating this artefact as pinned."
+      "notes": "Archived 2026-11-28 from the owner-supplied utilities bundle (knowledge-base/10_Source_Register/owner_bundle_2026-11-28.json). Bytes are identical to the 2026-11-23 research download from the official URL (226,726 bytes, same SHA-256), so identity is confirmed. Content: revision 1.1 (30 Jun 2026) changes only ExemptIncAgriOthUs10 (SubCategory description/enum updated; Description field added) against the 15 May 2026 original. It does not mention any SchemaVer/FormVer change, which is consistent with the embedded Ver1.0 pattern; owner to confirm the pairing.",
+      "archived_at": "2026-11-28"
     },
     {
       "role": "standalone_itr1_utility",
