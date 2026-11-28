@@ -6,3 +6,17 @@ export { checkPortalRules } from './portal-rules';
 export type { PortalRuleViolation } from './portal-rules';
 export { PORTAL_BUSINESS_RULES, PORTAL_ARITHMETIC_BUSINESS_RULE } from './portal-rules-business';
 export type { PortalValidationRelease } from './portal-rules-business';
+export {
+  ITR1_IMPLEMENTED_SERIALS,
+  ITR1_SERIAL_BUSINESS_RULES,
+  ITR1_VALIDATION_CATALOGUE,
+  ITR4_VALIDATION_CATALOGUE,
+  catalogueCoverage,
+  catalogueFor,
+} from './validation-catalogue';
+export type {
+  CatalogueCoverage,
+  ValidationCatalogue,
+  ValidationCatalogueEntry,
+  ValidationCategory,
+} from './validation-catalogue';

@@ -1,0 +1,2107 @@
+{
+  "formCode": "ITR-1",
+  "sourceSha256": "fd0e447af6c0a6ed43c29697722c4d469f42d5e7a0bad54e21bd4600803a100a",
+  "sourcePages": 22,
+  "extraction": "Engineering-derived from the PDF text layer; wording is approximate and owner-unverified. Verify against the printed page.",
+  "counts": {
+    "A": 339,
+    "B": 9,
+    "D": 1
+  },
+  "entries": [
+    {
+      "category": "A",
+      "serial": 1,
+      "page": 5,
+      "text": "If Old Tax Regime is selected and Sum of deductions claimed u/s 80C, 80CCC & 80CCD (1) cannot be more than Rs. 1,50,000."
+    },
+    {
+      "category": "A",
+      "serial": 2,
+      "page": 5,
+      "text": "If Old Tax is selected and employer category is \"CG-Pensioners\" \"SG-Pensioners\" \"PSU-Pensioners\""
+    },
+    {
+      "category": "A",
+      "serial": 3,
+      "page": 5,
+      "text": "\"Other Pensioners ” or Not Applicable, then Deduction u/s 80 CCD ( 1) should not be more than 20% of Gross total Income If Old Tax is selected and If the employer category is other than \"CG-Pensioners\" \"SG-Pensioners\" \"PSU-Pensioners\" \"Other Pensioners ” or Not applicable, then Maximum amount that can be claimed for u/s 80 CCD ( 1) is 10% of Salary"
+    },
+    {
+      "category": "A",
+      "serial": 4,
+      "page": 5,
+      "text": "Deduction u/s 80 CCD ( 2) should not be more than 10% of salary by an employer other than Central Government or State Government in case of Old tax regime."
+    },
+    {
+      "category": "A",
+      "serial": 5,
+      "page": 5,
+      "text": "If Old tax Regime is selected, and 80DDB-Resident assessee has claimed more than the maximum limit of Rs.1,00,000/-',"
+    },
+    {
+      "category": "A",
+      "serial": 6,
+      "page": 5,
+      "text": "If Old tax Regime is selected and Assessee is claiming deduction under section 80DDB, but eligible category description not provided"
+    },
+    {
+      "category": "A",
+      "serial": 7,
+      "page": 5,
+      "text": "If Old tax Regime is selected, then Maximum amount that can be claimed for category \"Self or Dependent\" u/s 80DDB is Rs. 40,000"
+    },
+    {
+      "category": "A",
+      "serial": 8,
+      "page": 5,
+      "text": "If Old tax Regime is selected and Deduction u/ s 80 G claimed but details are not provided in Schedule 80G"
+    },
+    {
+      "category": "A",
+      "serial": 9,
+      "page": 5,
+      "text": "If Old tax Regime is selected, then In Schedule 80G, in Table F, Donation should be equal to sum of donation entitled for 100% deduction without qualifying limit + donation entitled for 50% without qualifying limit +donation entitled for 100% deduction subject to"
+    },
+    {
+      "category": "A",
+      "serial": 10,
+      "page": 5,
+      "text": "qualifying limit + donation entitled for 50% subject to qualifying limit If Old tax Regime is selected, then In Schedule VIA, deduction claimed u/s 80G is more than the eligible amount of donation mentioned in Schedule 80G"
+    },
+    {
+      "category": "A",
+      "serial": 11,
+      "page": 5,
+      "text": "If Old tax Regime is selected, then Assessee can claim deduction under section 80TTA to the maximum limit of Rs.10,000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 12,
+      "page": 5,
+      "text": "If Old tax Regime is selected, then Deduction u/s 80TTA is restricted to the savings account interest income from other sources."
+    },
+    {
+      "category": "A",
+      "serial": 13,
+      "page": 5,
+      "text": "Deduction u/s 80TTA cannot be claimed by Senior Citizen (date of birth is on or Before 0 1 .04. 1966"
+    },
+    {
+      "category": "A",
+      "serial": 14,
+      "page": 5,
+      "text": "If Old tax Regime is selected, then Assessee can claim deduction under section 80TTB to the maximum limit of Rs.50,000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 15,
+      "page": 5,
+      "text": "Assessee being less than 60 years of age cannot claim deduction under section 80TTB (date of birth is before 02.04. 1966 )"
+    },
+    {
+      "category": "A",
+      "serial": 16,
+      "page": 5,
+      "text": "If Old tax Regime is selected, and Assessee being senior citizen and claiming deduction under section 80TTB on other than interest income from other source"
+    },
+    {
+      "category": "A",
+      "serial": 17,
+      "page": 5,
+      "text": "Total of chapter VI-A deductions should match with sum of individual deductions restricted to GTI"
+    },
+    {
+      "category": "A",
+      "serial": 18,
+      "page": 6,
+      "text": "Deductions claimed under Chapter VI-A is should not be more than “Gross Total Income” ITR-1-\"Name\" of taxpayer in ITR does not match with the \"Name\" as per the PAN data"
+    },
+    {
+      "category": "A",
+      "serial": 19,
+      "page": 6,
+      "text": "base (This will be verified at the time of upload. To ensure that the name entered is as"
+    },
+    {
+      "category": "A",
+      "serial": 20,
+      "page": 6,
+      "text": "appearing in the PAN card) In the return filed \"Gross Total Income\" and all the heads of income is entered should be more than zero if tax liability has been computed and paid"
+    },
+    {
+      "category": "A",
+      "serial": 21,
+      "page": 6,
+      "text": "\"Income details\" and \"Tax computation\" should be disclosed where details regarding “Taxes Paid” have been disclosed."
+    },
+    {
+      "category": "A",
+      "serial": 22,
+      "page": 6,
+      "text": "If Old Tax Regime is selected and Gross Total Income is not equal to the Total of Incomes from Salary, House Property & Other Sources & Long-term capital gains as per sec 112A."
+    },
+    {
+      "category": "A",
+      "serial": 23,
+      "page": 6,
+      "text": "If Old tax Regime is selected, Rebate u/s 87A is claimed by Resident Individual having Total income including LTCG 7a(iii) u/s 112A of more than Rs. 5,00,000"
+    },
+    {
+      "category": "A",
+      "serial": 24,
+      "page": 6,
+      "text": "Total income should be the difference between \"Gross total income\" and \"Total deductions\" OR Zero if the gross total income minus deduction is negative"
+    },
+    {
+      "category": "A",
+      "serial": 25,
+      "page": 6,
+      "text": "The amount of \"Tax after Rebate \" should be equal to \"Tax payable on total income\" Minus \"Rebate u/s 87A\""
+    },
+    {
+      "category": "A",
+      "serial": 26,
+      "page": 6,
+      "text": "The amount at “Total tax and Cess” should be equal to sum of \"Tax after Rebate\" and “ Heath & Education Cess"
+    },
+    {
+      "category": "A",
+      "serial": 27,
+      "page": 6,
+      "text": "“Total Tax, Fees & Interest” should be equal to the sum of“Total Tax & Cess + Interest u/s 234A + 234B+ 234C + Fees u/s 234-I + 234F-Relief u/s 89”"
+    },
+    {
+      "category": "A",
+      "serial": 28,
+      "page": 6,
+      "text": "In \"Schedule Income Details\" Total Interest, Fee Payable should be equal to the sum of Interest u/s 234 A+ Interest u/s 234 B+ Interest u/s 234 C+ Fee u/s 234F + Fees u/s 234-I"
+    },
+    {
+      "category": "A",
+      "serial": 29,
+      "page": 6,
+      "text": "Agriculture Income shown as exempt cannot be more than Rs 5000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 30,
+      "page": 6,
+      "text": "In \"schedule \"Income Details” Exempt income should be equal to sum of amount entered in individual col. Of exempt income."
+    },
+    {
+      "category": "A",
+      "serial": 31,
+      "page": 6,
+      "text": "Sec 10(10BC)-Any amount from the Central/State Govt./local authority by way of compensation on account of any disaster drop-down cannot be selected more than one time"
+    },
+    {
+      "category": "A",
+      "serial": 32,
+      "page": 6,
+      "text": "under Exempt Income. Sec 10(10D)-Any sum received under a life insurance policy, including the sum allocated by way of bonus on such policy except sum as mentioned in sub-clause (a) to (d) of Sec.10(10D)\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 33,
+      "page": 6,
+      "text": "Sec 10(11)-Statutory Provident Fund received drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 34,
+      "page": 6,
+      "text": "Sec 10(12)-Recognized Provident Fund received drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 35,
+      "page": 6,
+      "text": "Sec 10(13)-Approved superannuation fund received drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 36,
+      "page": 6,
+      "text": "Sec 10(16)-Scholarships granted to meet the cost of education drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 37,
+      "page": 6,
+      "text": "If Old Tax Regime is selected; then Sec 10(17)-Allowance MP/MLA/MLC drop-down cannot be selected more than one"
+    },
+    {
+      "category": "A",
+      "serial": 38,
+      "page": 6,
+      "text": "time under Exempt Allowances under salary schedule. Sec 10(18)-Pension received by winner of “PARAM Vir Chakra or \"Maha Vir Chakra\" or \"Vir Chakra\" or such other gallantry award\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 39,
+      "page": 7,
+      "text": "Defense Medical Disability Pension drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 40,
+      "page": 7,
+      "text": "Sec 10(19)-Armed Forces Family pension in case of death during operational duty drop-down cannot be selected more than one time under Exempt Income"
+    },
+    {
+      "category": "A",
+      "serial": 41,
+      "page": 7,
+      "text": "Sec 10(26)-Any income as referred to in section 10(26) drop-down cannot be selected more than one time under Exempt Income. (Message to be shown to the taxpayers while preparing the return that this deduction is available only for certain category of assesses of"
+    },
+    {
+      "category": "A",
+      "serial": 42,
+      "page": 7,
+      "text": "NE Region and Ladakh) Sec 10(26AAA)-Any income as referred to in section 10(26AAA) drop-down cannot be selected more than one time under Exempt Income. (Message to be shown to the taxpayers while preparing the return that this deduction is available only for certain Sikkimese"
+    },
+    {
+      "category": "A",
+      "serial": 43,
+      "page": 7,
+      "text": "assessees) Standard deduction allowed on House property should be equal to 30% of Annual value."
+    },
+    {
+      "category": "A",
+      "serial": 44,
+      "page": 7,
+      "text": "Gross rent received/ receivable/ lettable value should be more than zero or null where assessee is claiming municipal tax"
+    },
+    {
+      "category": "A",
+      "serial": 45,
+      "page": 7,
+      "text": "Taxpayer has selected type of property as let-out or deemed let out then Gross rent received/ receivable/ lettable value should be more than zero"
+    },
+    {
+      "category": "A",
+      "serial": 46,
+      "page": 7,
+      "text": "In Schedule Gross Total Income, Sl.no B2iii. Annual Value should be output of SL.no B2i-B2ii"
+    },
+    {
+      "category": "A",
+      "serial": 47,
+      "page": 7,
+      "text": "In Schedule Gross total Income, Sl.no B2vii.Income chargeable under the head ‘House Property’ (iii – iv-v + vi) should be equal to sum of B2iii-B2iv-B2v+B2vi or the sum of Individual values under the head of House Property cannot be different from the \"Income"
+    },
+    {
+      "category": "A",
+      "serial": 48,
+      "page": 7,
+      "text": "chargeable under the head House Property\". If Old Tax Regime is selected then In Schedule HP, if \"Type of House Property\" is selected as \" Self-Occupied \", then the assessee cannot claim interest on borrowed capital more than Rs 2,00,"
+    },
+    {
+      "category": "A",
+      "serial": 49,
+      "page": 7,
+      "text": "In \"Schedule Income Details\" Tax paid to local authorities shall not be allowed for Type of House Property as \"Self-Occupied\""
+    },
+    {
+      "category": "A",
+      "serial": 50,
+      "page": 7,
+      "text": "\"Interest from savings account\" drop-down cannot be selected more than one time under Income from other sources"
+    },
+    {
+      "category": "A",
+      "serial": 51,
+      "page": 7,
+      "text": "\"Interest from Deposits (Bank/Post Office/Cooperative Society)\" drop-down cannot be selected more than one time under Income from other sources"
+    },
+    {
+      "category": "A",
+      "serial": 52,
+      "page": 7,
+      "text": "In schedule \"Income Details” Income from other sources should be equal to sum of amounts entered in individual col. of income from other sources"
+    },
+    {
+      "category": "A",
+      "serial": 53,
+      "page": 7,
+      "text": "In \"Schedule Income Details\" Deduction u/s 57(iia) shall be allowed only if \"Family pension\" is offered to tax and option 'No' is selected for 'Are you opting for new tax regime"
+    },
+    {
+      "category": "A",
+      "serial": 54,
+      "page": 7,
+      "text": "u/s 115BAC? In case of \"Old Tax Regime\"-Deduction u/s 57(iia) cannot be more than lower of 1/3rd of Family pension or Rs. 15,000. Note: Rounding off +1 and -"
+    },
+    {
+      "category": "A",
+      "serial": 55,
+      "page": 7,
+      "text": "Interest from Income Tax Refund drop-down cannot be selected more than one time under Income from other sources."
+    },
+    {
+      "category": "A",
+      "serial": 56,
+      "page": 7,
+      "text": "Family pension drop-down cannot be selected more than one time under Income from other sources."
+    },
+    {
+      "category": "A",
+      "serial": 57,
+      "page": 7,
+      "text": "If Old Tax Regime is selected , then for Central and State Govt, PSU employees, the Entertainment allowance u/s 16(ii) will be allowed to the extent of Rs 5000 or 1/5th of Salary whichever is lower"
+    },
+    {
+      "category": "A",
+      "serial": 58,
+      "page": 8,
+      "text": "If Old Tax Regime is selected , then No Entertainment allowance u/s 16(ii) will be allowed to employees other than Central, State Government and PSU"
+    },
+    {
+      "category": "A",
+      "serial": 59,
+      "page": 8,
+      "text": "Gross salary should be total of salary as per section 17(1) and value of perquisites as per section 17(2) and profits in lieu of salary as per section 17(3)"
+    },
+    {
+      "category": "A",
+      "serial": 60,
+      "page": 8,
+      "text": "In the Schedule “ Gross total Income\", 'Net Salary' should be the difference between 'Gross salary' and 'Allowances to the extent exempt u/s 10'"
+    },
+    {
+      "category": "A",
+      "serial": 61,
+      "page": 8,
+      "text": "In Schedule Gross Total Income, B1 (iv) Deductions u/s 16 should be sum of B1 (iva+ivb+ivc)"
+    },
+    {
+      "category": "A",
+      "serial": 62,
+      "page": 8,
+      "text": "In Schedule Gross Total Income, Sl.no B1v Income chargeable under Salaries should be (B1iii – B1iv)"
+    },
+    {
+      "category": "A",
+      "serial": 63,
+      "page": 8,
+      "text": "“Total of all allowances to the extent exempt u/s 10 cannot be more than Gross Salary'' If Old Tax Regime is selcted, then Exemption u/Sec 10(5)-Leave Travel"
+    },
+    {
+      "category": "A",
+      "serial": 64,
+      "page": 8,
+      "text": "concession/assistance cannot be more than respective income in Salary as per section"
+    },
+    {
+      "category": "A",
+      "serial": 65,
+      "page": 8,
+      "text": "17(1) Exempt allowance Sec 10(6)-Remuneration received as an official, by whatever name called, of an embassy, high commission etc.\" cannot be more than Gross Salary"
+    },
+    {
+      "category": "A",
+      "serial": 66,
+      "page": 8,
+      "text": "Exempt allowance u/s 10(7)-Allowances or perquisites paid or allowed as such outside India by the Government to a citizen of India for rendering service outside India cannot be more than Gross salary"
+    },
+    {
+      "category": "A",
+      "serial": 67,
+      "page": 8,
+      "text": "Exempt allowance u/s 10(10)-Death-cum-retirement gratuity received cannot be more than Rs. 20,00,000 if nature of employment is Public Sector Undertaking, PSU-Pensioners,"
+    },
+    {
+      "category": "A",
+      "serial": 68,
+      "page": 8,
+      "text": "others-Pensioners, Others Exempt Allowance u/s Sec 10(10A)-Commuted value of pension received cannot be more than Salary as per sec 17(1)"
+    },
+    {
+      "category": "A",
+      "serial": 69,
+      "page": 8,
+      "text": "Exempt Allowance u/s 10(10AA)-Earned leave encashment on retirement cannot more than Salary as per sec 17(1) (Message to be shown to the tax payers while preparing the return that maximum deduction for a non-Government employees including PSU"
+    },
+    {
+      "category": "A",
+      "serial": 70,
+      "page": 8,
+      "text": "employee is only Rs 25 lakh) Exempt Allowance u/s 10(10B)-First Proviso-Compensation limit notified by CG in the Official Gazette cannot exceed Rs.500,000"
+    },
+    {
+      "category": "A",
+      "serial": 71,
+      "page": 8,
+      "text": "Exempt Allowance u/s 10(10C)-Amount received/receivable on voluntary retirement or termination of service cannot exceed Rs. 5,00,000"
+    },
+    {
+      "category": "A",
+      "serial": 72,
+      "page": 8,
+      "text": "In exempt allowances only Sec 10(10B) (i) OR Sec 10(10B) (ii) OR Sec 10(10C) can be selected."
+    },
+    {
+      "category": "A",
+      "serial": 73,
+      "page": 8,
+      "text": "Exempt Allowance u/s 10(10CC)-Tax paid by employer on non-monetary perquisite cannot be more than Value of perquisites as per section 17(2)"
+    },
+    {
+      "category": "A",
+      "serial": 74,
+      "page": 8,
+      "text": "If Old Tax Regime is selected , then Exempt Allowance Sec 10(13A)-Allowance to meet expenditure incurred on house rent cannot be more than Salary as per section 17(1)"
+    },
+    {
+      "category": "A",
+      "serial": 75,
+      "page": 8,
+      "text": "If Old Tax Regime is selected , then Exempt Allowances-Sec 10(14)(i) Prescribed Allowances or benefits (not in a nature of perquisite) specifically granted to meet expenses wholly, necessarily and exclusively and to the extent actually incurred, in performance of duties of office or employment cannot be more than Value of Salary as per section 17(1) at sr. no B1(ia)"
+    },
+    {
+      "category": "A",
+      "serial": 76,
+      "page": 8,
+      "text": "If Old Tax Regime is selected , then Exempt Allowance-Sec 10(14)(ii ) Prescribed Allowances or benefits granted to meet personal expenses in performance of duties of office or employment or to compensate him for increased cost of living cannot be more than Value of Salary as per section 17(1) at sr no (ia)"
+    },
+    {
+      "category": "A",
+      "serial": 77,
+      "page": 9,
+      "text": "In Schedule \"Income Details\" allowance to extent exempt u/s 10 should be equal to sum of individual values entered."
+    },
+    {
+      "category": "A",
+      "serial": 78,
+      "page": 9,
+      "text": "In Sch 80G Donee PAN should not be same as \"Assessee PAN\" or \"PAN at Verification\" In Schedule 80G in table (A) \"Donations entitled for 100% deduction without qualifying"
+    },
+    {
+      "category": "A",
+      "serial": 79,
+      "page": 9,
+      "text": "limit\" donation in cash or donation in other mode is to be entered mandatory without which total deduction column should not be entered"
+    },
+    {
+      "category": "A",
+      "serial": 80,
+      "page": 9,
+      "text": "In Schedule 80G in table (B) \"Donations entitled for 50% deduction without qualifying limit\" donation in cash or donation in other mode is to be entered mandatory without which"
+    },
+    {
+      "category": "A",
+      "serial": 81,
+      "page": 9,
+      "text": "total deduction column should not be entered In Schedule 80G in table (c) \"Donations entitled for 100% deduction Subject to Qualifying Limit\" Donation in cash or Donation in other mode is to be entered mandatory without which total deduction column should not be entered"
+    },
+    {
+      "category": "A",
+      "serial": 82,
+      "page": 9,
+      "text": "In Schedule 80G in table (D) “Donations entitled for 50% deduction Subject to Qualifying Limit\" Donation in cash or Donation in other mode is to be entered mandatory without"
+    },
+    {
+      "category": "A",
+      "serial": 83,
+      "page": 9,
+      "text": "which total deduction column should not be entered In Schedule 80G in table (E) Donations should be equal to the sum of (Donations entitled for 100% deduction without qualifying limit +Donations entitled for 50% deduction without qualifying limit+ Donations entitled for 100% deduction subject to qualifying limit"
+    },
+    {
+      "category": "A",
+      "serial": 84,
+      "page": 9,
+      "text": "+Donations entitled for 100% deduction subject to qualifying limit) Total Donation should be equal to sum of \"Donation in cash\" AND \"Donation in other mode\" in table (80G) (A)\"Donations entitled for 100% deduction without qualifying limit\""
+    },
+    {
+      "category": "A",
+      "serial": 85,
+      "page": 9,
+      "text": "Total Donation' should be equal to sum of \"Donation in cash\" AND \"Donation in other mode\" in table (80G) (B)\"Donations entitled for 50% deduction without qualifying limit\""
+    },
+    {
+      "category": "A",
+      "serial": 86,
+      "page": 9,
+      "text": "Total Donation' should be equal to sum of \"Donation in cash\" AND \"Donation in other mode\" in table (80G) (C)\"Donations entitled for 100% deduction subject to qualifying limit\""
+    },
+    {
+      "category": "A",
+      "serial": 87,
+      "page": 9,
+      "text": "Total Donation' should be equal to sum of \"Donation in cash\" AND \"Donation in other mode\" in table (80G) (D)\"Donations entitled for 50% deduction subject to qualifying limit\""
+    },
+    {
+      "category": "A",
+      "serial": 88,
+      "page": 9,
+      "text": "If Old Tax Regime is selected, and In \"schedule 80G\" if multiple entries are under donation in cash with same PAN then more than Rs 2,000 then amount entered in donation in cash will not be considered for calculation of Eligible amount of donation.if sum of all such"
+    },
+    {
+      "category": "A",
+      "serial": 89,
+      "page": 9,
+      "text": "cash donation exceeds Rs. 2000 then eligible amount of donation shall not be more than 0 or in case of individual entry is more than Rs. 2000 in In \"Schedule 80GGA\" \"Donation in cash\" or \"Donation in other mode\" is to be entered mandatory without which total deduction column should not be entered"
+    },
+    {
+      "category": "A",
+      "serial": 90,
+      "page": 9,
+      "text": "Total Donation' should be equal to sum of \"Donation in cash\" AND \"Donation in other mode\" in table (80GGA)"
+    },
+    {
+      "category": "A",
+      "serial": 91,
+      "page": 9,
+      "text": "If Deduction u/s 80GGA is claimed, details should be provided in Schedule 80GGA."
+    },
+    {
+      "category": "A",
+      "serial": 92,
+      "page": 9,
+      "text": "In Schedule 80GGA, 'Eligible amount of Donations' cannot be more than the 'Total Donations'."
+    },
+    {
+      "category": "A",
+      "serial": 93,
+      "page": 9,
+      "text": "In Schedule VIA, deduction claimed u/s 80GGA cannot be more than the eligible amount of donation mentioned in Schedule 80GGA"
+    },
+    {
+      "category": "A",
+      "serial": 94,
+      "page": 9,
+      "text": "Donee PAN mentioned in Schedule 80GGA cannot be same as the assessee PAN or the verification PAN"
+    },
+    {
+      "category": "A",
+      "serial": 95,
+      "page": 9,
+      "text": "In Schedule IT total of col 4 Tax Paid should be equal to sum of individual values"
+    },
+    {
+      "category": "A",
+      "serial": 96,
+      "page": 9,
+      "text": "In Schedule TCS, “The Amount of TCS claimed this year” should not be more than “Tax collected”."
+    },
+    {
+      "category": "A",
+      "serial": 97,
+      "page": 10,
+      "text": "In Schedule TCS total of col 6 TCS credit out of (5) being claimed this year should be 97. equal to sum of individual values"
+    },
+    {
+      "category": "A",
+      "serial": 98,
+      "page": 10,
+      "text": "In Schedule TDS2 (Other than salary), “The Amount of TDS claimed this year” should not 98. be more than “Tax deducted”."
+    },
+    {
+      "category": "A",
+      "serial": 99,
+      "page": 10,
+      "text": "In Schedule TDS (2), TDS (3)/TCS year of tax deduction cannot be '0' / 'null ' if there is a 99. claim of TDS / TCS"
+    },
+    {
+      "category": "A",
+      "serial": 100,
+      "page": 10,
+      "text": "In Schedule TDS1 total of col 5 'Total Tax deducted\" should be equal to sum of individual values of col 5"
+    },
+    {
+      "category": "A",
+      "serial": 101,
+      "page": 10,
+      "text": "In Schedule TDS2 total of col 6 'TDS Credit out of (5) claimed this year\" should be equal to sum of individual values of col 6"
+    },
+    {
+      "category": "A",
+      "serial": 102,
+      "page": 10,
+      "text": "In Schedule TDS3 total of col 7' 'TDS Credit out of (5) claimed this year should be equal to sum of individual values of col 7"
+    },
+    {
+      "category": "A",
+      "serial": 103,
+      "page": 10,
+      "text": "TDS, TCS or Tax paid claimed in “Taxes Paid and Verification” should be equal to the details of tax amount paid provided in Schedule IT, Schedule TDS1, Schedule TDS2 and Schedule TCS."
+    },
+    {
+      "category": "A",
+      "serial": 104,
+      "page": 10,
+      "text": "The sum of amounts claimed at TDS, TCS, Advance Tax and Self-Assessment Tax should be equal to the amount claimed at “Total Taxes Paid”."
+    },
+    {
+      "category": "A",
+      "serial": 105,
+      "page": 10,
+      "text": "Refund claimed should be equal to “Total Taxes Paid” minus “Total Tax and Interest payable”."
+    },
+    {
+      "category": "A",
+      "serial": 106,
+      "page": 10,
+      "text": "Tax payable Amount should be equal to “Total Tax and Interest payable” minus “Total Taxes Paid”."
+    },
+    {
+      "category": "A",
+      "serial": 107,
+      "page": 10,
+      "text": "IFSC under “Bank Details” Schedule 80G and in schedule 80GGC should match with the RBI database / GIFT IFSC codes."
+    },
+    {
+      "category": "A",
+      "serial": 108,
+      "page": 10,
+      "text": "In \"Schedule Taxes Paid and Verification\" Total TDS Claimed should be equal to the sum of total TDS claimed in TDS 1, 2 & 3"
+    },
+    {
+      "category": "A",
+      "serial": 109,
+      "page": 10,
+      "text": "In \"Schedule Taxes Paid and Verification\" Total TCS Claimed should be equal to the sum of total TCS claimed in TCS schedule"
+    },
+    {
+      "category": "A",
+      "serial": 110,
+      "page": 10,
+      "text": "In \"Schedule Taxes Paid and Verification\" Total Advance Tax paid is not equal to the sum of total Tax Paid in schedule IT where date of deposit is between 1 /04/20XX and"
+    },
+    {
+      "category": "A",
+      "serial": 111,
+      "page": 10,
+      "text": "31/03/20XX of PY for which return is being filed. In \"Schedule Taxes Paid and Verification\" Total Self-Assessment Tax Paid is not equal to the sum of total Tax Paid in schedule IT where date of deposit is after 31/03/20XX of AY for which return is being filed."
+    },
+    {
+      "category": "A",
+      "serial": 112,
+      "page": 10,
+      "text": "In case of Old Tax Regime, taxpayer being an employee can claim Standard deduction u/s 16ia only to the extent of Rs 50000."
+    },
+    {
+      "category": "A",
+      "serial": 113,
+      "page": 10,
+      "text": "Credit for TDS has been claimed in the return of income, but the corresponding receipts/income has been omitted to be offered for taxation. (Receipts/ Income should be offered to tax in one or the schedules in the return. Further, receipts as appearing in Form"
+    },
+    {
+      "category": "A",
+      "serial": 114,
+      "page": 10,
+      "text": "26AS to be offered to tax in one or the schedules in the return) In Schedule Income Details, the maximum limit allowable under section 80GG is : Rs .60,000/-or 25% of his total income excluding LTCG before allowing deduction of this expenditure, whichever is less."
+    },
+    {
+      "category": "A",
+      "serial": 115,
+      "page": 10,
+      "text": "If Old Tax Regime is selected, then the maximum limit allowable under section 80CCD(1B) is Rs.50,000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 116,
+      "page": 10,
+      "text": "Deduction u/s 80CCD (2) cannot be claimed by taxpayer who has selected employer category as \"CG-Pensioners\" \"SG-Pensioners\" \"PSU-Pensioners\""
+    },
+    {
+      "category": "A",
+      "serial": 117,
+      "page": 11,
+      "text": "\"Other Pensioners \" or \"Not Applicable\" Total income excluding LTCG C3 (a)(iii) should not be greater than Rs 50 lakhs."
+    },
+    {
+      "category": "A",
+      "serial": 118,
+      "page": 11,
+      "text": "In schedule 80GGA, if donation is made in cash same PAN of Donee cannot appear more than once"
+    },
+    {
+      "category": "A",
+      "serial": 119,
+      "page": 11,
+      "text": "House rent allowance (HRA u/s.10(13A)) is claimed, hence deduction u/s.80GG is not allowed for the corresponding period."
+    },
+    {
+      "category": "A",
+      "serial": 120,
+      "page": 11,
+      "text": "In case of Old Tax Regime-Deduction u/s 80 CCD ( 2) should not be more than 14% of salary if any of the employer category is Central Government or state government"
+    },
+    {
+      "category": "A",
+      "serial": 121,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then Assessee claiming deduction u/s 80EE more than the maximum limit of Rs 50000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 122,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then Assessee claiming deduction u/s 80EEA more than the maximum limit of Rs 150000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 123,
+      "page": 11,
+      "text": "Only one of the deductions u/s 80EE/ 80EEA is allowed. Thus, if deductions claimed under section 80EEA is greater than “Zero\" deductions claimed under section 80EE cannot"
+    },
+    {
+      "category": "A",
+      "serial": 124,
+      "page": 11,
+      "text": "be greater than “Zero\" If Old Tax Regime is selected, then Assessee claiming deduction u/s 80EEB cannot be more than Rs 150000/ -"
+    },
+    {
+      "category": "A",
+      "serial": 125,
+      "page": 11,
+      "text": "Relief u/s 89 cannot be claimed by taxpayer if details of salary as per 17(1), Value of perquisite as per 17(2) and Profit in lieu of salary as per 17(3) or family pension are \"zero\"/ \"blank\""
+    },
+    {
+      "category": "A",
+      "serial": 126,
+      "page": 11,
+      "text": "If the original return is filed under section 142(1) then taxpayer cannot file a return u/s 139 (Will be checked at upload level)"
+    },
+    {
+      "category": "A",
+      "serial": 127,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then In Schedule 80D, Deduction at Sl. No. 1a Self and Family will be allowed to the extent of Rs.25000"
+    },
+    {
+      "category": "A",
+      "serial": 128,
+      "page": 11,
+      "text": "In Schedule 80D, Deduction at Sl. No. 1a should be equal to sum of Sl. No (i+ii) Note: This validation to be checked if value of (i+ii) at Sl. No. 1a is less than 25000"
+    },
+    {
+      "category": "A",
+      "serial": 129,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then In Schedule 80D, the amount of preventive health checkup of all the fields combined together should not exceed 5000."
+    },
+    {
+      "category": "A",
+      "serial": 130,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then In Schedule 80D, Deduction at Sl. No. 1b Self and Family (Senior Citizen) will be allowed to the extent of Rs. 50000"
+    },
+    {
+      "category": "A",
+      "serial": 131,
+      "page": 11,
+      "text": "In Schedule 80D, Deduction at Sl. No. 1b should be equal to sum of Sl. No (i+ii+iii) Note: This validation to be checked if value of (i+ii+iii) at Sl. No. 1b is less than 50000"
+    },
+    {
+      "category": "A",
+      "serial": 132,
+      "page": 11,
+      "text": "If Old Tax Regime is selected, then In Schedule 80D, Deduction at Sl. No. 2a Parents will be allowed to the extent of Rs. 25000 In Schedule 80D, Deduction at Sl. No. 2a should be equal to sum of Sl. No (i+ii)"
+    },
+    {
+      "category": "A",
+      "serial": 133,
+      "page": 11,
+      "text": "Note: This rule will be applicable If Old Tax Regime is selected."
+    },
+    {
+      "category": "A",
+      "serial": 134,
+      "page": 11,
+      "text": "Note: If sum is greater than 25000, then 2a should be restricted to 25000 If Old Tax Regime is selected and In Schedule 80D, value at field 2b is greater than Rs. 50000"
+    },
+    {
+      "category": "A",
+      "serial": 135,
+      "page": 11,
+      "text": "In Schedule 80D, Deduction at Sl. No. 2b should be equal to sum of Sl. No (i+ii+iii) Note: This validation to be checked if value of (i+ii+iii) Sl. No. 2b is less than 50000"
+    },
+    {
+      "category": "A",
+      "serial": 136,
+      "page": 12,
+      "text": "If Old tax Regime is selected and In Schedule 80D, Sl. No. 3 Eligible amount of deduction is greater than Rs. 100000"
+    },
+    {
+      "category": "A",
+      "serial": 137,
+      "page": 12,
+      "text": "In Schedule 80D, Eligible amount of deduction at Sl. No. 3 should be equal to sum of Sl. No (1a+1b+2a+2b) subject to GTI Note: This validation to be checked if value of Sl. No. (1a+1b+2a+2b) at Sl. No. 3 is less than or equal to 100000"
+    },
+    {
+      "category": "A",
+      "serial": 138,
+      "page": 12,
+      "text": "If 80D claimed in Income Details Deduction under Chapter VIA, then same amount and details should be provided in Schedule 80D"
+    },
+    {
+      "category": "A",
+      "serial": 139,
+      "page": 12,
+      "text": "In Schedule 80G, 'Eligible amount of Donations' cannot be more than the 'Total Donations'."
+    },
+    {
+      "category": "A",
+      "serial": 140,
+      "page": 12,
+      "text": "In \"Schedule Income Details \" Total Tax, Fee & Interest should be equal to sum of Balance Tax after Relief +Total Interest, Fee Payable"
+    },
+    {
+      "category": "A",
+      "serial": 141,
+      "page": 12,
+      "text": "\"Sec 10(17A)-Award instituted by Government\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 142,
+      "page": 12,
+      "text": "If exempt allowance is claimed u/s. 10(10AA) above Rs.25 Lakhs for employer category other \"Central and state government, CG-Pensioners, SG-Pensioner\""
+    },
+    {
+      "category": "A",
+      "serial": 143,
+      "page": 12,
+      "text": "Deduction u/s 80GGA is not allowed for donation made in cash above Rs. 2000/-."
+    },
+    {
+      "category": "A",
+      "serial": 144,
+      "page": 12,
+      "text": "In schedule 80GGA, if donation is made, same PAN of Donee cannot appear more than once"
+    },
+    {
+      "category": "A",
+      "serial": 145,
+      "page": 12,
+      "text": "In income details total of Dividend income should be equal to sum of “Quarterly breakup of Dividend Income\""
+    },
+    {
+      "category": "A",
+      "serial": 146,
+      "page": 12,
+      "text": "If option Yes is selected for 'Are you opting for new tax regime u/s 115BAC?' then Part C – Deductions and Taxable Total Income, Deduction at B5(a), B5(b), B5(c ), B5(d),B5(f),B5(g),B5(h),B5(i),B5(j),B5(k),B5(l),B5(m),B5(n),B5(o),B5(p),B5(q),B5(r),B5 (s) should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 147,
+      "page": 12,
+      "text": "In schedule 80G, If PAN is already entered in anyone of the set of blocks (i.e. 100%, 50%, with Qualifying limit, without Qualifying limit) then same PAN cannot be entered in any"
+    },
+    {
+      "category": "A",
+      "serial": 148,
+      "page": 12,
+      "text": "other block If New Tax Regime is selected, exempt allowance under Section 10(14)(ii)-“Transport allowance granted to certain physically handicapped assessee\" should not exceed Rs"
+    },
+    {
+      "category": "A",
+      "serial": 149,
+      "page": 12,
+      "text": "38,400 If New Tax Regime is selected and Exempt allowances under \"Sec 10(5)-Leave Travel concession/assistance\" \"Sec 10(13A)-Allowance to meet expenditure incurred on house rent\" \"Sec 10(14)(i)-Prescribed Allowances or benefits (not in a nature of perquisite) specifically granted to meet expenses wholly, necessarily and exclusively and to the extent actually incurred, in performance of duties of office or employment\" \"Sec 10(14)(ii)-Prescribed Allowances or benefits granted to meet personal expenses in"
+    },
+    {
+      "category": "A",
+      "serial": 150,
+      "page": 12,
+      "text": "performa nce of duties of office or employment or to compensate him for increased cost of living\" is more than \"0\" If Old Tax Regime is selected and Exempt allowances under \"Section 10(14)(i)-Allowances referred in sub-clauses (a) to (c) of sub-rule (1) in Rule 2BB\" \"Section 10(14)(ii)-Transport allowance granted to certain physically handicapped assessee\" is more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 151,
+      "page": 12,
+      "text": "Old Tax Regime cannot be selected after the due date of filing of return mentioned u/s 139(1)"
+    },
+    {
+      "category": "A",
+      "serial": 152,
+      "page": 12,
+      "text": "Once a proceeding is initiated u/s148, no other return can be filed u/s 139 (Will be blocked at upload level)"
+    },
+    {
+      "category": "A",
+      "serial": 153,
+      "page": 13,
+      "text": "If New Tax Regime is selected and the Sum of deductions claimed u/s 80C, 80CCC & 80CCD (1) should not be more than zero."
+    },
+    {
+      "category": "A",
+      "serial": 154,
+      "page": 13,
+      "text": "If New tax Regime is selected then In Schedule VIA, deduction claimed u/s 80DD should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 155,
+      "page": 13,
+      "text": "If New Tax regime is selected, then deduction claimed u/s 80DDB should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 156,
+      "page": 13,
+      "text": "If New Tax Regime is selected, then deduction u/s 80G claimed should not be more than \"0\". Further, no details should not be provided in schedule 80G"
+    },
+    {
+      "category": "A",
+      "serial": 157,
+      "page": 13,
+      "text": "If New Tax Regime is selected Then In Schedule VIA, the deduction claimed u/s 80TTA should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 158,
+      "page": 13,
+      "text": "If New tax Regime is selected Then In Schedule VIA, deduction claimed u/s 80TTB should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 159,
+      "page": 13,
+      "text": "If New tax Regime is selected Then In Schedule VIA, deduction claimed u /s 80U should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 160,
+      "page": 13,
+      "text": "If New tax Regime is selected Then in case of house property loss, Gross Total Income should be equal to the Total of Incomes from Salary and Other Sources."
+    },
+    {
+      "category": "A",
+      "serial": 161,
+      "page": 13,
+      "text": "If New Tax Regime is selected, then exempt allowance income u/s 10(17)-Allowance MP/MLA/MLC should not be more than Zero"
+    },
+    {
+      "category": "A",
+      "serial": 162,
+      "page": 13,
+      "text": "If New Tax Regime is selected and In Schedule HP, if \"Type of House Property\" is selected as \" Self-Occupied ”, then the interest on borrowed capital should not be more than \"0 ”,"
+    },
+    {
+      "category": "A",
+      "serial": 163,
+      "page": 13,
+      "text": "If New Tax Regime is selected, then Entertainment allowance u/s 16(ii) should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 164,
+      "page": 13,
+      "text": "If New Tax Regime is selected, Then Exemption u/Sec 10(5)-Leave Travel concession/assistance should not be more than"
+    },
+    {
+      "category": "A",
+      "serial": 165,
+      "page": 13,
+      "text": "\"0\" If New Tax Regime is selected, Then Exempt Allowance Sec 10(13A)-Allowance to meet expenditure incurred on house rent should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 166,
+      "page": 13,
+      "text": "If New Tax Regime is selected Then Exempt Allowances-Sec 10(14)(i) Prescribed Allowances or benefits (not in a nature of perquisite) specifically granted to meet expenses wholly, necessarily and exclusively and to the extent actually incurred, in performance of duties of office or employment"
+    },
+    {
+      "category": "A",
+      "serial": 167,
+      "page": 13,
+      "text": "should not be more than \"0\" If New Tax Regime is selected, Then Exempt Allowance-Sec 10(14)(ii ) Prescribed Allowances or benefits granted to meet personal expenses in performance of duties of office or employment or to compensate him"
+    },
+    {
+      "category": "A",
+      "serial": 168,
+      "page": 13,
+      "text": "for increased cost of living should not be more than \"0\" If New Tax Regime is selected then In Schedule VIA, Professional tax u/s 16(iii) should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 169,
+      "page": 13,
+      "text": "If New Tax Regime is selected then In Schedule VIA, deduction under section 80CCD(1 B) should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 170,
+      "page": 13,
+      "text": "If New Tax Regime is selected then In Schedule VIA, deduction under section 80 EE should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 171,
+      "page": 13,
+      "text": "If New Tax Regime is selected then In Schedule VIA, deduction under section 80 EEA should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 172,
+      "page": 13,
+      "text": "If New Tax Regime is selected then In Schedule VIA, deduction under section 80 EEB should not be more than \"0\""
+    },
+    {
+      "category": "A",
+      "serial": 173,
+      "page": 14,
+      "text": "If New Tax Regime is selected, then deduction u/s 80D claimed should not be more than \"0\" and details should not be provided in schedule 80D"
+    },
+    {
+      "category": "A",
+      "serial": 174,
+      "page": 14,
+      "text": "If New Tax Regime is selected and Income from house property is positive then Gross Total Income is not equal to the Total of Incomes from Salary, House Property & Other Sources & LTCG u/s 112A."
+    },
+    {
+      "category": "A",
+      "serial": 175,
+      "page": 14,
+      "text": "If New Tax Regime is selected, then deduction u/s 80GGA claimed should not be more than \"0\" and details should not be provided in schedule 80GGA"
+    },
+    {
+      "category": "A",
+      "serial": 176,
+      "page": 14,
+      "text": "If Old Tax Regime is selected, then Exempt Allowance Sec 10(13A)-Allowance to meet expenditure incurred on house rent cannot be more than 1/3rd of Salary as per section"
+    },
+    {
+      "category": "A",
+      "serial": 177,
+      "page": 14,
+      "text": "17(1) Exempt allowance u/s 10(10CC) cannot be more than the TDS claimed u/s 192 in schedule TDS1"
+    },
+    {
+      "category": "A",
+      "serial": 178,
+      "page": 14,
+      "text": "In Schedule 80D, Deduction at sl.no.1a \"Self and Family\" can be claimed only if dropdown at sl.no.1 ‘Whether you or any of your family member (excluding parents) is a senior"
+    },
+    {
+      "category": "A",
+      "serial": 179,
+      "page": 14,
+      "text": "citizen?’ is selected as \"No\" In Schedule 80D, Deduction at sl.no.1b \"Self & Family including Senior Citizen\" can be claimed only if dropdown at .1 ‘Whether you or any of your family member"
+    },
+    {
+      "category": "A",
+      "serial": 180,
+      "page": 14,
+      "text": "(excluding parents) is a senior citizen? ‘is selected as \"Yes\" In Schedule 80D, Deduction at sl.no.2a \"Parents\" can be claimed only if dropdown at sl.no.2 ‘Whether any one of your parents is a senior citizen’ is selected as \"No\""
+    },
+    {
+      "category": "A",
+      "serial": 181,
+      "page": 14,
+      "text": "In Schedule 80D, Deduction at sl.no.2b \"Parents including Senior Citizen\" can be claimed only if dropdown at sl.no.2 ‘Whether any one of your parents is a senior citizen’ is selected"
+    },
+    {
+      "category": "A",
+      "serial": 182,
+      "page": 14,
+      "text": "as \"Yes\" In Schedule 80D, deduction cannot be claimed in sl.no.1a and 1b if dropdown is selected as \"Not claiming for Self /Family\""
+    },
+    {
+      "category": "A",
+      "serial": 183,
+      "page": 14,
+      "text": "In Schedule 80D, deduction cannot be claimed in sl.no.2a and 2b if dropdown is selected as \"Not claiming for Parents\""
+    },
+    {
+      "category": "A",
+      "serial": 184,
+      "page": 14,
+      "text": "Any drop-down of nature of income cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 185,
+      "page": 14,
+      "text": "Exempt Allowance u/s 10(10B) (i) and 10(10B) (ii) Should not be allowed to Central Government employees, state government employees, CG-Pensioners, SG-Pensioners,"
+    },
+    {
+      "category": "A",
+      "serial": 186,
+      "page": 14,
+      "text": "PSU-Pensioners, or Others-Pensioners Deduction u/s 80CCH should not exceed 46.2% of Salary u/s 17(1)"
+    },
+    {
+      "category": "A",
+      "serial": 187,
+      "page": 14,
+      "text": "Deduction u/s 80CCH can be claimed if Nature of employment is 'Central Government' and age is from 17 years to 27 years as on date of joining of armed forces."
+    },
+    {
+      "category": "A",
+      "serial": 188,
+      "page": 14,
+      "text": "Exempt Allowance u/s 10(10B)-Second proviso-Compensation under scheme approved by the Central Government cannot exceed Rs.500,000"
+    },
+    {
+      "category": "A",
+      "serial": 189,
+      "page": 14,
+      "text": "If Return is filed u/s 139(5) and original return was filed u/s 139(4) then Old Tax Regime cannot be selected."
+    },
+    {
+      "category": "A",
+      "serial": 190,
+      "page": 14,
+      "text": "Option to withdraw from New Tax Regime is not available after due date of filing of return as mentioned u/s 139(1)"
+    },
+    {
+      "category": "A",
+      "serial": 191,
+      "page": 14,
+      "text": "If New tax Regime is selected, Rebate u/s 87A is claimed by Resident Individual having Total income excluding LTCG of more than Rs. 12 , 70 , 590 ."
+    },
+    {
+      "category": "A",
+      "serial": 192,
+      "page": 14,
+      "text": "Rebate u/s 87A can be claimed to the extent of Rs.12500 by Resident Individual having Total income of Rs. 5,00,000 under old tax regime"
+    },
+    {
+      "category": "A",
+      "serial": 193,
+      "page": 14,
+      "text": "If 80GGC is claimed in Income Details Deduction under Chapter VIA, then same amount and details should be provided in Schedule 80GGC"
+    },
+    {
+      "category": "A",
+      "serial": 194,
+      "page": 15,
+      "text": "In Schedule 80GGC, 'Eligible amount of contributions' for each row shall be equal to \"contribution in other mode\" to the extent of Gross total income"
+    },
+    {
+      "category": "A",
+      "serial": 195,
+      "page": 15,
+      "text": "Total Contribution' should be equal to sum of \"Contribution in cash\" AND \"Contribution in other mode\" in table (80GGC)"
+    },
+    {
+      "category": "A",
+      "serial": 196,
+      "page": 15,
+      "text": "In schedule 80GGC, Sl no. D \"Eligible Amount of contribution” should be equal to sum of individual amounts restricted to GTI"
+    },
+    {
+      "category": "A",
+      "serial": 197,
+      "page": 15,
+      "text": "In schedule 80GGC, Values at sl.no.A-total contribution in Cash, B-contribution in other mode and C-Total contribution should be equal to sum of individual amounts entered"
+    },
+    {
+      "category": "A",
+      "serial": 198,
+      "page": 15,
+      "text": "Date of contribution is mandatory for contribution made under 80GGC"
+    },
+    {
+      "category": "A",
+      "serial": 199,
+      "page": 15,
+      "text": "Details of contribution made in other mode are required in schedule 80GGC"
+    },
+    {
+      "category": "A",
+      "serial": 200,
+      "page": 15,
+      "text": "If Old Tax Regime is selected, And In the schedule 80U value at i-'Nature of disability' is selected as \"self with severe disability\" and the value at field ii-'Amount if deduction' is less or more than 125,000 subject to GTI."
+    },
+    {
+      "category": "A",
+      "serial": 201,
+      "page": 15,
+      "text": "If Old Tax Regime is selected, And In the schedule 80U value at i-'Nature of disability' is selected as \"self with disability\" and the value at field ii-'Amount of deduction' is less or more than 75,000 subject to GTI."
+    },
+    {
+      "category": "A",
+      "serial": 202,
+      "page": 15,
+      "text": "If 80U claimed in Deduction under Chapter VIA, then same amount and details should be provided in Schedule 80U"
+    },
+    {
+      "category": "A",
+      "serial": 203,
+      "page": 15,
+      "text": "If Old Tax Regime is selected, And If drop down selected at sl no (i)-Nature of disability' of schedule 80DD is 'dependent person with disability' and amount is less or more Rs."
+    },
+    {
+      "category": "A",
+      "serial": 204,
+      "page": 15,
+      "text": "75000 subject to GTI. If Old Tax Regime is selected, And If drop down selected at sl no (i)-Nature of disability' of schedule 80DD is 'dependent person with severe disability' and amount is less or more"
+    },
+    {
+      "category": "A",
+      "serial": 205,
+      "page": 15,
+      "text": "Rs. 125000 subject to GTI. If 80DD is claimed in Deduction under Chapter VIA, then same amount and details should be provided in Schedule 80DD"
+    },
+    {
+      "category": "A",
+      "serial": 206,
+      "page": 15,
+      "text": "In schedule 80DD, If deduction is > 0, then details of such deduction is required"
+    },
+    {
+      "category": "A",
+      "serial": 207,
+      "page": 15,
+      "text": "In schedule 80U, If deduction is > 0, then details of such deduction is required"
+    },
+    {
+      "category": "A",
+      "serial": 208,
+      "page": 15,
+      "text": "In schedule 80U, If deduction is > 0, then details of such donation are required"
+    },
+    {
+      "category": "A",
+      "serial": 209,
+      "page": 15,
+      "text": "In schedule 80DD, If deduction is > 0, then details of such donation are required"
+    },
+    {
+      "category": "A",
+      "serial": 210,
+      "page": 15,
+      "text": "When details of Salary Income are given then 'Nature of employment' cannot be selected as 'Not Applicable',"
+    },
+    {
+      "category": "A",
+      "serial": 211,
+      "page": 15,
+      "text": "Deduction u/s 80GGC can be claimed for the Contributions made between period 01.04 . 2025 to 31.03. 2026 for AY 2026-27"
+    },
+    {
+      "category": "A",
+      "serial": 212,
+      "page": 15,
+      "text": "Aadhaar number in Part A general information schedule should match with Aadhaar number as per profile"
+    },
+    {
+      "category": "A",
+      "serial": 213,
+      "page": 15,
+      "text": "\"Exempt Allowances\" in Salary under each section should be disclosed in one dropdown"
+    },
+    {
+      "category": "A",
+      "serial": 214,
+      "page": 15,
+      "text": "In case of new tax regime, deduction u/s 57(iia) can be availed upto 1/3rd of Family pension maximum of Rs. 25,000"
+    },
+    {
+      "category": "A",
+      "serial": 215,
+      "page": 16,
+      "text": "In case of New Tax Regime: Taxpayer being an employee can claim Standard deduction u/s 16ia only to the extent of Rs 75000."
+    },
+    {
+      "category": "A",
+      "serial": 216,
+      "page": 16,
+      "text": "In case of New Tax Regime, deduction u/s 80CCD (2) should not be more than 14% of salary if the employer category is selected as PSU ”, “ Others\", \"Central Govt\" or \"State"
+    },
+    {
+      "category": "A",
+      "serial": 217,
+      "page": 16,
+      "text": "Govt\" Under Exempt Income, Sl. No. iii Long term capital gains as per sec 112A should not be more than 1,25,000"
+    },
+    {
+      "category": "A",
+      "serial": 218,
+      "page": 16,
+      "text": "In Exempt Income, Sl. No. iii Long term capital gains as per sec 112A should be output of Sl. No. (i-ii)"
+    },
+    {
+      "category": "A",
+      "serial": 219,
+      "page": 16,
+      "text": "In Part A General, Filing section is selected as 139(9) and the responses for A23 in 139(9) is not matching with the responses of A23 question in the ITR against which defective"
+    },
+    {
+      "category": "A",
+      "serial": 220,
+      "page": 16,
+      "text": "response is getting submitted. \"Details of Bank from which loan is taken\" needs to be provided for claiming Interest on borrowed capital u/s 24(b) in schedule Interest u/s 24(b)"
+    },
+    {
+      "category": "A",
+      "serial": 221,
+      "page": 16,
+      "text": "Deduction u/s 80EE / 80EEA can be claimed when the limit u/s 24(b) is exhausted. As the deduction u/s 80EE can be claimed over and above deduction u/s 24(b), \"Details of"
+    },
+    {
+      "category": "A",
+      "serial": 222,
+      "page": 16,
+      "text": "bank from which loan is taken\" in schedule 80EE should be part of the details disclosed in schedule 24(b)"
+    },
+    {
+      "category": "A",
+      "serial": 223,
+      "page": 16,
+      "text": "As the deduction u/s 80EEA can be claimed over and above deduction u/s 24(b), \"Details of bank from which loan is taken\" in schedule 80EEA should be part of the details"
+    },
+    {
+      "category": "A",
+      "serial": 224,
+      "page": 16,
+      "text": "disclosed in schedule 24(b) Details such as Amount eligible for deduction u/s 80C, Identification Number of supporting document are required to provide in schedule 80C to claim deduction"
+    },
+    {
+      "category": "A",
+      "serial": 225,
+      "page": 16,
+      "text": "\"Details of Bank from which loan is taken\" need to be provided for claiming deduction u/s 80EE in schedule 80EE"
+    },
+    {
+      "category": "A",
+      "serial": 226,
+      "page": 16,
+      "text": "PRAN should be provided in schedule VIA to claim deduction u/s 80CCD(1), or 80CCD(1B)"
+    },
+    {
+      "category": "A",
+      "serial": 227,
+      "page": 16,
+      "text": "Deduction u/s 80EE can be claimed only if maximum loan taken does not exceed Rs. 35 lakhs against the property"
+    },
+    {
+      "category": "A",
+      "serial": 228,
+      "page": 16,
+      "text": "\"Details of Bank from which loan is taken\" needs to be provided for claiming deduction u/s 80EEA in schedule 80EEA"
+    },
+    {
+      "category": "A",
+      "serial": 229,
+      "page": 16,
+      "text": "Deduction u/s 80EEA can be claimed only on the residential house property having stamp duty value upto Rs.45 Lakhs"
+    },
+    {
+      "category": "A",
+      "serial": 230,
+      "page": 16,
+      "text": "The Date of sanction of loan under schedule 80EEA shall be between 1.4.19 and 31.3.22"
+    },
+    {
+      "category": "A",
+      "serial": 231,
+      "page": 16,
+      "text": "\"Details of Bank from which loan is taken\" need to be provided for claiming deduction u/s 80EEB in schedule 80EEB"
+    },
+    {
+      "category": "A",
+      "serial": 232,
+      "page": 16,
+      "text": "The Date of sanction of loan under schedule 80EEB shall be between 1.4.19 and 31.3.23"
+    },
+    {
+      "category": "A",
+      "serial": 233,
+      "page": 16,
+      "text": "Details of Form 10BA is required to provide to claim deduction u/s 80GG"
+    },
+    {
+      "category": "A",
+      "serial": 234,
+      "page": 16,
+      "text": "In schedule 80D, breakup of individual rows for \"amount of premium paid\" shall match with the Health insurance premium entered by the user under \"Health insurance\" at sl.no.1a"
+    },
+    {
+      "category": "A",
+      "serial": 235,
+      "page": 16,
+      "text": "In schedule 80D, breakup of individual rows for \"amount of premium paid\" shall match with the Health insurance premium entered by the user under \"Health insurance\" at sl.no.1b"
+    },
+    {
+      "category": "A",
+      "serial": 236,
+      "page": 17,
+      "text": "In schedule 80D, breakup of individual rows for \"amount of premium paid\" shall match with the Health insurance premium entered by the user under \"Health insurance\" at sl.no.2a"
+    },
+    {
+      "category": "A",
+      "serial": 237,
+      "page": 17,
+      "text": "In schedule 80D, breakup of individual rows for \"amount of premium paid\" shall match with the Health insurance premium entered by the user under \"Health insurance\" at sl.no.2b"
+    },
+    {
+      "category": "A",
+      "serial": 238,
+      "page": 17,
+      "text": "Form 10IA needs to be filed separately for claiming Deduction u/s 80U and 80DD respectively."
+    },
+    {
+      "category": "A",
+      "serial": 239,
+      "page": 17,
+      "text": "Details of specified disease is required to be provided to claim deduction u/s 80DDB"
+    },
+    {
+      "category": "A",
+      "serial": 240,
+      "page": 17,
+      "text": "In schedule House property, value of \"interest on borrowed capital\" should be same as the \"total of interest paid u/s 24(b)\" as per schedule 24(b)"
+    },
+    {
+      "category": "A",
+      "serial": 241,
+      "page": 17,
+      "text": "Deduction u/s 80C claimed under chapter VIA should be same as the “Total of payment made as per schedule 80C \""
+    },
+    {
+      "category": "A",
+      "serial": 242,
+      "page": 17,
+      "text": "Deduction u/s 80E in schedule VIA should match with the \"Total of interest paid\" as per schedule 80E"
+    },
+    {
+      "category": "A",
+      "serial": 243,
+      "page": 17,
+      "text": "Deduction u/s 80EE in schedule VIA should match with the \"Total of interest paid\" as per schedule 80EE"
+    },
+    {
+      "category": "A",
+      "serial": 244,
+      "page": 17,
+      "text": "Deduction u/s 80EEA in schedule VIA should match with the \"Total of interest paid\" as per schedule 80EEA"
+    },
+    {
+      "category": "A",
+      "serial": 245,
+      "page": 17,
+      "text": "Deduction u/s 80EEB in schedule VIA should match with the \"Total of interest paid\" as per schedule 80EEB"
+    },
+    {
+      "category": "A",
+      "serial": 246,
+      "page": 17,
+      "text": "In schedule 24(b) the sum of individual rows for \"Interest paid during the year\" (x) shall match with the \"Total of Payments\" as per the schedule 24(b)"
+    },
+    {
+      "category": "A",
+      "serial": 247,
+      "page": 17,
+      "text": "In schedule 80C the sum of individual rows for \"Amount of payment\" (ii) shall match with the \"Total of Payments\" as per the schedule 80C"
+    },
+    {
+      "category": "A",
+      "serial": 248,
+      "page": 17,
+      "text": "In schedule 80E the sum of individual rows for \"Amount of interest paid\" (x) shall match with the \"Total of Payments\" as per the schedule 80E"
+    },
+    {
+      "category": "A",
+      "serial": 249,
+      "page": 17,
+      "text": "In schedule 80EE the sum of individual rows for \"Interest paid during the year\" (x) shall match with the \"Total of Payments\" as per the schedule 80EE"
+    },
+    {
+      "category": "A",
+      "serial": 250,
+      "page": 17,
+      "text": "In schedule 80EEA the sum of individual rows for \"Amount of interest paid\" (ix) shall match with the \"Total of Payments\" as per the schedule 80EEA"
+    },
+    {
+      "category": "A",
+      "serial": 251,
+      "page": 17,
+      "text": "In schedule 80EEB the sum of individual rows for \"Amount of interest paid\" (x) shall match with the \"Total of Payments\" as per the schedule 80EEB"
+    },
+    {
+      "category": "A",
+      "serial": 252,
+      "page": 17,
+      "text": "The Date of sanction of loan In schedule 80EE shall be between 1.4.16 and 31.3.17"
+    },
+    {
+      "category": "A",
+      "serial": 253,
+      "page": 17,
+      "text": "Interest on borrowed capital In schedule 24(b) can’t be claimed in case of Self occupied house property under new tax regime"
+    },
+    {
+      "category": "A",
+      "serial": 254,
+      "page": 17,
+      "text": "If Old Tax Regime is selected, and Deduction u/s 80D is claimed but details not provided in Schedule 80D"
+    },
+    {
+      "category": "A",
+      "serial": 255,
+      "page": 17,
+      "text": "Assessee having status as Individual and opting new tax regime have filled any of the schedules amongst 80C schedule, 10(13A) schedule, 80E schedule, 80EE schedule, 80EEA"
+    },
+    {
+      "category": "A",
+      "serial": 256,
+      "page": 17,
+      "text": "schedule or 80EEB schedule Details such as name of the Insurer, Policy number are required to be provided in schedule 80D to claim deduction for health insurance at sl. No. 1a (i)"
+    },
+    {
+      "category": "A",
+      "serial": 257,
+      "page": 17,
+      "text": "Details such as name of the Insurer, Policy number are required to be provided in schedule 80D to claim deduction for health insurance at sl. No. 1b (i)"
+    },
+    {
+      "category": "A",
+      "serial": 258,
+      "page": 18,
+      "text": "Details such as name of the Insurer, Policy number are required to be provided in schedule 80D to claim deduction for health insurance at sl. No. 2a (i)"
+    },
+    {
+      "category": "A",
+      "serial": 259,
+      "page": 18,
+      "text": "Details such as name of the Insurer, Policy number are required to be provided in schedule 80D to claim deduction for health insurance at sl. No. 2b (i)"
+    },
+    {
+      "category": "A",
+      "serial": 260,
+      "page": 18,
+      "text": "Section 192 applicable to Tax deducted on salary income is selected as the dropdown under schedule TDS 2, or 3 which are for details of TDS on other than salary income."
+    },
+    {
+      "category": "A",
+      "serial": 261,
+      "page": 18,
+      "text": "HRA u/s 10(13A) shall not be more than Actual rent paid after deducting 10% of basic salary and DA"
+    },
+    {
+      "category": "A",
+      "serial": 262,
+      "page": 18,
+      "text": "HRA u/s 10(13A) shall not be more than 40% of basic salary and DA for those living in non-metro cities or, shall not be more than 50% of basic salary and DA for those living in metro cities (as"
+    },
+    {
+      "category": "A",
+      "serial": 263,
+      "page": 18,
+      "text": "applicable) In schedule 10(13A) the lowest of the following amounts shall be claimed as HRA exemption: A) Actual HRA received B) Actual rent paid-10% of (salary+DA)"
+    },
+    {
+      "category": "A",
+      "serial": 264,
+      "page": 18,
+      "text": "C) 40% or 50% of (salary+DA) Taxpayers having salary income and exempt allowances needs to provide \"Nature of employment\""
+    },
+    {
+      "category": "A",
+      "serial": 265,
+      "page": 18,
+      "text": "\"Schedule 10(13A) needs to be filled for claiming exempt allowance u/s 10(13A)"
+    },
+    {
+      "category": "A",
+      "serial": 266,
+      "page": 18,
+      "text": "Sum of Basic salary, dearness allowance as per schedule 10(13A) and actual HRA received shall not be more than salary as per section 17(1) under Income details"
+    },
+    {
+      "category": "A",
+      "serial": 267,
+      "page": 18,
+      "text": "Exempt allowance u/s 10(10)-Death-cum-retirement gratuity received cannot be more than 25,00,000 if nature of employment is \"CG\", \"CG-Pensioners\", \"Sg\" or \"SG-Pensioners\""
+    },
+    {
+      "category": "A",
+      "serial": 268,
+      "page": 18,
+      "text": "Status selected is Individual and having date of formation on or after 01/04/2008 shall not be allowed to file return for AY 26-27"
+    },
+    {
+      "category": "A",
+      "serial": 269,
+      "page": 18,
+      "text": "Exempt Allowance u /s 10(13A) in schedule Salary should match with the \"Eligible allowance u/s 10(13A)\" as per schedule 10(13A)"
+    },
+    {
+      "category": "A",
+      "serial": 270,
+      "page": 18,
+      "text": "Exempt Allowance \"Exempt income received by a judge covered under the payment of salaries to Supreme Court/High Court judges Act /Rules\" can be claimed only by CG/SG employees"
+    },
+    {
+      "category": "A",
+      "serial": 271,
+      "page": 18,
+      "text": "\"Type of house property\" shall be mandatory if interest on borrowed capital u/s 24(b) is claimed."
+    },
+    {
+      "category": "A",
+      "serial": 272,
+      "page": 18,
+      "text": "Eligible amount of deduction claimed u/s 80C should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 273,
+      "page": 18,
+      "text": "Eligible amount of deduction claimed u/s 80CCC should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 274,
+      "page": 18,
+      "text": "Eligible amount of deduction claimed u/s 80 CCD ( 1) should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 275,
+      "page": 18,
+      "text": "Eligible amount of deduction claimed u/s 80CCD(1B) should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 276,
+      "page": 18,
+      "text": "Eligible amount of deduction claimed u/s 80 CCD ( 2) should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 277,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80D should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 278,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80DD should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 279,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80DDB should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 280,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80E should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 281,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80EE should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 282,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80EEA should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 283,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80EEB should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 284,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80G should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 285,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80GG should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 286,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80GGA should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 287,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80GGC should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 288,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80TTA should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 289,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80TTB should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 290,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80U should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 291,
+      "page": 19,
+      "text": "Eligible amount of deduction claimed u/s 80CCH should not be more than user enterable amount"
+    },
+    {
+      "category": "A",
+      "serial": 292,
+      "page": 19,
+      "text": "LTCG u/s 112A shall be equal to difference between GTI including LTCG and GTI exceluding LTCG"
+    },
+    {
+      "category": "A",
+      "serial": 293,
+      "page": 19,
+      "text": "In Part A General \"Name of the representative, Email ID of the representative, Contact No. are mandatory if in Part-Verification capacity is selected as \"Representative\" from"
+    },
+    {
+      "category": "A",
+      "serial": 294,
+      "page": 19,
+      "text": "drop down Whether this return is being filed by a representative assessee? Flag is Y then details should be provided"
+    },
+    {
+      "category": "A",
+      "serial": 295,
+      "page": 19,
+      "text": "In case of Co-owned property, the total of assessee's share and other co-owner's share should be equal to 100%"
+    },
+    {
+      "category": "A",
+      "serial": 296,
+      "page": 19,
+      "text": "In Schedule HP, In case of co-owned property Annual value of the property owned should be own percentage share *Annual value."
+    },
+    {
+      "category": "A",
+      "serial": 297,
+      "page": 19,
+      "text": "Assessee share of co-owned property is zero then interest on borrowed capital cannot be more than zero',"
+    },
+    {
+      "category": "A",
+      "serial": 298,
+      "page": 19,
+      "text": "In Schedule HP, Sl.no 1d-Total should be output of SL.no (1b+1c)"
+    },
+    {
+      "category": "A",
+      "serial": 299,
+      "page": 20,
+      "text": "In Schedule HP, Sl.no 1i-Total should be output of SL.no (1g+1h)"
+    },
+    {
+      "category": "A",
+      "serial": 300,
+      "page": 20,
+      "text": "In case of co-owned house property, Asseesee PAN & other Co-owners PAN cannot be same"
+    },
+    {
+      "category": "A",
+      "serial": 301,
+      "page": 20,
+      "text": "Exempt Allowance \"Exempt income received by a judge covered under the payment of salaries to Supreme Court/High Court judges Act /Rules\" can't be more than 0 is new tax"
+    },
+    {
+      "category": "A",
+      "serial": 302,
+      "page": 20,
+      "text": "regime is selected. If in 80CCC the sum of individual rows for \"Amount\" is not equal to Total of \" Amounts\" as per field 80CCC in Income details ."
+    },
+    {
+      "category": "A",
+      "serial": 303,
+      "page": 20,
+      "text": "\"Sec 10(2) Member’s share from HUF\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 304,
+      "page": 20,
+      "text": "\"Sec 10(10 BB) payments made under the Bhopal Gas Leak Disaster\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 305,
+      "page": 20,
+      "text": "\"Sec 10(11A)-Sum received from an account opened under the Sukanya Samriddhi Yojan\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 306,
+      "page": 20,
+      "text": "\"Sec 10(12A) NPS partial withdrawal\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 307,
+      "page": 20,
+      "text": "\"Sec 10(12 AA) any payment from the National Pension System Trust\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 308,
+      "page": 20,
+      "text": "\"Sec 10(12 AB) any sum received as lump sum amount as per clause (vi) of paragraph 2 of the notification number FX-1/3/2024-PR\" drop-down cannot be selected more than one"
+    },
+    {
+      "category": "A",
+      "serial": 309,
+      "page": 20,
+      "text": "time under Exempt Income. \"Sec 10(12 B) NPS lumpsum at exit/closure (portion)\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 310,
+      "page": 20,
+      "text": "\"Sec 10(12 BA) partial withdrawal made from the National Pension System\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 311,
+      "page": 20,
+      "text": "\"Sec 10(12 C) Agniveer Corpus Fund income\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 312,
+      "page": 20,
+      "text": "\"Sec 10( 15) Interest on specified securities/investments\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 313,
+      "page": 20,
+      "text": "\"Sec 10(19 A) Annual value of one palace in occupation of ex-ruler\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 314,
+      "page": 20,
+      "text": "\"Sec 10(23 AA) Sum received by any person on behalf of any Fund established by the armed force\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 315,
+      "page": 20,
+      "text": "\"Sec 10(23FBB)-income referred to in section 115UB, accruing or arising to, or received by, a unit holder of an investment fund” drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 316,
+      "page": 20,
+      "text": "\"Sec 10(23 FD) Unit holder income from Business Trust (certain parts\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 317,
+      "page": 20,
+      "text": "\"Sec 10(25)-Sum received by trustees on behalf of approved superannuation, gratuity, or pension fund\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 318,
+      "page": 20,
+      "text": "\"Minor child’s income — small exemption\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 319,
+      "page": 20,
+      "text": "\"Sec 10( 35) Income from specified Mutual Funds\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 320,
+      "page": 21,
+      "text": "\"Sec 10(35 A) distributed income referred to in section 115TA received from a securitization trust\" drop-down cannot be selected more than one time under Exempt"
+    },
+    {
+      "category": "A",
+      "serial": 321,
+      "page": 21,
+      "text": "Income. \"Sec 10( 43) Reverse mortgage — payments to senior citizens\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 322,
+      "page": 21,
+      "text": "\"Sec 10( 44) Income received by any person for, or on behalf of, the New Pension System Trusts\" drop-down cannot be selected more than one time under Exempt Income."
+    },
+    {
+      "category": "A",
+      "serial": 323,
+      "page": 21,
+      "text": "If New tax regime is selected, then exempt income u/s 10(32)-Minor child’s income should not be more than Zero"
+    },
+    {
+      "category": "A",
+      "serial": 324,
+      "page": 21,
+      "text": "Fees for furnishing revised return under 234-I shall be equal to Rs. 1000 if ITR is filed after 31/12/2026 and filing section is 139(5 ) and total income does not exceed 5lakh Rs."
+    },
+    {
+      "category": "A",
+      "serial": 325,
+      "page": 21,
+      "text": "IFSC and \"Transaction Reference number for _UPI transfer / Cheque number/IMPS/NEFT/RTGS reference number ”, in Schedule 80G is mandatory in case of donation is in mode other than cash."
+    },
+    {
+      "category": "A",
+      "serial": 326,
+      "page": 21,
+      "text": "IFSC and \"Transaction Reference number for _UPI transfer / Cheque number/IMPS/NEFT/RTGS reference number ”, in Schedule 80G is mandatory in case of"
+    },
+    {
+      "category": "A",
+      "serial": 327,
+      "page": 21,
+      "text": "donation is in mode other than cash. If Old Tax Regime is selected, and In \"schedule 80G\" if multiple entries are there under donation in cash with same PAN then if sum of all such cash donation does not exceeds Rs. 2000 then eligible amount of"
+    },
+    {
+      "category": "A",
+      "serial": 328,
+      "page": 21,
+      "text": "donation shall be allowed to the extent of Rs. 2000 or claimed whichever is lower Fees for furnishing revised return under 234-I shall be equal to Rs. 5000 if ITR is filed after 31/12/2026 and filing section is 139(5) and total income exceeds 5lakh Rs."
+    },
+    {
+      "category": "A",
+      "serial": 329,
+      "page": 21,
+      "text": "Name and PAN of the political party is necessary to claim deduction u/s 80GGC"
+    },
+    {
+      "category": "A",
+      "serial": 330,
+      "page": 21,
+      "text": "Either cash donation or donation in other mode shall be entered under any row. In Part A General, Email id and contact no of the representative assessee should not match"
+    },
+    {
+      "category": "A",
+      "serial": 331,
+      "page": 21,
+      "text": "with Email id (primary and secondary) and contact no (primary and secondary) of taxpayer."
+    },
+    {
+      "category": "A",
+      "serial": 332,
+      "page": 21,
+      "text": "In Schedule HP, if \"Is property co-owned\" is selected as Yes, then Assessee’s percentage of share in the Property ( %) should be less than 100%"
+    },
+    {
+      "category": "A",
+      "serial": 333,
+      "page": 21,
+      "text": "In Schedule HP, if \"Is property co-owned\" is selected as Yes, then Percentage share of other co-owner(s) in property should be greater than 0 and less than 100%"
+    },
+    {
+      "category": "A",
+      "serial": 334,
+      "page": 21,
+      "text": "In case of property is not Co-owned the assessee's share should be equal to 100%"
+    },
+    {
+      "category": "A",
+      "serial": 335,
+      "page": 21,
+      "text": "If PRAN is entered but amount entered in 80 CCD ( 1) and 80CCD(1B) is equal to 0"
+    },
+    {
+      "category": "A",
+      "serial": 336,
+      "page": 21,
+      "text": "\"The amount of rent which cannot be realized\" cannot be more than Gross rent received/ receivable/ lettable during the year"
+    },
+    {
+      "category": "A",
+      "serial": 337,
+      "page": 21,
+      "text": "If Deduction u/s 80CCC is more than 0 then it shall be mandatory to add at least one row and provide details for \"Type of identifier\", \"Identifier No. and \"Amount\""
+    },
+    {
+      "category": "A",
+      "serial": 338,
+      "page": 21,
+      "text": "Secondary Address in Schedule Part A General Information is mandatory to be provided in the return of income"
+    },
+    {
+      "category": "A",
+      "serial": 339,
+      "page": 21,
+      "text": "Secondary address should not be same as Primary address if \"No\" is mentioned for \"Is the secondary address same as primary address?\" in Schedule Part A General Information"
+    },
+    {
+      "category": "B",
+      "serial": 1,
+      "page": 22,
+      "text": "Linking of Aadhar and PAN is required to avoid consequences of not linking PAN and Aadhar in eligible cases as per Circular 03/2023 Quoting of Aadhar in ITR is required as per section 139(AA)in applicable cases and also linking of Aadhar and PAN is required to avoid consequences of not linking PAN and Aadhar"
+    },
+    {
+      "category": "B",
+      "serial": 2,
+      "page": 22,
+      "text": "in eligible cases as per Circular 03/2023 TDS section code such 194B, 194BB, 194BA,194IA,194IC,194LA or 194S as is selected under Schedule \"TDS2 Details of Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\""
+    },
+    {
+      "category": "B",
+      "serial": 3,
+      "page": 22,
+      "text": "or Assessee having income under special rate is not eligible to file ITR-1 TDS section code such 194B, 194BB, 194BA, 194IA,194IC,194LA, or 194S as is selected under Schedule \"TDS3 Details of Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\""
+    },
+    {
+      "category": "B",
+      "serial": 4,
+      "page": 22,
+      "text": "or Assessee having income under special rate is not eligible to file ITR -"
+    },
+    {
+      "category": "B",
+      "serial": 5,
+      "page": 22,
+      "text": "TDS section code such as 194E,194LB,194LC,194LBA(a),194LBA(b),194LBA©,195,196A,196B,196C,196D or 196D(1A) is selected under Schedule \"TDS2 Details of Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\""
+    },
+    {
+      "category": "B",
+      "serial": 6,
+      "page": 22,
+      "text": "TDS section code such as 194E,194LB,194LC,194LBA(a),194LBA(b),194LBA©,195,196A,196B,196C,196D or 196D(1A) is selected under Schedule \"TDS3 Details of Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\""
+    },
+    {
+      "category": "B",
+      "serial": 7,
+      "page": 22,
+      "text": "TDS section code such as 194Q, 194C or 194R is selected under Schedule \"TDS2 Details of Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\" for which ITR 1 is not applicable TDS section code such as 194Q,194C or 194R is selected under Schedule \"TDS3 Details of"
+    },
+    {
+      "category": "B",
+      "serial": 8,
+      "page": 22,
+      "text": "Tax Deducted at Source on Income Other than Salary\" at field 2a \"Section under which TDS deducted\" for which ITR 1 is not applicable TDS deducted value in schedule TDS 1 CANNOT BE MORE THAN value in schedule"
+    },
+    {
+      "category": "B",
+      "serial": 9,
+      "page": 22,
+      "text": "Salary \"Total Gross salary\""
+    },
+    {
+      "category": "D",
+      "serial": 1,
+      "page": 22,
+      "text": "The assessee has claimed relief u/s 89(1) without furnishing of Form 10E"
+    }
+  ]
+}
