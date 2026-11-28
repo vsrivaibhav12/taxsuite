@@ -107,7 +107,8 @@ export function checkDifferentialInvariants(output: TaxComputationOutput): Invar
     const surcharge = parseMoney(output.surcharge);
     const cess = parseMoney(output.cess);
     const expectedCess = normalTax.plus(specialTax).minus(rebate).plus(surcharge).times('0.04');
-    if (!cess.equals(expectedCess)) {
+    // Money is reported to the paisa, so a third decimal in the unrounded figure is not a violation.
+    if (cess.minus(expectedCess).abs().greaterThan('0.01')) {
       violations.push({
         invariantCode: 'CESS_RATE',
         message: `Cess ${output.cess} does not equal 4% of tax after rebate plus surcharge (${expectedCess.toFixed(2)})`,

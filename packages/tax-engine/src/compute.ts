@@ -17,8 +17,12 @@ import { computeOtherSourcesIncome } from './computation/other-sources';
 import { computeDeductions } from './computation/deductions';
 import { computeSlabTax, readSlabs } from './computation/slabs';
 import { computeRebate } from './computation/rebate';
-import { computeSurcharge } from './computation/surcharge';
-import { computeCapitalGains, type CapitalGainsComputation } from './computation/capital-gains';
+import { computeMixedSurcharge, computeSurcharge } from './computation/surcharge';
+import {
+  computeCapitalGains,
+  setOffLossAgainstGains,
+  type CapitalGainsComputation,
+} from './computation/capital-gains';
 import { computeCess } from './computation/cess';
 import { applyTaxCredits } from './computation/credits';
 import { computeInterest } from './computation/interest';
@@ -51,6 +55,8 @@ interface RegimeResult {
   /** Tax at special rates on capital gains (s.111A, 112, 112A), before surcharge and cess. */
   specialTax: Decimal;
   specialTaxByBucket: Map<string, Decimal>;
+  /** Capital gains as they stand in this regime after any house-property loss set-off. */
+  capitalGains: CapitalGainsComputation;
   rebate: Decimal;
   surcharge: Decimal;
   cess: Decimal;
@@ -124,14 +130,31 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   const results: RegimeResult[] = [];
   for (const regime of regimes) {
     const salary = computeSalaryIncome({ input, regime, reader, trace, issues });
+    // A house-property loss can be set off against every other head, capital gains included
+    // (s.71(3A)); virtual digital assets are the one exception (s.115BBH).
+    const slabGains = capitalGains.buckets
+      .filter((bucket) => bucket.rate === undefined)
+      .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO);
+    const specialGains = capitalGains.buckets
+      .filter((bucket) => bucket.rate !== undefined && bucket.code !== 'VDA_115BBH')
+      .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO)
+      .plus(capitalGains.exemption112A);
+    const normalRoom = salary.income
+      .plus(otherSources.taxable)
+      .plus(presumptive.income)
+      .plus(slabGains);
     const houseProperty = computeHouseProperty({
       input,
       regime,
-      otherIncome: salary.income.plus(otherSources.taxable).plus(presumptive.income),
+      otherIncome: normalRoom.plus(specialGains),
       reader,
       trace,
       issues,
     });
+    const lossAgainstGains = houseProperty.contribution.isNegative()
+      ? houseProperty.contribution.negated().minus(normalRoom.isNegative() ? ZERO : normalRoom)
+      : ZERO;
+    const regimeGains = setOffLossAgainstGains(capitalGains, lossAgainstGains);
     const grossTotalIncome = salary.income
       .plus(otherSources.taxable)
       .plus(presumptive.income)
@@ -162,11 +185,11 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     });
     let deductionsAllowed = deductions.totalAllowed;
     // Chapter VI-A deductions cannot reduce capital gains taxed at special rates (s.112A(1), s.111A).
-    const deductionCeiling = grossTotalIncome.minus(capitalGains.specialTotal);
+    const deductionCeiling = grossTotalIncome.minus(regimeGains.specialTotal);
     if (deductionsAllowed.greaterThan(deductionCeiling)) {
       issues.warning(
         'DEDUCTIONS_EXCEED_GTI',
-        `deductions of ${formatDecimal(deductionsAllowed)} exceed gross total income${capitalGains.specialTotal.isZero() ? '' : ' excluding special-rate capital gains'} and were capped`,
+        `deductions of ${formatDecimal(deductionsAllowed)} exceed gross total income${regimeGains.specialTotal.isZero() ? '' : ' excluding special-rate capital gains'} and were capped`,
         `/regime/${regime}`,
       );
       deductionsAllowed = deductionCeiling.isNegative() ? ZERO : deductionCeiling;
@@ -187,7 +210,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     });
 
     const bands = readSlabs(reader, regime, issues, ageCategory);
-    const normalIncome = totalIncome.minus(capitalGains.specialTotal);
+    const normalIncome = totalIncome.minus(regimeGains.specialTotal);
     const slabTax = computeSlabTax({
       totalIncome: normalIncome.isNegative() ? ZERO : normalIncome,
       regime,
@@ -197,7 +220,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       ageCategory,
     });
     const specialDetail = computeSpecialRateTax({
-      capitalGains,
+      capitalGains: regimeGains,
       normalIncome,
       bands,
       regime,
@@ -206,6 +229,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     const specialTax = specialDetail.total;
     const rebate = computeRebate({
       taxBeforeRebate: slabTax,
+      specialRateTax: specialTax,
       totalIncome,
       regime,
       reader,
@@ -213,20 +237,38 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       issues,
     });
     const taxAfterRebate = slabTax.minus(rebate);
-    const normalSurcharge = computeSurcharge({
-      taxAfterRebate,
-      totalIncome,
-      regime,
-      slabs: bands,
-      reader,
-      trace,
-      issues,
-    });
-    // Surcharge on special-rate capital gains tax is capped at 15% (provisos to ss.111A, 112, 112A).
-    let specialSurcharge = ZERO;
+    let surcharge: Decimal;
     if (specialTax.greaterThan(0)) {
-      const uncapped = computeSurcharge({
-        taxAfterRebate: specialTax,
+      // Slab and special-rate tax are surcharged together so that marginal relief sees the
+      // whole mix (A-074); the special-rate part is capped at 15% (provisos to ss.111A, 112, 112A).
+      surcharge = computeMixedSurcharge({
+        slabTaxAfterRebate: taxAfterRebate,
+        normalIncome: normalIncome.isNegative() ? ZERO : normalIncome,
+        specials: regimeGains.buckets
+          .filter((bucket) => bucket.rate !== undefined)
+          .map((bucket) => ({
+            // The part actually taxed: the gain after the unused basic exemption it absorbed.
+            taxable: (specialDetail.byBucket.get(bucket.code) ?? ZERO).dividedBy(
+              bucket.rate as Decimal,
+            ),
+            inTotalIncome:
+              bucket.code === 'LTCG_112A'
+                ? bucket.gain.plus(regimeGains.exemption112A)
+                : bucket.gain,
+            rate: bucket.rate as Decimal,
+          })),
+        specialTax,
+        totalIncome,
+        regime,
+        slabs: bands,
+        specialCapRate: parseMoney(reader.decimal('CG.SURCHARGE_CAP')),
+        reader,
+        trace,
+        issues,
+      });
+    } else {
+      surcharge = computeSurcharge({
+        taxAfterRebate,
         totalIncome,
         regime,
         slabs: bands,
@@ -234,19 +276,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
         trace,
         issues,
       });
-      const cap = specialTax.times(parseMoney(reader.decimal('CG.SURCHARGE_CAP')));
-      specialSurcharge = uncapped.greaterThan(cap) ? cap : uncapped;
-      trace.add({
-        lineCode: `CG.SURCHARGE.${regime}`,
-        label: `${regime} surcharge on special-rate capital gains tax`,
-        amount: formatDecimal(specialSurcharge),
-        method: 'min(surcharge at the income band, cap rate x special-rate tax)',
-        ruleParameterCode: 'CG.SURCHARGE_CAP',
-        legalProvision: reader.citation('CG.SURCHARGE_CAP')?.legalProvision,
-        explanation: `Uncapped ${formatDecimal(uncapped)}; capped at ${formatDecimal(cap)}.`,
-      });
     }
-    const surcharge = normalSurcharge.plus(specialSurcharge);
     const cess = computeCess({
       taxPlusSurcharge: taxAfterRebate.plus(specialTax).plus(surcharge),
       reader,
@@ -270,6 +300,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       slabTax,
       specialTax,
       specialTaxByBucket: specialDetail.byBucket,
+      capitalGains: regimeGains,
       rebate,
       surcharge,
       cess,
@@ -464,7 +495,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       ...(capitalGains.sourceItemIds.length > 0
         ? {
             capitalGains: {
-              buckets: capitalGains.buckets.map((bucket) => ({
+              buckets: chosen.capitalGains.buckets.map((bucket) => ({
                 code: bucket.code,
                 gain: formatDecimal(bucket.gain),
                 ...(bucket.rate
@@ -487,7 +518,10 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
                 remaining: formatDecimal(loss.remaining),
                 lapsed: loss.lapsed,
               })),
-              exemption112A: formatDecimal(capitalGains.exemption112A),
+              exemption112A: formatDecimal(chosen.capitalGains.exemption112A),
+              ...(chosen.capitalGains.houseLossSetOff?.greaterThan(0)
+                ? { houseLossSetOff: formatDecimal(chosen.capitalGains.houseLossSetOff) }
+                : {}),
               lines: capitalGains.lines.map((line) => ({
                 transactionId: line.transactionId,
                 bucket: line.bucket,

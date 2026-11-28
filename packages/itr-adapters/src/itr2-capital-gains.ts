@@ -14,17 +14,18 @@ const ISIN = /^IN[0-9A-Z]{10}$/;
  * 54F) is left as a reported gap and the whole schedule is withheld, so the draft never carries a
  * partly right capital-gains section.
  *
- * Assumption A-068 (owner-unverified, not checked against the official utility): Schedule CG,
- * Schedule 112A and Schedule CYLA's source row carry the 112A gain before the Rs 1,25,000
- * exemption, while Part B-TI, CYLA, BFLA and Schedule SI carry it after the exemption so that
- * total income agrees with the computation. Verify where the utility applies the exemption.
+ * Assumption A-068 (revised 2026-11-28, owner-unverified, not checked against the official
+ * utility): s.112A(1) applies where total income "includes" the gain and taxes only the part
+ * above Rs 1,25,000, so Schedule CG, Schedule 112A, Part B-TI, CYLA and BFLA carry the whole
+ * gain, and only Schedule SI carries the taxable part after the exemption. Verify against the
+ * utility.
  */
 export interface Itr2CapitalGainsResult {
   /** True when the schedules were written. */
   mapped: boolean;
   /** Short-term gain at 20%. */
   stcg20: Money;
-  /** Long-term gain at 12.5% after the s.112A exemption. */
+  /** Long-term gain at 12.5%, before the s.112A exemption (the whole gain is in total income). */
   ltcg125: Money;
   /** Tax at special rates, from the computation. */
   specialTax: Money;
@@ -76,6 +77,7 @@ export function mapEquityCapitalGains(
     (line) => (line.bucket !== 'STCG_111A' && line.bucket !== 'LTCG_112A') || line.exemption,
   );
   const hasLoss =
+    parseMoney(detail.houseLossSetOff ?? '0').greaterThan(0) ||
     detail.lines.some((line) => parseMoney(line.amount).isNegative()) ||
     detail.broughtForward.length > 0 ||
     parseMoney(detail.carryForward.shortTerm).greaterThan(0) ||
@@ -348,7 +350,7 @@ export function mapEquityCapitalGains(
   return {
     mapped: true,
     stcg20: stcg,
-    ltcg125: ltcgNet,
+    ltcg125: ltcgGross,
     specialTax: taxOf('STCG_111A').plus(taxOf('LTCG_112A')),
   };
 }

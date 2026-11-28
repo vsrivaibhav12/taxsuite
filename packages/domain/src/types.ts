@@ -323,6 +323,8 @@ export interface SelectedRegimeDetail {
     }>;
     /** The s.112A annual exemption used. */
     exemption112A: DecimalString;
+    /** House-property loss set off against these gains (s.71(3A)); absent when none was. */
+    houseLossSetOff?: DecimalString;
     /** Gains before set-off, per transaction. */
     lines: Array<{
       transactionId: UUID;

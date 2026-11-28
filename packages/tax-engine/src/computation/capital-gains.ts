@@ -76,6 +76,8 @@ export interface CapitalGainsComputation {
   exemption112A: Decimal;
   lines: CapitalGainLine[];
   sourceItemIds: UUID[];
+  /** House-property loss set off against the special-rate gains above (s.71), if any. */
+  houseLossSetOff?: Decimal;
 }
 
 const LISTED_EQUITY = new Set([
@@ -104,6 +106,61 @@ const EMPTY: CapitalGainsComputation = {
   lines: [],
   sourceItemIds: [],
 };
+
+/**
+ * Sets a current-year house-property loss that normal income could not absorb off against the
+ * special-rate gains (s.71(3A)), highest rate first and the s.112A gain last so that its
+ * Rs 1,25,000 threshold is kept as long as possible. Virtual digital assets are never reduced
+ * (s.115BBH). Once a 112A bucket is exhausted the loss reduces the exemption part, which is
+ * still part of total income. Assumption A-076, owner-unverified.
+ */
+export function setOffLossAgainstGains(
+  gains: CapitalGainsComputation,
+  loss: Decimal,
+): CapitalGainsComputation {
+  if (!loss.greaterThan(0)) return gains;
+  let remaining = loss;
+  const buckets = [...gains.buckets];
+  let exemption = gains.exemption112A;
+  const reducible = buckets
+    .filter((bucket) => bucket.rate !== undefined && bucket.code !== 'VDA_115BBH')
+    .sort((a, b) => {
+      const byRate = (b.rate as Decimal).comparedTo(a.rate as Decimal);
+      if (byRate !== 0) return byRate;
+      return (a.code === 'LTCG_112A' ? 1 : 0) - (b.code === 'LTCG_112A' ? 1 : 0);
+    });
+  const reduced = new Map<CapitalGainBucketCode, Decimal>();
+  for (const bucket of reducible) {
+    if (remaining.isZero()) break;
+    const used = remaining.lessThan(bucket.gain) ? remaining : bucket.gain;
+    reduced.set(bucket.code, bucket.gain.minus(used));
+    remaining = remaining.minus(used);
+  }
+  if (remaining.greaterThan(0) && exemption.greaterThan(0)) {
+    const used = remaining.lessThan(exemption) ? remaining : exemption;
+    exemption = exemption.minus(used);
+    remaining = remaining.minus(used);
+  }
+  const next = buckets
+    .map((bucket) =>
+      reduced.has(bucket.code) ? { ...bucket, gain: reduced.get(bucket.code) as Decimal } : bucket,
+    )
+    .filter((bucket) => !bucket.gain.isZero());
+  const applied = loss.minus(remaining);
+  const special = next
+    .filter((bucket) => bucket.rate !== undefined)
+    .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO)
+    .plus(exemption);
+  const total = next.reduce((sum, bucket) => sum.plus(bucket.gain), ZERO).plus(exemption);
+  return {
+    ...gains,
+    buckets: next,
+    exemption112A: exemption,
+    total,
+    specialTotal: special,
+    houseLossSetOff: applied,
+  };
+}
 
 /** Whole-month addition clamped to the last day of a shorter month. */
 export function addMonths(isoDate: string, months: number): string {
@@ -440,10 +497,14 @@ export function computeCapitalGains(args: {
       `a loss of ${formatDecimal(vdaLoss)} on virtual digital assets is not set off against any income and is not carried forward (s.115BBH)`,
     );
   }
-  const total = buckets.reduce((sum, bucket) => sum.plus(bucket.gain), ZERO);
+  // Total income includes the whole s.112A gain: the exemption only limits the amount taxed at
+  // 12.5% (s.112A(1)(b)), so it stays in the head total and in the special-rate total that is
+  // kept out of slab income and Chapter VI-A deductions. The buckets carry the taxable part.
+  const total = buckets.reduce((sum, bucket) => sum.plus(bucket.gain), ZERO).plus(exemption);
   const specialTotal = buckets
     .filter((bucket) => bucket.rate !== undefined)
-    .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO);
+    .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO)
+    .plus(exemption);
 
   if (unabsorbedLong.greaterThan(0) || unabsorbedShort.greaterThan(0)) {
     issues.warning(
@@ -455,7 +516,8 @@ export function computeCapitalGains(args: {
     lineCode: 'CG.TOTAL',
     label: 'Net capital gains',
     amount: formatDecimal(total),
-    method: 'sum of buckets after set-off and the s.112A exemption',
+    method:
+      'sum of buckets after set-off, plus the s.112A exemption amount (still part of total income)',
     explanation: `${formatDecimal(specialTotal)} is taxed at special rates; the rest at slab rates.`,
     sourceFactIds: sourceItemIds,
   });

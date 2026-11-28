@@ -371,8 +371,8 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
         }),
       ],
     });
-    // 2,00,000 short-term at 20% and 2,00,000 long-term less the 1,25,000 exemption at 12.5%.
-    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('275000.00');
+    // 2,00,000 short-term at 20% and 2,00,000 long-term (1,25,000 of it exempt from tax but still in total income).
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('400000.00');
     expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const itr2 = (draft.payload as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
@@ -380,8 +380,8 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
     expect(itr2.ScheduleCGFor23.ShortTermCapGainFor23.TotalSTCG).toBe(200000);
     expect(itr2.ScheduleCGFor23.LongTermCapGain23.TotalLTCG).toBe(200000);
     expect(itr2.Schedule112A.Balance112A).toBe(200000);
-    expect(itr2['PartB-TI'].CapGain.TotalCapGains).toBe(275000);
-    expect(itr2['PartB-TI'].IncChargeTaxSplRate111A112).toBe(275000);
+    expect(itr2['PartB-TI'].CapGain.TotalCapGains).toBe(400000);
+    expect(itr2['PartB-TI'].IncChargeTaxSplRate111A112).toBe(400000);
     expect(itr2.ScheduleSI.SplCodeRateTax).toEqual([
       { SecCode: '1A', SplRatePercent: 20, SplRateInc: 200000, SplRateIncTax: 40000 },
       { SecCode: '2A', SplRatePercent: 12.5, SplRateInc: 75000, SplRateIncTax: 9375 },

@@ -96,9 +96,35 @@ function deduction(
   };
 }
 
+type CapitalTransaction = TaxCaseInput['capitalTransactions'][number];
+
+function transfer(
+  suffix: string,
+  assetClass: string,
+  acquisitionDate: string,
+  transferDate: string,
+  consideration: string,
+  cost: string,
+): CapitalTransaction {
+  return {
+    id: id(suffix),
+    assetClass,
+    transactionType: 'TRANSFER',
+    acquisitionDate,
+    transferDate,
+    grossConsideration: consideration,
+    acquisitionCost: cost,
+    transferExpenses: '0.00',
+    improvementCost: '0.00',
+    sttAmount: '0.00',
+    details: {},
+  };
+}
+
 function taxCaseInput(
   incomeItems: IncomeItem[],
   deductions: TaxCaseInput['deductions'] = [],
+  capitalTransactions: CapitalTransaction[] = [],
 ): TaxCaseInput {
   return {
     case: {
@@ -123,7 +149,7 @@ function taxCaseInput(
       fact('fa02', 'ITR_FILING_DATE', '2026-07-28'),
     ],
     incomeItems,
-    capitalTransactions: [],
+    capitalTransactions,
     deductions,
     credits: [],
     losses: [],
@@ -354,7 +380,107 @@ export const ITR_WALA_DIFFERENTIAL_SCENARIOS: ItrWalaDifferentialScenario[] = [
     }),
     comparisons: comparisons(),
   },
+  ...capitalGainScenarios(),
 ];
+
+function capitalGainScenarios(): ItrWalaDifferentialScenario[] {
+  const make = (
+    scenarioId: string,
+    description: string,
+    incomeItems: IncomeItem[],
+    transactions: CapitalTransaction[],
+    referenceIncome: Record<string, unknown>,
+    expectedMismatches?: NonNullable<DifferentialScenario['expectedMismatches']>,
+  ): ItrWalaDifferentialScenario => ({
+    id: scenarioId,
+    description,
+    releaseCode: AY2026_27_RELEASE_CODE,
+    taxSuiteInput: taxCaseInput(incomeItems, [], transactions),
+    referenceInput: referenceInput(referenceIncome),
+    comparisons: comparisons(),
+    ...(expectedMismatches ? { expectedMismatches } : {}),
+  });
+  const equity = (suffix: string, acquired: string, sold: string, price: string, cost: string) => ({
+    ...transfer(suffix, 'LISTED_EQUITY', acquired, sold, price, cost),
+    sttAmount: '500.00',
+  });
+  return [
+    make(
+      'AY2026-CG-STCG-111A-WITH-SALARY',
+      'Short-term listed-equity gain of 1,00,000 on top of salary that earns the s.87A rebate.',
+      [salaryItem('sa10', '675000.00')],
+      [equity('cg01', '2025-06-01', '2025-12-01', '400000.00', '300000.00')],
+      { salary: { gross: 675_000, professional_tax: 0 }, capital_gains: { stcg_111a: 100_000 } },
+    ),
+    make(
+      'AY2026-CG-LTCG-112A-WITH-SALARY',
+      'Long-term listed-equity gain of 2,00,000 above the Rs 1,25,000 exemption, on salary.',
+      [salaryItem('sa11', '1275000.00')],
+      [equity('cg02', '2023-01-01', '2025-08-01', '600000.00', '400000.00')],
+      { salary: { gross: 1_275_000, professional_tax: 0 }, capital_gains: { ltcg_112a: 200_000 } },
+    ),
+    make(
+      'AY2026-CG-LTCG-112A-ONLY',
+      'Only income is a 3,00,000 long-term equity gain, absorbed by the unused basic exemption.',
+      [],
+      [equity('cg03', '2023-01-01', '2025-08-01', '800000.00', '500000.00')],
+      { capital_gains: { ltcg_112a: 300_000 } },
+    ),
+    make(
+      'AY2026-CG-SURCHARGE-RELIEF-LTCG',
+      'A 50,00,010 long-term equity gain, where surcharge marginal relief applies.',
+      [],
+      [equity('cg04', '2023-01-01', '2025-08-01', '5500010.00', '500000.00')],
+      { capital_gains: { ltcg_112a: 5_000_010 } },
+    ),
+    make(
+      'AY2026-CG-STCG-ABOVE-1CR',
+      'A 1,01,00,000 short-term equity gain, where the surcharge cap and relief apply.',
+      [],
+      [equity('cg05', '2025-05-01', '2025-09-01', '10600000.00', '500000.00')],
+      { capital_gains: { stcg_111a: 10_100_000 } },
+    ),
+    make(
+      'AY2026-CG-VDA-ONLY',
+      'A 3,00,000 virtual digital asset gain: flat 30%, no basic exemption, no rebate.',
+      [],
+      [transfer('cg06', 'VDA_CRYPTO', '2025-05-01', '2025-09-01', '300000.00', '0.00')],
+      { capital_gains: { vda: 300_000 } },
+    ),
+    make(
+      'AY2026-CG-LTCG-OTHER-WITH-SALARY',
+      'A 2,00,000 long-term gain on unlisted shares at 12.5% without indexation, on salary.',
+      [salaryItem('sa12', '1000000.00')],
+      [transfer('cg07', 'UNLISTED_SHARES', '2022-01-01', '2025-10-01', '700000.00', '500000.00')],
+      { salary: { gross: 1_000_000, professional_tax: 0 }, capital_gains: { ltcg_other: 200_000 } },
+    ),
+    make(
+      'AY2026-CG-OLD-REGIME-REBATE-ON-SPECIAL',
+      'Old-regime total income under Rs 5,00,000 with a long-term gain at 12.5% on unlisted shares.',
+      [salaryItem('sa14', '300000.00')],
+      [transfer('cg09', 'UNLISTED_SHARES', '2022-01-01', '2025-10-01', '400000.00', '200000.00')],
+      { salary: { gross: 300_000, professional_tax: 0 }, capital_gains: { ltcg_other: 200_000 } },
+      [
+        {
+          field: 'OLD.taxBeforeInterest',
+          ours: '26000',
+          reference: '13000',
+          reason:
+            'The reference allows the Rs 12,500 old-regime rebate against tax on the long-term gain, noting that courts support this but the processing centre and CBDT Circular 13/2025 do not. TaxSuite follows the department and gives the rebate on slab tax only (A-066); the owner decides.',
+          legalBasis:
+            'Income-tax Act, 1961 s.87A; Finance Act 2025 amendment; CBDT Circular 13/2025',
+        },
+      ],
+    ),
+    make(
+      'AY2026-CG-STCG-SLAB-WITH-SALARY',
+      'A 1,50,000 short-term debt-fund gain taxed at slab rates, on salary.',
+      [salaryItem('sa13', '900000.00')],
+      [transfer('cg08', 'DEBT_OTHER_MF', '2025-05-01', '2025-09-01', '650000.00', '500000.00')],
+      { salary: { gross: 900_000, professional_tax: 0 }, capital_gains: { stcg_slab: 150_000 } },
+    ),
+  ];
+}
 
 function lcg(seed: number): () => number {
   let state = seed >>> 0;
@@ -442,6 +568,39 @@ export function createItrWalaFuzzScenarios(
       referenceIncome['house_property'] = [{ type: 'self_occupied', interest_paid: interest }];
     }
 
+    // Capital gains on about a third of the cases: each gain is built from a sale at a profit.
+    const transactions: CapitalTransaction[] = [];
+    if (chance(next, 35)) {
+      const kinds = [
+        ['LISTED_EQUITY', '2025-06-01', 'stcg_111a', '500.00'],
+        ['LISTED_EQUITY', '2023-01-01', 'ltcg_112a', '500.00'],
+        ['UNLISTED_SHARES', '2022-01-01', 'ltcg_other', '0.00'],
+        ['DEBT_OTHER_MF', '2025-05-01', 'stcg_slab', '0.00'],
+        ['VDA_CRYPTO', '2025-05-01', 'vda', '0.00'],
+      ] as const;
+      const kind = kinds[wholeRupees(next, 0, kinds.length - 1)] as (typeof kinds)[number];
+      let gain = wholeRupees(next, 1_000, 3_000_000);
+      const cost = wholeRupees(next, 10_000, 500_000);
+      // The old-regime s.87A rebate against tax on s.111A and other s.112 gains is contested
+      // (A-066; see AY2026-CG-OLD-REGIME-REBATE-ON-SPECIAL), so cases that could reach it are
+      // kept above the Rs 5,00,000 old-regime limit.
+      if ((kind[2] === 'stcg_111a' || kind[2] === 'ltcg_other') && salary < 800_000) {
+        gain = Math.max(gain, 700_000);
+      }
+      transactions.push({
+        ...transfer(
+          `${suffix}g`,
+          kind[0],
+          kind[1],
+          '2025-12-01',
+          `${cost + gain}.00`,
+          `${cost}.00`,
+        ),
+        sttAmount: kind[3],
+      });
+      referenceIncome['capital_gains'] = { [kind[2]]: gain };
+    }
+
     const deductions: TaxCaseInput['deductions'] = [];
     const referenceDeductions: Record<string, number> = {};
     const section80c = wholeRupees(next, 0, 200_000);
@@ -463,7 +622,7 @@ export function createItrWalaFuzzScenarios(
       id: `AY2026-FUZZ-${seed}-${String(index).padStart(4, '0')}`,
       description: `Seeded overlap fuzz case ${index} (seed ${seed}).`,
       releaseCode: AY2026_27_RELEASE_CODE,
-      taxSuiteInput: taxCaseInput(incomeItems, deductions),
+      taxSuiteInput: taxCaseInput(incomeItems, deductions, transactions),
       referenceInput: referenceInput(referenceIncome, {
         ...(Object.keys(referenceDeductions).length > 0 ? { deductions: referenceDeductions } : {}),
       }),

@@ -101,8 +101,9 @@ describe('capital gains in the AY 2026-27 release', () => {
         acquisitionCost: '400000.00',
       }),
     ]);
-    // Gain 2,00,000 - 1,25,000 exemption = 75,000 x 12.5% = 9,375.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('75000.00');
+    // Head income is the whole 2,00,000 (s.112A(1) taxes only the part above 1,25,000):
+    // 75,000 x 12.5% = 9,375.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
     expect(output.specialRateTax).toBe('9375.00');
   });
 
@@ -117,7 +118,7 @@ describe('capital gains in the AY 2026-27 release', () => {
       }),
     ]);
     // Cost becomes min(FMV, consideration) = 7,00,000: gain 3,00,000 - 1,25,000 = 1,75,000.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('175000.00');
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('300000.00');
   });
 
   it('blocks a pre-2018 purchase without the 31 January 2018 value', () => {
@@ -199,7 +200,7 @@ describe('capital gains in the AY 2026-27 release', () => {
       }),
     ]);
     // 2,00,000 long-term gain - 1,00,000 short-term loss = 1,00,000, wholly inside the exemption.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('0.00');
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('100000.00');
     expect(output.specialRateTax).toBe('0.00');
   });
 
@@ -293,7 +294,7 @@ describe('capital losses carried forward and brought forward (s.74)', () => {
   it('sets a brought-forward long-term loss off before the s.112A exemption', () => {
     const output = run([bigGain], true, [lossBalance('l1', 'LONG_TERM', 'FY2022-23', '100000.00')]);
     // 4,00,000 - 1,00,000 = 3,00,000; less the 1,25,000 exemption = 1,75,000 x 12.5% = 21,875.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('175000.00');
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('300000.00');
     expect(output.specialRateTax).toBe('21875.00');
     const detail = output.selectedRegimeDetail?.capitalGains;
     expect(detail?.broughtForward[0]).toMatchObject({ used: '100000.00', remaining: '0.00' });
@@ -359,7 +360,7 @@ describe('capital losses carried forward and brought forward (s.74)', () => {
 
   it('lets a loss older than eight assessment years lapse and says so', () => {
     const output = run([bigGain], true, [lossBalance('l4', 'LONG_TERM', 'FY2016-17', '100000.00')]);
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('275000.00');
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('400000.00');
     expect(output.selectedRegimeDetail?.capitalGains?.broughtForward[0]).toMatchObject({
       lapsed: true,
       used: '0.00',
@@ -459,7 +460,7 @@ describe('reinvestment exemptions (ss.54, 54F, 54EC; assumptions A-070 to A-072)
       }),
     ]);
     // Gain 6,00,000 x 5,00,000 / 10,00,000 = 3,00,000 exempt; 3,00,000 left less 1,25,000 under s.112A.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('175000.00');
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('300000.00');
   });
 
   it('s.54F is refused when other houses are owned and blocked when that is not stated', () => {
@@ -480,7 +481,7 @@ describe('reinvestment exemptions (ss.54, 54F, 54EC; assumptions A-070 to A-072)
         },
       }),
     ]);
-    expect(owned.incomeByHead['CAPITAL_GAINS']).toBe('475000.00');
+    expect(owned.incomeByHead['CAPITAL_GAINS']).toBe('600000.00');
     expect(() =>
       run([
         txn('e4', {
@@ -526,5 +527,96 @@ describe('reinvestment exemptions (ss.54, 54F, 54EC; assumptions A-070 to A-072)
         }),
       ]),
     ).toThrow();
+  });
+});
+
+describe('tax interplay with capital gains (assumptions A-074 to A-076)', () => {
+  const regime = (output: ReturnType<typeof run>, code: 'OLD' | 'NEW') =>
+    output.regimeComparison?.find((entry) => entry.regimeCode === code);
+
+  it('sets a house-property loss off against short-term equity gains in the old regime (s.71(3A))', () => {
+    const input = withFyPeriodCode(syntheticInput());
+    const output = computeTaxCase(
+      syntheticRequest({
+        input: {
+          ...input,
+          incomeItems: [
+            {
+              id: '00000000-0000-4000-8000-0000000000h1',
+              headCode: 'HOUSE_PROPERTY',
+              sourceName: 'Self-occupied',
+              grossAmount: '0.00',
+              exemptAmount: '0.00',
+              currencyCode: 'INR',
+              details: { propertyType: 'SELF_OCCUPIED', interestOnBorrowedCapital: '200000.00' },
+            },
+          ],
+          capitalTransactions: [
+            txn('h2', {
+              acquisitionDate: '2025-06-01',
+              transferDate: '2025-12-01',
+              grossConsideration: '800000.00',
+              acquisitionCost: '300000.00',
+            }),
+          ],
+          losses: [],
+          deductions: [],
+          credits: [],
+        },
+        rules: createAy202627Bundle(),
+      }),
+    );
+    // Old regime: 5,00,000 gain less the 2,00,000 loss = 3,00,000; the 2,50,000 basic exemption is
+    // unused by normal income and covers part of it, leaving 50,000 at 20% = 10,000, with cess 10,400.
+    expect(regime(output, 'OLD')?.taxBeforeInterest).toBe('10400.00');
+    // The new regime allows no such set-off: 5,00,000 less 4,00,000 exemption = 1,00,000 at 20%.
+    expect(regime(output, 'NEW')?.taxBeforeInterest).toBe('20800.00');
+  });
+
+  it('limits the whole tax, special-rate tax included, to the income above Rs 12,00,000 (s.87A relief)', () => {
+    const withSalary = computeTaxCase(
+      syntheticRequest({
+        input: {
+          ...withFyPeriodCode(syntheticInput()),
+          incomeItems: [{ ...SALARY, grossAmount: '779441.00' }],
+          capitalTransactions: [
+            txn('r2', {
+              assetClass: 'UNLISTED_SHARES',
+              sttAmount: '0.00',
+              acquisitionDate: '2022-01-01',
+              transferDate: '2025-10-01',
+              grossConsideration: '965297.00',
+              acquisitionCost: '409518.00',
+            }),
+          ],
+          losses: [],
+          deductions: [],
+          credits: [],
+        },
+        rules: createAy202627Bundle(),
+      }),
+    );
+    // Total income 12,60,220: slab tax 15,222 and special tax 69,472 against 60,220 of excess income,
+    // so the slab tax is relieved in full and 69,472 x 1.04 = 72,250 remains.
+    expect(regime(withSalary, 'NEW')?.totalIncome).toBe('1260220.00');
+    expect(regime(withSalary, 'NEW')?.taxBeforeInterest).toBe('72250.00');
+  });
+
+  it('gives surcharge marginal relief on a mixed income just over Rs 50 lakh', () => {
+    const output = run(
+      [
+        txn('s1', {
+          acquisitionDate: '2023-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '5500010.00',
+          acquisitionCost: '500000.00',
+        }),
+      ],
+      false,
+    );
+    // Total income 50,00,010 (the s.112A gain counts in full); tax and surcharge are limited to the
+    // tax at 50 lakh plus the 10 above it: (5,59,375 + 10) x 1.04 = 5,81,760.
+    expect(regime(output, 'NEW')?.totalIncome).toBe('5000010.00');
+    expect(regime(output, 'NEW')?.taxBeforeInterest).toBe('581760.00');
   });
 });

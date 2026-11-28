@@ -12,6 +12,12 @@ const ZERO = parseMoney('0');
  */
 export function computeRebate(args: {
   taxBeforeRebate: Decimal;
+  /**
+   * Tax at special rates, which the rebate cannot reduce. Marginal relief limits the whole tax
+   * (this plus the tax before rebate) to the income above the threshold, and is taken off
+   * `taxBeforeRebate` only (assumption A-075, owner-unverified).
+   */
+  specialRateTax?: Decimal;
   totalIncome: Decimal;
   regime: string;
   reader: RuleParameterReader;
@@ -19,6 +25,7 @@ export function computeRebate(args: {
   issues: IssueCollector;
 }): Decimal {
   const { taxBeforeRebate, totalIncome, regime, reader, trace, issues } = args;
+  const specialRateTax = args.specialRateTax ?? ZERO;
   const thresholdCode = `REBATE.${regime}.THRESHOLD`;
 
   if (!reader.has(thresholdCode)) {
@@ -55,9 +62,10 @@ export function computeRebate(args: {
     method = 'min(tax, maximum rebate) when total income is within the threshold';
   } else if (marginal) {
     const excess = totalIncome.minus(threshold);
-    const afterRelief = taxBeforeRebate.minus(excess);
+    const afterRelief = taxBeforeRebate.plus(specialRateTax).minus(excess);
     rebate = afterRelief.gt(0) ? afterRelief : ZERO;
-    method = 'marginal relief: tax reduced to the income above the threshold';
+    method =
+      'marginal relief: total tax reduced to the income above the threshold, taken off the slab tax';
   } else {
     method = 'total income exceeds the threshold; no rebate';
   }
