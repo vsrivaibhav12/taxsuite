@@ -11,6 +11,7 @@ import {
   type ItrDraftResult,
 } from './itr1-ay2026-27';
 import { toDecimal, toNumber } from './rupee';
+import { mapEquityCapitalGains } from './itr2-capital-gains';
 import { ITR2_ZERO_SKELETON } from './itr2-skeleton.generated';
 
 /**
@@ -99,18 +100,6 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       'NO_SOURCE',
       'software identity',
       'Set TAXSUITE_SW_CREATED_BY once the firm has a software ID',
-    );
-  }
-
-  if (computation.incomeByHead['CAPITAL_GAINS'] !== undefined) {
-    // The engine computes capital gains, but the ITR-2 capital-gain schedules (CG, 112A, 111A,
-    // CYLA, SI and the special-rate tax lines) are not mapped: the zero skeleton would understate
-    // income, so the draft must not pass as complete.
-    b.gap(
-      `${base}/ScheduleCGFor23`,
-      'NO_SOURCE',
-      'capital gains',
-      'Capital gains are computed but the ITR-2 schedules for them are not mapped; do not file from this draft',
     );
   }
 
@@ -418,6 +407,25 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   const cy = `${base}/ScheduleCYLA`;
   const bf = `${base}/ScheduleBFLA`;
+  // Listed-equity capital gains (A-068). When the case has other capital gains the schedule is
+  // withheld with a gap, and the totals below then exclude them.
+  const capital = mapEquityCapitalGains(b, base, input, computation);
+  const cgNet = capital.stcg20.plus(capital.ltcg125);
+  for (const [head, income] of [
+    ['STCG20Per', capital.stcg20],
+    ['LTCG12_5Per', capital.ltcg125],
+  ] as const) {
+    if (!capital.mapped || income.isZero()) continue;
+    b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrUnderThatHead`, s(income), 'capital gains', true);
+    b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrAfterSetOff`, s(income), 'capital gains', true);
+    b.amount(`${bf}/${head}/IncBFLA/IncOfCurYrUndHeadFromCYLA`, s(income), 'capital gains', true);
+    b.amount(
+      `${bf}/${head}/IncBFLA/IncOfCurYrAfterSetOffBFLosses`,
+      s(income),
+      'capital gains',
+      true,
+    );
+  }
   b.amount(`${cy}/Salary/IncCYLA/IncOfCurYrUnderThatHead`, s(salaryIncome), 'incomeByHead.SALARY');
   b.amount(
     `${cy}/Salary/IncCYLA/HPlossCurYrSetoff`,
@@ -517,7 +525,7 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   b.amount(
     `${bf}/IncomeOfCurrYrAftCYLABFLA`,
-    s(salaryAfter.plus(hpAfterBf).plus(otherAfter)),
+    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgNet)),
     'sum of the heads after set-off',
     true,
   );
@@ -630,6 +638,16 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   const ti = `${base}/PartB-TI`;
   b.amount(`${ti}/Salaries`, s(salaryIncome), 'incomeByHead.SALARY');
+  if (capital.mapped) {
+    const gains = `${ti}/CapGain`;
+    b.amount(`${gains}/ShortTerm/ShortTerm20Per`, s(capital.stcg20), 'capital gains', true);
+    b.amount(`${gains}/ShortTerm/TotalShortTerm`, s(capital.stcg20), 'capital gains', true);
+    b.amount(`${gains}/LongTerm/LongTerm12_5Per`, s(capital.ltcg125), 'capital gains', true);
+    b.amount(`${gains}/LongTerm/TotalLongTerm`, s(capital.ltcg125), 'capital gains', true);
+    b.amount(`${gains}/ShortTermLongTermTotal`, s(cgNet), 'capital gains', true);
+    b.amount(`${gains}/TotalCapGains`, s(cgNet), 'capital gains', true);
+    b.amount(`${ti}/IncChargeTaxSplRate111A112`, s(cgNet), 'capital gains at special rates', true);
+  }
   b.amount(`${ti}/IncomeFromHP`, s(hpPositive), 'house property income', true);
   b.amount(
     `${ti}/IncFromOS/OtherSrcThanOwnRaceHorse`,
@@ -639,21 +657,21 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   b.amount(`${ti}/IncFromOS/TotIncFromOS`, s(otherIncome), 'incomeByHead.OTHER_SOURCES', true);
   b.amount(
     `${ti}/TotalTI`,
-    s(salaryIncome.plus(hpPositive).plus(otherIncome)),
+    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet)),
     'sum of the heads',
     true,
   );
   b.amount(`${ti}/CurrentYearLoss`, s(setOff), 'current-year loss set off', true);
   b.amount(
     `${ti}/BalanceAfterSetoffLosses`,
-    s(salaryIncome.plus(hpPositive).plus(otherIncome).minus(setOff)),
+    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet).minus(setOff)),
     'total less current-year loss',
     true,
   );
   b.amount(`${ti}/BroughtFwdLossesSetoff`, s(bfSetOff), 'brought-forward loss set off', true);
   b.amount(
     `${ti}/GrossTotalIncome`,
-    s(salaryAfter.plus(hpAfterBf).plus(otherAfter)),
+    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgNet)),
     'sum of the heads after set-off',
     true,
   );
@@ -689,7 +707,21 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     computation.normalRateTax,
     'normalRateTax',
   );
-  b.set(`${comp}/TaxPayableOnTI/TaxAtSpecialRates`, 0, 'MAPPED_DERIVED', 'no special-rate income');
+  if (capital.mapped) {
+    b.amount(
+      `${comp}/TaxPayableOnTI/TaxAtSpecialRates`,
+      s(capital.specialTax),
+      'tax on capital gains at special rates',
+      true,
+    );
+  } else {
+    b.set(
+      `${comp}/TaxPayableOnTI/TaxAtSpecialRates`,
+      0,
+      'MAPPED_DERIVED',
+      'no special-rate income',
+    );
+  }
   b.set(`${comp}/TaxPayableOnTI/RebateOnAgriInc`, 0, 'MAPPED_DERIVED', 'no agricultural income');
   b.amount(
     `${comp}/TaxPayableOnTI/TaxPayableOnTotInc`,

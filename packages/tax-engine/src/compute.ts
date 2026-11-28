@@ -49,6 +49,7 @@ interface RegimeResult {
   slabTax: Decimal;
   /** Tax at special rates on capital gains (s.111A, 112, 112A), before surcharge and cess. */
   specialTax: Decimal;
+  specialTaxByBucket: Map<string, Decimal>;
   rebate: Decimal;
   surcharge: Decimal;
   cess: Decimal;
@@ -194,13 +195,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       trace,
       ageCategory,
     });
-    const specialTax = computeSpecialRateTax({
+    const specialDetail = computeSpecialRateTax({
       capitalGains,
       normalIncome,
       bands,
       regime,
       trace,
     });
+    const specialTax = specialDetail.total;
     const rebate = computeRebate({
       taxBeforeRebate: slabTax,
       totalIncome,
@@ -266,6 +268,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       totalIncome,
       slabTax,
       specialTax,
+      specialTaxByBucket: specialDetail.byBucket,
       rebate,
       surcharge,
       cess,
@@ -457,6 +460,29 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     selectedRegimeDetail: {
       houseProperty: housePropertyDetail(chosen.houseProperty),
       presumptive: presumptiveDetail(presumptive),
+      ...(capitalGains.sourceItemIds.length > 0
+        ? {
+            capitalGains: {
+              buckets: capitalGains.buckets.map((bucket) => ({
+                code: bucket.code,
+                gain: formatDecimal(bucket.gain),
+                ...(bucket.rate
+                  ? {
+                      rate: formatDecimal(bucket.rate, { scale: 3 }),
+                      tax: formatDecimal(chosen.specialTaxByBucket.get(bucket.code) ?? ZERO),
+                    }
+                  : {}),
+              })),
+              exemption112A: formatDecimal(capitalGains.exemption112A),
+              lines: capitalGains.lines.map((line) => ({
+                transactionId: line.transactionId,
+                bucket: line.bucket,
+                amount: formatDecimal(line.amount),
+                longTerm: line.longTerm,
+              })),
+            },
+          }
+        : {}),
       salaryGross: formatDecimal(chosen.salary.gross),
       salaryExemptions: formatDecimal(chosen.salary.exemptions ?? ZERO),
       salaryExemptionsByType: Object.fromEntries(
@@ -1046,10 +1072,11 @@ function computeSpecialRateTax(args: {
   bands: ReadonlyArray<{ from: Decimal; to: Decimal | null; rate: Decimal }>;
   regime: string;
   trace: CalculationTraceBuilder;
-}): Decimal {
+}): { total: Decimal; byBucket: Map<string, Decimal> } {
   const { capitalGains, normalIncome, bands, regime, trace } = args;
+  const byBucket = new Map<string, Decimal>();
   const special = capitalGains.buckets.filter((bucket) => bucket.rate !== undefined);
-  if (special.length === 0) return ZERO;
+  if (special.length === 0) return { total: ZERO, byBucket };
   const zeroBand = bands[0];
   const exemptionLimit = zeroBand && zeroBand.rate.isZero() && zeroBand.to ? zeroBand.to : ZERO;
   let shortfall = exemptionLimit.minus(normalIncome.isNegative() ? ZERO : normalIncome);
@@ -1063,6 +1090,7 @@ function computeSpecialRateTax(args: {
     const taxable = bucket.gain.minus(used);
     const tax = taxable.times(bucket.rate as Decimal);
     total = total.plus(tax);
+    byBucket.set(bucket.code, tax);
     trace.add({
       lineCode: `CG.TAX.${regime}.${bucket.code}`,
       label: `${regime} tax on ${bucket.code}`,
@@ -1072,5 +1100,5 @@ function computeSpecialRateTax(args: {
       explanation: `Gain ${formatDecimal(bucket.gain)} at the special rate; ${formatDecimal(used)} covered by the unused basic exemption.`,
     });
   }
-  return total;
+  return { total, byBucket };
 }

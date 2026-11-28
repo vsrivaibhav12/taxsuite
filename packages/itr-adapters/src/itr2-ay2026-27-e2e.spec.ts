@@ -339,26 +339,97 @@ describe('ITR-2 AY 2026-27: house property loss to the official schema', () => {
   });
 });
 
-describe('ITR-2 AY 2026-27: capital gains are computed but not yet mapped', () => {
-  it('reports a gap instead of writing zero capital gains', () => {
-    const { computation, draft } = build([salary], {
+const equity = (id: string, overrides: Record<string, unknown>) => ({
+  id: `00000000-0000-4000-8000-0000000000${id}`,
+  assetClass: 'LISTED_EQUITY',
+  assetIdentifier: 'INE002A01018',
+  transactionType: 'TRANSFER',
+  quantity: '100',
+  transferExpenses: '0.00',
+  improvementCost: '0.00',
+  sttAmount: '500.00',
+  details: { assetDescription: 'Example Industries' },
+  ...overrides,
+});
+
+describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
+  it('writes Schedule CG, 112A, CYLA, SI and the special-rate tax for a short- and a long-term sale', () => {
+    const { computation, draft, issues } = build([salary], {
+      regime: 'NEW',
       capitalTransactions: [
-        {
-          id: '00000000-0000-4000-8000-0000000000c1',
-          assetClass: 'LISTED_EQUITY',
-          transactionType: 'TRANSFER',
+        equity('c1', {
           acquisitionDate: '2025-06-01',
           transferDate: '2025-12-01',
           grossConsideration: '500000.00',
           acquisitionCost: '300000.00',
-          transferExpenses: '0.00',
-          improvementCost: '0.00',
-          sttAmount: '500.00',
-          details: {},
-        },
+        }),
+        equity('c2', {
+          acquisitionDate: '2024-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '600000.00',
+          acquisitionCost: '400000.00',
+        }),
       ],
     });
-    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('200000.00');
+    // 2,00,000 short-term at 20% and 2,00,000 long-term less the 1,25,000 exemption at 12.5%.
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('275000.00');
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const itr2 = (draft.payload as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
+    expect(itr2.ScheduleCGFor23.ShortTermCapGainFor23.EquityMFonSTT[0].MFSectionCode).toBe('1A');
+    expect(itr2.ScheduleCGFor23.ShortTermCapGainFor23.TotalSTCG).toBe(200000);
+    expect(itr2.ScheduleCGFor23.LongTermCapGain23.TotalLTCG).toBe(200000);
+    expect(itr2.Schedule112A.Balance112A).toBe(200000);
+    expect(itr2['PartB-TI'].CapGain.TotalCapGains).toBe(275000);
+    expect(itr2['PartB-TI'].IncChargeTaxSplRate111A112).toBe(275000);
+    expect(itr2.ScheduleSI.SplCodeRateTax).toEqual([
+      { SecCode: '1A', SplRatePercent: 20, SplRateInc: 200000, SplRateIncTax: 40000 },
+      { SecCode: '2A', SplRatePercent: 12.5, SplRateInc: 75000, SplRateIncTax: 9375 },
+    ]);
+    expect(itr2.PartB_TTI.ComputationOfTaxLiability.TaxPayableOnTI.TaxAtSpecialRates).toBe(49375);
+    // The structural validator must find nothing wrong with what was written.
+    // Nothing the schema or the department's ITR-2 arithmetic rules can object to.
+    expect(issues).toEqual([]);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+
+  it('withholds the schedule and reports a gap for property and other assets', () => {
+    const { computation, draft } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        equity('c3', {
+          assetClass: 'IMMOVABLE_PROPERTY',
+          assetIdentifier: undefined,
+          sttAmount: '0.00',
+          acquisitionDate: '2018-04-01',
+          transferDate: '2025-10-01',
+          grossConsideration: '5500000.00',
+          acquisitionCost: '4000000.00',
+        }),
+      ],
+    });
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('128571.43');
+    expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23');
+  });
+
+  it('withholds the schedule when a loss is set off', () => {
+    const { draft } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        equity('c4', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+        }),
+        equity('c5', {
+          acquisitionDate: '2025-05-01',
+          transferDate: '2025-09-01',
+          grossConsideration: '100000.00',
+          acquisitionCost: '150000.00',
+        }),
+      ],
+    });
     expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23');
   });
 });

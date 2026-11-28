@@ -8,7 +8,15 @@ const schemaPath = 'knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_2/ITR-2_2
 const bytes = readFileSync(schemaPath);
 const schema = JSON.parse(bytes.toString('utf8'));
 const defs = schema.definitions;
-const SECTIONS = ['PartB-TI', 'ScheduleCYLA', 'ScheduleBFLA', 'ScheduleCFL', 'ScheduleOS'];
+const SECTIONS = [
+  'PartB-TI',
+  'ScheduleCYLA',
+  'ScheduleBFLA',
+  'ScheduleCFL',
+  'ScheduleOS',
+  'ScheduleCGFor23',
+  'ScheduleSI',
+];
 
 function resolve(node) {
   while (node && node.$ref) node = defs[node.$ref.replace('#/definitions/', '')];

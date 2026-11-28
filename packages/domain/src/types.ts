@@ -298,6 +298,27 @@ export interface SelectedRegimeDetail {
   deductionsClaimedByCode: Record<string, DecimalString>;
   /** Relief under section 89, if any; absent when no relief is recorded. */
   reliefUnderSection89?: DecimalString;
+  /** Capital gains of the applied regime; absent when the case has no capital transfers. */
+  capitalGains?: {
+    /** Net gain per bucket after set-off and the s.112A exemption. */
+    buckets: Array<{
+      code: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB';
+      gain: DecimalString;
+      /** Special rate as a fraction ("0.20"); absent for slab-rate gains. */
+      rate?: DecimalString;
+      /** Tax at that rate after unused basic exemption; absent for slab-rate gains. */
+      tax?: DecimalString;
+    }>;
+    /** The s.112A annual exemption used. */
+    exemption112A: DecimalString;
+    /** Gains before set-off, per transaction. */
+    lines: Array<{
+      transactionId: UUID;
+      bucket: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB';
+      amount: DecimalString;
+      longTerm: boolean;
+    }>;
+  };
   presumptive: {
     lines: Array<{
       itemId: UUID;
