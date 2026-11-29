@@ -380,6 +380,55 @@ export interface SelectedRegimeDetail {
     }>;
     income: DecimalString;
   };
+  /** Business income on regular books and the settlement of business losses; absent when neither applies. */
+  businessBooks?: {
+    lines: Array<{
+      itemId: UUID;
+      natureOfBusiness: string;
+      speculative: boolean;
+      netProfitPerBooks: DecimalString;
+      additions: Array<{ section: string; amount: DecimalString }>;
+      deductions: Array<{ section: string; amount: DecimalString }>;
+      bookDepreciation: DecimalString;
+      taxDepreciation: DecimalString;
+      blocks: Array<{
+        code: string;
+        rate: DecimalString;
+        openingWdv: DecimalString;
+        additionsFull: DecimalString;
+        additionsHalf: DecimalString;
+        saleProceeds: DecimalString;
+        depreciation: DecimalString;
+        closingWdv: DecimalString;
+      }>;
+      incomeBeforeDepreciation: DecimalString;
+      income: DecimalString;
+    }>;
+    settlement: {
+      businessIncome: DecimalString;
+      speculativeIncome: DecimalString;
+      currentYearLoss: DecimalString;
+      currentYearSpeculativeLoss: DecimalString;
+      currentYearUnabsorbedDepreciation: DecimalString;
+      lossAgainstOtherHeads: DecimalString;
+      depreciationAgainstOtherHeads: DecimalString;
+      contribution: DecimalString;
+      broughtForward: Array<{
+        lossId: UUID;
+        kind: 'BUSINESS' | 'SPECULATIVE' | 'DEPRECIATION';
+        originPeriodCode: string;
+        opening: DecimalString;
+        used: DecimalString;
+        remaining: DecimalString;
+        lapsed: boolean;
+      }>;
+      carryForward: {
+        businessLoss: DecimalString;
+        speculativeLoss: DecimalString;
+        unabsorbedDepreciation: DecimalString;
+      };
+    };
+  };
   houseProperty: {
     properties: Array<{
       itemId: UUID;

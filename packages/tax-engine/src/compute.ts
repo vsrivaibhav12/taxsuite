@@ -29,7 +29,13 @@ import { computeInterest } from './computation/interest';
 import { computeSection89Relief } from './computation/relief';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
-import { computeBooksIncome } from './computation/business-books';
+import { computeBooksIncome, type BooksComputation } from './computation/business-books';
+import {
+  isBusinessLossHead,
+  readBusinessLossBalances,
+  settleBusinessLosses,
+  type BusinessSettlement,
+} from './computation/business-losses';
 import { computePresumptiveIncome, type PresumptiveComputation } from './computation/presumptive';
 import { resolveAgeCategory } from './computation/age-category';
 
@@ -70,6 +76,7 @@ interface RegimeResult {
     professionalTax: Decimal;
   };
   houseProperty: HousePropertyComputation;
+  business: BusinessSettlement;
   deductionsByCode: Record<string, { claimed: Decimal; allowed: Decimal }>;
 }
 
@@ -117,14 +124,22 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues, reader });
   const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
   const books = computeBooksIncome({ input, reader, trace, issues });
-  if (books.income.isNegative()) {
-    issues.blocker(
-      'BUSINESS_LOSS_SETOFF_UNSUPPORTED',
-      `the books show a business loss of ${formatDecimal(books.income.negated())}; its set-off and carry-forward are not in this release`,
-      '/incomeItems',
-    );
-  }
-  const businessIncome = presumptive.income.plus(books.income);
+  const businessBalances = readBusinessLossBalances(input, reader, issues);
+  const ordinaryBooks = books.lines.filter((line) => !line.speculative);
+  const businessBeforeDepreciation = ordinaryBooks.reduce(
+    (sum, line) => sum.plus(line.incomeBeforeDepreciation),
+    presumptive.income,
+  );
+  const businessDepreciation = ordinaryBooks.reduce(
+    (sum, line) => sum.plus(line.taxDepreciation),
+    ZERO,
+  );
+  // What the business head offers other heads' losses, before its own loss is settled (never below zero).
+  const businessRoom = businessBeforeDepreciation
+    .minus(businessDepreciation)
+    .plus(books.speculativeIncome);
+  const businessPre = businessRoom.isNegative() ? ZERO : businessRoom;
+  let businessBlocked = false;
   const capitalGains = computeCapitalGains({ input, reader, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
   if (regimes.length === 0 && !issues.hasBlockers()) {
@@ -149,10 +164,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       .filter((bucket) => bucket.rate !== undefined && bucket.code !== 'VDA_115BBH')
       .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO)
       .plus(capitalGains.exemption112A);
-    const normalRoom = salary.income
-      .plus(otherSources.taxable)
-      .plus(businessIncome)
-      .plus(slabGains);
+    const normalRoom = salary.income.plus(otherSources.taxable).plus(businessPre).plus(slabGains);
     const houseProperty = computeHouseProperty({
       input,
       regime,
@@ -161,13 +173,54 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       trace,
       issues,
     });
+    const businessSettlement = settleBusinessLosses({
+      incomeBeforeDepreciation: businessBeforeDepreciation,
+      depreciation: businessDepreciation,
+      speculativeIncome: books.speculativeIncome,
+      balances: businessBalances,
+      otherRoom: (otherSources.taxable.isNegative() ? ZERO : otherSources.taxable).plus(
+        houseProperty.contribution.isNegative() ? ZERO : houseProperty.contribution,
+      ),
+      currentPeriodCode: input.case.taxPeriod.periodCode,
+    });
+    const settledElsewhere = businessSettlement.lossAgainstOtherHeads.plus(
+      businessSettlement.depreciationAgainstOtherHeads,
+    );
+    if (
+      !businessBlocked &&
+      houseProperty.contribution.isNegative() &&
+      settledElsewhere.greaterThan(0)
+    ) {
+      businessBlocked = true;
+      issues.blocker(
+        'BUSINESS_AND_HOUSE_LOSS_TOGETHER',
+        'a business loss (or unabsorbed depreciation) and a house-property loss both need other income to absorb them; the order between them is not in this release',
+        '/incomeItems',
+      );
+    }
+    const gainsToAbsorb = capitalGains.buckets
+      .filter((bucket) => bucket.code !== 'VDA_115BBH')
+      .reduce((sum, bucket) => sum.plus(bucket.gain), ZERO);
+    if (
+      !businessBlocked &&
+      gainsToAbsorb.greaterThan(0) &&
+      (businessSettlement.unabsorbedAgainstGains.greaterThan(0) ||
+        businessSettlement.depreciationNotAbsorbed.greaterThan(0))
+    ) {
+      businessBlocked = true;
+      issues.blocker(
+        'BUSINESS_LOSS_AGAINST_GAINS_UNSUPPORTED',
+        'a business loss or unabsorbed depreciation is left after other income and the case has capital gains that would absorb it; that set-off is not in this release',
+        '/incomeItems',
+      );
+    }
     const lossAgainstGains = houseProperty.contribution.isNegative()
       ? houseProperty.contribution.negated().minus(normalRoom.isNegative() ? ZERO : normalRoom)
       : ZERO;
     const regimeGains = setOffLossAgainstGains(capitalGains, lossAgainstGains);
     const grossTotalIncome = salary.income
       .plus(otherSources.taxable)
-      .plus(businessIncome)
+      .plus(businessSettlement.contribution)
       .plus(houseProperty.contribution)
       .plus(capitalGains.total);
     trace.add({
@@ -325,6 +378,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       },
       deductionsByCode: deductions.byCode,
       houseProperty,
+      business: businessSettlement,
     });
   }
 
@@ -473,7 +527,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
   }
   if (presumptive.sourceItemIds.length > 0 || books.sourceItemIds.length > 0) {
-    incomeByHead['BUSINESS_PROFESSION'] = formatDecimal(businessIncome);
+    incomeByHead['BUSINESS_PROFESSION'] = formatDecimal(chosen.business.contribution);
   }
   if (chosen.houseProperty.sourceItemIds.length > 0) {
     incomeByHead['HOUSE_PROPERTY'] = formatDecimal(chosen.houseProperty.contribution);
@@ -503,6 +557,9 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     selectedRegimeDetail: {
       houseProperty: housePropertyDetail(chosen.houseProperty),
       presumptive: presumptiveDetail(presumptive),
+      ...(books.sourceItemIds.length > 0 || businessBalances.length > 0
+        ? { businessBooks: businessBooksDetail(books, chosen.business) }
+        : {}),
       ...(capitalGains.sourceItemIds.length > 0
         ? {
             capitalGains: {
@@ -798,7 +855,9 @@ function reportSnapshotGaps(
   if (
     input.losses.some(
       (loss) =>
-        loss.lossHeadCode !== 'HOUSE_PROPERTY' && !isCapitalGainsLossHead(loss.lossHeadCode),
+        loss.lossHeadCode !== 'HOUSE_PROPERTY' &&
+        !isCapitalGainsLossHead(loss.lossHeadCode) &&
+        !isBusinessLossHead(loss.lossHeadCode),
     )
   ) {
     issues.blocker('LOSSES_UNSUPPORTED', 'loss set-off for this loss head requires a loss rule');
@@ -1241,4 +1300,66 @@ function computeSpecialRateTax(args: {
     });
   }
   return { total, byBucket };
+}
+
+function businessBooksDetail(
+  books: BooksComputation,
+  settlement: BusinessSettlement,
+): NonNullable<SelectedRegimeDetail['businessBooks']> {
+  return {
+    lines: books.lines.map((line) => ({
+      itemId: line.itemId,
+      natureOfBusiness: line.natureOfBusiness,
+      speculative: line.speculative,
+      netProfitPerBooks: formatDecimal(line.netProfitPerBooks),
+      additions: line.additions.map((entry) => ({
+        section: entry.section,
+        amount: formatDecimal(entry.amount),
+      })),
+      deductions: line.deductions.map((entry) => ({
+        section: entry.section,
+        amount: formatDecimal(entry.amount),
+      })),
+      bookDepreciation: formatDecimal(line.bookDepreciation),
+      taxDepreciation: formatDecimal(line.taxDepreciation),
+      blocks: line.blocks.map((block) => ({
+        code: block.code,
+        rate: formatDecimal(block.rate, { scale: 3 }),
+        openingWdv: formatDecimal(block.openingWdv),
+        additionsFull: formatDecimal(block.additionsFull),
+        additionsHalf: formatDecimal(block.additionsHalf),
+        saleProceeds: formatDecimal(block.saleProceeds),
+        depreciation: formatDecimal(block.depreciation),
+        closingWdv: formatDecimal(block.closingWdv),
+      })),
+      incomeBeforeDepreciation: formatDecimal(line.incomeBeforeDepreciation),
+      income: formatDecimal(line.income),
+    })),
+    settlement: {
+      businessIncome: formatDecimal(settlement.businessIncome),
+      speculativeIncome: formatDecimal(settlement.speculativeIncome),
+      currentYearLoss: formatDecimal(settlement.currentYearLoss),
+      currentYearSpeculativeLoss: formatDecimal(settlement.currentYearSpeculativeLoss),
+      currentYearUnabsorbedDepreciation: formatDecimal(
+        settlement.currentYearUnabsorbedDepreciation,
+      ),
+      lossAgainstOtherHeads: formatDecimal(settlement.lossAgainstOtherHeads),
+      depreciationAgainstOtherHeads: formatDecimal(settlement.depreciationAgainstOtherHeads),
+      contribution: formatDecimal(settlement.contribution),
+      broughtForward: settlement.broughtForward.map((balance) => ({
+        lossId: balance.lossId,
+        kind: balance.kind,
+        originPeriodCode: balance.originPeriodCode,
+        opening: formatDecimal(balance.opening),
+        used: formatDecimal(balance.used),
+        remaining: formatDecimal(balance.remaining),
+        lapsed: balance.lapsed,
+      })),
+      carryForward: {
+        businessLoss: formatDecimal(settlement.carryForward.businessLoss),
+        speculativeLoss: formatDecimal(settlement.carryForward.speculativeLoss),
+        unabsorbedDepreciation: formatDecimal(settlement.carryForward.unabsorbedDepreciation),
+      },
+    },
+  };
 }

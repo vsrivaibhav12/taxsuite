@@ -199,22 +199,4 @@ describe('books income in a full computation', () => {
     );
     expect(output.incomeByHead['BUSINESS_PROFESSION']).toBe('900000.00');
   });
-
-  it('blocks a business loss until its set-off is built', () => {
-    const input = withFyPeriodCode(syntheticInput());
-    expect(() =>
-      computeTaxCase(
-        syntheticRequest({
-          input: {
-            ...input,
-            incomeItems: [books(1, { netProfitPerBooks: '-100000.00' })],
-            capitalTransactions: [],
-            deductions: [],
-            credits: [],
-          },
-          rules: createAy202627Bundle(),
-        }),
-      ),
-    ).toThrow(/business loss/);
-  });
 });

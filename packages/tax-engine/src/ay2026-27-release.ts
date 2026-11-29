@@ -151,6 +151,8 @@ const P: Record<string, unknown> = {
     { code: 'SHIPS_VESSELS', label: 'Ships, vessels and similar', rate: '0.20' },
   ],
   'BP.DEPRECIATION.HALF_RATE_DAYS': '180',
+  'BP.LOSS_CARRY_FORWARD_YEARS': '8',
+  'BP.SPECULATIVE_LOSS_CARRY_FORWARD_YEARS': '4',
   // Capital gains (transfers on or after 23 July 2024), ss.45, 48, 50AA, 111A, 112, 112A.
   'CG.PERIOD.FROM': '2025-04-01',
   'CG.PERIOD.TO': '2026-03-31',
@@ -668,6 +670,19 @@ const SOURCES: Record<string, RuleParameterSource> = {
     's.32(1) second proviso',
     ITA,
     A('A-090', 'An asset used for fewer than 180 days in the year earns half the rate.'),
+  ),
+  'BP.LOSS_CARRY_FORWARD_YEARS': cite(
+    's.72(3)',
+    ITA,
+    A('A-092', 'A business loss is carried forward for eight assessment years (owner-unverified).'),
+  ),
+  'BP.SPECULATIVE_LOSS_CARRY_FORWARD_YEARS': cite(
+    's.73(4)',
+    ITA,
+    A(
+      'A-092',
+      'A speculative loss is carried forward for four assessment years (owner-unverified).',
+    ),
   ),
   'CG.CII': cite(
     's.48 Explanation, notified Cost Inflation Index',
