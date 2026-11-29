@@ -1741,6 +1741,40 @@ export class TaxInputService {
    */
   async snapshotCurrency(actor: ActorContext, caseId: UUID): Promise<SnapshotCurrency> {
     await this.requireCase(actor, caseId, { editable: false });
+    const collections = await this.readInputCollections(actor, caseId);
+    return this.currencyFor(actor, caseId, collections);
+  }
+
+  /**
+   * Completeness and snapshot currency from one read of the case inputs, for callers (case
+   * readiness) that need both and would otherwise read the same seven collections twice.
+   */
+  async assessInputState(
+    actor: ActorContext,
+    caseId: UUID,
+  ): Promise<{
+    completeness: Awaited<ReturnType<TaxInputService['checkCompleteness']>>;
+    currency: SnapshotCurrency;
+  }> {
+    await this.requireCase(actor, caseId, { editable: false });
+    const collections = await this.readInputCollections(actor, caseId);
+    const assessment = assessCompleteness({
+      income: collections.income,
+      deductions: collections.deductions,
+      credits: collections.credits,
+      elections: collections.elections,
+      facts: collections.facts,
+      losses: collections.losses,
+      capitalTransactions: collections.capitalTransactions,
+    });
+    return {
+      completeness: { ...assessment, overrideToken: blockerToken(assessment.blockers) },
+      currency: await this.currencyFor(actor, caseId, collections),
+    };
+  }
+
+  /** One read of every input collection that completeness and snapshot currency depend on. */
+  async readInputCollections(actor: ActorContext, caseId: UUID) {
     const [
       list,
       income,
@@ -1762,17 +1796,27 @@ export class TaxInputService {
       this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
       this.inputs.listBookStatementsForSnapshot(actor.firmId, caseId),
     ]);
+    return {
+      list,
+      income,
+      deductions,
+      credits,
+      elections,
+      facts,
+      losses,
+      capitalTransactions,
+      bookSources,
+    };
+  }
+
+  private async currencyFor(
+    actor: ActorContext,
+    caseId: UUID,
+    collections: Awaited<ReturnType<TaxInputService['readInputCollections']>>,
+  ): Promise<SnapshotCurrency> {
+    const { list, bookSources, ...inputs } = collections;
     const currentStateSha256 = inputStateSha256(
-      buildInputState({
-        facts,
-        income,
-        deductions,
-        credits,
-        elections,
-        losses,
-        capitalTransactions,
-        bookStatements: resolveBookStatements(bookSources),
-      }),
+      buildInputState({ ...inputs, bookStatements: resolveBookStatements(bookSources) }),
     );
     const latest = [...list].sort((a, b) => b.snapshotVersion - a.snapshotVersion)[0] ?? null;
     if (!latest) {

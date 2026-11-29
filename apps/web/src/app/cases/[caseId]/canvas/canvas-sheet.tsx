@@ -1,12 +1,9 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { CapitalGainsSchedule } from '../../../../components/capital-gains-schedule';
 import { CreditSchedule } from '../../../../components/credit-schedule';
-import { BusinessSchedule } from '../../../../components/business-schedule';
-import { HousePropertySchedule } from '../../../../components/house-property-schedule';
-import { LossBalancesSchedule } from '../../../../components/loss-balances-schedule';
 import { InlineCredits, InlineDeductions, InlineOtherSources } from './rows/inline-tables';
 import { DeductionSchedule } from '../../../../components/deduction-schedule';
 import { ElectionsEditor } from '../../../../components/election-editor';
@@ -17,6 +14,20 @@ import { sectionTone, type AnchorSection } from '../../../../lib/canvas';
 import { latestRunWithOutput, traceAmount, type CanvasData } from '../../../../lib/canvas-data';
 import { formatInr } from '../../../../lib/format-inr';
 import { caseLabel } from '../../../../lib/workbench';
+
+// Schedules that apply to only some returns load on demand instead of with the canvas.
+const CapitalGainsSchedule = dynamic(() =>
+  import('../../../../components/capital-gains-schedule').then((m) => m.CapitalGainsSchedule),
+);
+const BusinessSchedule = dynamic(() =>
+  import('../../../../components/business-schedule').then((m) => m.BusinessSchedule),
+);
+const HousePropertySchedule = dynamic(() =>
+  import('../../../../components/house-property-schedule').then((m) => m.HousePropertySchedule),
+);
+const LossBalancesSchedule = dynamic(() =>
+  import('../../../../components/loss-balances-schedule').then((m) => m.LossBalancesSchedule),
+);
 
 function Card({
   section,

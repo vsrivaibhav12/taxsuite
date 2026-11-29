@@ -56,7 +56,14 @@ async function json<T>(url: string): Promise<{ value: T; etag: string | null }> 
  * Reads everything the canvas shows through the existing GET endpoints. Nothing
  * is computed here; a failed section is reported by name, never shown as empty.
  */
-export async function loadCanvasData(caseId: string): Promise<CanvasData> {
+export async function loadCanvasData(
+  caseId: string,
+  /**
+   * After a schedule save, the firm-wide lists (clients, assigned cases, firm members) cannot have
+   * changed, so they are carried over from the previous load instead of fetched again.
+   */
+  reuse?: Pick<CanvasData, 'assignedCases' | 'clients' | 'members'>,
+): Promise<CanvasData> {
   const { value: taxCase, etag: taxCaseEtag } = await json<TaxCase>(`${API}/tax-cases/${caseId}`);
   const failed: string[] = [];
   const settle = async <T>(label: string, url: string, fallback: T): Promise<T> => {
@@ -105,13 +112,19 @@ export async function loadCanvasData(caseId: string): Promise<CanvasData> {
     items<CalculationRun>('Calculation runs', 'calculations?limit=25'),
     items<ReturnReviewPackage>('Return packages', 'return-packages'),
     settle<CaseReadiness | null>('Readiness', `${API}/tax-cases/${caseId}/readiness`, null),
-    settle<{ items: TaxCase[] }>(
-      'Assigned cases',
-      `${API}/tax-cases?assignedTo=me&assignedRole=either&limit=100`,
-      { items: [] },
-    ),
-    settle<{ items: Client[] }>('Clients', `${API}/clients?limit=100`, { items: [] }),
-    settle<{ items: FirmMember[] }>('Firm members', `${API}/firm-members`, { items: [] }),
+    reuse
+      ? Promise.resolve({ items: reuse.assignedCases })
+      : settle<{ items: TaxCase[] }>(
+          'Assigned cases',
+          `${API}/tax-cases?assignedTo=me&assignedRole=either&limit=100`,
+          { items: [] },
+        ),
+    reuse
+      ? Promise.resolve({ items: reuse.clients })
+      : settle<{ items: Client[] }>('Clients', `${API}/clients?limit=100`, { items: [] }),
+    reuse
+      ? Promise.resolve({ items: reuse.members })
+      : settle<{ items: FirmMember[] }>('Firm members', `${API}/firm-members`, { items: [] }),
   ]);
 
   return {

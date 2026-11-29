@@ -58,12 +58,25 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const commandRef = useRef<HTMLInputElement>(null);
   const switcherRef = useRef<HTMLDivElement>(null);
   const lastRunId = useRef<string | null>(null);
+  const dataRef = useRef<CanvasData | null>(null);
+  // Set by a schedule save so the next reload skips the lists a save cannot change.
+  const lightReload = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    void loadCanvasData(caseId)
+    const previous = dataRef.current;
+    const reusable =
+      lightReload.current &&
+      previous !== null &&
+      previous.taxCase.id === caseId &&
+      !previous.failed.some((label) =>
+        ['Assigned cases', 'Clients', 'Firm members'].includes(label),
+      );
+    lightReload.current = false;
+    void loadCanvasData(caseId, reusable ? previous : undefined)
       .then((next) => {
         if (cancelled) return;
+        dataRef.current = next;
         setData(next);
         setError(null);
         // A new run clears the stale marker; a reload with the same runs keeps it.
@@ -87,6 +100,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
   // Every schedule save lands here: reload from the server and mark the run stale.
   const onChanged = useCallback(() => {
+    lightReload.current = true;
     setStale(true);
     setToast('Saved. The tax figures are stale until you recompute from Explain.');
     setReloadKey((key) => key + 1);

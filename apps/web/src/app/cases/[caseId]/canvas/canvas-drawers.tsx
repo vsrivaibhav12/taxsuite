@@ -1,8 +1,8 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { MouseEvent, ReactNode } from 'react';
 import type { components } from '@taxsuite/api-client';
-import { ImportsReconciliation } from '../../../../components/imports-reconciliation';
 import { CaseProgress } from '../../../../components/case-progress';
 import { PreviewPanel } from '../../../../components/preview-panel';
 import { CanvasFactReview } from './canvas-fact-review';
@@ -17,17 +17,28 @@ import {
   CanvasReviewDecision,
 } from './canvas-case-record';
 import { PortalIssues } from './canvas-portal-issues';
-import { CanvasOpsDrawer } from './canvas-ops-drawer';
-import { CanvasPackageReview } from './canvas-package-review';
 import { PriorYearMissingItems } from '../../../../components/prior-year-missing-items';
 import { canvasSectionHref } from '../../../../lib/readiness';
-import { CanvasBooksDrawer } from './canvas-books-drawer';
-import { CanvasNoticesDrawer } from './canvas-notices-drawer';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { utcTimestamp } from '../../../../lib/workbench';
 
 type CalculationRun = components['schemas']['CalculationRun'];
+
+// The heavy drawers load only when opened, so they stay out of the canvas route's first load.
+const ImportsReconciliation = dynamic(() =>
+  import('../../../../components/imports-reconciliation').then((m) => m.ImportsReconciliation),
+);
+const CanvasOpsDrawer = dynamic(() => import('./canvas-ops-drawer').then((m) => m.CanvasOpsDrawer));
+const CanvasPackageReview = dynamic(() =>
+  import('./canvas-package-review').then((m) => m.CanvasPackageReview),
+);
+const CanvasBooksDrawer = dynamic(() =>
+  import('./canvas-books-drawer').then((m) => m.CanvasBooksDrawer),
+);
+const CanvasNoticesDrawer = dynamic(() =>
+  import('./canvas-notices-drawer').then((m) => m.CanvasNoticesDrawer),
+);
 
 function Frame({
   id,

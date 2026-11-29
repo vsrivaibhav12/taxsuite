@@ -264,11 +264,6 @@ export class PgComputationRepository implements ComputationRepository {
 }
 
 function mapRunSummary(row: Omit<RunRow, 'input_snapshot'>): CalculationRunSummaryRecord {
-  const { inputSnapshot: _omitted, ...summary } = mapRun({ ...row, input_snapshot: null });
-  return summary;
-}
-
-function mapRun(row: RunRow): CalculationRunRecord {
   return {
     id: row.id,
     caseId: row.tax_case_id,
@@ -285,7 +280,6 @@ function mapRun(row: RunRow): CalculationRunRecord {
     framework: row.framework,
     periodCode: row.period_code,
     status: row.computation_status,
-    inputSnapshot: row.input_snapshot,
     inputSha256: row.input_sha256,
     outputSnapshot: row.output_snapshot,
     outputSha256: row.output_sha256,
@@ -296,6 +290,10 @@ function mapRun(row: RunRow): CalculationRunRecord {
     createdAt: toIso(row.created_at),
     supersededByRunId: row.superseded_by_id,
   };
+}
+
+function mapRun(row: RunRow): CalculationRunRecord {
+  return { ...mapRunSummary(row), inputSnapshot: row.input_snapshot };
 }
 
 function mapApproval(row: ApprovalRow): CalculationApprovalRecord {

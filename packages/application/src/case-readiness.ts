@@ -804,16 +804,19 @@ export class CaseReadinessService {
       }
     };
 
-    const [profile, documents, facts, income, completeness, runs, summaries] = await Promise.all([
+    const [profile, documents, facts, income, inputState, runs, summaries] = await Promise.all([
       settled(() => this.profiles.get(actor, record.clientId)),
       settled(() => this.documents.list(actor, caseId)),
       settled(() => this.inputs.listTaxFacts(actor, caseId, {})),
       settled(() => this.inputs.listIncomeItems(actor, caseId)),
-      settled(() => this.inputs.checkCompleteness(actor, caseId)),
+      // Completeness and currency share one read of the input collections.
+      settled(() => this.inputs.assessInputState(actor, caseId)),
       settled(() => this.computations.listRuns(actor, caseId, 25)),
       settled(() => this.inputs.listReconciliations(actor, caseId, 25)),
     ]);
-    const currency = await this.inputs.snapshotCurrency(actor, caseId);
+    const completeness = inputState?.completeness ?? null;
+    // When the shared read was suppressed above, the direct call raises the same failure as before.
+    const currency = inputState?.currency ?? (await this.inputs.snapshotCurrency(actor, caseId));
 
     let reconciliations: ReadinessInput['reconciliations'] = null;
     if (summaries) {
