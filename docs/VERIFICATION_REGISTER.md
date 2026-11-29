@@ -31,6 +31,7 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Business loss settlement (ss.32(2), 71, 72, 73) | A-092 | UNVERIFIED | | Built 2026-11-29; set-off against capital gains and a simultaneous house-property loss block the run |
 | ITR-3 statements: statement lines, builder, snapshot binding, one source of profit | A-093 to A-097 | UNVERIFIED | | Built 2026-11-29 (engine and snapshot; no data entry for stock facts or mapping of the new lines beyond the existing picker, no ITR-3 adapter yet) |
 | ITR-3 adapter (regular books, business income only): statements, OI, BP, depreciation, TI, TTI, portal rules | A-098 to A-101 | UNVERIFIED | | Built 2026-11-29; not yet routed, exported or shown in the web app; loss set-off, other heads and Schedule VIA not built; needs a portal upload test |
+| ITR-3 loss schedules inside the business head (CYLA, BFLA, CFL, UD) and carry-forward timing | A-108, A-109 | UNVERIFIED | | Built 2026-11-30; set-off against other heads, speculative and s.35 losses not built; the year-row placement in Schedule UD and the loss-versus-depreciation split in CYLA need a portal upload test |
 | Canvas workspace and design system | | UNVERIFIED | | |
 
 | Official portal acquisition (prefill, AIS, 26AS) | A-103 to A-107 | UNVERIFIED | | Built 2026-11-29; synthetic artifact tests and PostgreSQL/API acquisition, lineage, duplicate and source-set reconciliation coverage; authenticated portal selectors and real layouts still need owner verification |

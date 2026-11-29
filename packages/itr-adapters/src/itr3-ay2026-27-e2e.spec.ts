@@ -367,11 +367,14 @@ describe('ITR-3 AY 2026-27: business loss schedules', () => {
     incomeItems: [losingBusiness],
     books: { ...caseInput().books!, ledgers: losingLedgers() },
   });
+  const cflPath = (name: string) => `${ROOT}/ScheduleCFL/${name}/LossSummaryDetail`;
   const cfl = (name: string) =>
     `${ROOT}/ScheduleCFL/${name}/LossSummaryDetail/BusLossOthThanSpecLossCF`;
 
   it('carries the year loss and the unabsorbed depreciation forward', () => {
-    const { draft, computation, unexplained } = lossIssues(losing() as never);
+    const { draft, computation, unexplained } = lossIssues(
+      losing() as unknown as Partial<TaxCaseInput>,
+    );
     expect(unexplained).toEqual([]);
     const p = draft.payload;
     // Loss before depreciation 1,185,000 (-1,300,000 + 100,000 book depreciation + 15,000 s.40A(3)).
@@ -447,7 +450,7 @@ describe('ITR-3 AY 2026-27: business loss schedules', () => {
 
   it('does not carry the year loss forward when the return is late, but keeps depreciation', () => {
     const { draft, unexplained } = lossIssues({
-      ...(losing() as never),
+      ...(losing() as unknown as Partial<TaxCaseInput>),
       facts: FACTS.map((item) =>
         item.factCode === 'ITR_FILING_DATE' ? { ...item, value: '2026-11-15' } : item,
       ),
@@ -464,11 +467,11 @@ describe('ITR-3 AY 2026-27: business loss schedules', () => {
     const { draft } = lossIssues({
       losses: [bfLoss(30, 'BUSINESS_LOSS', 'FY2023-24', '300000.00', '2024-07-30')] as never,
     });
-    const tampered = structuredClone(draft.payload) as Record<string, any>;
-    tampered['ITR'].ITR3.ScheduleBFLA.TotalBFLossSetOff.TotBFLossSetoff += 1;
-    tampered[
-      'ITR'
-    ].ITR3.ScheduleCFL.TotalLossCFSummary.LossSummaryDetail.BusLossOthThanSpecLossCF += 7;
+    const tampered = structuredClone(draft.payload);
+    const bfla = at(tampered, `${ROOT}/ScheduleBFLA/TotalBFLossSetOff`) as Record<string, number>;
+    bfla['TotBFLossSetoff'] = (bfla['TotBFLossSetoff'] ?? 0) + 1;
+    const cfl = at(tampered, cflPath('TotalLossCFSummary')) as Record<string, number>;
+    cfl['BusLossOthThanSpecLossCF'] = (cfl['BusLossOthThanSpecLossCF'] ?? 0) + 7;
     expect(checkPortalRules(tampered).length).toBeGreaterThan(0);
   });
 });
