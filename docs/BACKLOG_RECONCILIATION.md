@@ -101,7 +101,7 @@ interest releases, not engineering-only computation.
 | TAX-PGBP-002 | 8 | Implement normal-books P&L and depreciation engine | In Progress | Book profit, s.32 block depreciation and the trading, profit and loss and balance sheet statements from a confirmed trial balance built 2026-11-29; manufacturing account not built; owner-unverified (A-090, A-093 to A-097). |
 | TAX-PGBP-003 | 8 | Implement disallowances and Tally tax-adjustment mapping | In Progress | Disallowances and allowances by section and the Tally ledger-to-statement-line mapping built 2026-11-29; ledger classification by name and the web mapping screens still open; owner-unverified (A-091, A-094). |
 | ITR-005 | 8 | Build AY 2026-27 ITR-4 adapter | In Progress | ITR-4 adapter, portal rules, Category B/D warnings built; owner-unverified (A-031..A-035). |
-| ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | In Progress | ITR-3 adapter built 2026-11-29 for business income on regular books: statements, Part A-OI, Schedule BP, depreciation, B-TI and B-TTI, with ITR-3 portal rules; other heads, loss set-off and Schedule VIA are gaps; owner-unverified (A-098 to A-102). |
+| ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | In Progress | ITR-3 adapter built 2026-11-29 for business income on regular books: statements, Part A-OI, Schedule BP, depreciation, B-TI and B-TTI, with ITR-3 portal rules; loss schedules (CYLA, BFLA, CFL, UD) built 2026-11-30 for losses inside the business head; other heads, set-off between heads and Schedule VIA are gaps; owner-unverified (A-098 to A-102, A-108, A-109). |
 
 ## Tickets advanced this cycle (Wave 2 remediation — 22 November 2026)
 
