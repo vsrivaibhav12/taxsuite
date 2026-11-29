@@ -30,4 +30,5 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Business income on regular books (book profit, disallowances, s.32 depreciation) | A-090, A-091 | UNVERIFIED | | Built 2026-11-29 (engine only; no data entry screen, no ITR-3 adapter yet) |
 | Business loss settlement (ss.32(2), 71, 72, 73) | A-092 | UNVERIFIED | | Built 2026-11-29; set-off against capital gains and a simultaneous house-property loss block the run |
 | ITR-3 statements: statement lines, builder, snapshot binding, one source of profit | A-093 to A-097 | UNVERIFIED | | Built 2026-11-29 (engine and snapshot; no data entry for stock facts or mapping of the new lines beyond the existing picker, no ITR-3 adapter yet) |
+| ITR-3 adapter (regular books, business income only): statements, OI, BP, depreciation, TI, TTI, portal rules | A-098 to A-101 | UNVERIFIED | | Built 2026-11-29; not yet routed, exported or shown in the web app; loss set-off, other heads and Schedule VIA not built; needs a portal upload test |
 | Canvas workspace and design system | | UNVERIFIED | | |

@@ -1,0 +1,658 @@
+import type { TaxCaseInput } from '@taxsuite/domain';
+import { parseMoney, portalTaxChain, statementsFromInput } from '@taxsuite/tax-engine';
+import {
+  DraftBuilder,
+  ITR1_AY2026_27_ADAPTER_VERSION,
+  mapIdentity,
+  type ItrDraftInput,
+  type ItrDraftResult,
+} from './itr1-ay2026-27';
+import { mapBusiness } from './itr3-business';
+import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
+import { mapStatements } from './itr3-statements';
+import { toDecimal, toNumber } from './rupee';
+
+/**
+ * ITR-3 (AY 2026-27) draft mapper for a resident individual whose only income is from a business
+ * or profession on regular books of account (assumptions A-093 to A-101, owner-unverified).
+ *
+ * The balance sheet, trading account and profit and loss account come from the confirmed trial
+ * balance; Part A-OI, Schedule BP and the depreciation schedules from the engine. Salary, house
+ * property, other sources and capital gains are not built for ITR-3: when the case has any, their
+ * amounts are carried in Part B-TI and a gap says their schedules are missing. Loss set-off
+ * (CYLA, BFLA, CFL) is withheld the same way. Anything the case cannot source (residential status
+ * and the other questionnaire answers, the audit answers) is a gap, never an invented value.
+ */
+export const ITR3_AY2026_27_ADAPTER_VERSION = ITR1_AY2026_27_ADAPTER_VERSION;
+
+const AUDIT_DUE_DATES = ['2026-08-31', '2026-10-31', '2026-11-30'];
+
+function fact(input: TaxCaseInput, code: string): unknown {
+  return input.facts.find((item) => item.factCode === code && item.status === 'CONFIRMED')?.value;
+}
+
+export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult {
+  const { input, computation } = request;
+  const b = new DraftBuilder(request.wholeRupeeRounding === true);
+  const base = '/ITR/ITR3';
+  const gen = `${base}/PartA_GEN1`;
+  const detail = computation.selectedRegimeDetail;
+  const s = (value: ReturnType<typeof parseMoney>): string => value.toFixed(2);
+
+  b.set(`${base}/Form_ITR3/FormName`, 'ITR-3', 'MAPPED_DIRECT', 'schema constant');
+  b.set(`${base}/Form_ITR3/Description`, 'FORM ITR-3', 'MAPPED_DIRECT', 'schema constant');
+  b.set(`${base}/Form_ITR3/AssessmentYear`, '2026', 'MAPPED_DIRECT', 'schema constant');
+  b.set(`${base}/Form_ITR3/SchemaVer`, 'Ver1.0', 'MAPPED_DIRECT', 'schema constant');
+  b.set(`${base}/Form_ITR3/FormVer`, 'Ver1.0', 'MAPPED_DIRECT', 'schema constant');
+
+  const software = request.softwareIdentity;
+  if (software) {
+    const info = `${base}/CreationInfo`;
+    b.set(`${info}/SWVersionNo`, software.swVersionNo, 'MAPPED_DIRECT', 'firm software identity');
+    b.set(`${info}/SWCreatedBy`, software.swCreatedBy, 'MAPPED_DIRECT', 'firm software identity');
+    b.set(
+      `${info}/JSONCreatedBy`,
+      software.jsonCreatedBy,
+      'MAPPED_DIRECT',
+      'firm software identity',
+    );
+    b.set(
+      `${info}/JSONCreationDate`,
+      software.jsonCreationDate,
+      'MAPPED_DIRECT',
+      'caller-supplied date',
+    );
+    b.set(
+      `${info}/IntermediaryCity`,
+      software.intermediaryCity,
+      'MAPPED_DIRECT',
+      'firm software identity',
+    );
+    b.set(`${info}/Digest`, '-', 'MAPPED_DIRECT', 'schema allows "-" when no digest is used');
+  } else {
+    b.gap(
+      `${base}/CreationInfo`,
+      'NO_SOURCE',
+      'software identity',
+      'Set TAXSUITE_SW_CREATED_BY once the firm has a software ID',
+    );
+  }
+
+  b.set(
+    `${base}/PartB_TTI`,
+    structuredClone(ITR3_ZERO_SKELETON['PartB_TTI']),
+    'MAPPED_DERIVED',
+    'schema-required amounts default to zero',
+  );
+
+  // ---- Part A General 1: identity and filing status.
+  mapIdentity(b, base, request.identity, {
+    personal: `${gen}/PersonalInfo`,
+    refund: `${base}/PartB_TTI/Refund/BankAccountDtls`,
+    filing: `${gen}/FilingStatus`,
+    employerCategory: false,
+  });
+  if (request.identity?.identity) {
+    b.set(
+      `${gen}/PersonalInfo/Status`,
+      'I',
+      'MAPPED_DERIVED',
+      'individual assessee (assumption A-033)',
+    );
+    b.set(
+      `${base}/PartB_TTI/Refund/BankAccountDtls/BankDtlsFlag`,
+      request.identity.identity.bankAccounts.length > 0 ? 'Y' : 'N',
+      'MAPPED_DERIVED',
+      'recorded bank accounts',
+    );
+  }
+  const fs = `${gen}/FilingStatus`;
+  b.set(`${fs}/IncFrmBusOrProf`, 'Y', 'MAPPED_DERIVED', 'the case has a business item');
+  const choice = (path: string, code: string, allowed: string[]): void => {
+    const value = fact(input, code);
+    if (typeof value === 'string' && allowed.includes(value)) {
+      b.set(path, value, 'MAPPED_DIRECT', `confirmed fact ${code}`);
+    } else {
+      b.gap(path, 'NO_SOURCE', 'facts', `Confirm the fact ${code} (${allowed.join(' or ')})`);
+    }
+  };
+  choice(`${fs}/ResidentialStatus`, 'RESIDENTIAL_STATUS', ['RES', 'NRI', 'NOR']);
+  choice(`${fs}/SeventhProvisio139`, 'SEVENTH_PROVISO_139', ['Y', 'N']);
+  choice(`${fs}/HeldUnlistedEqShrPrYrFlg`, 'HELD_UNLISTED_EQ_SHARES', ['Y', 'N']);
+  choice(`${fs}/FiiFpiFlag`, 'FII_FPI', ['Y', 'N']);
+  choice(`${fs}/ForeignExchangeFlag`, 'FOREIGN_EXCHANGE_TRANSACTIONS', ['Y', 'N']);
+  choice(`${base}/PartB_TTI/AssetOutIndiaFlag`, 'FOREIGN_ASSETS', ['YES', 'NO']);
+  if (computation.selectedRegimeCode === 'OLD' || computation.selectedRegimeCode === 'NEW') {
+    b.set(
+      `${fs}/OptOldRegimeCurrAY`,
+      computation.selectedRegimeCode === 'OLD' ? 'Y' : 'N',
+      'MAPPED_DERIVED',
+      'selectedRegimeCode',
+    );
+  } else {
+    b.gap(`${fs}/OptOldRegimeCurrAY`, 'SOURCE_NOT_ASSERTED', 'selectedRegimeCode');
+  }
+  const dueDate = fact(input, 'ITR_DUE_DATE');
+  const filingDate = fact(input, 'ITR_FILING_DATE');
+  const isDate = (value: unknown): value is string =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (typeof dueDate === 'string' && AUDIT_DUE_DATES.includes(dueDate)) {
+    b.set(`${fs}/ItrFilingDueDate`, dueDate, 'MAPPED_DIRECT', 'confirmed fact ITR_DUE_DATE');
+  } else {
+    b.gap(
+      `${fs}/ItrFilingDueDate`,
+      'NO_SOURCE',
+      'facts',
+      `Confirm ITR_DUE_DATE as one of ${AUDIT_DUE_DATES.join(', ')}`,
+    );
+  }
+  if (input.case?.purpose === 'REVISED') {
+    b.set(`${fs}/ReturnFileSec`, 17, 'MAPPED_DERIVED', 'case purpose REVISED (139(5))');
+  } else if (input.case?.purpose === 'ORIGINAL' && isDate(dueDate) && isDate(filingDate)) {
+    b.set(
+      `${fs}/ReturnFileSec`,
+      filingDate <= dueDate ? 11 : 12,
+      'MAPPED_DERIVED',
+      'ITR_FILING_DATE against ITR_DUE_DATE',
+    );
+  } else {
+    b.gap(
+      `${fs}/ReturnFileSec`,
+      'NO_SOURCE',
+      'case purpose and filing facts',
+      'Needs an ORIGINAL or REVISED case with confirmed due and filing dates',
+    );
+  }
+
+  // ---- Part A General 2: audit answers and the nature of business.
+  const audit = `${base}/PartA_GEN2/AuditInfo`;
+  choice(`${audit}/LiableSec44AAflg`, 'AUDIT_LIABLE_44AA', ['Y', 'N']);
+  choice(`${audit}/IncDclrdUs`, 'AUDIT_PRESUMPTIVE_DECLARED', ['Y', 'N']);
+  choice(`${audit}/LiableSec44ABflg`, 'AUDIT_LIABLE_44AB', ['Y', 'N']);
+  choice(`${audit}/LiableSec92Eflg`, 'AUDIT_LIABLE_92E', ['Y', 'N']);
+  choice(`${audit}/AccountAuditFlag`, 'AUDIT_ACCOUNTS_AUDITED_UNDER_OTHER_LAW', ['Y', 'N']);
+  if (fact(input, 'AUDIT_LIABLE_44AB') === 'Y') {
+    b.gap(
+      `${audit}/AuditReportFurnishDate`,
+      'NO_SOURCE',
+      'tax audit',
+      'The audit report details (date, acknowledgement number, auditor) are not captured; they are needed when s.44AB applies',
+    );
+  }
+  const businessItems = input.incomeItems.filter(
+    (item) => item.headCode === 'BUSINESS_PROFESSION' && item.details['scheme'] === 'BOOKS',
+  );
+  const natureCode = String(businessItems[0]?.details['natureOfBusiness'] ?? '');
+  if (/^\d{5}$/.test(natureCode)) {
+    b.set(
+      `${base}/PartA_GEN2/NatOfBus/NatureOfBusiness`,
+      [{ Code: natureCode }],
+      'MAPPED_DIRECT',
+      'business item natureOfBusiness',
+    );
+  } else {
+    b.gap(
+      `${base}/PartA_GEN2/NatOfBus`,
+      'NO_SOURCE',
+      'business item',
+      'Needs the five-digit nature of business code',
+    );
+  }
+
+  if (!detail) {
+    b.gap(
+      `${base}/PartB-TI`,
+      'SOURCE_NOT_ASSERTED',
+      'selectedRegimeDetail',
+      'This run predates selectedRegimeDetail; re-run the computation',
+    );
+    return result(b, request);
+  }
+
+  // ---- The statements and the business schedules.
+  const built = statementsFromInput(input);
+  let businessIncome = 0;
+  if (!built) {
+    b.gap(
+      `${base}/PARTA_BS`,
+      'NO_SOURCE',
+      'confirmed trial balance',
+      'ITR-3 needs a confirmed trial balance to write the balance sheet and profit and loss account',
+    );
+  } else {
+    const statements = mapStatements(b, base, built.statements);
+    const credited = built.statements.profitAndLoss.otherIncome;
+    const otherCredited = Math.round(
+      credited.rent
+        .plus(credited.dividend)
+        .plus(credited.interest)
+        .plus(credited.fixedAssetProfit)
+        .toNumber(),
+    );
+    const business = mapBusiness(b, base, {
+      input,
+      computation,
+      statements,
+      otherIncomeCreditedToPl: otherCredited,
+    });
+    businessIncome = business.withheld ? 0 : business.incomeChargeable;
+    if (built.missingStockFacts.length > 0) {
+      b.gap(
+        `${base}/TradingAccount`,
+        'NO_SOURCE',
+        'facts',
+        `Confirm the stock facts: ${built.missingStockFacts.join(', ')}`,
+      );
+    }
+  }
+
+  // ---- Heads other than business: amounts only; their schedules are not built.
+  const heads = computation.incomeByHead;
+  const salary = parseMoney(heads['SALARY'] ?? '0');
+  const houseProperty = parseMoney(heads['HOUSE_PROPERTY'] ?? '0');
+  const otherSources = parseMoney(heads['OTHER_SOURCES'] ?? '0');
+  const capitalGains = parseMoney(heads['CAPITAL_GAINS'] ?? '0');
+  if (
+    heads['SALARY'] !== undefined ||
+    heads['HOUSE_PROPERTY'] !== undefined ||
+    heads['OTHER_SOURCES'] !== undefined ||
+    heads['CAPITAL_GAINS'] !== undefined
+  ) {
+    b.gap(
+      base,
+      'NO_SOURCE',
+      'income heads',
+      'Salary, house property, other sources and capital gains are carried in Part B-TI but their schedules and the loss set-off between heads are not built for ITR-3; do not file from this draft',
+    );
+  }
+  const stray = [salary, houseProperty, otherSources, capitalGains].some(
+    (value) => !value.isZero(),
+  );
+
+  // Loss schedules: business income alone, so each head's row simply passes it through.
+  b.set(
+    `${base}/ScheduleCYLA`,
+    structuredClone(ITR3_ZERO_SKELETON['ScheduleCYLA']),
+    'MAPPED_DERIVED',
+    'schema-required amounts default to zero',
+  );
+  b.set(
+    `${base}/ScheduleBFLA`,
+    structuredClone(ITR3_ZERO_SKELETON['ScheduleBFLA']),
+    'MAPPED_DERIVED',
+    'schema-required amounts default to zero',
+  );
+  b.set(
+    `${base}/ScheduleCFL`,
+    structuredClone(ITR3_ZERO_SKELETON['ScheduleCFL']),
+    'MAPPED_DERIVED',
+    'no loss is carried forward',
+  );
+  const pass = (head: string): void => {
+    b.set(
+      `${base}/ScheduleCYLA/${head}/IncCYLA`,
+      {
+        IncOfCurYrUnderThatHead: businessIncome,
+        HPlossCurYrSetoff: 0,
+        OthSrcLossNoRaceHorseSetoff: 0,
+        IncOfCurYrAfterSetOff: businessIncome,
+      },
+      'MAPPED_DERIVED',
+      'business income, no loss to set off',
+    );
+    b.set(
+      `${base}/ScheduleBFLA/${head}/IncBFLA`,
+      {
+        IncOfCurYrUndHeadFromCYLA: businessIncome,
+        BFUnabsorbedDeprSetoff: 0,
+        BFAllUs35Cl4Setoff: 0,
+        IncOfCurYrAfterSetOffBFLosses: businessIncome,
+      },
+      'MAPPED_DERIVED',
+      'business income, no brought-forward loss',
+    );
+  };
+  pass('BusProfExclSpecProf');
+  b.set(
+    `${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`,
+    businessIncome,
+    'MAPPED_DERIVED',
+    'business income',
+  );
+  if (!stray) {
+    b.gap(
+      `${base}/ScheduleCYLA`,
+      'NO_SOURCE',
+      'loss set-off',
+      'Written for business income alone; any loss needs the set-off schedules',
+    );
+  }
+
+  // ---- Part B - TI.
+  const ti = `${base}/PartB-TI`;
+  b.set(
+    ti,
+    structuredClone(ITR3_ZERO_SKELETON['PartB-TI']),
+    'MAPPED_DERIVED',
+    'schema-required amounts default to zero',
+  );
+  b.amount(`${ti}/Salaries`, s(salary), 'incomeByHead.SALARY', true);
+  b.amount(
+    `${ti}/IncomeFromHP`,
+    s(houseProperty.isNegative() ? parseMoney('0') : houseProperty),
+    'house property',
+    true,
+  );
+  b.set(
+    `${ti}/ProfBusGain/ProfGainNoSpecBus`,
+    businessIncome,
+    'MAPPED_DERIVED',
+    'Schedule BP income chargeable',
+  );
+  b.set(
+    `${ti}/ProfBusGain/TotProfBusGain`,
+    businessIncome,
+    'MAPPED_DERIVED',
+    'Schedule BP income chargeable',
+  );
+  b.amount(
+    `${ti}/IncFromOS/OtherSrcThanOwnRaceHorse`,
+    s(otherSources),
+    'incomeByHead.OTHER_SOURCES',
+    true,
+  );
+  b.amount(`${ti}/IncFromOS/TotIncFromOS`, s(otherSources), 'incomeByHead.OTHER_SOURCES', true);
+  b.amount(`${ti}/CapGain/TotalCapGains`, s(capitalGains), 'incomeByHead.CAPITAL_GAINS', true);
+  const headsTotal = parseMoney(String(businessIncome))
+    .plus(salary)
+    .plus(houseProperty.isNegative() ? parseMoney('0') : houseProperty)
+    .plus(otherSources)
+    .plus(capitalGains);
+  b.amount(`${ti}/TotalTI`, s(headsTotal), 'sum of the heads', true);
+  b.amount(
+    `${ti}/BalanceAfterSetoffLosses`,
+    s(headsTotal),
+    'total of the heads, no loss set off',
+    true,
+  );
+  b.amount(`${ti}/GrossTotalIncome`, s(headsTotal), 'total of the heads, no loss set off', true);
+  b.amount(
+    `${ti}/DeductionsUndSchVIADtl/PartBchapterVIA`,
+    computation.deductionsAllowed,
+    'deductionsAllowed',
+  );
+  b.amount(
+    `${ti}/DeductionsUndSchVIADtl/TotDeductUndSchVIA`,
+    computation.deductionsAllowed,
+    'deductionsAllowed',
+    true,
+  );
+  if (!parseMoney(computation.deductionsAllowed).isZero()) {
+    b.gap(
+      `${base}/ScheduleVIA`,
+      'NO_SOURCE',
+      'Chapter VI-A deductions',
+      'Chapter VI-A deductions are carried in Part B-TI but Schedule VIA and its sub-schedules are not built for ITR-3',
+    );
+  }
+  b.amount(`${ti}/TotalIncome`, computation.totalIncome, 'totalIncome');
+  b.amount(
+    `${ti}/AggregateIncome`,
+    computation.totalIncome,
+    'totalIncome (no agricultural income)',
+    true,
+  );
+
+  // ---- Part B - TTI.
+  const tti = `${base}/PartB_TTI`;
+  const comp = `${tti}/ComputationOfTaxLiability`;
+  const onTi = `${comp}/TaxPayableOnTI`;
+  const normal = parseMoney(computation.normalRateTax).plus(parseMoney(computation.specialRateTax));
+  b.amount(`${onTi}/TaxAtNormalRatesOnAggrInc`, computation.normalRateTax, 'normalRateTax');
+  b.amount(`${onTi}/TaxAtSpecialRates`, computation.specialRateTax, 'specialRateTax');
+  b.amount(`${onTi}/TaxPayableOnTotInc`, s(normal), 'normalRateTax + specialRateTax', true);
+  b.amount(`${onTi}/Rebate87A`, computation.rebate, 'rebate');
+  const afterRebate = normal.minus(parseMoney(computation.rebate));
+  b.amount(
+    `${onTi}/TaxPayableOnRebate`,
+    s(afterRebate.isNegative() ? parseMoney('0') : afterRebate),
+    'tax less rebate',
+    true,
+  );
+  b.amount(`${onTi}/TotalSurcharge`, computation.surcharge, 'surcharge');
+  b.amount(`${onTi}/EducationCess`, computation.cess, 'cess');
+  if (computation.interest.status === 'COMPUTED' && computation.grossTaxLiability !== undefined) {
+    for (const [provision, field] of [
+      ['234A', 'IntrstPayUs234A'],
+      ['234B', 'IntrstPayUs234B'],
+      ['234C', 'IntrstPayUs234C'],
+    ] as const) {
+      const component = computation.interest.components.find((item) =>
+        item.legalProvision?.includes(provision),
+      );
+      b.amount(
+        `${comp}/IntrstPay/${field}`,
+        component?.amount,
+        `interest component citing ${provision}`,
+      );
+    }
+    if (isDate(dueDate) && isDate(filingDate) && filingDate <= dueDate) {
+      b.set(
+        `${comp}/IntrstPay/LateFilingFee234F`,
+        0,
+        'MAPPED_DERIVED',
+        'filed on or before the due date',
+      );
+    } else {
+      b.gap(
+        `${comp}/IntrstPay/LateFilingFee234F`,
+        'NO_SOURCE',
+        'facts',
+        'The s.234F fee for a late return is not computed (assumption A-020)',
+      );
+    }
+  } else {
+    b.gap(
+      `${comp}/IntrstPay`,
+      'SOURCE_NOT_ASSERTED',
+      'interest',
+      'Interest is not computed; a missing interest amount is never written as zero',
+    );
+  }
+
+  // Taxes paid.
+  const paid = `${tti}/TaxPaid/TaxesPaid`;
+  const types: Record<string, string> = {
+    ADVANCE_TAX: 'AdvanceTax',
+    TDS: 'TDS',
+    TCS: 'TCS',
+    SELF_ASSESSMENT_TAX: 'SelfAssessmentTax',
+  };
+  const totals = new Map<string, ReturnType<typeof parseMoney>>();
+  let unsupported = false;
+  for (const credit of input.credits) {
+    const field = types[credit.creditType];
+    if (!field) {
+      unsupported = true;
+      continue;
+    }
+    totals.set(
+      field,
+      (totals.get(field) ?? parseMoney('0')).plus(parseMoney(credit.amountClaimed)),
+    );
+  }
+  if (unsupported || computation.taxCreditsAllowed === undefined) {
+    b.gap(
+      paid,
+      'SOURCE_NOT_ASSERTED',
+      'credits',
+      'A credit has no ITR-3 head or the engine did not assert credits allowed',
+    );
+  } else {
+    let total = parseMoney('0');
+    for (const field of Object.values(types)) {
+      const amount = totals.get(field) ?? parseMoney('0');
+      total = total.plus(amount);
+      b.amount(`${paid}/${field}`, s(amount), `sum of ${field} credits claimed`, true);
+    }
+    if (s(total) === computation.taxCreditsAllowed) {
+      b.amount(`${paid}/TotalTaxesPaid`, computation.taxCreditsAllowed, 'taxCreditsAllowed');
+    } else {
+      b.gap(
+        `${paid}/TotalTaxesPaid`,
+        'SOURCE_NOT_ASSERTED',
+        'credits',
+        'Claimed credits differ from allowed credits',
+      );
+    }
+  }
+  if (input.credits.length > 0) {
+    b.gap(
+      `${base}/ScheduleTDS2`,
+      'NO_SOURCE',
+      'tax credits',
+      'The schedules behind the credits (TDS, TCS, advance and self-assessment tax challans) are not built for ITR-3',
+    );
+  }
+
+  // The tax chain from the rounded figures, so every identity holds (assumption A-021).
+  const numberAt = (path: string): number | undefined => {
+    const value = path
+      .split('/')
+      .filter(Boolean)
+      .reduce<unknown>(
+        (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+        b.payload,
+      );
+    return typeof value === 'number' ? value : undefined;
+  };
+  const afterRebateN = numberAt(`${onTi}/TaxPayableOnRebate`);
+  const surchargeN = numberAt(`${onTi}/TotalSurcharge`);
+  const cessN = numberAt(`${onTi}/EducationCess`);
+  const interestParts = [
+    'IntrstPayUs234A',
+    'IntrstPayUs234B',
+    'IntrstPayUs234C',
+    'LateFilingFee234F',
+  ].map((key) => numberAt(`${comp}/IntrstPay/${key}`));
+  if (afterRebateN !== undefined && surchargeN !== undefined && cessN !== undefined) {
+    const interestLines = interestParts.every((value) => value !== undefined)
+      ? (interestParts as number[]).map(toDecimal)
+      : undefined;
+    const totalPaid = numberAt(`${paid}/TotalTaxesPaid`);
+    const chain = portalTaxChain({
+      taxAfterRebate: toDecimal(afterRebateN),
+      surcharge: toDecimal(surchargeN),
+      cess: toDecimal(cessN),
+      interestLines: interestLines ?? [],
+      totalPaid: totalPaid === undefined ? undefined : toDecimal(totalPaid),
+    });
+    const gross = toNumber(chain.grossTaxLiability);
+    b.set(
+      `${onTi}/GrossTaxLiability`,
+      gross,
+      'MAPPED_DERIVED',
+      'tax after rebate + surcharge + cess',
+    );
+    b.set(
+      `${comp}/GrossTaxPayable`,
+      gross,
+      'MAPPED_DERIVED',
+      'same as GrossTaxLiability (no deferred tax)',
+    );
+    b.set(
+      `${comp}/TaxPayAfterCreditUs115JD`,
+      gross,
+      'MAPPED_DERIVED',
+      'no alternate minimum tax credit',
+    );
+    b.set(
+      `${comp}/TaxRelief/TotTaxRelief`,
+      0,
+      'MAPPED_DERIVED',
+      'sections 89, 90 and 91 relief is not modelled',
+    );
+    b.set(
+      `${comp}/NetTaxLiability`,
+      toNumber(chain.netTaxLiability),
+      'MAPPED_DERIVED',
+      'no relief under sections 89, 90, 91',
+    );
+    if (interestLines !== undefined) {
+      b.set(
+        `${comp}/IntrstPay/TotalIntrstPay`,
+        toNumber(chain.totalInterest),
+        'MAPPED_DERIVED',
+        'sum of 234A, 234B, 234C and 234F',
+      );
+      b.set(
+        `${comp}/AggregateTaxInterestLiability`,
+        toNumber(chain.totalTaxAndInterest),
+        'MAPPED_DERIVED',
+        'net tax + interest and fee',
+      );
+      if (chain.balancePayable !== undefined && chain.refundDue !== undefined) {
+        b.set(
+          `${tti}/TaxPaid/BalTaxPayable`,
+          toNumber(chain.balancePayable),
+          'MAPPED_DERIVED',
+          'aggregate liability - taxes paid',
+        );
+        b.set(
+          `${tti}/Refund/RefundDue`,
+          toNumber(chain.refundDue),
+          'MAPPED_DERIVED',
+          'taxes paid - aggregate liability',
+        );
+      }
+    }
+  }
+
+  // ---- Verification.
+  const who = request.identity?.identity;
+  if (request.identity?.pan && who) {
+    const name = [who.firstName, who.middleName, who.surnameOrOrgName].filter(Boolean).join(' ');
+    const declaration = `${base}/Verification/Declaration`;
+    b.set(
+      `${declaration}/AssesseeVerName`,
+      name || (request.identity.legalName ?? ''),
+      'MAPPED_DERIVED',
+      'taxpayer identity',
+    );
+    b.set(`${declaration}/FatherName`, who.fatherName, 'MAPPED_DERIVED', 'taxpayer identity');
+    b.set(`${declaration}/AssesseeVerPAN`, request.identity.pan, 'MAPPED_DERIVED', 'client record');
+    b.set(
+      `${base}/Verification/Capacity`,
+      request.identity.representativeAssessee ? 'R' : 'S',
+      'MAPPED_DERIVED',
+      'representativeAssessee',
+    );
+    b.gap(
+      `${base}/Verification/Date`,
+      'NO_SOURCE',
+      'verification',
+      'The date of verification is entered when the return is signed',
+    );
+    b.set(
+      `${base}/Verification/Place`,
+      who.address.cityOrTownOrDistrict,
+      'MAPPED_DERIVED',
+      'residence city (assumption A-020)',
+    );
+  } else {
+    b.gap(`${base}/Verification`, 'NO_SOURCE', 'verification', 'Needs the taxpayer identity');
+  }
+  return result(b, request);
+}
+
+function result(b: DraftBuilder, request: ItrDraftInput): ItrDraftResult {
+  return {
+    adapterVersion: ITR3_AY2026_27_ADAPTER_VERSION,
+    formCode: 'ITR-3',
+    assessmentYear: '2026-27',
+    payload: b.payload,
+    mapping: b.mapping,
+    engineeringOnly:
+      request.engineeringRelease || request.computation.computationMode === 'PREVIEW',
+  };
+}

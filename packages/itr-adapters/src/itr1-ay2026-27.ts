@@ -47,7 +47,7 @@ export interface MappingEntry {
   note?: string;
 }
 
-export type SupportedForm = 'ITR-1' | 'ITR-2' | 'ITR-4';
+export type SupportedForm = 'ITR-1' | 'ITR-2' | 'ITR-3' | 'ITR-4';
 
 export interface ItrDraftResult {
   adapterVersion: string;

@@ -1,3 +1,4 @@
+import { checkItr3 } from './portal-rules-itr3';
 import {
   add,
   differs,
@@ -81,6 +82,8 @@ export function checkPortalRules(
   const root = node(node(payload)?.['ITR']);
   const itr2 = node(root?.['ITR2']);
   if (itr2) return checkItr2(itr2, options.tolerance ?? 0);
+  const itr3 = node(root?.['ITR3']);
+  if (itr3) return checkItr3(itr3, options.tolerance ?? 0);
   if (node(root?.['ITR4'])) return checkArithmetic(payload, 'ITR-4', options);
   return checkArithmetic(payload, 'ITR-1', options);
 }
