@@ -1,6 +1,7 @@
 import type { IncomeItem, TaxCaseInput, UUID } from '@taxsuite/domain';
 import { formatDecimal, parseMoney, type Decimal } from '../money';
 import type { CalculationTraceBuilder } from '../trace';
+import { BOOKS_SCHEME } from './business-books';
 import type { IssueCollector } from './blockers';
 import type { RuleParameterReader } from './parameters';
 import { safeMoney } from './salary';
@@ -69,7 +70,9 @@ export function computePresumptiveIncome(args: {
   issues: IssueCollector;
 }): PresumptiveComputation {
   const { input, reader, trace, issues } = args;
-  const items = input.incomeItems.filter((item) => item.headCode === 'BUSINESS_PROFESSION');
+  const items = input.incomeItems.filter(
+    (item) => item.headCode === 'BUSINESS_PROFESSION' && item.details['scheme'] !== BOOKS_SCHEME,
+  );
   const lines: PresumptiveLine[] = [];
   if (items.length === 0) return { lines, income: ZERO, sourceItemIds: [] };
 
@@ -78,7 +81,7 @@ export function computePresumptiveIncome(args: {
     if (!SCHEMES.has(scheme)) {
       issues.blocker(
         'BUSINESS_SCHEME_REQUIRED',
-        `business item ${item.id} needs details.scheme of S44AD, S44ADA or S44AE; regular books of account are not supported`,
+        `business item ${item.id} needs details.scheme of S44AD, S44ADA or S44AE; use BOOKS for regular books of account`,
         `incomeItems[${item.id}].details.scheme`,
       );
       continue;

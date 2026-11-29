@@ -113,6 +113,44 @@ const P: Record<string, unknown> = {
   'PRESUMPTIVE.44AE.HEAVY_THRESHOLD_KG': '12000',
   'PRESUMPTIVE.44AE.HEAVY_PER_TONNE_MONTH': '1000.00',
   'PRESUMPTIVE.44AE.OTHER_PER_MONTH': '7500.00',
+  // Business income on regular books: depreciation on blocks of assets, s.32 and Rule 5.
+  'BP.DEPRECIATION.BLOCKS': [
+    {
+      code: 'BUILDING_RESIDENTIAL',
+      label: 'Buildings used mainly for residence (not hotels or boarding houses)',
+      rate: '0.05',
+    },
+    {
+      code: 'BUILDING_GENERAL',
+      label: 'Buildings other than residential, and hotels or boarding houses',
+      rate: '0.10',
+    },
+    {
+      code: 'BUILDING_TEMPORARY',
+      label: 'Purely temporary erections such as wooden structures',
+      rate: '0.40',
+    },
+    { code: 'FURNITURE_FITTINGS', label: 'Furniture and fittings', rate: '0.10' },
+    { code: 'PLANT_MACHINERY_GENERAL', label: 'Plant and machinery (general rate)', rate: '0.15' },
+    {
+      code: 'MOTOR_VEHICLE_PRIVATE',
+      label: 'Motor cars and other motor vehicles not run on hire',
+      rate: '0.15',
+    },
+    {
+      code: 'MOTOR_VEHICLE_HIRE',
+      label: 'Motor buses, lorries and taxis used in a business of running them on hire',
+      rate: '0.30',
+    },
+    { code: 'COMPUTERS_SOFTWARE', label: 'Computers including software', rate: '0.40' },
+    {
+      code: 'INTANGIBLE_ASSETS',
+      label: 'Know-how, patents, copyrights, trademarks, licences, franchises',
+      rate: '0.25',
+    },
+    { code: 'SHIPS_VESSELS', label: 'Ships, vessels and similar', rate: '0.20' },
+  ],
+  'BP.DEPRECIATION.HALF_RATE_DAYS': '180',
   // Capital gains (transfers on or after 23 July 2024), ss.45, 48, 50AA, 111A, 112, 112A.
   'CG.PERIOD.FROM': '2025-04-01',
   'CG.PERIOD.TO': '2026-03-31',
@@ -617,6 +655,19 @@ const SOURCES: Record<string, RuleParameterSource> = {
     's.74',
     ITA,
     A('A-064', 'Capital losses are carried forward for eight assessment years (owner-unverified).'),
+  ),
+  'BP.DEPRECIATION.BLOCKS': cite(
+    's.32(1)(ii), Rule 5 and Appendix I',
+    ITA,
+    A(
+      'A-090',
+      'Depreciation rates per block of assets (owner-unverified): buildings 5%/10%/40%, furniture 10%, plant and machinery 15%, motor vehicles 15%/30%, computers and software 40%, intangibles 25%, ships 20%. Additional depreciation (s.32(1)(iia)), the 40% and 60% plant blocks and the pollution-control blocks are not in this release.',
+    ),
+  ),
+  'BP.DEPRECIATION.HALF_RATE_DAYS': cite(
+    's.32(1) second proviso',
+    ITA,
+    A('A-090', 'An asset used for fewer than 180 days in the year earns half the rate.'),
   ),
   'CG.CII': cite(
     's.48 Explanation, notified Cost Inflation Index',

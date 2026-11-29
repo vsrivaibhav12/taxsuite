@@ -29,6 +29,7 @@ import { computeInterest } from './computation/interest';
 import { computeSection89Relief } from './computation/relief';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
+import { computeBooksIncome } from './computation/business-books';
 import { computePresumptiveIncome, type PresumptiveComputation } from './computation/presumptive';
 import { resolveAgeCategory } from './computation/age-category';
 
@@ -115,6 +116,15 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues, reader });
   const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
+  const books = computeBooksIncome({ input, reader, trace, issues });
+  if (books.income.isNegative()) {
+    issues.blocker(
+      'BUSINESS_LOSS_SETOFF_UNSUPPORTED',
+      `the books show a business loss of ${formatDecimal(books.income.negated())}; its set-off and carry-forward are not in this release`,
+      '/incomeItems',
+    );
+  }
+  const businessIncome = presumptive.income.plus(books.income);
   const capitalGains = computeCapitalGains({ input, reader, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
   if (regimes.length === 0 && !issues.hasBlockers()) {
@@ -141,7 +151,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       .plus(capitalGains.exemption112A);
     const normalRoom = salary.income
       .plus(otherSources.taxable)
-      .plus(presumptive.income)
+      .plus(businessIncome)
       .plus(slabGains);
     const houseProperty = computeHouseProperty({
       input,
@@ -157,7 +167,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     const regimeGains = setOffLossAgainstGains(capitalGains, lossAgainstGains);
     const grossTotalIncome = salary.income
       .plus(otherSources.taxable)
-      .plus(presumptive.income)
+      .plus(businessIncome)
       .plus(houseProperty.contribution)
       .plus(capitalGains.total);
     trace.add({
@@ -462,8 +472,8 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   if (otherSources.sourceItemIds.length > 0) {
     incomeByHead['OTHER_SOURCES'] = formatDecimal(otherSources.taxable);
   }
-  if (presumptive.sourceItemIds.length > 0) {
-    incomeByHead['BUSINESS_PROFESSION'] = formatDecimal(presumptive.income);
+  if (presumptive.sourceItemIds.length > 0 || books.sourceItemIds.length > 0) {
+    incomeByHead['BUSINESS_PROFESSION'] = formatDecimal(businessIncome);
   }
   if (chosen.houseProperty.sourceItemIds.length > 0) {
     incomeByHead['HOUSE_PROPERTY'] = formatDecimal(chosen.houseProperty.contribution);
