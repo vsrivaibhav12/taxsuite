@@ -11,7 +11,7 @@ import {
   type ItrDraftResult,
 } from './itr1-ay2026-27';
 import { toDecimal, toNumber } from './rupee';
-import { mapEquityCapitalGains } from './itr2-capital-gains';
+import { mapCapitalGains } from './itr2-capital-gains';
 import { ITR2_ZERO_SKELETON } from './itr2-skeleton.generated';
 
 /**
@@ -409,20 +409,30 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   const bf = `${base}/ScheduleBFLA`;
   // Listed-equity capital gains (A-068). When the case has other capital gains the schedule is
   // withheld with a gap, and the totals below then exclude them.
-  const capital = mapEquityCapitalGains(b, base, input, computation);
-  const cgNet = capital.stcg20.plus(capital.ltcg125);
-  for (const [head, income] of [
-    ['STCG20Per', capital.stcg20],
-    ['LTCG12_5Per', capital.ltcg125],
+  const capital = mapCapitalGains(b, base, input, computation);
+  const cgNet = capital.stcg20.plus(capital.stcgApp).plus(capital.ltcg125);
+  const cgAfterBf = capital.afterBf.stcg20
+    .plus(capital.afterBf.stcgApp)
+    .plus(capital.afterBf.ltcg125);
+  for (const [head, income, after] of [
+    ['STCG20Per', capital.stcg20, capital.afterBf.stcg20],
+    ['STCGAppRate', capital.stcgApp, capital.afterBf.stcgApp],
+    ['LTCG12_5Per', capital.ltcg125, capital.afterBf.ltcg125],
   ] as const) {
-    if (!capital.mapped || income.isZero()) continue;
+    if (!capital.mapped || (income.isZero() && after.isZero())) continue;
     b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrUnderThatHead`, s(income), 'capital gains', true);
     b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrAfterSetOff`, s(income), 'capital gains', true);
     b.amount(`${bf}/${head}/IncBFLA/IncOfCurYrUndHeadFromCYLA`, s(income), 'capital gains', true);
     b.amount(
+      `${bf}/${head}/IncBFLA/BFlossPrevYrUndSameHeadSetoff`,
+      s(income.minus(after)),
+      'brought-forward capital loss set off',
+      true,
+    );
+    b.amount(
       `${bf}/${head}/IncBFLA/IncOfCurYrAfterSetOffBFLosses`,
-      s(income),
-      'capital gains',
+      s(after),
+      'capital gains after brought-forward losses',
       true,
     );
   }
@@ -519,55 +529,113 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   b.amount(
     `${bf}/TotalBFLossSetOff/TotBFLossSetoff`,
-    s(bfSetOff),
+    s(bfSetOff.plus(capital.bfSetOff)),
     'brought-forward loss set off',
     true,
   );
   b.amount(
     `${bf}/IncomeOfCurrYrAftCYLABFLA`,
-    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgNet)),
+    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgAfterBf)),
     'sum of the heads after set-off',
     true,
   );
 
   const cfl = `${base}/ScheduleCFL`;
   const currentStart = Number(/^FY(\d{4})/.exec(input.case.taxPeriod.periodCode)?.[1] ?? '0');
-  for (const line of hp.broughtForward ?? []) {
-    const back = yearsBefore(line.originPeriodCode, currentStart);
+  const byYear = new Map<
+    string,
+    {
+      origin: string;
+      hp: ReturnType<typeof parseMoney>;
+      st: ReturnType<typeof parseMoney>;
+      lt: ReturnType<typeof parseMoney>;
+    }
+  >();
+  const zero = parseMoney('0');
+  const addLoss = (
+    origin: string,
+    kind: 'hp' | 'st' | 'lt',
+    amount: ReturnType<typeof parseMoney>,
+  ): void => {
+    const back = yearsBefore(origin, currentStart);
     const key = back === undefined ? undefined : CFL_KEYS[back];
     if (!key) {
       b.gap(
-        `${cfl}/${line.lossId}`,
+        `${cfl}/${origin}`,
         'NO_SOURCE',
         'loss balances',
-        `A loss from ${line.originPeriodCode} cannot be placed in the eight-year schedule`,
+        `A loss from ${origin} cannot be placed in the eight-year schedule`,
       );
-      continue;
+      return;
     }
-    const year = `${cfl}/${key}/CarryFwdLossDetail`;
-    b.set(`${year}/TotalSTCGPTILossCF`, 0, 'MAPPED_DERIVED', 'no capital gains loss modelled');
-    b.set(`${year}/TotalLTCGPTILossCF`, 0, 'MAPPED_DERIVED', 'no capital gains loss modelled');
-    b.amount(`${year}/TotalHPPTILossCF`, line.opening, `loss balance ${line.originPeriodCode}`);
-    b.gap(
-      `${year}/DateOfFiling`,
-      'NO_SOURCE',
-      'loss balances',
-      `Record the date the return for ${line.originPeriodCode} was filed`,
-    );
+    const row = byYear.get(key) ?? { origin, hp: zero, st: zero, lt: zero };
+    row[kind] = row[kind].plus(amount);
+    byYear.set(key, row);
+  };
+  for (const line of hp.broughtForward ?? [])
+    addLoss(line.originPeriodCode, 'hp', parseMoney(line.opening));
+  for (const line of capital.broughtForward) {
+    if (line.lapsed) continue;
+    addLoss(line.originPeriodCode, line.type === 'SHORT_TERM' ? 'st' : 'lt', line.opening);
   }
-  const summary = (name: string, amount: string, source: string): void =>
-    b.amount(`${cfl}/${name}/LossSummaryDetail/TotalHPPTILossCF`, amount, source, true);
+  for (const [key, row] of byYear) {
+    const year = `${cfl}/${key}/CarryFwdLossDetail`;
+    b.amount(`${year}/TotalSTCGPTILossCF`, s(row.st), `capital loss balance ${row.origin}`, true);
+    b.amount(`${year}/TotalLTCGPTILossCF`, s(row.lt), `capital loss balance ${row.origin}`, true);
+    b.amount(`${year}/TotalHPPTILossCF`, s(row.hp), `loss balance ${row.origin}`, true);
+    const filed = fact(input, `LOSS_RETURN_FILING_DATE_${row.origin}`);
+    if (isDate(filed)) {
+      b.set(`${year}/DateOfFiling`, filed, 'MAPPED_DIRECT', 'confirmed loss filing-date fact');
+    } else {
+      b.gap(
+        `${year}/DateOfFiling`,
+        'NO_SOURCE',
+        'loss balances',
+        `Confirm the fact LOSS_RETURN_FILING_DATE_${row.origin} (the date the return for that year was filed, YYYY-MM-DD)`,
+      );
+    }
+  }
+  const summary = (name: string, amounts: [string, string, string], source: string): void => {
+    const detailPath = `${cfl}/${name}/LossSummaryDetail`;
+    b.amount(`${detailPath}/TotalHPPTILossCF`, amounts[0], source, true);
+    b.amount(`${detailPath}/TotalSTCGPTILossCF`, amounts[1], source, true);
+    b.amount(`${detailPath}/TotalLTCGPTILossCF`, amounts[2], source, true);
+  };
+  const openingOf = (type: 'SHORT_TERM' | 'LONG_TERM'): ReturnType<typeof parseMoney> =>
+    capital.broughtForward
+      .filter((line) => line.type === type && !line.lapsed)
+      .reduce((total, line) => total.plus(line.opening), zero);
+  const remainingOf = (type: 'SHORT_TERM' | 'LONG_TERM'): ReturnType<typeof parseMoney> =>
+    capital.broughtForward
+      .filter((line) => line.type === type && !line.lapsed)
+      .reduce((total, line) => total.plus(line.remaining), zero);
   summary(
     'TotalOfBFLossesEarlierYrs',
-    s((hp.broughtForward ?? []).reduce((t, l) => t.plus(parseMoney(l.opening)), parseMoney('0'))),
+    [
+      s((hp.broughtForward ?? []).reduce((t, l) => t.plus(parseMoney(l.opening)), zero)),
+      s(openingOf('SHORT_TERM')),
+      s(openingOf('LONG_TERM')),
+    ],
     'brought-forward balances',
   );
-  summary('AdjTotBFLossInBFLA', s(bfSetOff), 'brought-forward loss set off');
-  summary('CurrentAYloss', s(currentCarry), 'current-year loss to carry forward');
+  summary(
+    'AdjTotBFLossInBFLA',
+    [s(bfSetOff), s(capital.bfUsed.shortTerm), s(capital.bfUsed.longTerm)],
+    'brought-forward loss set off',
+  );
+  summary(
+    'CurrentAYloss',
+    [s(currentCarry), s(capital.carryForward.shortTerm), s(capital.carryForward.longTerm)],
+    'current-year loss to carry forward',
+  );
   summary(
     'TotalLossCFSummary',
-    hp.lossCarriedForward,
-    'selectedRegimeDetail.houseProperty.lossCarriedForward',
+    [
+      hp.lossCarriedForward,
+      s(remainingOf('SHORT_TERM').plus(capital.carryForward.shortTerm)),
+      s(remainingOf('LONG_TERM').plus(capital.carryForward.longTerm)),
+    ],
+    'losses carried forward',
   );
 
   // Schedule VIA.
@@ -640,13 +708,21 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   b.amount(`${ti}/Salaries`, s(salaryIncome), 'incomeByHead.SALARY');
   if (capital.mapped) {
     const gains = `${ti}/CapGain`;
+    const shortTotal = capital.stcg20.plus(capital.stcgApp);
     b.amount(`${gains}/ShortTerm/ShortTerm20Per`, s(capital.stcg20), 'capital gains', true);
-    b.amount(`${gains}/ShortTerm/TotalShortTerm`, s(capital.stcg20), 'capital gains', true);
+    b.amount(`${gains}/ShortTerm/ShortTermAppRate`, s(capital.stcgApp), 'capital gains', true);
+    b.amount(`${gains}/ShortTerm/TotalShortTerm`, s(shortTotal), 'capital gains', true);
     b.amount(`${gains}/LongTerm/LongTerm12_5Per`, s(capital.ltcg125), 'capital gains', true);
     b.amount(`${gains}/LongTerm/TotalLongTerm`, s(capital.ltcg125), 'capital gains', true);
     b.amount(`${gains}/ShortTermLongTermTotal`, s(cgNet), 'capital gains', true);
-    b.amount(`${gains}/TotalCapGains`, s(cgNet), 'capital gains', true);
-    b.amount(`${ti}/IncChargeTaxSplRate111A112`, s(cgNet), 'capital gains at special rates', true);
+    b.amount(`${gains}/CapGains30Per115BBH`, s(capital.vda), 'virtual digital assets', true);
+    b.amount(`${gains}/TotalCapGains`, s(cgNet.plus(capital.vda)), 'capital gains', true);
+    b.amount(
+      `${ti}/IncChargeTaxSplRate111A112`,
+      s(capital.stcg20.plus(capital.ltcg125).plus(capital.vda)),
+      'capital gains at special rates',
+      true,
+    );
   }
   b.amount(`${ti}/IncomeFromHP`, s(hpPositive), 'house property income', true);
   b.amount(
@@ -657,21 +733,26 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   b.amount(`${ti}/IncFromOS/TotIncFromOS`, s(otherIncome), 'incomeByHead.OTHER_SOURCES', true);
   b.amount(
     `${ti}/TotalTI`,
-    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet)),
+    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet).plus(capital.vda)),
     'sum of the heads',
     true,
   );
   b.amount(`${ti}/CurrentYearLoss`, s(setOff), 'current-year loss set off', true);
   b.amount(
     `${ti}/BalanceAfterSetoffLosses`,
-    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet).minus(setOff)),
+    s(salaryIncome.plus(hpPositive).plus(otherIncome).plus(cgNet).plus(capital.vda).minus(setOff)),
     'total less current-year loss',
     true,
   );
-  b.amount(`${ti}/BroughtFwdLossesSetoff`, s(bfSetOff), 'brought-forward loss set off', true);
+  b.amount(
+    `${ti}/BroughtFwdLossesSetoff`,
+    s(bfSetOff.plus(capital.bfSetOff)),
+    'brought-forward loss set off',
+    true,
+  );
   b.amount(
     `${ti}/GrossTotalIncome`,
-    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgNet)),
+    s(salaryAfter.plus(hpAfterBf).plus(otherAfter).plus(cgAfterBf).plus(capital.vda)),
     'sum of the heads after set-off',
     true,
   );

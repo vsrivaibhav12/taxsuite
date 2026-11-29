@@ -321,6 +321,18 @@ export interface SelectedRegimeDetail {
       remaining: DecimalString;
       lapsed: boolean;
     }>;
+    /** Loss set-off per bucket, in the order the engine applied it; absent on older runs. */
+    setOff?: {
+      grossByBucket: Record<string, DecimalString>;
+      cells: Array<{
+        source: 'CURRENT_YEAR' | 'BROUGHT_FORWARD';
+        lossTerm: 'SHORT_TERM' | 'LONG_TERM';
+        bucket:
+          'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB' | 'VDA_115BBH';
+        amount: DecimalString;
+      }>;
+      currentYearLoss: { shortTerm: DecimalString; longTerm: DecimalString };
+    };
     /** The s.112A annual exemption used. */
     exemption112A: DecimalString;
     /** House-property loss set off against these gains (s.71(3A)); absent when none was. */
@@ -331,6 +343,14 @@ export interface SelectedRegimeDetail {
       bucket: 'STCG_111A' | 'LTCG_112A' | 'LTCG_112' | 'LTCG_112_IDX' | 'STCG_SLAB' | 'VDA_115BBH';
       amount: DecimalString;
       longTerm: boolean;
+      /** Property bought before the rate change: both options, and which was chosen. */
+      indexation?: {
+        chosen: boolean;
+        indexedCost: DecimalString;
+        indexedImprovement: DecimalString;
+        indexedGain: DecimalString;
+        plainGain: DecimalString;
+      };
       /** Reinvestment exemption already deducted from `amount`. */
       exemption?: { section: '54' | '54F' | '54EC' | '54B' | '54D' | '54G'; amount: DecimalString };
     }>;

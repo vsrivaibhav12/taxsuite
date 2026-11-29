@@ -412,8 +412,8 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
     expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23');
   });
 
-  it('withholds the schedule when a loss is set off', () => {
-    const { draft } = build([salary], {
+  it('nets a loss inside the same rate category and reports no gap', () => {
+    const { draft, issues } = build([salary], {
       regime: 'NEW',
       capitalTransactions: [
         equity('c4', {
@@ -427,6 +427,208 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
           transferDate: '2025-09-01',
           grossConsideration: '100000.00',
           acquisitionCost: '150000.00',
+        }),
+      ],
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const itr2 = (draft.payload as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
+    expect(itr2.ScheduleCGFor23.ShortTermCapGainFor23.TotalSTCG).toBe(150000);
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    expect(issues).toEqual([]);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+});
+
+const asset = (id: string, overrides: Record<string, unknown>) => ({
+  id: `00000000-0000-4000-8000-0000000000${id}`,
+  assetClass: 'UNLISTED_SHARES',
+  transactionType: 'TRANSFER',
+  transferExpenses: '0.00',
+  improvementCost: '0.00',
+  sttAmount: '0.00',
+  details: {},
+  ...overrides,
+});
+
+describe('ITR-2 AY 2026-27: property, other assets, virtual digital assets and losses', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const itr2Of = (draft: { payload: unknown }): Record<string, any> =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (draft.payload as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
+
+  it('maps long-term land without indexation with a s.54EC exemption', () => {
+    const { computation, draft, issues } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        asset('d1', {
+          assetClass: 'IMMOVABLE_PROPERTY',
+          acquisitionDate: '2023-03-01',
+          transferDate: '2025-10-01',
+          grossConsideration: '5000000.00',
+          acquisitionCost: '2000000.00',
+          details: {
+            exemptionSection: '54EC',
+            newAssetCost: '500000.00',
+            newAssetDate: '2025-11-15',
+          },
+        }),
+      ],
+    });
+    // 30,00,000 gain less 5,00,000 exempt.
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('2500000.00');
+    const itr2 = itr2Of(draft);
+    const row = itr2.ScheduleCGFor23.LongTermCapGain23.SaleofLandBuild.SaleofLandBuildDtls[0];
+    expect(row.Balance).toBe(3000000);
+    expect(row.ExemptionOrDednUs54.ExemptionOrDednUs54Dtls).toEqual([
+      { ExemptionSecCode: '54EC', ExemptionAmount: 500000 },
+    ]);
+    expect(row.LTCGonImmvblPrprty).toBe(2500000);
+    expect(row.TaxSec1121a).toBe(312500);
+    expect(row.ExcessAmtSec1121a).toBe(0);
+    expect(itr2.ScheduleCGFor23.LongTermCapGain23.TotalLTCG).toBe(2500000);
+    expect(itr2.ScheduleCGFor23.DeducClaimInfo.TotDeductClaim).toBe(500000);
+    expect(itr2.ScheduleSI.SplCodeRateTax[0].SecCode).toBe('21');
+    // The buyer's state and country are not captured, so the draft asks for them.
+    expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23/TrnsfImmblPrprty');
+    expect(issues).toEqual([]);
+  });
+
+  it('maps short-term unlisted shares as other assets at slab rates', () => {
+    const { computation, draft, issues } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        asset('d2', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '800000.00',
+          acquisitionCost: '500000.00',
+        }),
+      ],
+    });
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('300000.00');
+    const itr2 = itr2Of(draft);
+    expect(itr2.ScheduleCGFor23.ShortTermCapGainFor23.SaleOnOtherAssets.CapgainonAssets).toBe(
+      300000,
+    );
+    expect(itr2['PartB-TI'].CapGain.ShortTerm.ShortTermAppRate).toBe(300000);
+    expect(itr2.ScheduleSI).toBeUndefined();
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    expect(issues).toEqual([]);
+  });
+
+  it('maps a virtual digital asset sale with Schedule VDA and 30% tax', () => {
+    const { draft, issues } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        asset('d3', {
+          assetClass: 'VDA_CRYPTO',
+          acquisitionDate: '2025-05-01',
+          transferDate: '2025-11-01',
+          grossConsideration: '300000.00',
+          acquisitionCost: '100000.00',
+        }),
+      ],
+    });
+    const itr2 = itr2Of(draft);
+    expect(itr2.ScheduleVDA.ScheduleVDADtls[0].IncomeFromVDA).toBe(200000);
+    expect(itr2.ScheduleCGFor23.IncmFromVDATrnsf).toBe(200000);
+    expect(itr2['PartB-TI'].CapGain.CapGains30Per115BBH).toBe(200000);
+    expect(itr2.ScheduleSI.SplCodeRateTax[0]).toMatchObject({
+      SecCode: '5BBH',
+      SplRateIncTax: 60000,
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('sets a brought-forward long-term loss against a long-term gain and asks for its filing date', () => {
+    const losses = [
+      {
+        id: '00000000-0000-4000-8000-0000000000a9',
+        lossHeadCode: 'CAPITAL_GAINS_LTCL',
+        lossTypeCode: 'BROUGHT_FORWARD',
+        originPeriodCode: 'FY2023-24',
+        openingAmount: '60000.00',
+        utilisedAmount: '0.00',
+        closingAmount: '60000.00',
+        verified: true,
+      },
+    ];
+    const { draft, issues } = build([salary], {
+      regime: 'NEW',
+      losses,
+      capitalTransactions: [
+        equity('d4', {
+          acquisitionDate: '2024-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '600000.00',
+          acquisitionCost: '400000.00',
+        }),
+      ],
+    });
+    const itr2 = itr2Of(draft);
+    expect(itr2.ScheduleBFLA.LTCG12_5Per.IncBFLA).toEqual({
+      IncOfCurYrUndHeadFromCYLA: 200000,
+      BFlossPrevYrUndSameHeadSetoff: 60000,
+      IncOfCurYrAfterSetOffBFLosses: 140000,
+    });
+    expect(itr2.ScheduleCFL.LossCFFromPrev2ndYearFromAY.CarryFwdLossDetail.TotalLTCGPTILossCF).toBe(
+      60000,
+    );
+    expect(itr2.ScheduleCFL.AdjTotBFLossInBFLA.LossSummaryDetail.TotalLTCGPTILossCF).toBe(60000);
+    expect(itr2.ScheduleCFL.TotalLossCFSummary.LossSummaryDetail.TotalLTCGPTILossCF).toBe(0);
+    expect(gaps(draft)).toContain(
+      '/ITR/ITR2/ScheduleCFL/LossCFFromPrev2ndYearFromAY/CarryFwdLossDetail/DateOfFiling',
+    );
+    // The only thing the schema still wants is the filing date the case cannot yet give.
+    expect(issues.map((issue) => issue.pointer)).toEqual([
+      '/ITR/ITR2/ScheduleCFL/LossCFFromPrev2ndYearFromAY/CarryFwdLossDetail/DateOfFiling',
+    ]);
+  });
+
+  it('sets a short-term loss on shares against a long-term gain across categories (table E)', () => {
+    const { draft, issues } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        asset('d5', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '400000.00',
+          acquisitionCost: '500000.00',
+        }),
+        equity('d6', {
+          acquisitionDate: '2024-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '600000.00',
+          acquisitionCost: '400000.00',
+        }),
+      ],
+    });
+    const itr2 = itr2Of(draft);
+    const tableE = itr2.ScheduleCGFor23.CurrYrLosses;
+    expect(tableE.InLossSetOff.StclSetoffAppRate).toBe(100000);
+    expect(tableE.InLtcg12_5Per.StclSetoffAppRate).toBe(100000);
+    expect(tableE.InLtcg12_5Per.CurrYrCapGain).toBe(100000);
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    expect(issues).toEqual([]);
+  });
+
+  it('keeps a gap for exemptions the schema has no row for (s.54G)', () => {
+    const { draft } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        asset('d7', {
+          assetClass: 'IMMOVABLE_PROPERTY',
+          acquisitionDate: '2023-03-01',
+          transferDate: '2025-10-01',
+          grossConsideration: '5000000.00',
+          acquisitionCost: '2000000.00',
+          details: {
+            exemptionSection: '54G',
+            propertyKind: 'INDUSTRIAL_UNDERTAKING',
+            shiftedFromUrbanArea: 'true',
+            newAssetCost: '1000000.00',
+            newAssetDate: '2025-12-01',
+          },
         }),
       ],
     });

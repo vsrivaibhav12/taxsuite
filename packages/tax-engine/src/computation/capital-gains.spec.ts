@@ -707,3 +707,53 @@ describe('use-based exemptions (ss.54B, 54D, 54G; assumptions A-077 to A-079)', 
     expect(tooEarly.incomeByHead['CAPITAL_GAINS']).toBe('1900000.00');
   });
 });
+
+describe('loss set-off matrix and indexation figures for the return (ITR-2 mapping, A-083)', () => {
+  it('reports the gain per bucket before set-off and each loss absorbed', () => {
+    const output = run(
+      [
+        txn('p1', {
+          acquisitionDate: '2024-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '600000.00',
+          acquisitionCost: '400000.00',
+        }),
+        txn('p2', {
+          assetClass: 'UNLISTED_SHARES',
+          sttAmount: '0.00',
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '400000.00',
+          acquisitionCost: '500000.00',
+        }),
+      ],
+      true,
+      [lossBalance('p3', 'LONG_TERM', 'FY2023-24', '60000.00')],
+    );
+    const setOff = output.selectedRegimeDetail?.capitalGains?.setOff;
+    expect(setOff?.grossByBucket['LTCG_112A']).toBe('200000.00');
+    expect(setOff?.currentYearLoss).toEqual({ shortTerm: '100000.00', longTerm: '0.00' });
+    // The 1,00,000 short-term loss, then the 60,000 brought-forward long-term loss, both against 112A.
+    expect(setOff?.cells).toEqual([
+      { source: 'CURRENT_YEAR', lossTerm: 'SHORT_TERM', bucket: 'LTCG_112A', amount: '100000.00' },
+      { source: 'BROUGHT_FORWARD', lossTerm: 'LONG_TERM', bucket: 'LTCG_112A', amount: '60000.00' },
+    ]);
+  });
+
+  it('keeps both options for property bought before the rate change', () => {
+    const output = run([
+      txn('p4', {
+        assetClass: 'IMMOVABLE_PROPERTY',
+        sttAmount: '0.00',
+        acquisitionDate: '2023-03-01',
+        transferDate: '2025-10-01',
+        grossConsideration: '5000000.00',
+        acquisitionCost: '2000000.00',
+      }),
+    ]);
+    const line = output.selectedRegimeDetail?.capitalGains?.lines[0];
+    expect(line?.bucket).toBe('LTCG_112');
+    expect(line?.indexation?.chosen).toBe(false);
+    expect(line?.indexation?.plainGain).toBe('3000000.00');
+  });
+});

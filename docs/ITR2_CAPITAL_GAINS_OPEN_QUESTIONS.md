@@ -1,57 +1,34 @@
-# ITR-2 AY 2026-27: capital-gains schedules not yet mapped
+# ITR-2 AY 2026-27: capital-gains schedules, what is mapped and what is left
 
-Status: `LEGAL_SOURCE_REQUIRED` / data-capture items (2026-11-28). The engine computes these cases
-(see assumptions A-060 to A-073); the ITR-2 adapter withholds the whole capital-gains schedule for
-them and reports a gap, so a draft is never filed with a partly right section. Mapped today:
-listed equity under ss.111A and 112A with no loss and no exemption.
+Status (2026-11-29): built from the pinned schema (V1.2) and the department's validation rules
+(V1.0) under assumptions A-080 to A-086 (owner-unverified). The adapter writes Schedule CG,
+Schedule 112A, Schedule VDA, table E (set-off of the year's losses), Table F, Schedule SI and the
+capital-gain columns of CYLA, BFLA and CFL for: listed equity (ss.111A, 112A); land and building,
+short-term and long-term without indexation; other assets (unlisted shares, bonds, debt funds,
+listed securities); virtual digital assets; exemptions under ss.54, 54B, 54F and 54EC; current-year
+and brought-forward losses.
 
-Each item below needs the owner's answer, or a field the system does not yet collect, before the
-mapping can be written without guessing (R2, R4, R12).
+## Still withheld (a gap is reported and the schedule is left out)
 
-## Land and building (Schedule CG, `SaleofLandBuild`)
+1. **Indexed option on land or building** (A-081). The portal takes the unindexed gain into total
+   income and gives the saving as an excess-tax relief; the engine puts the indexed gain in total
+   income. Owner decision needed: follow the portal (change the engine) or keep the engine.
+2. **Exemptions under ss.54D and 54G** (A-082). No row in the ITR-2 schema; likely another form.
+3. **A house-property loss set off against capital gains** (A-086). Order differs from the portal.
+4. **Cross-category loss set-off where the portal's netting differs from the engine** (A-083).
+   Owner decision needed: make the engine net inside each category first, as the portal does.
+5. **Mixed Schedule SI codes 21 and 22** in the same s.112 bucket (A-080): the engine reports one
+   bucket. Needs the engine to keep listed securities and other assets apart.
 
-1. **Transferee details.** Each row may carry `TrnsfImmblPrprty` (buyer name, PAN or Aadhaar,
-   percentage share, amount, address, state, country, PIN).
-   The transaction form now captures buyer name, PAN, share, property address and PIN
-   (2026-11-29); the state code and country are not yet captured, and whether the portal requires
-   the block for every sale is still to confirm.
-2. **Schedule SI code for ordinary s.112 gains at 12.5%.** The schema offers `21`, `22` and
-   `21ciii` among others. `22` also appears as `Proviso112SectionCode`, which suggests the
-   no-indexation option, but the schema does not say what `21` means for AY 2026-27. Confirm
-   against the official utility or the ITR-2 validation rules.
-3. **Indexed option (s.112 proviso).** `TaxSec1121aiiB`, `TaxSec1121a`, `ExcessAmtSec1121a` and
-   `Proviso112Applicable` encode the choice between 12.5% without indexation and 20% with it.
-   Their exact arithmetic is not documented in the schema. `LTCGonImmvblPrprtyBE` and
-   `TotalDednForEiB` appear to carry the other basis; confirm.
-4. **Index values.** `AquisitCostIndex` and `CostOfImpIndex` take the Cost Inflation Index of the
-   acquisition year and of each improvement year (A-062 holds the series).
-5. **Exemptions.** `ExemptionOrDednUs54` takes `54`, `54B`, `54F` and `54EC` rows and a grand total;
-   `DeductionUs54F` also appears on the equity, bond and other-asset rows. Confirm that the amount
-   in each row is the exemption already taken off the gain, as the engine reports it.
+## Still asks for data the system does not yet hold
 
-## Other long-term and short-term assets
-
-6. **Unlisted shares, debt funds, bonds, other assets** (`SaleofBondsDebntr`, `SaleofAssetNADtls`,
-   `SaleOnOtherAssets`, `Proviso112Applicable`). Needs the asset-class to schema-row table and the
-   treatment of `FullValueConsdSec50CA` (unlisted shares valued under s.50CA).
-7. **Virtual digital assets.** `IncmFromVDATrnsf` is a single amount; confirm whether the schedule
-   also needs the per-transaction detail the portal collects elsewhere (Schedule VDA).
-
-## Losses
-
-8. **Date of filing of earlier returns.** Schedule CFL needs `DateOfFiling` for each earlier year.
-   Loss balances record the year of origin but no filing date. The loss form now captures it
-   (`priorReturnFilingDate`, 2026-11-29); existing rows need it filled in, or it can be taken from
-   the prior-year ITR JSON.
-9. **Current-year set-off matrix.** `CurrYrLosses` is a rate-by-rate table (`InStcg20Per`,
-   `InLtcg12_5Per`, `StclSetoff20Per`, `LtclSetOff12_5Per` and so on). The engine reports net
-   buckets and the loss used per brought-forward balance, not the set-off per cell. It must emit
-   that table, in the schema's order of application, before CYLA, BFLA and CFL can agree with it.
-10. **Placement of the s.112A exemption** (A-068, already open): confirm where the utility deducts
-    the Rs 1,25,000.
-
-## What would unblock the work
-
-Answers to items 2, 3 and 5, confirmation that the captured fields in items 1 and 8 are enough,
-and the owner's confirmation of A-068. Item 9 is an engine change that can be built as soon
-as the set-off order in the schema is confirmed.
+6. **Buyer's state and country codes** on each property sale (`TrnsfImmblPrprty`); the form
+   captures name, PAN, share, address and PIN only.
+7. **Capital Gains Account** date, account number and IFSC when a deposit is claimed (ss.54, 54B,
+   54F); `DepositDate`, `AccountNo`, `IFSC` are not captured.
+8. **Date of filing** of each earlier year's return (Schedule CFL `DateOfFiling`): confirm the fact
+   `LOSS_RETURN_FILING_DATE_<origin>` (A-085); the loss form's `priorReturnFilingDate` does not
+   yet reach the adapter.
+9. **Stamp-duty value** (`stampDutyValue`) and **s.50CA value** (`fmv50CA`): the engine does not
+   apply ss.50C and 50CA; the adapter reports a gap when either would change the gain.
+10. **Unutilised earlier exemptions** (`UnutilizedCg`) and the deemed-gain fields are not mapped.

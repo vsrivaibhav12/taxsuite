@@ -523,11 +523,44 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
               ...(chosen.capitalGains.houseLossSetOff?.greaterThan(0)
                 ? { houseLossSetOff: formatDecimal(chosen.capitalGains.houseLossSetOff) }
                 : {}),
+              ...(capitalGains.setOffCells
+                ? {
+                    setOff: {
+                      grossByBucket: Object.fromEntries(
+                        Object.entries(capitalGains.grossByBucket ?? {}).map(([code, amount]) => [
+                          code,
+                          formatDecimal(amount),
+                        ]),
+                      ),
+                      cells: capitalGains.setOffCells.map((cell) => ({
+                        source: cell.source,
+                        lossTerm: cell.lossTerm,
+                        bucket: cell.bucket,
+                        amount: formatDecimal(cell.amount),
+                      })),
+                      currentYearLoss: {
+                        shortTerm: formatDecimal(capitalGains.currentYearLoss?.shortTerm ?? ZERO),
+                        longTerm: formatDecimal(capitalGains.currentYearLoss?.longTerm ?? ZERO),
+                      },
+                    },
+                  }
+                : {}),
               lines: capitalGains.lines.map((line) => ({
                 transactionId: line.transactionId,
                 bucket: line.bucket,
                 amount: formatDecimal(line.amount),
                 longTerm: line.longTerm,
+                ...(line.indexation
+                  ? {
+                      indexation: {
+                        chosen: line.indexation.chosen,
+                        indexedCost: formatDecimal(line.indexation.indexedCost),
+                        indexedImprovement: formatDecimal(line.indexation.indexedImprovement),
+                        indexedGain: formatDecimal(line.indexation.indexedGain),
+                        plainGain: formatDecimal(line.indexation.plainGain),
+                      },
+                    }
+                  : {}),
                 ...(line.exemption
                   ? {
                       exemption: {

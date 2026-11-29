@@ -54,6 +54,22 @@ export interface BroughtForwardCapitalLoss {
 
 export type ExemptionSection = '54' | '54F' | '54EC' | '54B' | '54D' | '54G';
 
+/** One cell of the loss set-off matrix: a loss of one term absorbed by the gain of one bucket. */
+export interface SetOffCell {
+  source: 'CURRENT_YEAR' | 'BROUGHT_FORWARD';
+  lossTerm: 'SHORT_TERM' | 'LONG_TERM';
+  bucket: CapitalGainBucketCode;
+  amount: Decimal;
+}
+
+/** How a gain on pre-rate-change property would look under the indexed option (A-065). */
+export interface IndexationDetail {
+  indexedCost: Decimal;
+  indexedImprovement: Decimal;
+  indexedGain: Decimal;
+  plainGain: Decimal;
+}
+
 export interface CapitalGainLine {
   transactionId: UUID;
   bucket: CapitalGainBucketCode;
@@ -62,6 +78,8 @@ export interface CapitalGainLine {
   longTerm: boolean;
   /** Reinvestment exemption already taken off `amount` (ss.54, 54F, 54EC). */
   exemption?: { section: ExemptionSection; amount: Decimal };
+  /** Present for property bought before the rate change, whichever option was chosen. */
+  indexation?: IndexationDetail & { chosen: boolean };
 }
 
 export interface CapitalGainsComputation {
@@ -80,6 +98,11 @@ export interface CapitalGainsComputation {
   sourceItemIds: UUID[];
   /** House-property loss set off against the special-rate gains above (s.71), if any. */
   houseLossSetOff?: Decimal;
+  /** Gains per bucket before any loss was set off, and each loss absorbed by each bucket. */
+  grossByBucket?: Partial<Record<CapitalGainBucketCode, Decimal>>;
+  setOffCells?: SetOffCell[];
+  /** Losses of the year before set-off, by term. */
+  currentYearLoss?: { shortTerm: Decimal; longTerm: Decimal };
 }
 
 const LISTED_EQUITY = new Set([
@@ -210,6 +233,7 @@ function detailMoney(
 }
 
 interface ClassifiedGain {
+  indexation?: IndexationDetail & { chosen: boolean };
   bucket: CapitalGainBucketCode;
   longTerm: boolean;
   amount: Decimal;
@@ -363,6 +387,7 @@ export function computeCapitalGains(args: {
       amount: exemption ? classified.amount.minus(exemption.amount) : classified.amount,
       longTerm: classified.longTerm,
       ...(exemption ? { exemption } : {}),
+      ...(classified.indexation ? { indexation: classified.indexation } : {}),
     });
     trace.add({
       lineCode: `CG.TXN.${transaction.id}`,
@@ -419,6 +444,10 @@ export function computeCapitalGains(args: {
   const LONG: CapitalGainBucketCode[] = ['LTCG_112A', 'LTCG_112', 'LTCG_112_IDX'];
   const ALL: CapitalGainBucketCode[] = ['STCG_111A', 'STCG_SLAB', ...LONG];
 
+  const grossByBucket: Partial<Record<CapitalGainBucketCode, Decimal>> = {};
+  for (const [code, amount] of gross) grossByBucket[code] = amount;
+  const currentYearLoss = { shortTerm: shortLoss, longTerm: longLoss };
+  const setOffCells: SetOffCell[] = [];
   const absorb = (losses: Decimal, allowed: CapitalGainBucketCode[], label: string): Decimal => {
     let remaining = losses;
     for (const code of order(allowed)) {
@@ -427,6 +456,12 @@ export function computeCapitalGains(args: {
       const used = remaining.lessThan(available) ? remaining : available;
       gross.set(code, available.minus(used));
       remaining = remaining.minus(used);
+      setOffCells.push({
+        source: label.startsWith('BROUGHT_FORWARD') ? 'BROUGHT_FORWARD' : 'CURRENT_YEAR',
+        lossTerm: label.endsWith('LONG_TERM') ? 'LONG_TERM' : 'SHORT_TERM',
+        bucket: code,
+        amount: used,
+      });
       trace.add({
         lineCode: `CG.SETOFF.${label}.${code}`,
         label: `${label} capital loss set off against ${code}`,
@@ -533,6 +568,9 @@ export function computeCapitalGains(args: {
     exemption112A: exemption,
     lines,
     sourceItemIds,
+    grossByBucket,
+    setOffCells,
+    currentYearLoss,
   };
 }
 
@@ -656,8 +694,19 @@ function classify(args: {
     const indexedGain = base.minus(indexedCost).minus(indexedImprovement);
     const taxIndexed = indexedGain.greaterThan(0) ? indexedGain.times(args.rate112Idx) : ZERO;
     const taxPlain = plainGain.greaterThan(0) ? plainGain.times(args.rate112) : ZERO;
-    if (taxIndexed.lessThan(taxPlain)) {
+    const indexation = { indexedCost, indexedImprovement, indexedGain, plainGain };
+    if (!taxIndexed.lessThan(taxPlain)) {
       return {
+        bucket: 'LTCG_112',
+        longTerm: true,
+        amount: plainGain,
+        method: 'consideration - expenses - cost - improvement, without indexation',
+        indexation: { ...indexation, chosen: false },
+      };
+    }
+    {
+      return {
+        indexation: { ...indexation, chosen: true },
         bucket: 'LTCG_112_IDX',
         longTerm: true,
         amount: indexedGain.greaterThan(0) ? indexedGain : ZERO,
