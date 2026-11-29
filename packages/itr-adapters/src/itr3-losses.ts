@@ -4,17 +4,18 @@ import type { DraftBuilder } from './itr1-ay2026-27';
 import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
 
 /**
- * The loss schedules of ITR-3 for a business-only return: Schedule CYLA and BFLA (the business
- * row), Schedule CFL (business loss other than speculative and specified) and Schedule UD
- * (unabsorbed depreciation), from the engine's business settlement (assumptions A-108 and A-109,
- * owner-unverified).
+ * The loss schedules of ITR-3: Schedules CYLA and BFLA (the business row and the rows of the other
+ * heads), Schedule CFL (business loss other than speculative and specified, and house property
+ * loss) and Schedule UD (unabsorbed depreciation), from the engine's business settlement and
+ * house-property detail (assumptions A-108, A-109 and A-111, owner-unverified).
  *
- * Not written, and reported by the caller as a gap: any set-off against another head, speculative
- * and specified-business loss, and the s.35 allowance columns, which stay zero.
+ * Not written, and reported as a gap: a house-property loss that spills into business income,
+ * unabsorbed depreciation set off against another head, speculative and specified-business loss,
+ * capital gains, and the s.35 allowance columns, which stay zero.
  */
-type Settlement = NonNullable<
-  NonNullable<TaxComputationOutput['selectedRegimeDetail']>['businessBooks']
->['settlement'];
+type Detail = NonNullable<TaxComputationOutput['selectedRegimeDetail']>;
+type Settlement = NonNullable<Detail['businessBooks']>['settlement'];
+type HouseProperty = Detail['houseProperty'];
 
 const round = (value: Decimal | string): number =>
   (typeof value === 'string' ? parseMoney(value) : value).toDecimalPlaces(0, 4).toNumber();
@@ -55,6 +56,14 @@ export interface LossMappingResult {
   broughtForwardDepreciationSetOff: number;
   /** The year's business loss carried forward, whole rupees (zero for a late return). */
   currentYearLossCarried: number;
+  /** Current-year losses set off against other heads (Schedule CYLA, whole rupees). */
+  currentYearLossSetOff: number;
+  /** Brought-forward house property loss set off (Schedule BFLA, whole rupees). */
+  houseBroughtForwardSetOff: number;
+  /** The year's house property loss carried forward, whole rupees. */
+  houseLossCarried: number;
+  /** Salary, house property and other sources after both set-offs, whole rupees. */
+  otherHeadsAfterSetOff: number;
 }
 
 export function mapBusinessLosses(
@@ -65,9 +74,11 @@ export function mapBusinessLosses(
     settlement: Settlement;
     /** Schedule BP's income chargeable, as it stands before any loss set-off; negative for a loss. */
     bpIncome: number;
+    /** The other heads before set-off, whole rupees, and the house-property detail. */
+    heads: { salary: number; otherSources: number; houseProperty: HouseProperty };
   },
 ): LossMappingResult {
-  const { input, settlement, bpIncome } = args;
+  const { input, settlement, bpIncome, heads } = args;
   const source = 'engine business settlement';
   const derived = (path: string, value: unknown, note?: string): void =>
     b.set(path, value, 'MAPPED_DERIVED', source, note);
@@ -107,7 +118,54 @@ export function mapBusinessLosses(
   const carriedTotal = round(settlement.carryForward.businessLoss);
   const currentCarried = Math.max(carriedTotal - broughtRemaining, 0);
 
-  // ---- Schedule CYLA: the business row and the loss totals.
+  // ---- Set-off against the other heads (A-111): a house-property loss goes against salary and
+  // then other sources; a business loss goes against house-property income and then other sources.
+  const house = heads.houseProperty;
+  const houseBefore = parseMoney(house.incomeBeforeSetOff);
+  const houseIncome = round(houseBefore.isNegative() ? parseMoney('0') : houseBefore);
+  const houseLoss = houseBefore.isNegative() ? round(houseBefore.negated()) : 0;
+  const houseSetOff = round(house.lossSetOffAgainstOtherHeads);
+  const houseBroughtForward = round(house.broughtForwardSetOff);
+  const houseCarried = Math.max(houseLoss - houseSetOff, 0);
+  const houseAgainstSalary = Math.min(houseSetOff, heads.salary);
+  const houseAgainstOther = Math.min(houseSetOff - houseAgainstSalary, heads.otherSources);
+  const houseSpill = houseSetOff - houseAgainstSalary - houseAgainstOther;
+  if (houseSpill > 0) {
+    b.gap(
+      `${base}/ScheduleCYLA/BusProfExclSpecProf`,
+      'NO_SOURCE',
+      'house property loss',
+      `A house property loss of ${houseSpill} rupees is set off against business income; the order against a brought-forward business loss is not built for ITR-3`,
+    );
+  }
+  const businessOther = round(settlement.lossAgainstOtherHeads);
+  const businessAgainstHouse = Math.min(businessOther, houseIncome);
+  const businessAgainstOther = Math.min(
+    businessOther - businessAgainstHouse,
+    heads.otherSources - houseAgainstOther,
+  );
+  if (businessOther - businessAgainstHouse - businessAgainstOther !== 0) {
+    b.gap(
+      `${base}/ScheduleCYLA`,
+      'ROUNDING_POLICY_REQUIRED',
+      'engine business settlement',
+      `The business loss set off against other heads (${businessOther}) does not fit in their rounded income; a rounding policy is needed before filing`,
+    );
+  }
+  if (round(settlement.depreciationAgainstOtherHeads) > 0) {
+    b.gap(
+      `${base}/ScheduleBFLA`,
+      'NO_SOURCE',
+      'unabsorbed depreciation',
+      'Unabsorbed depreciation is set off against another head; that row of Schedules BFLA and UD is not built for ITR-3',
+    );
+  }
+  const salaryAfter = heads.salary - houseAgainstSalary;
+  const houseAfterCyla = houseIncome - businessAgainstHouse;
+  const houseAfterBroughtForward = houseAfterCyla - houseBroughtForward;
+  const otherAfter = heads.otherSources - houseAgainstOther - businessAgainstOther;
+
+  // ---- Schedule CYLA: every head's row and the loss totals.
   derived(
     `${base}/ScheduleCYLA`,
     structuredClone(ITR3_ZERO_SKELETON['ScheduleCYLA']),
@@ -123,11 +181,35 @@ export function mapBusinessLosses(
     },
     'the income column carries a profit only; a loss is in the totals below (A-109)',
   );
+  derived(`${base}/ScheduleCYLA/Salary/IncCYLA`, {
+    IncOfCurYrUnderThatHead: heads.salary,
+    HPlossCurYrSetoff: houseAgainstSalary,
+    OthSrcLossNoRaceHorseSetoff: 0,
+    IncOfCurYrAfterSetOff: salaryAfter,
+  });
+  derived(`${base}/ScheduleCYLA/HP/IncCYLA`, {
+    IncOfCurYrUnderThatHead: houseIncome,
+    BusLossSetoff: businessAgainstHouse,
+    OthSrcLossNoRaceHorseSetoff: 0,
+    IncOfCurYrAfterSetOff: houseAfterCyla,
+  });
+  derived(`${base}/ScheduleCYLA/OthSrcExclRaceHorse/IncCYLA`, {
+    IncOfCurYrUnderThatHead: heads.otherSources,
+    HPlossCurYrSetoff: houseAgainstOther,
+    BusLossSetoff: businessAgainstOther,
+    IncOfCurYrAfterSetOff: otherAfter,
+  });
+  derived(`${base}/ScheduleCYLA/TotalCurYr/TotHPlossCurYr`, houseLoss);
   derived(`${base}/ScheduleCYLA/TotalCurYr/TotBusLoss`, yearLoss);
-  derived(`${base}/ScheduleCYLA/TotalLossSetOff/TotBusLossSetoff`, 0);
-  derived(`${base}/ScheduleCYLA/LossRemAftSetOff/BalBusLossAftSetoff`, yearLoss);
+  derived(`${base}/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff`, houseSetOff);
+  derived(`${base}/ScheduleCYLA/TotalLossSetOff/TotBusLossSetoff`, businessOther);
+  derived(`${base}/ScheduleCYLA/LossRemAftSetOff/BalHPlossCurYrAftSetoff`, houseCarried);
+  derived(
+    `${base}/ScheduleCYLA/LossRemAftSetOff/BalBusLossAftSetoff`,
+    Math.max(yearLoss - businessOther, 0),
+  );
 
-  // ---- Schedule BFLA: the business row and the totals.
+  // ---- Schedule BFLA: every head's row and the totals.
   derived(
     `${base}/ScheduleBFLA`,
     structuredClone(ITR3_ZERO_SKELETON['ScheduleBFLA']),
@@ -140,48 +222,87 @@ export function mapBusinessLosses(
     BFAllUs35Cl4Setoff: 0,
     IncOfCurYrAfterSetOffBFLosses: afterBroughtForward,
   });
-  derived(`${base}/ScheduleBFLA/TotalBFLossSetOff/TotBFLossSetoff`, lossSetOff);
+  derived(`${base}/ScheduleBFLA/Salary/IncBFLA`, {
+    IncOfCurYrUndHeadFromCYLA: salaryAfter,
+    IncOfCurYrAfterSetOffBFLosses: salaryAfter,
+  });
+  derived(`${base}/ScheduleBFLA/HP/IncBFLA`, {
+    IncOfCurYrUndHeadFromCYLA: houseAfterCyla,
+    BFlossPrevYrUndSameHeadSetoff: houseBroughtForward,
+    BFUnabsorbedDeprSetoff: 0,
+    BFAllUs35Cl4Setoff: 0,
+    IncOfCurYrAfterSetOffBFLosses: houseAfterBroughtForward,
+  });
+  derived(`${base}/ScheduleBFLA/OthSrcExclRaceHorse/IncBFLA`, {
+    IncOfCurYrUndHeadFromCYLA: otherAfter,
+    BFUnabsorbedDeprSetoff: 0,
+    BFAllUs35Cl4Setoff: 0,
+    IncOfCurYrAfterSetOffBFLosses: otherAfter,
+  });
+  derived(
+    `${base}/ScheduleBFLA/TotalBFLossSetOff/TotBFLossSetoff`,
+    lossSetOff + houseBroughtForward,
+  );
   derived(`${base}/ScheduleBFLA/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`, depreciationSetOff);
   derived(`${base}/ScheduleBFLA/TotalBFLossSetOff/TotAllUs35cl4Setoff`, 0);
-  derived(`${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`, afterBroughtForward);
+  const headsAfter = salaryAfter + houseAfterBroughtForward + otherAfter;
+  derived(`${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`, afterBroughtForward + headsAfter);
 
-  // ---- Schedule CFL.
+  // ---- Schedule CFL: one row per assessment year, holding the business and house losses.
   derived(
     `${base}/ScheduleCFL`,
     structuredClone(ITR3_ZERO_SKELETON['ScheduleCFL']),
     'schema-required amounts default to zero',
   );
   const currentStart = Number(/^FY(\d{4})/.exec(input.case.taxPeriod.periodCode)?.[1] ?? '0');
-  const rows = new Map<string, { amount: number; origin: string; lossId: string }>();
-  for (const balance of businessBalances) {
-    const origin = /^FY(\d{4})-\d{2}$/.exec(balance.originPeriodCode)?.[1];
-    const back = origin === undefined ? undefined : currentStart - Number(origin);
+  interface Row {
+    origin: string;
+    lossIds: string[];
+    business: number;
+    house: number;
+  }
+  const rows = new Map<string, Row>();
+  const place = (
+    origin: string,
+    lossId: string,
+    kind: 'business' | 'house',
+    amount: number,
+  ): void => {
+    const start = /^FY(\d{4})-\d{2}$/.exec(origin)?.[1];
+    const back = start === undefined ? undefined : currentStart - Number(start);
     const key = back === undefined ? undefined : CFL_ROW_BY_YEARS_BACK[back];
     if (!key) {
       b.gap(
-        `${base}/ScheduleCFL/${balance.originPeriodCode}`,
+        `${base}/ScheduleCFL/${origin}`,
         'NO_SOURCE',
         'loss balances',
-        `A business loss from ${balance.originPeriodCode} cannot be placed in Schedule CFL`,
+        `A loss from ${origin} cannot be placed in Schedule CFL`,
       );
-      continue;
+      return;
     }
-    const existing = rows.get(key);
-    rows.set(key, {
-      amount: (existing?.amount ?? 0) + round(balance.opening),
-      origin: balance.originPeriodCode,
-      lossId: balance.lossId,
-    });
+    const row = rows.get(key) ?? { origin, lossIds: [], business: 0, house: 0 };
+    row.lossIds.push(lossId);
+    row[kind] += amount;
+    rows.set(key, row);
+  };
+  for (const balance of businessBalances) {
+    place(balance.originPeriodCode, balance.lossId, 'business', round(balance.opening));
+  }
+  for (const line of house.broughtForward ?? []) {
+    place(line.originPeriodCode, line.lossId, 'house', round(line.opening));
   }
   for (const [key, row] of rows) {
     const detail = `${base}/ScheduleCFL/${key}/CarryFwdLossDetail`;
-    derived(`${detail}/BrtFwdBusLoss`, row.amount);
-    derived(`${detail}/AdjustAccTax115BACAmt`, 0);
-    derived(`${detail}/BusLossOthThanSpecLossCF`, row.amount);
-    const recorded = input.losses.find((loss) => loss.id === row.lossId)?.priorReturnFilingDate;
-    const filed = isDate(recorded)
-      ? recorded
-      : fact(input, `LOSS_RETURN_FILING_DATE_${row.origin}`);
+    if (row.business > 0) {
+      derived(`${detail}/BrtFwdBusLoss`, row.business);
+      derived(`${detail}/AdjustAccTax115BACAmt`, 0);
+      derived(`${detail}/BusLossOthThanSpecLossCF`, row.business);
+    }
+    if (row.house > 0) derived(`${detail}/TotalHPPTILossCF`, row.house);
+    const recorded = input.losses.find(
+      (loss) => row.lossIds.includes(loss.id) && isDate(loss.priorReturnFilingDate),
+    )?.priorReturnFilingDate;
+    const filed = recorded ?? fact(input, `LOSS_RETURN_FILING_DATE_${row.origin}`);
     if (isDate(filed)) {
       b.set(`${detail}/DateOfFiling`, filed, 'MAPPED_DIRECT', 'recorded loss filing date');
     } else {
@@ -193,15 +314,30 @@ export function mapBusinessLosses(
       );
     }
   }
-  const broughtTotal = sum(...[...rows.values()].map((row) => row.amount));
-  const summary = (name: string, amount: number, note: string): void =>
-    derived(`${base}/ScheduleCFL/${name}/LossSummaryDetail/BusLossOthThanSpecLossCF`, amount, note);
-  summary('TotalOfBFLossesEarlierYrs', broughtTotal, 'total of the brought-forward rows');
-  summary('AdjTotBFLossInBFLA', lossSetOff, 'brought-forward loss set off in Schedule BFLA');
-  summary('CurrentAYloss', currentCarried, "the year's business loss carried forward");
+  const broughtTotal = sum(...[...rows.values()].map((row) => row.business));
+  const houseBroughtTotal = sum(...[...rows.values()].map((row) => row.house));
+  const summary = (name: string, business: number, houseLoss: number, note: string): void => {
+    const path = `${base}/ScheduleCFL/${name}/LossSummaryDetail`;
+    derived(`${path}/BusLossOthThanSpecLossCF`, business, note);
+    derived(`${path}/TotalHPPTILossCF`, houseLoss, note);
+  };
+  summary(
+    'TotalOfBFLossesEarlierYrs',
+    broughtTotal,
+    houseBroughtTotal,
+    'total of the brought-forward rows',
+  );
+  summary(
+    'AdjTotBFLossInBFLA',
+    lossSetOff,
+    houseBroughtForward,
+    'brought-forward loss set off in Schedule BFLA',
+  );
+  summary('CurrentAYloss', currentCarried, houseCarried, "the year's loss carried forward");
   summary(
     'TotalLossCFSummary',
     Math.max(broughtTotal - lossSetOff + currentCarried, 0),
+    Math.max(houseBroughtTotal - houseBroughtForward + houseCarried, 0),
     'brought forward, less set off, plus the year',
   );
 
@@ -253,5 +389,9 @@ export function mapBusinessLosses(
     broughtForwardLossSetOff: lossSetOff,
     broughtForwardDepreciationSetOff: depreciationSetOff,
     currentYearLossCarried: currentCarried,
+    currentYearLossSetOff: houseSetOff + businessOther,
+    houseBroughtForwardSetOff: houseBroughtForward,
+    houseLossCarried: houseCarried,
+    otherHeadsAfterSetOff: headsAfter,
   };
 }

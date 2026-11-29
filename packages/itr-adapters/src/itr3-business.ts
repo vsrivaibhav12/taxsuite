@@ -149,16 +149,11 @@ export function mapBusiness(
     return { incomeChargeable: 0, withheld: true };
   }
   const settlement = detail.settlement;
-  // A loss or unabsorbed depreciation inside the business head is written to Schedules CYLA, BFLA,
-  // CFL and UD (itr3-losses.ts). Set-off against another head is not: the other heads' schedules
-  // are not built, so the portal rules could not check it.
-  if (
-    parseMoney(settlement.lossAgainstOtherHeads).greaterThan(0) ||
-    parseMoney(settlement.depreciationAgainstOtherHeads).greaterThan(0) ||
-    parseMoney(settlement.currentYearSpeculativeLoss).greaterThan(0)
-  ) {
+  // Set-off against the other heads, and the loss schedules, are written by itr3-losses.ts. A
+  // speculative loss is not supported.
+  if (parseMoney(settlement.currentYearSpeculativeLoss).greaterThan(0)) {
     return withhold(
-      'A business loss or unabsorbed depreciation is set off against another head of income; Schedules CYLA and BFLA for those heads are not built for ITR-3 yet',
+      'A speculative loss needs the speculative columns of the loss schedules, which are not built',
     );
   }
   if (line.speculative || detail.lines.length > 1) {

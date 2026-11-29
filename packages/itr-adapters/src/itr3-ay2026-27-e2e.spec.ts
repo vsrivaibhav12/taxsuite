@@ -563,3 +563,67 @@ describe('ITR-3 AY 2026-27: salary, house property and other sources beside the 
     expect(checkPortalRules(p)).toEqual([]);
   });
 });
+
+describe('ITR-3 AY 2026-27: set-off between heads', () => {
+  const ROOT = '/ITR/ITR3';
+  const old = [{ id: ID(903), electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' }];
+  const loss = (draft: { payload: unknown }, pointer: string) =>
+    at(draft.payload, `${ROOT}/${pointer}`);
+
+  it('sets a house property loss off against salary and carries the rest forward', () => {
+    const lossy = {
+      ...letOut,
+      details: { ...letOut.details, interestOnBorrowedCapital: '400000.00' },
+    };
+    const { draft, unexplained } = lossIssues({
+      elections: old,
+      incomeItems: [business, employment, lossy],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    // 1,20,000 - 36,000 - 4,00,000 = -3,16,000: Rs 2,00,000 against salary, 1,16,000 carried.
+    expect(loss(draft, 'ScheduleCYLA/TotalCurYr/TotHPlossCurYr')).toBe(316000);
+    expect(loss(draft, 'ScheduleCYLA/Salary/IncCYLA/HPlossCurYrSetoff')).toBe(200000);
+    expect(loss(draft, 'ScheduleCYLA/LossRemAftSetOff/BalHPlossCurYrAftSetoff')).toBe(116000);
+    expect(loss(draft, 'ScheduleCFL/CurrentAYloss/LossSummaryDetail/TotalHPPTILossCF')).toBe(
+      116000,
+    );
+    expect(loss(draft, 'PartB-TI/CurrentYearLoss')).toBe(200000);
+    expect(loss(draft, 'PartB-TI/LossesOfCurrentYearCarriedFwd')).toBe(116000);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+
+  it('sets a business loss off against house property and other sources', () => {
+    const { draft, unexplained, computation } = lossIssues({
+      incomeItems: [losingBusiness, interest(61, 'SAVINGS_ACCOUNT_INTEREST', '60000.00'), letOut],
+      books: { ...caseInput().books!, ledgers: losingLedgers() },
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    expect(computation.selectedRegimeDetail?.businessBooks?.settlement.lossAgainstOtherHeads).toBe(
+      '144000.00',
+    );
+    // House property income 1,20,000 - 36,000 = 84,000, then 60,000 of other sources.
+    expect(loss(draft, 'ScheduleCYLA/HP/IncCYLA/BusLossSetoff')).toBe(84000);
+    expect(loss(draft, 'ScheduleCYLA/OthSrcExclRaceHorse/IncCYLA/BusLossSetoff')).toBe(60000);
+    expect(loss(draft, 'ScheduleCYLA/TotalLossSetOff/TotBusLossSetoff')).toBe(144000);
+    expect(
+      loss(draft, 'ScheduleCFL/CurrentAYloss/LossSummaryDetail/BusLossOthThanSpecLossCF'),
+    ).toBe(1041000);
+    expect(loss(draft, 'PartB-TI/CurrentYearLoss')).toBe(144000);
+    expect(loss(draft, 'PartB-TI/GrossTotalIncome')).toBe(0);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+
+  it('sets a brought-forward house property loss off against house property income', () => {
+    const { draft, unexplained } = lossIssues({
+      losses: [bfLoss(70, 'HOUSE_PROPERTY', 'FY2023-24', '50000.00', '2024-07-30')],
+      incomeItems: [business, letOut],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    expect(loss(draft, 'ScheduleBFLA/HP/IncBFLA/BFlossPrevYrUndSameHeadSetoff')).toBe(50000);
+    expect(
+      loss(draft, 'ScheduleCFL/LossCFCurrentAssmntYear2025/CarryFwdLossDetail/TotalHPPTILossCF'),
+    ).toBe(50000);
+    expect(loss(draft, 'PartB-TI/BroughtFwdLossesSetoff')).toBe(50000);
+    expect(checkPortalRules(draft.payload)).toEqual([]);
+  });
+});

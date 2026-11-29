@@ -213,6 +213,10 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   }
 
   // ---- The statements and the business schedules.
+  const wholeRupees = (value: string | undefined): number =>
+    parseMoney(value ?? '0')
+      .toDecimalPlaces(0, 4)
+      .toNumber();
   const built = statementsFromInput(input);
   let businessIncome = 0;
   let losses: LossMappingResult | undefined;
@@ -245,6 +249,11 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
         input,
         settlement,
         bpIncome: business.incomeChargeable,
+        heads: {
+          salary: wholeRupees(computation.incomeByHead['SALARY']),
+          otherSources: wholeRupees(computation.incomeByHead['OTHER_SOURCES']),
+          houseProperty: detail.houseProperty,
+        },
       });
       // A loss is carried in the loss schedules; Part B-TI and the CYLA income column take a profit only.
       businessIncome = Math.max(business.incomeChargeable, 0);
@@ -296,7 +305,7 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     houseProperty.isNegative() ||
     (hpDetail.broughtForward?.length ?? 0) > 0 ||
     !parseMoney(hpDetail.lossCarriedForward).isZero();
-  if (hpLossPresent) {
+  if (hpLossPresent && !losses) {
     b.gap(
       `${base}/ScheduleCYLA`,
       'NO_SOURCE',
@@ -360,38 +369,40 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       'income of the head, no brought-forward loss set off against it',
     );
   };
-  if (heads['SALARY'] !== undefined) {
-    carry(
-      'Salary',
-      'Salary',
-      salaryRupees,
-      { HPlossCurYrSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
-      {},
+  if (!losses) {
+    if (heads['SALARY'] !== undefined) {
+      carry(
+        'Salary',
+        'Salary',
+        salaryRupees,
+        { HPlossCurYrSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
+        {},
+      );
+    }
+    if (heads['HOUSE_PROPERTY'] !== undefined) {
+      carry(
+        'HP',
+        'HP',
+        hpRupees,
+        { BusLossSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
+        { BFlossPrevYrUndSameHeadSetoff: 0, BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
+      );
+    }
+    if (heads['OTHER_SOURCES'] !== undefined) {
+      carry(
+        'OthSrcExclRaceHorse',
+        'OthSrcExclRaceHorse',
+        osRupees,
+        { HPlossCurYrSetoff: 0, BusLossSetoff: 0 },
+        { BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
+      );
+    }
+    b.override(
+      `${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`,
+      salaryRupees + hpRupees + osRupees,
+      'sum of the heads after set-off',
     );
   }
-  if (heads['HOUSE_PROPERTY'] !== undefined) {
-    carry(
-      'HP',
-      'HP',
-      hpRupees,
-      { BusLossSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
-      { BFlossPrevYrUndSameHeadSetoff: 0, BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
-    );
-  }
-  if (heads['OTHER_SOURCES'] !== undefined) {
-    carry(
-      'OthSrcExclRaceHorse',
-      'OthSrcExclRaceHorse',
-      osRupees,
-      { HPlossCurYrSetoff: 0, BusLossSetoff: 0 },
-      { BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
-    );
-  }
-  b.override(
-    `${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`,
-    (losses?.businessAfterBroughtForward ?? 0) + salaryRupees + hpRupees + osRupees,
-    'sum of the heads after set-off',
-  );
 
   // ---- Part B - TI.
   const ti = `${base}/PartB-TI`;
@@ -434,14 +445,23 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     .plus(otherSources)
     .plus(capitalGains);
   b.amount(`${ti}/TotalTI`, s(headsTotal), 'sum of the heads', true);
+  const currentYearSetOff = losses?.currentYearLossSetOff ?? 0;
+  b.set(
+    `${ti}/CurrentYearLoss`,
+    currentYearSetOff,
+    'MAPPED_DERIVED',
+    'Schedule CYLA, total losses set off against the heads',
+  );
   b.amount(
     `${ti}/BalanceAfterSetoffLosses`,
-    s(headsTotal),
-    'total of the heads, no loss set off',
+    s(headsTotal.minus(currentYearSetOff)),
+    'total of the heads less the current-year losses set off',
     true,
   );
   const broughtForwardSetOff = losses
-    ? losses.broughtForwardLossSetOff + losses.broughtForwardDepreciationSetOff
+    ? losses.broughtForwardLossSetOff +
+      losses.broughtForwardDepreciationSetOff +
+      losses.houseBroughtForwardSetOff
     : 0;
   b.set(
     `${ti}/BroughtFwdLossesSetoff`,
@@ -451,15 +471,15 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   b.amount(
     `${ti}/GrossTotalIncome`,
-    s(headsTotal.minus(broughtForwardSetOff)),
+    s(headsTotal.minus(currentYearSetOff).minus(broughtForwardSetOff)),
     'balance after current-year loss set-off, less brought-forward set-off',
     true,
   );
   b.set(
     `${ti}/LossesOfCurrentYearCarriedFwd`,
-    losses?.currentYearLossCarried ?? 0,
+    (losses?.currentYearLossCarried ?? 0) + (losses?.houseLossCarried ?? 0),
     'MAPPED_DERIVED',
-    "Schedule CFL, the year's loss carried forward",
+    "Schedule CFL, the year's losses carried forward",
   );
   b.amount(
     `${ti}/DeductionsUndSchVIADtl/PartBchapterVIA`,

@@ -550,7 +550,8 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     589,
     `${base}/${bfla}/TotalBFLossSetOff/TotBFLossSetoff`,
     numberAt(itr, `${bfla}/TotalBFLossSetOff/TotBFLossSetoff`),
-    n(`${bfRow}/BFlossPrevYrUndSameHeadSetoff`),
+    n(`${bfRow}/BFlossPrevYrUndSameHeadSetoff`) +
+      n(`${bfla}/HP/IncBFLA/BFlossPrevYrUndSameHeadSetoff`),
     'In Schedule BFLA, the total of brought-forward loss set off should be the sum of its rows',
   );
   equal(
@@ -615,6 +616,56 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
       0,
     ),
     'In Schedule CFL, the total to carry forward should be brought forward less adjusted plus the year',
+  );
+  const houseSummary = (name: string): number | undefined =>
+    numberAt(itr, `ScheduleCFL/${name}/LossSummaryDetail/TotalHPPTILossCF`);
+  equal(
+    617,
+    `${base}/ScheduleCFL/CurrentAYloss/LossSummaryDetail/TotalHPPTILossCF`,
+    houseSummary('CurrentAYloss'),
+    n(`${cyla}/LossRemAftSetOff/BalHPlossCurYrAftSetoff`),
+    'House property loss in Schedule CFL should equal the house property loss remaining after set-off in Schedule CYLA',
+  );
+  equal(
+    584,
+    `${base}/ScheduleCFL/AdjTotBFLossInBFLA/LossSummaryDetail/TotalHPPTILossCF`,
+    houseSummary('AdjTotBFLossInBFLA'),
+    n(`${bfla}/HP/IncBFLA/BFlossPrevYrUndSameHeadSetoff`),
+    'House property loss adjusted in Schedule CFL should equal the set-off in Schedule BFLA',
+  );
+  equal(
+    623,
+    `${base}/ScheduleCFL/TotalLossCFSummary/LossSummaryDetail/TotalHPPTILossCF`,
+    houseSummary('TotalLossCFSummary'),
+    Math.max(
+      (houseSummary('TotalOfBFLossesEarlierYrs') ?? 0) -
+        (houseSummary('AdjTotBFLossInBFLA') ?? 0) +
+        (houseSummary('CurrentAYloss') ?? 0),
+      0,
+    ),
+    'In Schedule CFL, the house property loss to carry forward should be brought forward less adjusted plus the year',
+  );
+  for (const row of ['Salary', 'HP', 'OthSrcExclRaceHorse']) {
+    const cut =
+      n(`${cyla}/${row}/IncCYLA/HPlossCurYrSetoff`) +
+      n(`${cyla}/${row}/IncCYLA/BusLossSetoff`) +
+      n(`${cyla}/${row}/IncCYLA/OthSrcLossNoRaceHorseSetoff`);
+    equal(
+      560,
+      `${base}/${cyla}/${row}/IncCYLA/IncOfCurYrAfterSetOff`,
+      numberAt(itr, `${cyla}/${row}/IncCYLA/IncOfCurYrAfterSetOff`),
+      n(`${cyla}/${row}/IncCYLA/IncOfCurYrUnderThatHead`) - cut,
+      'Income remaining after set-off in Schedule CYLA should be the income less the losses set off',
+    );
+  }
+  equal(
+    930,
+    `${base}/PartB-TI/CurrentYearLoss`,
+    numberAt(itr, 'PartB-TI/CurrentYearLoss'),
+    n(`${cyla}/TotalLossSetOff/TotHPlossCurYrSetoff`) +
+      n(`${cyla}/TotalLossSetOff/TotBusLossSetoff`) +
+      n(`${cyla}/TotalLossSetOff/TotOthSrcLossNoRaceHorseSetoff`),
+    'Losses of the year set off in Part B-TI should equal the total losses set off in Schedule CYLA',
   );
   const timely = numberAt(itr, 'PartA_GEN1/FilingStatus/ReturnFileSec') === 11;
   if (timely) {
@@ -722,7 +773,7 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
       934,
       `${base}/${ti}/LossesOfCurrentYearCarriedFwd`,
       numberAt(itr, `${ti}/LossesOfCurrentYearCarriedFwd`),
-      cflSummary('CurrentAYloss'),
+      (cflSummary('CurrentAYloss') ?? 0) + (houseSummary('CurrentAYloss') ?? 0),
       'Losses of the year to be carried forward should equal the total of current-year losses in Schedule CFL',
     );
   }
