@@ -29,4 +29,5 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Capital gains (engine, ss.54 family exemptions, s.115BBH, s.74 losses, ITR-2 schedules) | A-060..A-088 | UNVERIFIED | | Built 2026-11-28/29; open items in `docs/ITR2_CAPITAL_GAINS_OPEN_QUESTIONS.md` |
 | Business income on regular books (book profit, disallowances, s.32 depreciation) | A-090, A-091 | UNVERIFIED | | Built 2026-11-29 (engine only; no data entry screen, no ITR-3 adapter yet) |
 | Business loss settlement (ss.32(2), 71, 72, 73) | A-092 | UNVERIFIED | | Built 2026-11-29; set-off against capital gains and a simultaneous house-property loss block the run |
+| ITR-3 statements: statement lines, builder, snapshot binding, one source of profit | A-093 to A-097 | UNVERIFIED | | Built 2026-11-29 (engine and snapshot; no data entry for stock facts or mapping of the new lines beyond the existing picker, no ITR-3 adapter yet) |
 | Canvas workspace and design system | | UNVERIFIED | | |

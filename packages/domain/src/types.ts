@@ -218,6 +218,25 @@ export interface TaxCaseInput {
   losses: LossBalance[];
   elections: TaxElection[];
   accountingSnapshotRefs: UUID[];
+  /**
+   * The confirmed books import frozen with the snapshot: ledgers with the statement line each
+   * resolved to. Absent when the case has none. The engine reads it only for regular books.
+   */
+  books?: {
+    importId: UUID;
+    snapshotSha256: string;
+    companyName: string;
+    periodStart: ISODate;
+    periodEnd: ISODate;
+    ledgers: Array<{
+      ledgerName: string;
+      tallyGroup: string;
+      primaryGroup: string;
+      closingAmount: DecimalString;
+      closingSide: 'DR' | 'CR';
+      line: string | null;
+    }>;
+  };
 }
 
 export interface RuleReleaseRef {

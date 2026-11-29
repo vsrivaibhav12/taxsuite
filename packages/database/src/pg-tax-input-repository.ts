@@ -15,6 +15,7 @@ import {
   type TaxCreditRecord,
   type TaxCreditUpdate,
   type TaxElectionInsert,
+  type BookStatementsSource,
   type CapitalTransactionSnapshotRecord,
   type LossBalanceRecord,
   type TaxElectionRecord,
@@ -631,6 +632,65 @@ export class PgTaxInputRepository implements TaxInputRepository {
           ? { priorReturnFilingDate: row.prior_filing_date }
           : {}),
       }));
+    });
+  }
+
+  async listBookStatementsForSnapshot(firmId: UUID, caseId: UUID): Promise<BookStatementsSource[]> {
+    return withTenant(this.pool, firmId, async (client) => {
+      const imports = await client.query<{
+        id: string;
+        snapshot_sha256: string;
+        company_name: string;
+        period_start: string;
+        period_end: string;
+      }>(
+        `SELECT i.id, i.snapshot_sha256, i.company_name,
+                i.period_start::text AS period_start, i.period_end::text AS period_end
+           FROM accounting_imports i
+           JOIN tax_cases c ON c.id = i.tax_case_id
+          WHERE c.firm_id = $1 AND c.id = $2 AND i.import_status = 'IMPORTED'
+          ORDER BY i.confirmed_at DESC, i.id DESC
+          LIMIT 1`,
+        [firmId, caseId],
+      );
+      const found = imports.rows[0];
+      if (!found) return [];
+      const ledgers = await client.query<{
+        ledger_name: string;
+        tally_group: string;
+        primary_group: string;
+        closing_amount: string;
+        closing_side: 'DR' | 'CR';
+        books_line: string | null;
+      }>(
+        `SELECT l.ledger_name, l.tally_group, l.primary_group,
+                l.closing_amount::text AS closing_amount, l.closing_side, m.books_line
+           FROM accounting_import_ledgers l
+           JOIN tax_cases c ON c.id = l.tax_case_id
+           LEFT JOIN ledger_mappings m
+             ON m.firm_id = l.firm_id AND m.client_id = c.client_id
+            AND m.ledger_key = lower(btrim(l.ledger_name))
+          WHERE l.import_id = $1
+          ORDER BY l.position`,
+        [found.id],
+      );
+      return [
+        {
+          importId: found.id,
+          snapshotSha256: found.snapshot_sha256,
+          companyName: found.company_name,
+          periodStart: found.period_start,
+          periodEnd: found.period_end,
+          ledgers: ledgers.rows.map((row) => ({
+            ledgerName: row.ledger_name,
+            tallyGroup: row.tally_group,
+            primaryGroup: row.primary_group,
+            closingAmount: row.closing_amount,
+            closingSide: row.closing_side,
+            mappedLine: row.books_line,
+          })),
+        },
+      ];
     });
   }
 

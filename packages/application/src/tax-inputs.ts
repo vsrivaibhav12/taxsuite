@@ -1,3 +1,4 @@
+import { defaultStatementLine } from '@taxsuite/tax-engine';
 import { createHash } from 'node:crypto';
 import type {
   CaseStatus,
@@ -339,6 +340,35 @@ export interface TaxFactFilter {
   status?: 'PROPOSED' | 'CONFIRMED' | 'DISPUTED' | 'SUPERSEDED';
 }
 
+/**
+ * The confirmed books import frozen with a snapshot (ITR-3 statements, assumption A-097): which import
+ * and which of its bytes, and every ledger with the statement line it resolved to. The line is the
+ * client's saved mapping, or else the default Tally's reserved groups give, or null when neither
+ * decides. Freezing it here means a re-import or a mapping change makes the snapshot not current.
+ */
+export interface BookStatementsSnapshotRecord {
+  importId: UUID;
+  snapshotSha256: string;
+  companyName: string;
+  periodStart: string;
+  periodEnd: string;
+  ledgers: Array<{
+    ledgerName: string;
+    tallyGroup: string;
+    primaryGroup: string;
+    closingAmount: string;
+    closingSide: 'DR' | 'CR';
+    line: string | null;
+  }>;
+}
+
+/** What the repository reads for the books section: the ledger with its saved mapping, unresolved. */
+export interface BookStatementsSource extends Omit<BookStatementsSnapshotRecord, 'ledgers'> {
+  ledgers: Array<
+    Omit<BookStatementsSnapshotRecord['ledgers'][number], 'line'> & { mappedLine: string | null }
+  >;
+}
+
 export interface InputSnapshotRecord {
   id: UUID;
   caseId: UUID;
@@ -479,6 +509,8 @@ export interface TaxInputRepository {
 
   listTaxElections(firmId: UUID, caseId: UUID): Promise<TaxElectionRecord[]>;
   listLossBalances(firmId: UUID, caseId: UUID): Promise<LossBalanceRecord[]>;
+  /** The case's latest confirmed books import with each ledger's saved mapping; empty when none. */
+  listBookStatementsForSnapshot(firmId: UUID, caseId: UUID): Promise<BookStatementsSource[]>;
   listCapitalTransactionsForSnapshot(
     firmId: UUID,
     caseId: UUID,
@@ -586,6 +618,28 @@ function detailsOf(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** Resolves each ledger's line: the saved mapping, else Tally's reserved-group default, else null. */
+export function resolveBookStatements(
+  sources: BookStatementsSource[],
+): BookStatementsSnapshotRecord[] {
+  return sources.map((source) => ({
+    importId: source.importId,
+    snapshotSha256: source.snapshotSha256,
+    companyName: source.companyName,
+    periodStart: source.periodStart,
+    periodEnd: source.periodEnd,
+    ledgers: source.ledgers.map((ledger) => ({
+      ledgerName: ledger.ledgerName,
+      tallyGroup: ledger.tallyGroup,
+      primaryGroup: ledger.primaryGroup,
+      closingAmount: ledger.closingAmount,
+      closingSide: ledger.closingSide,
+      line:
+        ledger.mappedLine ?? defaultStatementLine(ledger.tallyGroup, ledger.primaryGroup) ?? null,
+    })),
+  }));
+}
+
 /** The six sections of a snapshot payload that carry case inputs. */
 const INPUT_STATE_KEYS = [
   'confirmedFacts',
@@ -595,6 +649,7 @@ const INPUT_STATE_KEYS = [
   'taxElections',
   'lossBalances',
   'capitalTransactions',
+  'bookStatements',
 ] as const;
 
 /**
@@ -621,6 +676,7 @@ export function buildInputState(input: {
   elections: TaxElectionRecord[];
   losses: LossBalanceRecord[];
   capitalTransactions: CapitalTransactionSnapshotRecord[];
+  bookStatements?: BookStatementsSnapshotRecord[];
 }) {
   return {
     confirmedFacts: [...input.facts]
@@ -640,6 +696,7 @@ export function buildInputState(input: {
     taxElections: input.elections.map(stripElection),
     lossBalances: [...input.losses].sort((a, b) => a.id.localeCompare(b.id)),
     capitalTransactions: [...input.capitalTransactions].sort((a, b) => a.id.localeCompare(b.id)),
+    bookStatements: input.bookStatements ?? [],
   };
 }
 
@@ -652,6 +709,11 @@ export function buildInputState(input: {
 export function inputStateSha256(source: Record<string, unknown>): string | null {
   const picked: Record<string, unknown> = {};
   for (const key of INPUT_STATE_KEYS) {
+    // Snapshots taken before the books section existed hold none, the same as a case with no books.
+    if (key === 'bookStatements' && source[key] === undefined) {
+      picked[key] = [];
+      continue;
+    }
     if (!Array.isArray(source[key])) return null;
     picked[key] = source[key];
   }
@@ -1492,16 +1554,25 @@ export class TaxInputService {
     options: SnapshotCreateOptions = {},
   ): Promise<InputSnapshotRecord> {
     const taxCase = await this.requireCase(actor, caseId, { editable: false });
-    const [income, deductions, credits, elections, facts, losses, capitalTransactions] =
-      await Promise.all([
-        this.inputs.listIncomeItems(actor.firmId, caseId),
-        this.inputs.listDeductionClaims(actor.firmId, caseId),
-        this.inputs.listTaxCredits(actor.firmId, caseId),
-        this.inputs.listTaxElections(actor.firmId, caseId),
-        this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-        this.inputs.listLossBalances(actor.firmId, caseId),
-        this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
-      ]);
+    const [
+      income,
+      deductions,
+      credits,
+      elections,
+      facts,
+      losses,
+      capitalTransactions,
+      bookSources,
+    ] = await Promise.all([
+      this.inputs.listIncomeItems(actor.firmId, caseId),
+      this.inputs.listDeductionClaims(actor.firmId, caseId),
+      this.inputs.listTaxCredits(actor.firmId, caseId),
+      this.inputs.listTaxElections(actor.firmId, caseId),
+      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+      this.inputs.listLossBalances(actor.firmId, caseId),
+      this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
+      this.inputs.listBookStatementsForSnapshot(actor.firmId, caseId),
+    ]);
 
     const assessment = assessCompleteness({
       income,
@@ -1580,6 +1651,7 @@ export class TaxInputService {
         elections,
         losses,
         capitalTransactions,
+        bookStatements: resolveBookStatements(bookSources),
       }),
     };
     const { sha256 } = stablePayload(payload);
@@ -1669,17 +1741,27 @@ export class TaxInputService {
    */
   async snapshotCurrency(actor: ActorContext, caseId: UUID): Promise<SnapshotCurrency> {
     await this.requireCase(actor, caseId, { editable: false });
-    const [list, income, deductions, credits, elections, facts, losses, capitalTransactions] =
-      await Promise.all([
-        this.inputs.listSnapshots(actor.firmId, caseId),
-        this.inputs.listIncomeItems(actor.firmId, caseId),
-        this.inputs.listDeductionClaims(actor.firmId, caseId),
-        this.inputs.listTaxCredits(actor.firmId, caseId),
-        this.inputs.listTaxElections(actor.firmId, caseId),
-        this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-        this.inputs.listLossBalances(actor.firmId, caseId),
-        this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
-      ]);
+    const [
+      list,
+      income,
+      deductions,
+      credits,
+      elections,
+      facts,
+      losses,
+      capitalTransactions,
+      bookSources,
+    ] = await Promise.all([
+      this.inputs.listSnapshots(actor.firmId, caseId),
+      this.inputs.listIncomeItems(actor.firmId, caseId),
+      this.inputs.listDeductionClaims(actor.firmId, caseId),
+      this.inputs.listTaxCredits(actor.firmId, caseId),
+      this.inputs.listTaxElections(actor.firmId, caseId),
+      this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
+      this.inputs.listLossBalances(actor.firmId, caseId),
+      this.inputs.listCapitalTransactionsForSnapshot(actor.firmId, caseId),
+      this.inputs.listBookStatementsForSnapshot(actor.firmId, caseId),
+    ]);
     const currentStateSha256 = inputStateSha256(
       buildInputState({
         facts,
@@ -1689,6 +1771,7 @@ export class TaxInputService {
         elections,
         losses,
         capitalTransactions,
+        bookStatements: resolveBookStatements(bookSources),
       }),
     );
     const latest = [...list].sort((a, b) => b.snapshotVersion - a.snapshotVersion)[0] ?? null;

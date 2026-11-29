@@ -29,6 +29,7 @@ import { computeInterest } from './computation/interest';
 import { computeSection89Relief } from './computation/relief';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
+import { reconcileBooksWithStatements } from './books/statements-input';
 import { computeBooksIncome, type BooksComputation } from './computation/business-books';
 import {
   isBusinessLossHead,
@@ -124,6 +125,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues, reader });
   const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
   const books = computeBooksIncome({ input, reader, trace, issues });
+  reconcileBooksWithStatements({ input, issues });
   const businessBalances = readBusinessLossBalances(input, reader, issues);
   const ordinaryBooks = books.lines.filter((line) => !line.speculative);
   const businessBeforeDepreciation = ordinaryBooks.reduce(

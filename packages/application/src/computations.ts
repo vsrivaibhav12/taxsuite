@@ -232,6 +232,7 @@ interface SnapshotPayload {
   taxElections?: unknown;
   lossBalances?: unknown;
   capitalTransactions?: unknown;
+  bookStatements?: unknown;
 }
 
 /** Reads the election definitions the engineering bundle actually carries. */
@@ -253,6 +254,32 @@ function engineeringElections(bundle: RuleBundle): RuleReleaseSummary['elections
     elections.push({ electionCode: record.electionCode, values });
   }
   return elections;
+}
+
+/** Reads the frozen books section; a snapshot taken before it existed, or without books, yields none. */
+function booksFromPayload(raw: unknown): Pick<TaxCaseInput, 'books'> {
+  if (!Array.isArray(raw) || raw.length === 0) return {};
+  const entry = raw[0] as Record<string, unknown>;
+  const ledgers = Array.isArray(entry['ledgers'])
+    ? (entry['ledgers'] as Array<Record<string, unknown>>)
+    : [];
+  return {
+    books: {
+      importId: String(entry['importId']),
+      snapshotSha256: String(entry['snapshotSha256']),
+      companyName: String(entry['companyName']),
+      periodStart: String(entry['periodStart']),
+      periodEnd: String(entry['periodEnd']),
+      ledgers: ledgers.map((ledger) => ({
+        ledgerName: String(ledger['ledgerName']),
+        tallyGroup: String(ledger['tallyGroup']),
+        primaryGroup: String(ledger['primaryGroup']),
+        closingAmount: String(ledger['closingAmount']),
+        closingSide: ledger['closingSide'] === 'CR' ? 'CR' : 'DR',
+        line: typeof ledger['line'] === 'string' ? ledger['line'] : null,
+      })),
+    },
+  };
 }
 
 export class ComputationService {
@@ -728,6 +755,7 @@ export function buildTaxCaseInput(
       : [],
     elections: (payload.taxElections as Array<Record<string, unknown>>).map(toElection),
     accountingSnapshotRefs: [],
+    ...booksFromPayload(payload.bookStatements),
   };
 
   return caseInput;
