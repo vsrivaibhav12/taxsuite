@@ -45,6 +45,9 @@ export interface StoredComputationResult {
   error?: { code: string; message: string };
 }
 
+/** A stored run without its frozen engine input, which list views never read and which can be large. */
+export type CalculationRunSummaryRecord = Omit<CalculationRunRecord, 'inputSnapshot'>;
+
 export interface CalculationRunRecord {
   id: UUID;
   caseId: UUID;
@@ -136,9 +139,15 @@ export interface ComputationRepository {
     caseId: UUID,
     requestKey: string,
   ): Promise<CalculationRunRecord | null>;
-  listRuns(firmId: UUID, caseId: UUID, limit: number): Promise<CalculationRunRecord[]>;
+  listRuns(firmId: UUID, caseId: UUID, limit: number): Promise<CalculationRunSummaryRecord[]>;
   insertRun(input: NewCalculationRun): Promise<CalculationRunRecord>;
   listApprovals(firmId: UUID, caseId: UUID, runId: UUID): Promise<CalculationApprovalRecord[]>;
+  /** Approvals for several runs in one query, newest decision first within each run. */
+  listApprovalsForRuns(
+    firmId: UUID,
+    caseId: UUID,
+    runIds: readonly UUID[],
+  ): Promise<Map<UUID, CalculationApprovalRecord[]>>;
   insertApproval(input: NewCalculationApproval): Promise<CalculationApprovalRecord>;
 }
 
@@ -538,11 +547,12 @@ export class ComputationService {
   async listRuns(actor: ActorContext, caseId: UUID, limit: number): Promise<CalculationRunView[]> {
     await this.requireCase(actor, caseId);
     const runs = await this.computations.listRuns(actor.firmId, caseId, limit);
-    return Promise.all(
-      runs.map(async (run) =>
-        this.view(run, await this.computations.listApprovals(actor.firmId, caseId, run.id)),
-      ),
+    const approvals = await this.computations.listApprovalsForRuns(
+      actor.firmId,
+      caseId,
+      runs.map((run) => run.id),
     );
+    return runs.map((run) => this.view(run, approvals.get(run.id) ?? []));
   }
 
   async decide(
@@ -634,7 +644,7 @@ export class ComputationService {
   }
 
   private view(
-    run: CalculationRunRecord,
+    run: CalculationRunSummaryRecord,
     approvals: CalculationApprovalRecord[],
   ): CalculationRunView {
     const stored = run.outputSnapshot ?? {};

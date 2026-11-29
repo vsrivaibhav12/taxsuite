@@ -161,7 +161,14 @@ function at<T = number>(payload: unknown, pointer: string): T {
 const BP = '/ITR/ITR3/ITR3ScheduleBP/BusinessIncOthThanSpec';
 const OI = '/ITR/ITR3/PARTA_OI';
 
+// Compiling the official schema is the slow step, so each spec file builds the validator once.
+let cachedValidator: Draft04StructuralValidator | undefined;
 function validator(): Draft04StructuralValidator {
+  cachedValidator ??= buildValidator();
+  return cachedValidator;
+}
+
+function buildValidator(): Draft04StructuralValidator {
   const bytes = readFileSync(
     path.resolve(
       __dirname,

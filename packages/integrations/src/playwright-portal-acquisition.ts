@@ -6,15 +6,7 @@ import type {
   PortalFetchArtifactRecord,
   PortalFetchRunRecord,
 } from '@taxsuite/application';
-import {
-  chromium,
-  type Browser,
-  type BrowserContext,
-  type Download,
-  type Frame,
-  type Locator,
-  type Page,
-} from 'playwright';
+import type { Browser, BrowserContext, Download, Frame, Locator, Page } from 'playwright';
 import { PortalArtifactError, safePortalFilename } from './portal-artifacts';
 
 const LOGIN_URL = 'https://eportal.incometax.gov.in/iec/foservices/#/login';
@@ -91,6 +83,8 @@ export class PlaywrightPortalAcquisition implements PortalAcquisition {
   }
 
   private async launchBrowser(): Promise<Browser> {
+    // Loaded on demand so API start-up and tests do not pay for Playwright unless a portal run starts.
+    const { chromium } = await import('playwright');
     try {
       return await chromium.launch({ headless: false, channel: 'chrome' });
     } catch {

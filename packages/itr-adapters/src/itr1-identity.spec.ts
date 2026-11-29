@@ -82,7 +82,14 @@ function at(payload: unknown, pointer: string): unknown {
     .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], payload);
 }
 
+// Compiling the official schema is the slow step, so each spec file builds the validator once.
+let cachedValidator: Draft04StructuralValidator | undefined;
 function validator(): Draft04StructuralValidator {
+  cachedValidator ??= buildValidator();
+  return cachedValidator;
+}
+
+function buildValidator(): Draft04StructuralValidator {
   const schemaPath = path.resolve(
     __dirname,
     '../../../knowledge-base/04_Forms_and_Schemas/AY_2026_27/ITR_1',

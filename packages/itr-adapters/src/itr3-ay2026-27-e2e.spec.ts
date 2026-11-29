@@ -168,7 +168,14 @@ function caseInput(extra: Partial<TaxCaseInput> = {}): TaxCaseInput {
   } as unknown as TaxCaseInput;
 }
 
+// Compiling the official schema is the slow step, so each spec file builds the validator once.
+let cachedValidator: Draft04StructuralValidator | undefined;
 function validator(): Draft04StructuralValidator {
+  cachedValidator ??= buildValidator();
+  return cachedValidator;
+}
+
+function buildValidator(): Draft04StructuralValidator {
   const bytes = readFileSync(
     path.resolve(
       __dirname,

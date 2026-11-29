@@ -2,6 +2,7 @@ import {
   ServiceError,
   type CalculationApprovalRecord,
   type CalculationRunRecord,
+  type CalculationRunSummaryRecord,
   type ComputationRepository,
   type NewCalculationApproval,
   type NewCalculationRun,
@@ -63,6 +64,8 @@ const RUN_COLUMNS = `
   computed_at, created_by, created_at, superseded_by_id
 `;
 
+const RUN_SUMMARY_COLUMNS = RUN_COLUMNS.replace('input_snapshot,', '');
+
 const APPROVAL_COLUMNS = `
   id, calculation_run_id, tax_case_id, approval_kind, decision, approver_id,
   snapshot_sha256, release_sha256, output_sha256, decision_note, decided_at,
@@ -100,16 +103,20 @@ export class PgComputationRepository implements ComputationRepository {
     });
   }
 
-  async listRuns(firmId: UUID, caseId: UUID, limit: number): Promise<CalculationRunRecord[]> {
+  async listRuns(
+    firmId: UUID,
+    caseId: UUID,
+    limit: number,
+  ): Promise<CalculationRunSummaryRecord[]> {
     return withTenant(this.pool, firmId, async (client) => {
-      const { rows } = await client.query<RunRow>(
-        `SELECT ${RUN_COLUMNS} FROM calculation_runs
+      const { rows } = await client.query<Omit<RunRow, 'input_snapshot'>>(
+        `SELECT ${RUN_SUMMARY_COLUMNS} FROM calculation_runs
           WHERE tax_case_id = $1
           ORDER BY run_sequence DESC
           LIMIT $2`,
         [caseId, limit],
       );
-      return rows.map(mapRun);
+      return rows.map(mapRunSummary);
     });
   }
 
@@ -198,6 +205,30 @@ export class PgComputationRepository implements ComputationRepository {
     });
   }
 
+  async listApprovalsForRuns(
+    firmId: UUID,
+    caseId: UUID,
+    runIds: readonly UUID[],
+  ): Promise<Map<UUID, CalculationApprovalRecord[]>> {
+    const byRun = new Map<UUID, CalculationApprovalRecord[]>();
+    if (runIds.length === 0) return byRun;
+    return withTenant(this.pool, firmId, async (client) => {
+      const { rows } = await client.query<ApprovalRow>(
+        `SELECT ${APPROVAL_COLUMNS} FROM calculation_approvals
+          WHERE tax_case_id = $1 AND calculation_run_id = ANY($2::uuid[])
+          ORDER BY decided_at DESC`,
+        [caseId, [...runIds]],
+      );
+      for (const row of rows) {
+        const approval = mapApproval(row);
+        const list = byRun.get(approval.calculationRunId);
+        if (list) list.push(approval);
+        else byRun.set(approval.calculationRunId, [approval]);
+      }
+      return byRun;
+    });
+  }
+
   async insertApproval(input: NewCalculationApproval): Promise<CalculationApprovalRecord> {
     try {
       return await withTenant(this.pool, input.firmId, async (client) => {
@@ -230,6 +261,11 @@ export class PgComputationRepository implements ComputationRepository {
       throw error;
     }
   }
+}
+
+function mapRunSummary(row: Omit<RunRow, 'input_snapshot'>): CalculationRunSummaryRecord {
+  const { inputSnapshot: _omitted, ...summary } = mapRun({ ...row, input_snapshot: null });
+  return summary;
 }
 
 function mapRun(row: RunRow): CalculationRunRecord {
