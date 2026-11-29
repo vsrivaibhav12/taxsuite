@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CaseStatus, UUID } from '@taxsuite/domain';
+import { STATEMENT_LINE_CODES } from '@taxsuite/tax-engine';
 import {
   MAX_TRIAL_BALANCE_BYTES,
   deriveStatements,
@@ -25,7 +26,7 @@ export type BooksSourceKind = 'FILE_JSON' | 'FILE_CSV' | 'CONNECTOR';
  * and balance sheet schedules (ITR-3, 3CD) arrive with TAX-PGBP-003 and ITR-006 and will map from
  * these. Until then nothing computes from a mapping.
  */
-export const BOOKS_LINES = [
+const COARSE_BOOKS_LINES = [
   'TURNOVER',
   'OTHER_INCOME',
   'PURCHASES',
@@ -40,7 +41,15 @@ export const BOOKS_LINES = [
   'CURRENT_ASSETS',
   'NOT_APPLICABLE',
 ] as const;
-export type BooksLine = (typeof BOOKS_LINES)[number];
+
+/** The coarse lines above, then the fine-grained statement lines of the ITR-3 statements (A-093). */
+export const BOOKS_LINES = [
+  ...COARSE_BOOKS_LINES,
+  ...STATEMENT_LINE_CODES.filter(
+    (code) => !(COARSE_BOOKS_LINES as readonly string[]).includes(code),
+  ),
+] as readonly string[];
+export type BooksLine = string;
 const BOOKS_LINE_SET = new Set<string>(BOOKS_LINES);
 
 export interface BooksImportSummary {
