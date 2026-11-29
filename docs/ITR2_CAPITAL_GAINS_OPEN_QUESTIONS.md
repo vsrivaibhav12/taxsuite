@@ -12,7 +12,9 @@ bonds, debt funds, listed securities); virtual digital assets; exemptions under 
 
 1. **Exemptions under ss.54D and 54G** (A-082). No row in the ITR-2 schema; likely another form.
 2. **A house-property loss and a brought-forward capital loss in the same case** (A-086): the engine
-   applies the brought-forward loss first, the portal the house-property loss first.
+   applies the brought-forward loss first, the portal the house-property loss first. Fixing it means
+   applying the house-property loss inside the capital-gains computation, per regime, which needs
+   the other heads' result passed in; deferred rather than risk the frozen path.
 
 ## Still reported as a gap when the case needs it
 
@@ -22,8 +24,7 @@ bonds, debt funds, listed securities); virtual digital assets; exemptions under 
    form fields are empty.
 5. **Date of filing** of an earlier year's return when the loss entry has none (or the fact
    `LOSS_RETURN_FILING_DATE_<origin>` is not confirmed).
-6. **Stamp-duty value above 110% of the price (s.50C)** and **s.50CA value above 110%**: the engine
-   does not replace the price, so the adapter reports the gap instead of a wrong gain.
+6. ~~Stamp-duty value above 110% of the price (s.50C) and s.50CA value~~: now applied by the engine and written by the adapter (A-089, 2026-11-29). The agreement-date variant of s.50C is not modelled.
 
 ## Not mapped
 

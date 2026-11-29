@@ -259,6 +259,43 @@ interface ClassifiedGain {
   method: string;
 }
 
+/**
+ * s.50C and s.50CA (A-089): the full value of consideration is replaced by the stamp-duty value
+ * of land or building when that value is more than 110% of the price, and by the fair market
+ * value of unquoted shares (details.fmv50CA) when it is more than the price. The values come
+ * from the transaction's details; without them the price stands.
+ */
+function applyDeemedConsideration(args: {
+  transaction: CapitalTransaction;
+  reported: Decimal;
+  issues: IssueCollector;
+  trace: CalculationTraceBuilder;
+}): Decimal {
+  const { transaction, reported, issues, trace } = args;
+  const isProperty = LAND_BUILDING.has(transaction.assetClass);
+  const isUnlisted = transaction.assetClass === 'UNLISTED_SHARES';
+  if (!isProperty && !isUnlisted) return reported;
+  const key = isProperty ? 'stampDutyValue' : 'fmv50CA';
+  const deemed = detailMoney(transaction, key, issues);
+  if (deemed === undefined || deemed.isZero()) return reported;
+  const replaces = isProperty
+    ? deemed.greaterThan(reported.times('1.1'))
+    : deemed.greaterThan(reported);
+  if (!replaces) return reported;
+  trace.add({
+    lineCode: `CG.TXN.${transaction.id}.DEEMED_CONSIDERATION`,
+    label: `Full value of consideration replaced for ${transaction.assetIdentifier ?? transaction.assetClass}`,
+    amount: formatDecimal(deemed),
+    method: isProperty
+      ? 'stamp-duty value replaces the price because it exceeds 110% of the price'
+      : 'fair market value replaces the price because it exceeds the price',
+    legalProvision: isProperty ? 's.50C' : 's.50CA',
+    sourceFactIds: [transaction.id],
+    explanation: `Price ${formatDecimal(reported)} replaced by ${formatDecimal(deemed)}.`,
+  });
+  return deemed;
+}
+
 export function computeCapitalGains(args: {
   input: TaxCaseInput;
   reader: RuleParameterReader;
@@ -335,12 +372,16 @@ export function computeCapitalGains(args: {
       );
       continue;
     }
-    const consideration = money(
+    const reportedConsideration = money(
       transaction.grossConsideration,
       `${path}.grossConsideration`,
       issues,
     );
     const cost = money(transaction.acquisitionCost, `${path}.acquisitionCost`, issues);
+    const consideration =
+      reportedConsideration === undefined
+        ? undefined
+        : applyDeemedConsideration({ transaction, reported: reportedConsideration, issues, trace });
     if (consideration === undefined || cost === undefined) {
       issues.blocker(
         'CAPITAL_GAIN_AMOUNT_MISSING',

@@ -166,6 +166,43 @@ describe('capital gains in the AY 2026-27 release', () => {
     expect(output.specialRateTax).toBe('375000.00');
   });
 
+  it('replaces the price with the stamp-duty value when it exceeds 110% of the price (s.50C, A-089)', () => {
+    const property = (stamp: string) =>
+      run([
+        txn('c7', {
+          assetClass: 'IMMOVABLE_PROPERTY',
+          sttAmount: '0.00',
+          acquisitionDate: '2020-06-01',
+          transferDate: '2025-10-01',
+          grossConsideration: '5000000.00',
+          acquisitionCost: '2000000.00',
+          details: { stampDutyValue: stamp },
+        }),
+      ]);
+    // 60,00,000 > 110% of 50,00,000: the gain is 60,00,000 - 20,00,000.
+    expect(property('6000000.00').incomeByHead['CAPITAL_GAINS']).toBe('4000000.00');
+    // 54,00,000 is within 110%: the price stands.
+    expect(property('5400000.00').incomeByHead['CAPITAL_GAINS']).toBe('3000000.00');
+  });
+
+  it('replaces the price of unquoted shares with their fair market value when it is higher (s.50CA, A-089)', () => {
+    const shares = (fmv?: string) =>
+      run([
+        txn('c8', {
+          assetClass: 'UNLISTED_SHARES',
+          sttAmount: '0.00',
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '1000000.00',
+          acquisitionCost: '600000.00',
+          details: fmv ? { fmv50CA: fmv } : {},
+        }),
+      ]);
+    expect(shares().incomeByHead['CAPITAL_GAINS']).toBe('400000.00');
+    expect(shares('1300000.00').incomeByHead['CAPITAL_GAINS']).toBe('700000.00');
+    expect(shares('900000.00').incomeByHead['CAPITAL_GAINS']).toBe('400000.00');
+  });
+
   it('taxes a short-term gain on an unlisted asset at slab rates', () => {
     const output = run([
       txn('c7', {

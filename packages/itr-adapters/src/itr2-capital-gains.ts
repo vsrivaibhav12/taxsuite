@@ -160,7 +160,7 @@ function sums(rows: Row[]): Sums {
 }
 
 /** Amounts of an "other assets" block: consideration split, deductions, balance and gain. */
-function assetBlock(rows: Row[], b: DraftBuilder, gapPath: string): Record<string, unknown> {
+function assetBlock(rows: Row[]): Record<string, unknown> {
   const total = sums(rows);
   let unquotedReceived = ZERO;
   let unquotedFmv = ZERO;
@@ -173,14 +173,6 @@ function assetBlock(rows: Row[], b: DraftBuilder, gapPath: string): Record<strin
       unquotedReceived = unquotedReceived.plus(consideration);
       unquotedFmv = unquotedFmv.plus(fmv.isZero() ? consideration : fmv);
       unquotedAdopted = unquotedAdopted.plus(fmv.greaterThan(consideration) ? fmv : consideration);
-      if (fmv.greaterThan(consideration.times('1.1'))) {
-        b.gap(
-          gapPath,
-          'NO_SOURCE',
-          'capital transactions',
-          `Unlisted shares ${transaction.id} are worth more than 110% of the price under s.50CA; the engine does not apply s.50CA, so the gain and the schedule would be understated`,
-        );
-      }
     } else {
       other = other.plus(consideration);
     }
@@ -608,15 +600,7 @@ export function mapCapitalGains(
   const adoptedConsideration = (row: Row): Money => {
     const consideration = money(row.transaction.grossConsideration);
     const stamp = stampValue(row);
-    if (stamp.greaterThan(consideration.times('1.1'))) {
-      b.gap(
-        `${gapPath}/PropertyValuation`,
-        'NO_SOURCE',
-        'capital transactions',
-        `The stamp-duty value of property ${row.transaction.id} exceeds 110% of the price; s.50C would replace the price, and the engine does not apply it`,
-      );
-    }
-    return consideration;
+    return stamp.greaterThan(consideration.times('1.1')) ? stamp : consideration;
   };
 
   // Short-term land and building.
@@ -676,7 +660,7 @@ export function mapCapitalGains(
   // Short-term other assets.
   if (otherShort.length > 0) {
     const t = sums(otherShort);
-    const block = assetBlock(otherShort, b, `${stBase}/SaleOnOtherAssets`);
+    const block = assetBlock(otherShort);
     b.set(
       `${stBase}/SaleOnOtherAssets`,
       { ...block, LossSec94of7Or94of8: 0, CapgainonAssets: whole(t.gain) },
@@ -808,7 +792,7 @@ export function mapCapitalGains(
   // Long-term other assets (code 21).
   if (otherLong.length > 0) {
     const t = sums(otherLong);
-    const block = assetBlock(otherLong, b, `${ltBase}/SaleofAssetNADtls`);
+    const block = assetBlock(otherLong);
     for (const row of otherLong) claim(row, ltBase);
     b.set(
       `${ltBase}/SaleofAssetNADtls/SaleofAssetNA`,
