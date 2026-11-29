@@ -623,3 +623,80 @@ describe('ITR-3 AY 2026-27: set-off between heads', () => {
     expect(checkPortalRules(draft.payload)).toEqual([]);
   });
 });
+
+describe('ITR-3 AY 2026-27: schedules behind the taxes paid', () => {
+  const ROOT = '/ITR/ITR3';
+  const credit = (
+    n: number,
+    creditType: string,
+    amountClaimed: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id: ID(n),
+    creditType,
+    amountClaimed,
+    details: {},
+    ...extra,
+  });
+  const credits = () => [
+    credit(80, 'TDS', '30000.00', { deductorOrBank: 'Employer A' }),
+    credit(81, 'TDS', '12000.00', {
+      deductorOrBank: 'Buyer Co',
+      details: {
+        deductorTan: 'BLRB12345C',
+        section: '194C',
+        grossAmount: '600000.00',
+        headOfIncome: 'BP',
+      },
+    }),
+    credit(82, 'TCS', '5000.00', {
+      deductorOrBank: 'Seller Co',
+      details: { collectorTan: 'BLRC12345D' },
+    }),
+    credit(83, 'ADVANCE_TAX', '20000.00', {
+      reference: '0510308/00123',
+      paymentDate: '2026-03-10',
+    }),
+  ];
+
+  it('writes TDS on salary and on business receipts, TCS and the challan', () => {
+    const { draft, unexplained, computation } = lossIssues({
+      incomeItems: [business, employment],
+      credits: credits(),
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    expect(computation.taxCreditsAllowed).toBe('67000.00');
+    expect(at(p, `${ROOT}/ScheduleTDS1/TotalTDSonSalaries`)).toBe(30000);
+    expect(at(p, `${ROOT}/ScheduleTDS2/TotalTDSonOthThanSals`)).toBe(12000);
+    expect(at(p, `${ROOT}/ScheduleTDS2/TDSOthThanSalaryDtls/0/TDSSection`)).toBe('94C');
+    expect(at(p, `${ROOT}/ScheduleTCS/TotalSchTCS`)).toBe(5000);
+    expect(at(p, `${ROOT}/ScheduleIT/TotalTaxPayments`)).toBe(20000);
+    expect(at(p, `${ROOT}/PartB_TTI/TaxPaid/TaxesPaid/TotalTaxesPaid`)).toBe(67000);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('asks for what a non-salary TDS credit is missing', () => {
+    const { draft } = lossIssues({
+      incomeItems: [business],
+      credits: [credit(81, 'TDS', '12000.00', { deductorOrBank: 'Buyer Co' })],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(
+      draft.mapping.some(
+        (entry) => entry.path === `${ROOT}/ScheduleTDS2` && entry.status === 'NO_SOURCE',
+      ),
+    ).toBe(true);
+  });
+
+  it('catches a tampered TDS total', () => {
+    const { draft } = lossIssues({
+      incomeItems: [business, employment],
+      credits: credits(),
+    } as unknown as Partial<TaxCaseInput>);
+    const tampered = structuredClone(draft.payload);
+    const schedule = at(tampered, `${ROOT}/ScheduleTDS2`) as Record<string, number>;
+    schedule['TotalTDSonOthThanSals'] = (schedule['TotalTDSonOthThanSals'] ?? 0) + 100;
+    const rules = checkPortalRules(tampered).map((violation) => violation.rule);
+    expect(rules).toEqual(expect.arrayContaining([1004]));
+  });
+});

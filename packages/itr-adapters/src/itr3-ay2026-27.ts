@@ -9,6 +9,7 @@ import {
 } from './itr1-ay2026-27';
 import { mapHouseProperty } from './itr1-ay2026-27';
 import { mapOtherSourcesSchedule, mapSalarySchedule } from './itr-heads';
+import { mapTaxesPaidSchedules } from './itr-taxes-paid';
 import { mapBusiness } from './itr3-business';
 import { mapBusinessLosses, type LossMappingResult } from './itr3-losses';
 import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
@@ -611,14 +612,7 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       );
     }
   }
-  if (input.credits.length > 0) {
-    b.gap(
-      `${base}/ScheduleTDS2`,
-      'NO_SOURCE',
-      'tax credits',
-      'The schedules behind the credits (TDS, TCS, advance and self-assessment tax challans) are not built for ITR-3',
-    );
-  }
+  mapTaxesPaidSchedules(b, base, input);
 
   // The tax chain from the rounded figures, so every identity holds (assumption A-021).
   const numberAt = (path: string): number | undefined => {

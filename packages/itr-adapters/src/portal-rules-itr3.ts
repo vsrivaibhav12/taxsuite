@@ -777,6 +777,141 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
       'Losses of the year to be carried forward should equal the total of current-year losses in Schedule CFL',
     );
   }
+  // ---- Taxes paid and the schedules behind them (rules 961, 971, 986, 987, 1003 to 1011, 1023, 1029).
+  const paidRoot = 'PartB_TTI/TaxPaid/TaxesPaid';
+  const rowsOf = (path: string): Json[] => {
+    const raw = at(itr, path);
+    return Array.isArray(raw)
+      ? raw.map((row) => node(row)).filter((row): row is Json => !!row)
+      : [];
+  };
+  const field = (row: Json, key: string): number => {
+    const value = row[key];
+    return typeof value === 'number' ? value : 0;
+  };
+  const salaryRows = rowsOf('ScheduleTDS1/TDSonSalary');
+  const otherRows = rowsOf('ScheduleTDS2/TDSOthThanSalaryDtls');
+  const tcsRows = rowsOf('ScheduleTCS/TCS');
+  const challanRows = rowsOf('ScheduleIT/TaxPayment');
+  const tdsSalaryTotal = salaryRows.reduce((total, row) => total + field(row, 'TotalTDSSal'), 0);
+  const claimedOf = (row: Json, key: string): number =>
+    field(node(row['TaxDeductCreditDtls']) ?? {}, key);
+  const tdsOtherTotal = otherRows.reduce(
+    (total, row) => total + claimedOf(row, 'TaxClaimedOwnHands'),
+    0,
+  );
+  if (at(itr, 'ScheduleTDS1') !== undefined) {
+    equal(
+      1003,
+      `${base}/ScheduleTDS1/TotalTDSonSalaries`,
+      numberAt(itr, 'ScheduleTDS1/TotalTDSonSalaries'),
+      tdsSalaryTotal,
+      'In Schedule TDS1, the total tax deducted should be the sum of the rows',
+    );
+  }
+  if (at(itr, 'ScheduleTDS2') !== undefined) {
+    equal(
+      1004,
+      `${base}/ScheduleTDS2/TotalTDSonOthThanSals`,
+      numberAt(itr, 'ScheduleTDS2/TotalTDSonOthThanSals'),
+      tdsOtherTotal,
+      'In Schedule TDS2, the total of TDS credit claimed should be the sum of the rows',
+    );
+  }
+  otherRows.forEach((row, index) => {
+    const pointer = `${base}/ScheduleTDS2/TDSOthThanSalaryDtls/${index}`;
+    const claimed = claimedOf(row, 'TaxClaimedOwnHands');
+    if (claimed > claimedOf(row, 'TaxDeductedOwnHands')) {
+      out.push({
+        rule: 1011,
+        pointer,
+        message: 'In Schedule TDS2, TDS claimed shall not exceed TDS deducted',
+      });
+    }
+    if (claimed > field(row, 'GrossAmount')) {
+      out.push({
+        rule: 1007,
+        pointer,
+        message: 'In Schedule TDS2, TDS claimed cannot be more than the gross income disclosed',
+      });
+    }
+    if (typeof row['TDSSection'] === 'string' && row['TDSSection'] === '192') {
+      out.push({
+        rule: 1021,
+        pointer,
+        message: 'Section 192 belongs to Schedule TDS1, not Schedule TDS2',
+      });
+    }
+  });
+  if (at(itr, 'ScheduleTCS') !== undefined) {
+    equal(
+      1023,
+      `${base}/ScheduleTCS/TotalSchTCS`,
+      numberAt(itr, 'ScheduleTCS/TotalSchTCS'),
+      tcsRows.reduce(
+        (total, row) =>
+          total + field(node(row['TCSClaimedThisYearDtls']) ?? {}, 'TCSAmtCollOwnHand'),
+        0,
+      ),
+      'In Schedule TCS, the total TCS claimed should be the sum of the rows',
+    );
+  }
+  tcsRows.forEach((row, index) => {
+    const pointer = `${base}/ScheduleTCS/TCS/${index}`;
+    const collected = field(node(row['TCSCurrFYDtls']) ?? {}, 'TCSAmtCollOwnHand');
+    const claimed = field(node(row['TCSClaimedThisYearDtls']) ?? {}, 'TCSAmtCollOwnHand');
+    if (claimed > collected) {
+      out.push({
+        rule: 1022,
+        pointer,
+        message: 'In Schedule TCS, TCS claimed cannot be more than the tax collected',
+      });
+    }
+    equal(
+      1029,
+      `${pointer}/AmtCarriedFwd`,
+      field(row, 'AmtCarriedFwd'),
+      field(row, 'BroughtFwdTDSAmt') + collected - claimed,
+      'In Schedule TCS, TCS credit carried forward should be brought forward plus collected less claimed',
+    );
+  });
+  if (at(itr, 'PartB_TTI/TaxPaid/TaxesPaid') !== undefined) {
+    equal(
+      987,
+      `${base}/${paidRoot}/TDS`,
+      numberAt(itr, `${paidRoot}/TDS`),
+      tdsSalaryTotal + tdsOtherTotal,
+      'Part B-TTI TDS should equal the totals of Schedules TDS1 and TDS2',
+    );
+    equal(
+      986,
+      `${base}/${paidRoot}/TCS`,
+      numberAt(itr, `${paidRoot}/TCS`),
+      tcsRows.reduce(
+        (total, row) =>
+          total + field(node(row['TCSClaimedThisYearDtls']) ?? {}, 'TCSAmtCollOwnHand'),
+        0,
+      ),
+      'Part B-TTI TCS should equal the total of Schedule TCS',
+    );
+    equal(
+      961,
+      `${base}/${paidRoot}`,
+      n(`${paidRoot}/AdvanceTax`) + n(`${paidRoot}/SelfAssessmentTax`),
+      challanRows.reduce((total, row) => total + field(row, 'Amt'), 0),
+      'Advance and self-assessment tax in Part B-TTI should equal the challans in Schedule IT',
+    );
+    equal(
+      971,
+      `${base}/${paidRoot}/TotalTaxesPaid`,
+      numberAt(itr, `${paidRoot}/TotalTaxesPaid`),
+      n(`${paidRoot}/AdvanceTax`) +
+        n(`${paidRoot}/TDS`) +
+        n(`${paidRoot}/TCS`) +
+        n(`${paidRoot}/SelfAssessmentTax`),
+      'Total taxes paid should be the sum of advance tax, TDS, TCS and self-assessment tax',
+    );
+  }
   return out;
 }
 
