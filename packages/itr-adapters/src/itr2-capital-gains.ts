@@ -200,6 +200,8 @@ export function mapCapitalGains(
   base: string,
   input: TaxCaseInput,
   computation: TaxComputationOutput,
+  /** The form's own zero skeleton of Schedule CG; ITR-2's when omitted. */
+  skeleton?: unknown,
 ): Itr2CapitalGainsResult {
   const detail = computation.selectedRegimeDetail?.capitalGains;
   const gapPath = `${base}/ScheduleCGFor23`;
@@ -494,7 +496,7 @@ export function mapCapitalGains(
   const cg = `${base}/ScheduleCGFor23`;
   b.set(
     cg,
-    structuredClone(ITR2_ZERO_SKELETON['ScheduleCGFor23']),
+    structuredClone(skeleton ?? ITR2_ZERO_SKELETON['ScheduleCGFor23']),
     'MAPPED_DERIVED',
     'schema-required amounts, 0 for the transfers the case does not have',
   );
@@ -663,7 +665,15 @@ export function mapCapitalGains(
     const block = assetBlock(otherShort);
     b.set(
       `${stBase}/SaleOnOtherAssets`,
-      { ...block, LossSec94of7Or94of8: 0, CapgainonAssets: whole(t.gain) },
+      {
+        ...block,
+        LossSec94of7Or94of8: 0,
+        // ITR-3 requires these two on this row; ITR-2 does not have them.
+        ...(skeleton === undefined
+          ? {}
+          : { DeemedStcgOnAssets: 0, ExemptionOrDednUs54: { ExemptionGrandTotal: 0 } }),
+        CapgainonAssets: whole(t.gain),
+      },
       'MAPPED_DERIVED',
       'short-term gains on assets other than listed equity and property',
     );

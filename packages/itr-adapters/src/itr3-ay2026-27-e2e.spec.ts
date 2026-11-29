@@ -750,3 +750,61 @@ describe('ITR-3 AY 2026-27: Chapter VI-A', () => {
     );
   });
 });
+
+describe('ITR-3 AY 2026-27: capital gains beside the business', () => {
+  const ROOT = '/ITR/ITR3';
+  const shares = (n: number, overrides: Record<string, unknown> = {}) => ({
+    id: ID(n),
+    assetClass: 'UNLISTED_SHARES',
+    transactionType: 'TRANSFER',
+    transferExpenses: '0.00',
+    improvementCost: '0.00',
+    sttAmount: '0.00',
+    details: {},
+    acquisitionDate: '2025-06-01',
+    transferDate: '2025-12-01',
+    grossConsideration: '800000.00',
+    acquisitionCost: '500000.00',
+    ...overrides,
+  });
+  const old = [{ id: ID(903), electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' }];
+
+  it('writes a short-term gain at slab rates through Schedules CG, CYLA, BFLA and Part B-TI', () => {
+    const { draft, computation, unexplained } = lossIssues({
+      capitalTransactions: [shares(120)],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('300000.00');
+    expect(at(p, `${ROOT}/PartB-TI/CapGain/ShortTerm/ShortTermAppRate`)).toBe(300000);
+    expect(at(p, `${ROOT}/PartB-TI/CapGain/TotalCapGains`)).toBe(300000);
+    expect(at(p, `${ROOT}/ScheduleCYLA/STCGAppRate/IncCYLA/IncOfCurYrAfterSetOff`)).toBe(300000);
+    expect(at(p, `${ROOT}/ScheduleBFLA/STCGAppRate/IncBFLA/IncOfCurYrAfterSetOffBFLosses`)).toBe(
+      300000,
+    );
+    expect(at(p, `${ROOT}/PartB-TI/GrossTotalIncome`)).toBe(
+      Number(computation.totalIncome.split('.')[0]) +
+        Number(computation.deductionsAllowed.split('.')[0]),
+    );
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('sets a house property loss off against slab-rate gains once salary and other sources are used', () => {
+    const lossy = {
+      ...letOut,
+      details: { ...letOut.details, interestOnBorrowedCapital: '400000.00' },
+    };
+    const { draft, unexplained } = lossIssues({
+      elections: old,
+      incomeItems: [business, lossy],
+      capitalTransactions: [shares(121)],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    // The Rs 2,00,000 cap is taken from the gain: 3,00,000 - 2,00,000.
+    expect(at(p, `${ROOT}/ScheduleCYLA/STCGAppRate/IncCYLA/HPlossCurYrSetoff`)).toBe(200000);
+    expect(at(p, `${ROOT}/ScheduleCYLA/STCGAppRate/IncCYLA/IncOfCurYrAfterSetOff`)).toBe(100000);
+    expect(at(p, `${ROOT}/PartB-TI/CurrentYearLoss`)).toBe(200000);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+});

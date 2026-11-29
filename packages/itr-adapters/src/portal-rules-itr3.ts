@@ -676,7 +676,14 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     ),
     'In Schedule CFL, the house property loss to carry forward should be brought forward less adjusted plus the year',
   );
-  for (const row of ['Salary', 'HP', 'OthSrcExclRaceHorse']) {
+  for (const row of [
+    'Salary',
+    'HP',
+    'OthSrcExclRaceHorse',
+    'STCG20Per',
+    'STCGAppRate',
+    'LTCG12_5Per',
+  ]) {
     const cut =
       n(`${cyla}/${row}/IncCYLA/HPlossCurYrSetoff`) +
       n(`${cyla}/${row}/IncCYLA/BusLossSetoff`) +

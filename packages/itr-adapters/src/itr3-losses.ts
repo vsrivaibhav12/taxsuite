@@ -1,6 +1,7 @@
 import type { TaxCaseInput, TaxComputationOutput } from '@taxsuite/domain';
 import { parseMoney, type Decimal } from '@taxsuite/tax-engine';
 import type { DraftBuilder } from './itr1-ay2026-27';
+import type { Itr2CapitalGainsResult } from './itr2-capital-gains';
 import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
 
 /**
@@ -64,6 +65,9 @@ export interface LossMappingResult {
   houseLossCarried: number;
   /** Salary, house property and other sources after both set-offs, whole rupees. */
   otherHeadsAfterSetOff: number;
+  /** Brought-forward capital loss set off, and the year's capital loss carried forward. */
+  capitalBroughtForwardSetOff: number;
+  capitalLossCarried: number;
 }
 
 export function mapBusinessLosses(
@@ -76,9 +80,12 @@ export function mapBusinessLosses(
     bpIncome: number;
     /** The other heads before set-off, whole rupees, and the house-property detail. */
     heads: { salary: number; otherSources: number; houseProperty: HouseProperty };
+    /** Listed-equity capital gains as the ITR-2 mapper writes them; absent when there are none. */
+    capital?: Itr2CapitalGainsResult;
   },
 ): LossMappingResult {
   const { input, settlement, bpIncome, heads } = args;
+  const capital = args.capital?.mapped ? args.capital : undefined;
   const source = 'engine business settlement';
   const derived = (path: string, value: unknown, note?: string): void =>
     b.set(path, value, 'MAPPED_DERIVED', source, note);
@@ -129,7 +136,22 @@ export function mapBusinessLosses(
   const houseCarried = Math.max(houseLoss - houseSetOff, 0);
   const houseAgainstSalary = Math.min(houseSetOff, heads.salary);
   const houseAgainstOther = Math.min(houseSetOff - houseAgainstSalary, heads.otherSources);
-  const houseSpill = houseSetOff - houseAgainstSalary - houseAgainstOther;
+  const houseAfterOther = houseSetOff - houseAgainstSalary - houseAgainstOther;
+  const slabGains = capital ? round(capital.stcgApp) : 0;
+  const houseOnSlabGains = Math.min(houseAfterOther, slabGains);
+  const houseOnGains = capital
+    ? {
+        stcg20: round(capital.hpSetOff.stcg20),
+        stcgApp: round(capital.hpSetOff.stcgApp) + houseOnSlabGains,
+        ltcg125: round(capital.hpSetOff.ltcg125),
+      }
+    : { stcg20: 0, stcgApp: 0, ltcg125: 0 };
+  const houseSpill =
+    houseAfterOther -
+    houseOnSlabGains -
+    round(capital?.hpSetOff.stcg20 ?? parseMoney('0')) -
+    round(capital?.hpSetOff.stcgApp ?? parseMoney('0')) -
+    round(capital?.hpSetOff.ltcg125 ?? parseMoney('0'));
   if (houseSpill > 0) {
     b.gap(
       `${base}/ScheduleCYLA/BusProfExclSpecProf`,
@@ -199,6 +221,30 @@ export function mapBusinessLosses(
     BusLossSetoff: businessAgainstOther,
     IncOfCurYrAfterSetOff: otherAfter,
   });
+  const gainRows: Array<{ head: string; afterCyla: number; after: number }> = [];
+  if (capital) {
+    const categories = [
+      ['STCG20Per', capital.stcg20, houseOnGains.stcg20, capital.afterBf.stcg20],
+      ['STCGAppRate', capital.stcgApp, houseOnGains.stcgApp, capital.afterBf.stcgApp],
+      ['LTCG12_5Per', capital.ltcg125, houseOnGains.ltcg125, capital.afterBf.ltcg125],
+    ] as const;
+    for (const [head, income, cut, afterBf] of categories) {
+      const incomeRupees = round(income);
+      // The slab-rate gains the house loss took are taken off the brought-forward column too.
+      const afterBroughtForwardRupees =
+        head === 'STCGAppRate' ? round(afterBf) - houseOnSlabGains : round(afterBf);
+      if (incomeRupees === 0 && afterBroughtForwardRupees === 0) continue;
+      const afterCyla = incomeRupees - cut;
+      derived(`${base}/ScheduleCYLA/${head}/IncCYLA`, {
+        IncOfCurYrUnderThatHead: incomeRupees,
+        HPlossCurYrSetoff: cut,
+        BusLossSetoff: 0,
+        OthSrcLossNoRaceHorseSetoff: 0,
+        IncOfCurYrAfterSetOff: afterCyla,
+      });
+      gainRows.push({ head, afterCyla, after: afterBroughtForwardRupees });
+    }
+  }
   derived(`${base}/ScheduleCYLA/TotalCurYr/TotHPlossCurYr`, houseLoss);
   derived(`${base}/ScheduleCYLA/TotalCurYr/TotBusLoss`, yearLoss);
   derived(`${base}/ScheduleCYLA/TotalLossSetOff/TotHPlossCurYrSetoff`, houseSetOff);
@@ -222,6 +268,16 @@ export function mapBusinessLosses(
     BFAllUs35Cl4Setoff: 0,
     IncOfCurYrAfterSetOffBFLosses: afterBroughtForward,
   });
+  for (const row of gainRows) {
+    derived(`${base}/ScheduleBFLA/${row.head}/IncBFLA`, {
+      IncOfCurYrUndHeadFromCYLA: row.afterCyla,
+      BFlossPrevYrUndSameHeadSetoff: row.afterCyla - row.after,
+      BFUnabsorbedDeprSetoff: 0,
+      BFAllUs35Cl4Setoff: 0,
+      IncOfCurYrAfterSetOffBFLosses: row.after,
+    });
+  }
+  const capitalBroughtForward = sum(...gainRows.map((row) => row.afterCyla - row.after));
   derived(`${base}/ScheduleBFLA/Salary/IncBFLA`, {
     IncOfCurYrUndHeadFromCYLA: salaryAfter,
     IncOfCurYrAfterSetOffBFLosses: salaryAfter,
@@ -241,11 +297,12 @@ export function mapBusinessLosses(
   });
   derived(
     `${base}/ScheduleBFLA/TotalBFLossSetOff/TotBFLossSetoff`,
-    lossSetOff + houseBroughtForward,
+    lossSetOff + houseBroughtForward + capitalBroughtForward,
   );
   derived(`${base}/ScheduleBFLA/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`, depreciationSetOff);
   derived(`${base}/ScheduleBFLA/TotalBFLossSetOff/TotAllUs35cl4Setoff`, 0);
-  const headsAfter = salaryAfter + houseAfterBroughtForward + otherAfter;
+  const headsAfter =
+    salaryAfter + houseAfterBroughtForward + otherAfter + sum(...gainRows.map((row) => row.after));
   derived(`${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`, afterBroughtForward + headsAfter);
 
   // ---- Schedule CFL: one row per assessment year, holding the business and house losses.
@@ -260,12 +317,14 @@ export function mapBusinessLosses(
     lossIds: string[];
     business: number;
     house: number;
+    shortTerm: number;
+    longTerm: number;
   }
   const rows = new Map<string, Row>();
   const place = (
     origin: string,
     lossId: string,
-    kind: 'business' | 'house',
+    kind: 'business' | 'house' | 'shortTerm' | 'longTerm',
     amount: number,
   ): void => {
     const start = /^FY(\d{4})-\d{2}$/.exec(origin)?.[1];
@@ -280,7 +339,14 @@ export function mapBusinessLosses(
       );
       return;
     }
-    const row = rows.get(key) ?? { origin, lossIds: [], business: 0, house: 0 };
+    const row = rows.get(key) ?? {
+      origin,
+      lossIds: [],
+      business: 0,
+      house: 0,
+      shortTerm: 0,
+      longTerm: 0,
+    };
     row.lossIds.push(lossId);
     row[kind] += amount;
     rows.set(key, row);
@@ -291,8 +357,23 @@ export function mapBusinessLosses(
   for (const line of house.broughtForward ?? []) {
     place(line.originPeriodCode, line.lossId, 'house', round(line.opening));
   }
+  for (const line of capital?.broughtForward ?? []) {
+    if (line.lapsed) continue;
+    const recorded = input.losses.find(
+      (loss) =>
+        loss.originPeriodCode === line.originPeriodCode && isDate(loss.priorReturnFilingDate),
+    );
+    place(
+      line.originPeriodCode,
+      recorded?.id ?? '',
+      line.type === 'SHORT_TERM' ? 'shortTerm' : 'longTerm',
+      round(line.opening),
+    );
+  }
   for (const [key, row] of rows) {
     const detail = `${base}/ScheduleCFL/${key}/CarryFwdLossDetail`;
+    if (row.shortTerm > 0) derived(`${detail}/TotalSTCGPTILossCF`, row.shortTerm);
+    if (row.longTerm > 0) derived(`${detail}/TotalLTCGPTILossCF`, row.longTerm);
     if (row.business > 0) {
       derived(`${detail}/BrtFwdBusLoss`, row.business);
       derived(`${detail}/AdjustAccTax115BACAmt`, 0);
@@ -316,10 +397,28 @@ export function mapBusinessLosses(
   }
   const broughtTotal = sum(...[...rows.values()].map((row) => row.business));
   const houseBroughtTotal = sum(...[...rows.values()].map((row) => row.house));
+  const shortBroughtTotal = sum(...[...rows.values()].map((row) => row.shortTerm));
+  const longBroughtTotal = sum(...[...rows.values()].map((row) => row.longTerm));
+  const shortUsed = capital ? round(capital.bfUsed.shortTerm) : 0;
+  const longUsed = capital ? round(capital.bfUsed.longTerm) : 0;
+  const shortCarried = capital ? round(capital.carryForward.shortTerm) : 0;
+  const longCarried = capital ? round(capital.carryForward.longTerm) : 0;
+  const capitalColumns: Record<string, [number, number]> = {
+    TotalOfBFLossesEarlierYrs: [shortBroughtTotal, longBroughtTotal],
+    AdjTotBFLossInBFLA: [shortUsed, longUsed],
+    CurrentAYloss: [shortCarried, longCarried],
+    TotalLossCFSummary: [
+      Math.max(shortBroughtTotal - shortUsed + shortCarried, 0),
+      Math.max(longBroughtTotal - longUsed + longCarried, 0),
+    ],
+  };
   const summary = (name: string, business: number, houseLoss: number, note: string): void => {
     const path = `${base}/ScheduleCFL/${name}/LossSummaryDetail`;
     derived(`${path}/BusLossOthThanSpecLossCF`, business, note);
     derived(`${path}/TotalHPPTILossCF`, houseLoss, note);
+    const [shortTerm, longTerm] = capitalColumns[name] ?? [0, 0];
+    derived(`${path}/TotalSTCGPTILossCF`, shortTerm, note);
+    derived(`${path}/TotalLTCGPTILossCF`, longTerm, note);
   };
   summary(
     'TotalOfBFLossesEarlierYrs',
@@ -393,5 +492,7 @@ export function mapBusinessLosses(
     houseBroughtForwardSetOff: houseBroughtForward,
     houseLossCarried: houseCarried,
     otherHeadsAfterSetOff: headsAfter,
+    capitalBroughtForwardSetOff: capitalBroughtForward,
+    capitalLossCarried: shortCarried + longCarried,
   };
 }

@@ -9,6 +9,7 @@ import {
 } from './itr1-ay2026-27';
 import { mapHouseProperty } from './itr1-ay2026-27';
 import { mapOtherSourcesSchedule, mapSalarySchedule } from './itr-heads';
+import { mapCapitalGains } from './itr2-capital-gains';
 import { mapScheduleVia } from './itr-via';
 import { mapTaxesPaidSchedules } from './itr-taxes-paid';
 import { mapBusiness } from './itr3-business';
@@ -219,6 +220,13 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     parseMoney(value ?? '0')
       .toDecimalPlaces(0, 4)
       .toNumber();
+  const capital = mapCapitalGains(
+    b,
+    base,
+    input,
+    computation,
+    ITR3_ZERO_SKELETON['ScheduleCGFor23'],
+  );
   const built = statementsFromInput(input);
   let businessIncome = 0;
   let losses: LossMappingResult | undefined;
@@ -256,6 +264,7 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
           otherSources: wholeRupees(computation.incomeByHead['OTHER_SOURCES']),
           houseProperty: detail.houseProperty,
         },
+        capital,
       });
       // A loss is carried in the loss schedules; Part B-TI and the CYLA income column take a profit only.
       businessIncome = Math.max(business.incomeChargeable, 0);
@@ -297,7 +306,10 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       skeleton: ITR3_ZERO_SKELETON['ScheduleOS'],
     });
   }
-  if (heads['CAPITAL_GAINS'] !== undefined || input.capitalTransactions.length > 0) {
+  if (
+    !capital.mapped &&
+    (heads['CAPITAL_GAINS'] !== undefined || input.capitalTransactions.length > 0)
+  ) {
     b.gap(
       `${base}/ScheduleCG`,
       'NO_SOURCE',
@@ -442,12 +454,72 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     true,
   );
   b.amount(`${ti}/IncFromOS/TotIncFromOS`, s(otherSources), 'incomeByHead.OTHER_SOURCES', true);
-  b.amount(`${ti}/CapGain/TotalCapGains`, s(capitalGains), 'incomeByHead.CAPITAL_GAINS', true);
+  const gainsTotal = capital.mapped
+    ? capital.stcg20.plus(capital.stcgApp).plus(capital.ltcg125).plus(capital.vda)
+    : capitalGains;
+  if (capital.mapped) {
+    const gains = `${ti}/CapGain`;
+    const rupee = (value: ReturnType<typeof parseMoney>): number =>
+      value.toDecimalPlaces(0, 4).toNumber();
+    const shortTotal = capital.stcg20.plus(capital.stcgApp);
+    b.set(
+      `${gains}/ShortTerm/ShortTerm20Per`,
+      rupee(capital.stcg20),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(`${gains}/ShortTerm/ShortTerm30Per`, 0, 'MAPPED_DERIVED', 'capital gains');
+    b.set(
+      `${gains}/ShortTerm/ShortTermAppRate`,
+      rupee(capital.stcgApp),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(`${gains}/ShortTerm/ShortTermSplRateDTAA`, 0, 'MAPPED_DERIVED', 'capital gains');
+    b.set(
+      `${gains}/ShortTerm/TotalShortTerm`,
+      rupee(shortTotal),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(
+      `${gains}/LongTerm/LongTerm12_5Per`,
+      rupee(capital.ltcg125),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(`${gains}/LongTerm/LongTermSplRateDTAA`, 0, 'MAPPED_DERIVED', 'capital gains');
+    b.set(
+      `${gains}/LongTerm/TotalLongTerm`,
+      rupee(capital.ltcg125),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(
+      `${gains}/ShortTermLongTermTotal`,
+      rupee(shortTotal.plus(capital.ltcg125)),
+      'MAPPED_DERIVED',
+      'capital gains',
+    );
+    b.set(
+      `${gains}/CapGains30Per115BBH`,
+      rupee(capital.vda),
+      'MAPPED_DERIVED',
+      'virtual digital assets',
+    );
+    b.set(
+      `${ti}/IncChargeTaxSplRate111A112`,
+      rupee(capital.stcg20.plus(capital.ltcg125).plus(capital.vda)),
+      'MAPPED_DERIVED',
+      'capital gains at special rates',
+    );
+  }
+  b.amount(`${ti}/CapGain/TotalCapGains`, s(gainsTotal), 'capital gains', true);
   const headsTotal = parseMoney(String(businessIncome))
     .plus(salary)
     .plus(houseProperty.isNegative() ? parseMoney('0') : houseProperty)
     .plus(otherSources)
-    .plus(capitalGains);
+    .plus(gainsTotal);
   b.amount(`${ti}/TotalTI`, s(headsTotal), 'sum of the heads', true);
   const currentYearSetOff = losses?.currentYearLossSetOff ?? 0;
   b.set(
@@ -465,7 +537,8 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   const broughtForwardSetOff = losses
     ? losses.broughtForwardLossSetOff +
       losses.broughtForwardDepreciationSetOff +
-      losses.houseBroughtForwardSetOff
+      losses.houseBroughtForwardSetOff +
+      losses.capitalBroughtForwardSetOff
     : 0;
   b.set(
     `${ti}/BroughtFwdLossesSetoff`,
@@ -481,7 +554,9 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   );
   b.set(
     `${ti}/LossesOfCurrentYearCarriedFwd`,
-    (losses?.currentYearLossCarried ?? 0) + (losses?.houseLossCarried ?? 0),
+    (losses?.currentYearLossCarried ?? 0) +
+      (losses?.houseLossCarried ?? 0) +
+      (losses?.capitalLossCarried ?? 0),
     'MAPPED_DERIVED',
     "Schedule CFL, the year's losses carried forward",
   );

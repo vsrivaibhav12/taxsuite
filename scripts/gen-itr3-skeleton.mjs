@@ -22,6 +22,7 @@ const SECTIONS = [
   'ScheduleBFLA',
   'ScheduleCFL',
   'ScheduleOS',
+  'ScheduleCGFor23',
   'ScheduleVIA',
   'ScheduleSI',
   'PartB-TI',
