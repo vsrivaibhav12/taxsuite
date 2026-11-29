@@ -78,6 +78,42 @@ paths:
                   dependencies:
                     type: object
                     additionalProperties: { type: string }
+  /health/ready:
+    get:
+      tags: [Jobs]
+      security: []
+      operationId: getHealthReady
+      summary: Readiness, including a database round trip
+      description: >
+        Returns 200 only when the database answers a trivial query within two seconds. The body
+        names dependencies as `up` or `down` and never carries error text or hostnames.
+      responses:
+        '200':
+          description: Ready to serve
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version, dependencies]
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  version: { type: string }
+                  dependencies:
+                    type: object
+                    additionalProperties: { type: string, enum: [up, down] }
+        '503':
+          description: A dependency is down
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version, dependencies]
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  version: { type: string }
+                  dependencies:
+                    type: object
+                    additionalProperties: { type: string, enum: [up, down] }
   /clients:
     get:
       tags: [Clients]

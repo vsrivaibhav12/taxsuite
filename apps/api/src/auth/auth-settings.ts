@@ -83,3 +83,28 @@ export function oidcSettingsFromEnv(): OidcSettings | null {
 export function oidcRealmFromEnv(): string {
   return process.env.OIDC_REALM ?? process.env.OIDC_ISSUER ?? 'default';
 }
+
+/**
+ * Refuses to boot a production API whose sign-in is not a real, encrypted OIDC flow.
+ * Local development and tests are untouched; only NODE_ENV=production is checked.
+ */
+export function assertProductionAuthSettings(source: NodeJS.ProcessEnv = process.env): void {
+  if (source.NODE_ENV !== 'production') return;
+  const problems: string[] = [];
+  for (const name of ['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_REDIRECT_URI'] as const) {
+    if (!source[name]?.trim()) problems.push(`${name} must be set`);
+  }
+  for (const name of ['OIDC_ISSUER', 'OIDC_REDIRECT_URI'] as const) {
+    const value = source[name]?.trim();
+    if (value && !value.toLowerCase().startsWith('https://')) {
+      problems.push(`${name} must use https in production`);
+    }
+  }
+  const secure = source.SESSION_COOKIE_SECURE;
+  if (secure !== undefined && !booleanEnv(secure, true)) {
+    problems.push('SESSION_COOKIE_SECURE must not be disabled in production');
+  }
+  if (problems.length > 0) {
+    throw new Error(`Refusing to start in production: ${problems.join('; ')}`);
+  }
+}
