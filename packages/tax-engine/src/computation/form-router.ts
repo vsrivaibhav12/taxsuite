@@ -1,7 +1,7 @@
 import type { TaxCaseInput, TaxComputationOutput, UUID } from '@taxsuite/domain';
 import { parseMoney } from '../money';
 
-export type SupportedItrForm = 'ITR-1' | 'ITR-2' | 'ITR-4';
+export type SupportedItrForm = 'ITR-1' | 'ITR-2' | 'ITR-3' | 'ITR-4';
 
 export interface ItrFormRouteResult {
   /** Advisory form selection; `UNSUPPORTED` means no Phase-B form fits. */
@@ -17,6 +17,7 @@ export interface ItrFormRouteResult {
 interface FormEligibility {
   itr1: boolean;
   itr2: boolean;
+  itr3: boolean;
   itr4: boolean;
   reasons: string[];
   missingEvidence: string[];
@@ -91,6 +92,7 @@ export function routeItrForm(
   const state: FormEligibility = {
     itr1: true,
     itr2: true,
+    itr3: false,
     itr4: true,
     reasons: [],
     missingEvidence: [],
@@ -118,7 +120,17 @@ export function routeItrForm(
     state.itr1 = false;
     state.itr2 = false;
     state.itr4 = false;
-    state.reasons.push('Regular business/professional income requires ITR-3 or audit forms');
+    const onRegularBooks = input.incomeItems.some(
+      (item) => item.headCode === 'BUSINESS_PROFESSION' && item.details['scheme'] === 'BOOKS',
+    );
+    if (onRegularBooks) {
+      state.itr3 = true;
+      state.reasons.push(
+        'Business income on regular books of account is reported in ITR-3 (balance sheet and profit and loss account)',
+      );
+    } else {
+      state.reasons.push('Regular business/professional income requires ITR-3 or audit forms');
+    }
     return finalize(state);
   }
 
@@ -191,9 +203,10 @@ function finalize(state: FormEligibility): ItrFormRouteResult {
   const eligible: SupportedItrForm[] = [];
   if (state.itr1) eligible.push('ITR-1');
   if (state.itr2) eligible.push('ITR-2');
+  if (state.itr3) eligible.push('ITR-3');
   if (state.itr4) eligible.push('ITR-4');
 
-  const priority: SupportedItrForm[] = ['ITR-1', 'ITR-2', 'ITR-4'];
+  const priority: SupportedItrForm[] = ['ITR-1', 'ITR-2', 'ITR-3', 'ITR-4'];
   const selected = eligible.find((form) => priority.includes(form));
 
   if (selected) {

@@ -26,6 +26,7 @@ import {
   ITR1_AY2026_27_ADAPTER_VERSION,
   buildItr1Ay2026_27Draft,
   buildItr2Ay2026_27Draft,
+  buildItr3Ay2026_27Draft,
   buildItr4Ay2026_27Draft,
   buildFilingPack,
   checkPortalRules,
@@ -94,7 +95,7 @@ export function resolveSchemaFile(pin: Pick<SchemaReleasePin, 'formCode' | 'sche
 }
 
 /**
- * ITR-4 when the run has business or professional income. ITR-2 when ITR-1 cannot carry the case:
+ * ITR-3 when the run has business income on regular books; ITR-4 for presumptive business or professional income. ITR-2 when ITR-1 cannot carry the case:
  * more than two properties, a house property loss to carry forward or brought forward, or total
  * income above Rs 50 lakh. Otherwise ITR-1.
  */
@@ -102,14 +103,19 @@ export function formForRun(output: {
   incomeByHead: Record<string, string | undefined>;
   totalIncome?: string;
   selectedRegimeDetail?: {
+    businessBooks?: unknown;
     houseProperty?: {
       properties: unknown[];
       lossCarriedForward: string;
       broughtForwardSetOff: string;
     };
   };
-}): 'ITR-1' | 'ITR-2' | 'ITR-4' {
-  if (output.incomeByHead['BUSINESS_PROFESSION'] !== undefined) return 'ITR-4';
+}): 'ITR-1' | 'ITR-2' | 'ITR-3' | 'ITR-4' {
+  if (output.incomeByHead['BUSINESS_PROFESSION'] !== undefined) {
+    // Regular books of account (a balance sheet and profit and loss account) are ITR-3; presumptive
+    // income alone stays ITR-4.
+    return output.selectedRegimeDetail?.businessBooks !== undefined ? 'ITR-3' : 'ITR-4';
+  }
   const hp = output.selectedRegimeDetail?.houseProperty;
   const nonZero = (value: string | undefined): boolean => Number(value ?? '0') !== 0;
   if (
@@ -212,7 +218,7 @@ export function releaseGates(basis: {
   finalRun: boolean;
   schemaApprovalStatus: 'CANDIDATE' | 'APPROVED';
   schemaVersion: string;
-  formCode?: 'ITR-1' | 'ITR-2' | 'ITR-4';
+  formCode?: 'ITR-1' | 'ITR-2' | 'ITR-3' | 'ITR-4';
 }): ReturnDraftGate[] {
   return [
     {
@@ -276,7 +282,7 @@ export interface ReturnDraftView {
   caseId: UUID;
   clientId: UUID;
   runId: UUID;
-  formCode: 'ITR-1' | 'ITR-2' | 'ITR-4';
+  formCode: 'ITR-1' | 'ITR-2' | 'ITR-3' | 'ITR-4';
   assessmentYear: '2026-27';
   adapterVersion: string;
   schemaRelease: Pick<
@@ -382,7 +388,7 @@ export class ReturnDraftService {
     ) {
       throw new ServiceError(
         'CONFLICT',
-        'The ITR-1 and ITR-4 candidate adapters cover AY 2026-27 under the Income-tax Act, 1961 only',
+        'The ITR-1, ITR-2, ITR-3 and ITR-4 candidate adapters cover AY 2026-27 under the Income-tax Act, 1961 only',
       );
     }
 
@@ -406,9 +412,11 @@ export class ReturnDraftService {
     const build =
       formCode === 'ITR-4'
         ? buildItr4Ay2026_27Draft
-        : formCode === 'ITR-2'
-          ? buildItr2Ay2026_27Draft
-          : buildItr1Ay2026_27Draft;
+        : formCode === 'ITR-3'
+          ? buildItr3Ay2026_27Draft
+          : formCode === 'ITR-2'
+            ? buildItr2Ay2026_27Draft
+            : buildItr1Ay2026_27Draft;
     const draft = build({
       input,
       computation: run.output,

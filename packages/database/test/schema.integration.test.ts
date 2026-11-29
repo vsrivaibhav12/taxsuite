@@ -144,6 +144,7 @@ suite('database schema and tenant isolation', () => {
       '022_foreign_key_lookup_indexes',
       '023_books_trial_balance',
       '024_ledger_statement_lines',
+      '025_itr3_release_rows',
     ]);
   });
 

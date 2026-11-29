@@ -313,6 +313,24 @@ describe('routeItrForm', () => {
     assertRoute(result, 'UNSUPPORTED', []);
   });
 
+  it('routes business income on regular books to ITR-3', () => {
+    const input = baseInput({
+      incomeItems: [
+        {
+          id: '00000000-0000-4000-8000-0000000000b2',
+          headCode: 'BUSINESS_PROFESSION',
+          grossAmount: '0.00',
+          exemptAmount: '0.00',
+          currencyCode: 'INR',
+          details: { scheme: 'BOOKS', netProfitPerBooks: '500000.00' },
+        },
+      ],
+    });
+    const computation = baseComputation({ totalIncome: '500000.00' });
+    const result = routeItrForm(input, computation);
+    assertRoute(result, 'ITR-3', ['ITR-3']);
+  });
+
   it('flags missing residential status as evidence gap', () => {
     const input = baseInput();
     const computation = baseComputation({ totalIncome: '0.00' });

@@ -4917,7 +4917,7 @@ components:
         caseId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         runId: { type: string, format: uuid }
-        formCode: { type: string, enum: ['ITR-1', 'ITR-2', 'ITR-4'] }
+        formCode: { type: string, enum: ['ITR-1', 'ITR-2', 'ITR-3', 'ITR-4'] }
         assessmentYear: { type: string, enum: ['2026-27'] }
         adapterVersion: { type: string }
         schemaRelease:
