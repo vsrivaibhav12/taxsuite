@@ -300,8 +300,8 @@ export function CanvasSheet({
           />
           <Gated>
             Gains are computed for FY 2025-26 transfers from an owner-unverified release (A-060 to
-            A-073). Reinvestment exemptions under ss.54, 54F and 54EC are applied when the entry
-            carries their details; other exemptions (for example ss.54B, 54D, 54G) are not computed.
+            A-079). Reinvestment exemptions under ss.54, 54B, 54D, 54EC, 54F and 54G are applied
+            when the entry carries their details; other exemptions are not computed.
           </Gated>
         </Card>
       ) : null}

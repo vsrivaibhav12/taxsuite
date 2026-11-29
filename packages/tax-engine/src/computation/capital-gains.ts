@@ -52,6 +52,8 @@ export interface BroughtForwardCapitalLoss {
   lapsed: boolean;
 }
 
+export type ExemptionSection = '54' | '54F' | '54EC' | '54B' | '54D' | '54G';
+
 export interface CapitalGainLine {
   transactionId: UUID;
   bucket: CapitalGainBucketCode;
@@ -59,7 +61,7 @@ export interface CapitalGainLine {
   amount: Decimal;
   longTerm: boolean;
   /** Reinvestment exemption already taken off `amount` (ss.54, 54F, 54EC). */
-  exemption?: { section: '54' | '54F' | '54EC'; amount: Decimal };
+  exemption?: { section: ExemptionSection; amount: Decimal };
 }
 
 export interface CapitalGainsComputation {
@@ -671,6 +673,138 @@ function classify(args: {
   };
 }
 
+/**
+ * ss.54B (agricultural land), 54D (compulsory acquisition of an industrial undertaking's land or
+ * building) and 54G (shifting an industrial undertaking out of an urban area). Unlike ss.54 and
+ * 54F they apply to short-term gains too, and they have no Rs 10 crore cap. The exemption is the
+ * lower of the gain and the new asset's cost (plus any Capital Gains Account deposit, and for
+ * s.54G the shifting expenses). The conditions about how the old asset was used are taken as
+ * yes/no answers from the transaction's details; an unanswered one blocks the run (A-077 to
+ * A-079, owner-unverified).
+ */
+function applyUseBasedExemption(args: {
+  transaction: CapitalTransaction;
+  gain: Decimal;
+  transferDate: string;
+  reader: RuleParameterReader;
+  issues: IssueCollector;
+  trace: CalculationTraceBuilder;
+  section: '54B' | '54D' | '54G';
+}): { section: ExemptionSection; amount: Decimal } | undefined {
+  const { transaction, gain, issues, reader, trace, transferDate, section } = args;
+  if (!gain.greaterThan(0)) return undefined;
+  const path = `capitalTransactions[${transaction.id}]`;
+  const kind = transaction.details['propertyKind'];
+  const landOrBuilding = LAND_BUILDING.has(transaction.assetClass);
+  const eligible =
+    section === '54B'
+      ? landOrBuilding && kind === 'AGRICULTURAL_LAND'
+      : section === '54D'
+        ? landOrBuilding && kind === 'INDUSTRIAL_UNDERTAKING'
+        : kind === 'INDUSTRIAL_UNDERTAKING';
+  if (!eligible) {
+    issues.blocker(
+      'EXEMPTION_ASSET_NOT_ELIGIBLE',
+      section === '54B'
+        ? `${path}: s.54B needs agricultural land (details.propertyKind AGRICULTURAL_LAND)`
+        : section === '54D'
+          ? `${path}: s.54D needs land or a building of an industrial undertaking (details.propertyKind INDUSTRIAL_UNDERTAKING)`
+          : `${path}: s.54G needs an asset of an industrial undertaking (details.propertyKind INDUSTRIAL_UNDERTAKING)`,
+      `${path}.details.exemptionSection`,
+    );
+    return undefined;
+  }
+  const conditions: Array<[string, string]> =
+    section === '54B'
+      ? [
+          [
+            'usedForAgriculture',
+            'the land was used for agriculture by the taxpayer, a parent or the HUF in the two years before the transfer',
+          ],
+        ]
+      : section === '54D'
+        ? [
+            ['compulsoryAcquisition', 'the land or building was compulsorily acquired'],
+            [
+              'usedForIndustry',
+              'the industrial undertaking used it in the two years before the transfer',
+            ],
+          ]
+        : [
+            [
+              'shiftedFromUrbanArea',
+              'the undertaking is being shifted from an urban area to elsewhere',
+            ],
+          ];
+  for (const [key, meaning] of conditions) {
+    const answer = transaction.details[key];
+    if (answer !== 'true' && answer !== 'false') {
+      issues.blocker(
+        'EXEMPTION_CONDITION_UNKNOWN',
+        `${path} claims s.${section}; state whether ${meaning} (details.${key} true or false)`,
+        `${path}.details.${key}`,
+      );
+      return undefined;
+    }
+    if (answer === 'false') {
+      issues.warning(
+        'EXEMPTION_CONDITION_NOT_MET',
+        `${path}: s.${section} is not available because it is not the case that ${meaning}`,
+        path,
+      );
+      return undefined;
+    }
+  }
+
+  const newCost = detailMoney(transaction, 'newAssetCost', issues) ?? ZERO;
+  const deposit = detailMoney(transaction, 'cgasDeposit', issues) ?? ZERO;
+  const shifting =
+    section === '54G' ? (detailMoney(transaction, 'shiftingExpenses', issues) ?? ZERO) : ZERO;
+  const newDateRaw = transaction.details['newAssetDate'];
+  const newDate = typeof newDateRaw === 'string' ? newDateRaw : undefined;
+  let allowedNew = ZERO;
+  if (newCost.greaterThan(0)) {
+    if (!newDate) {
+      issues.blocker(
+        'EXEMPTION_DATE_MISSING',
+        `${path} claims s.${section} but gives no date for the new asset (details.newAssetDate)`,
+        `${path}.details.newAssetDate`,
+      );
+      return undefined;
+    }
+    const earliest =
+      section === '54G'
+        ? addMonths(transferDate, -Number(reader.decimal('CG.EXEMPTION_54G.MONTHS_BEFORE')))
+        : transferDate;
+    const latest = addMonths(
+      transferDate,
+      Number(reader.decimal(`CG.EXEMPTION_${section}.MONTHS_AFTER`)),
+    );
+    if (newDate < earliest || newDate > latest) {
+      issues.warning(
+        'EXEMPTION_WINDOW_MISSED',
+        `${path}: the new asset dated ${newDate} is outside ${earliest} to ${latest}, so its cost does not count under s.${section}`,
+        path,
+      );
+    } else {
+      allowedNew = newCost;
+    }
+  }
+  const recognised = allowedNew.plus(deposit).plus(shifting);
+  const amount = recognised.lessThan(gain) ? recognised : gain;
+  if (!amount.greaterThan(0)) return undefined;
+  trace.add({
+    lineCode: `CG.EXEMPTION.${section}.${transaction.id}`,
+    label: `Exemption under s.${section}`,
+    amount: formatDecimal(amount.negated()),
+    method: `lower of the gain and the new asset cost, deposit${section === '54G' ? ' and shifting expenses' : ''} ${formatDecimal(recognised)}`,
+    legalProvision: `s.${section}`,
+    sourceFactIds: [transaction.id],
+    explanation: `Gain ${formatDecimal(gain)} reduced by ${formatDecimal(amount)}. The new asset must be held for three years or the exemption is withdrawn; that is not tracked here.`,
+  });
+  return { section, amount };
+}
+
 function applyReinvestmentExemption(args: {
   transaction: CapitalTransaction;
   gain: Decimal;
@@ -682,18 +816,28 @@ function applyReinvestmentExemption(args: {
   issues: IssueCollector;
   trace: CalculationTraceBuilder;
   bondsUsed: { amount: Decimal };
-}): { section: '54' | '54F' | '54EC'; amount: Decimal } | undefined {
+}): { section: ExemptionSection; amount: Decimal } | undefined {
   const { transaction, gain, issues, reader, trace, transferDate } = args;
   const requested = transaction.details['exemptionSection'];
   if (requested === undefined || requested === null || requested === '') return undefined;
   const path = `capitalTransactions[${transaction.id}]`;
-  if (requested !== '54' && requested !== '54F' && requested !== '54EC') {
+  if (
+    requested !== '54' &&
+    requested !== '54F' &&
+    requested !== '54EC' &&
+    requested !== '54B' &&
+    requested !== '54D' &&
+    requested !== '54G'
+  ) {
     issues.blocker(
       'EXEMPTION_SECTION_UNSUPPORTED',
-      `${path} claims an exemption under ${String(requested)}; this release supports ss.54, 54F and 54EC only`,
+      `${path} claims an exemption under ${String(requested)}; this release supports ss.54, 54B, 54D, 54EC, 54F and 54G only`,
       `${path}.details.exemptionSection`,
     );
     return undefined;
+  }
+  if (requested === '54B' || requested === '54D' || requested === '54G') {
+    return applyUseBasedExemption({ ...args, section: requested });
   }
   const section = requested;
   if (!args.longTerm) {

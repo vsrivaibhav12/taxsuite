@@ -94,6 +94,9 @@ export const EXEMPTION_SECTIONS = [
   { code: '54', label: 's.54 — new residential house (gain on a residential house)' },
   { code: '54F', label: 's.54F — new residential house (gain on any other long-term asset)' },
   { code: '54EC', label: 's.54EC — specified bonds (gain on land or building)' },
+  { code: '54B', label: 's.54B — new agricultural land (gain on agricultural land)' },
+  { code: '54D', label: 's.54D — new industrial land or building (compulsory acquisition)' },
+  { code: '54G', label: 's.54G — new assets after shifting an industrial undertaking' },
 ] as const;
 
 const optionalDate = z
@@ -177,10 +180,20 @@ export const capitalTransactionFormSchema = z
       .refine((value) => value === '' || /^\d{6}$/.test(value), {
         message: 'Enter a six-digit PIN code, or leave it empty.',
       }),
-    exemptionSection: z.enum(['', '54', '54F', '54EC'], { message: 'Choose the exemption.' }),
-    propertyKind: z.enum(['', 'RESIDENTIAL_HOUSE', 'OTHER'], {
-      message: 'Choose the property kind.',
+    exemptionSection: z.enum(['', '54', '54F', '54EC', '54B', '54D', '54G'], {
+      message: 'Choose the exemption.',
     }),
+    propertyKind: z.enum(
+      ['', 'RESIDENTIAL_HOUSE', 'AGRICULTURAL_LAND', 'INDUSTRIAL_UNDERTAKING', 'OTHER'],
+      { message: 'Choose the property kind.' },
+    ),
+    usedForAgriculture: z.enum(['', 'true', 'false'], { message: 'Answer yes or no.' }),
+    compulsoryAcquisition: z.enum(['', 'true', 'false'], { message: 'Answer yes or no.' }),
+    usedForIndustry: z.enum(['', 'true', 'false'], { message: 'Answer yes or no.' }),
+    shiftedFromUrbanArea: z.enum(['', 'true', 'false'], { message: 'Answer yes or no.' }),
+    shiftingExpenses: optionalAmount(
+      'Enter the shifting expenses as a decimal string with up to two places.',
+    ),
     newAssetCost: optionalAmount(
       'Enter the cost of the new house or bonds as a decimal string with up to two places.',
     ),
@@ -230,6 +243,43 @@ export const capitalTransactionFormSchema = z
           path: ['newAssetDate'],
           message: 'Enter the date the new house or bonds were bought or completed.',
         });
+      }
+      const section = values.exemptionSection;
+      const needs: Array<[boolean, keyof CapitalTransactionFormValues, string]> = [
+        [
+          section === '54B' && values.propertyKind !== 'AGRICULTURAL_LAND',
+          'propertyKind',
+          's.54B applies to agricultural land; mark the property accordingly.',
+        ],
+        [
+          (section === '54D' || section === '54G') &&
+            values.propertyKind !== 'INDUSTRIAL_UNDERTAKING',
+          'propertyKind',
+          `s.${section} applies to an industrial undertaking; mark the property accordingly.`,
+        ],
+        [
+          section === '54B' && values.usedForAgriculture === '',
+          'usedForAgriculture',
+          'State whether the land was used for agriculture in the two years before the sale.',
+        ],
+        [
+          section === '54D' && values.compulsoryAcquisition === '',
+          'compulsoryAcquisition',
+          'State whether the land or building was compulsorily acquired.',
+        ],
+        [
+          section === '54D' && values.usedForIndustry === '',
+          'usedForIndustry',
+          'State whether the undertaking used it in the two years before the transfer.',
+        ],
+        [
+          section === '54G' && values.shiftedFromUrbanArea === '',
+          'shiftedFromUrbanArea',
+          'State whether the undertaking is being shifted out of an urban area.',
+        ],
+      ];
+      for (const [failed, path, message] of needs) {
+        if (failed) ctx.addIssue({ code: 'custom', path: [path], message });
       }
       if (values.exemptionSection === '54' && values.propertyKind !== 'RESIDENTIAL_HOUSE') {
         ctx.addIssue({
@@ -298,9 +348,26 @@ function buildDetails(values: CapitalTransactionFormValues): Record<string, unkn
     details.exemptionSection = values.exemptionSection;
     if (values.newAssetCost !== '') details.newAssetCost = values.newAssetCost;
     if (values.newAssetDate !== '') details.newAssetDate = values.newAssetDate;
-    if (values.exemptionSection !== '54EC') {
+    if (values.exemptionSection === '54' || values.exemptionSection === '54F') {
       details.newAssetKind = values.newAssetKind;
-      if (values.cgasDeposit !== '') details.cgasDeposit = values.cgasDeposit;
+    }
+    if (values.exemptionSection !== '54EC' && values.cgasDeposit !== '') {
+      details.cgasDeposit = values.cgasDeposit;
+    }
+    if (values.exemptionSection === '54B' && values.usedForAgriculture !== '') {
+      details.usedForAgriculture = values.usedForAgriculture;
+    }
+    if (values.exemptionSection === '54D') {
+      if (values.compulsoryAcquisition !== '') {
+        details.compulsoryAcquisition = values.compulsoryAcquisition;
+      }
+      if (values.usedForIndustry !== '') details.usedForIndustry = values.usedForIndustry;
+    }
+    if (values.exemptionSection === '54G') {
+      if (values.shiftedFromUrbanArea !== '') {
+        details.shiftedFromUrbanArea = values.shiftedFromUrbanArea;
+      }
+      if (values.shiftingExpenses !== '') details.shiftingExpenses = values.shiftingExpenses;
     }
     if (values.exemptionSection === '54F' && values.ownsOtherHouse !== '') {
       details.ownsOtherHouse = values.ownsOtherHouse;
@@ -388,7 +455,12 @@ export function capitalTransactionPatchForChanges(
     next.newAssetDate !== previous.newAssetDate ||
     next.newAssetKind !== previous.newAssetKind ||
     next.cgasDeposit !== previous.cgasDeposit ||
-    next.ownsOtherHouse !== previous.ownsOtherHouse
+    next.ownsOtherHouse !== previous.ownsOtherHouse ||
+    next.usedForAgriculture !== previous.usedForAgriculture ||
+    next.compulsoryAcquisition !== previous.compulsoryAcquisition ||
+    next.usedForIndustry !== previous.usedForIndustry ||
+    next.shiftedFromUrbanArea !== previous.shiftedFromUrbanArea ||
+    next.shiftingExpenses !== previous.shiftingExpenses
   ) {
     patch.details = buildDetails(next);
   }

@@ -620,3 +620,90 @@ describe('tax interplay with capital gains (assumptions A-074 to A-076)', () => 
     expect(regime(output, 'NEW')?.taxBeforeInterest).toBe('581760.00');
   });
 });
+
+describe('use-based exemptions (ss.54B, 54D, 54G; assumptions A-077 to A-079)', () => {
+  const land = (overrides: Partial<CapitalTransaction>, details: Record<string, unknown>) =>
+    txn('u1', {
+      assetClass: 'IMMOVABLE_PROPERTY',
+      sttAmount: '0.00',
+      acquisitionDate: '2023-09-01',
+      transferDate: '2025-10-01',
+      grossConsideration: '8000000.00',
+      acquisitionCost: '6000000.00',
+      ...overrides,
+      details,
+    });
+
+  it('s.54B exempts a short-term agricultural-land gain up to the cost of the new land', () => {
+    const output = run([
+      land(
+        {
+          assetClass: 'LAND',
+          acquisitionDate: '2025-05-01',
+          transferDate: '2025-09-01',
+          grossConsideration: '3000000.00',
+          acquisitionCost: '2000000.00',
+        },
+        {
+          exemptionSection: '54B',
+          propertyKind: 'AGRICULTURAL_LAND',
+          usedForAgriculture: 'true',
+          newAssetCost: '600000.00',
+          newAssetDate: '2026-03-01',
+        },
+      ),
+    ]);
+    // Short-term gain 10,00,000 less 6,00,000 reinvested.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('400000.00');
+    expect(output.selectedRegimeDetail?.capitalGains?.lines[0]?.exemption?.section).toBe('54B');
+  });
+
+  it('asks whether the land was farmed, and gives nothing when it was not', () => {
+    const base = {
+      exemptionSection: '54B',
+      propertyKind: 'AGRICULTURAL_LAND',
+      newAssetCost: '600000.00',
+      newAssetDate: '2026-03-01',
+    };
+    expect(() => run([land({ assetClass: 'LAND' }, base)])).toThrow();
+    const notFarmed = run([land({ assetClass: 'LAND' }, { ...base, usedForAgriculture: 'false' })]);
+    expect(notFarmed.incomeByHead['CAPITAL_GAINS']).toBe('2000000.00');
+    expect(() =>
+      run([land({}, { ...base, usedForAgriculture: 'true', propertyKind: 'RESIDENTIAL_HOUSE' })]),
+    ).toThrow();
+  });
+
+  it('s.54D exempts a long-term gain on industrial land that was compulsorily acquired', () => {
+    const output = run([
+      land(
+        {},
+        {
+          exemptionSection: '54D',
+          propertyKind: 'INDUSTRIAL_UNDERTAKING',
+          compulsoryAcquisition: 'true',
+          usedForIndustry: 'true',
+          newAssetCost: '5000000.00',
+          newAssetDate: '2027-06-01',
+        },
+      ),
+    ]);
+    // The new land costs more than the 20,00,000 gain, so all of it is exempt.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('0.00');
+  });
+
+  it('s.54G counts assets bought a year before and the shifting expenses', () => {
+    const details = {
+      exemptionSection: '54G',
+      propertyKind: 'INDUSTRIAL_UNDERTAKING',
+      shiftedFromUrbanArea: 'true',
+      newAssetCost: '1200000.00',
+      shiftingExpenses: '100000.00',
+    };
+    const inWindow = run([land({}, { ...details, newAssetDate: '2025-06-01' })]);
+    // Gain 20,00,000 less 12,00,000 of assets and 1,00,000 of shifting expenses.
+    expect(inWindow.incomeByHead['CAPITAL_GAINS']).toBe('700000.00');
+    const tooEarly = run([land({}, { ...details, newAssetDate: '2024-06-01' })]);
+    // Bought more than a year before: only the shifting expenses count.
+    expect(tooEarly.incomeByHead['CAPITAL_GAINS']).toBe('1900000.00');
+  });
+});

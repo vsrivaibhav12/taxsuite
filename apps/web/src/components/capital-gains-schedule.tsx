@@ -37,6 +37,10 @@ function detail(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function yesNo(value: unknown): '' | 'true' | 'false' {
+  return value === 'true' || value === 'false' ? value : '';
+}
+
 function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormValues {
   const matchedClass = assetCategoryOf(item?.assetClass)?.code ?? 'LISTED_EQUITY';
   return {
@@ -58,10 +62,22 @@ function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormVal
     buyerSharePercent: detail(item?.details?.buyerSharePercent),
     buyerAddress: detail(item?.details?.buyerAddress),
     buyerPin: detail(item?.details?.buyerPin),
-    exemptionSection: (['54', '54F', '54EC'].includes(detail(item?.details?.exemptionSection))
+    usedForAgriculture: yesNo(item?.details?.usedForAgriculture),
+    compulsoryAcquisition: yesNo(item?.details?.compulsoryAcquisition),
+    usedForIndustry: yesNo(item?.details?.usedForIndustry),
+    shiftedFromUrbanArea: yesNo(item?.details?.shiftedFromUrbanArea),
+    shiftingExpenses: detail(item?.details?.shiftingExpenses),
+    exemptionSection: (['54', '54F', '54EC', '54B', '54D', '54G'].includes(
+      detail(item?.details?.exemptionSection),
+    )
       ? detail(item?.details?.exemptionSection)
       : '') as CapitalTransactionFormValues['exemptionSection'],
-    propertyKind: (['RESIDENTIAL_HOUSE', 'OTHER'].includes(detail(item?.details?.propertyKind))
+    propertyKind: ([
+      'RESIDENTIAL_HOUSE',
+      'AGRICULTURAL_LAND',
+      'INDUSTRIAL_UNDERTAKING',
+      'OTHER',
+    ].includes(detail(item?.details?.propertyKind))
       ? detail(item?.details?.propertyKind)
       : '') as CapitalTransactionFormValues['propertyKind'],
     newAssetCost: detail(item?.details?.newAssetCost),
@@ -98,6 +114,11 @@ function normalized(values: CapitalTransactionFormValues): CapitalTransactionFor
     buyerAddress: values.buyerAddress.trim(),
     buyerPin: values.buyerPin.trim(),
     exemptionSection: values.exemptionSection,
+    usedForAgriculture: values.usedForAgriculture,
+    compulsoryAcquisition: values.compulsoryAcquisition,
+    usedForIndustry: values.usedForIndustry,
+    shiftedFromUrbanArea: values.shiftedFromUrbanArea,
+    shiftingExpenses: values.shiftingExpenses.trim(),
     propertyKind: values.propertyKind,
     newAssetCost: values.newAssetCost.trim(),
     newAssetDate: values.newAssetDate.trim(),
@@ -120,6 +141,28 @@ function saveError(status: number, response: Response): Promise<string> {
     return Promise.resolve('This case is locked; capital transactions cannot change.');
   }
   return problemText(response);
+}
+
+function YesNoField({
+  id,
+  label,
+  error,
+  registration,
+}: {
+  id: string;
+  label: string;
+  error: string | undefined;
+  registration: ReturnType<ReturnType<typeof useForm<CapitalTransactionFormValues>>['register']>;
+}) {
+  return (
+    <Field id={id} label={label} error={error}>
+      <select id={id} {...registration}>
+        <option value="">Not stated</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    </Field>
+  );
 }
 
 function Field({
@@ -407,6 +450,10 @@ function CapitalTransactionForm({
             <select id="cg-property-kind" {...register('propertyKind')}>
               <option value="">Not stated</option>
               <option value="RESIDENTIAL_HOUSE">Residential house</option>
+              <option value="AGRICULTURAL_LAND">Agricultural land</option>
+              <option value="INDUSTRIAL_UNDERTAKING">
+                Industrial undertaking's land or building
+              </option>
               <option value="OTHER">Land or other building</option>
             </select>
           </Field>
@@ -519,18 +566,67 @@ function CapitalTransactionForm({
                 {...register('newAssetDate')}
               />
             </Field>
+            {watch('exemptionSection') === '54B' ? (
+              <YesNoField
+                id="cg-farmed"
+                label="Used for agriculture in the two years before the sale?"
+                error={errors.usedForAgriculture?.message}
+                registration={register('usedForAgriculture')}
+              />
+            ) : null}
+            {watch('exemptionSection') === '54D' ? (
+              <>
+                <YesNoField
+                  id="cg-compulsory"
+                  label="Compulsorily acquired?"
+                  error={errors.compulsoryAcquisition?.message}
+                  registration={register('compulsoryAcquisition')}
+                />
+                <YesNoField
+                  id="cg-industrial-use"
+                  label="Used by the industrial undertaking in the two years before?"
+                  error={errors.usedForIndustry?.message}
+                  registration={register('usedForIndustry')}
+                />
+              </>
+            ) : null}
+            {watch('exemptionSection') === '54G' ? (
+              <>
+                <YesNoField
+                  id="cg-shifted"
+                  label="Undertaking shifted out of an urban area?"
+                  error={errors.shiftedFromUrbanArea?.message}
+                  registration={register('shiftedFromUrbanArea')}
+                />
+                <Field
+                  id="cg-shifting"
+                  label="Shifting expenses"
+                  error={errors.shiftingExpenses?.message}
+                >
+                  <input
+                    id="cg-shifting"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    aria-invalid={Boolean(errors.shiftingExpenses)}
+                    {...register('shiftingExpenses')}
+                  />
+                </Field>
+              </>
+            ) : null}
             {watch('exemptionSection') !== '54EC' ? (
               <>
-                <Field
-                  id="cg-new-kind"
-                  label="New house acquired by"
-                  error={errors.newAssetKind?.message}
-                >
-                  <select id="cg-new-kind" {...register('newAssetKind')}>
-                    <option value="PURCHASE">Purchase</option>
-                    <option value="CONSTRUCTION">Construction</option>
-                  </select>
-                </Field>
+                {watch('exemptionSection') === '54' || watch('exemptionSection') === '54F' ? (
+                  <Field
+                    id="cg-new-kind"
+                    label="New house acquired by"
+                    error={errors.newAssetKind?.message}
+                  >
+                    <select id="cg-new-kind" {...register('newAssetKind')}>
+                      <option value="PURCHASE">Purchase</option>
+                      <option value="CONSTRUCTION">Construction</option>
+                    </select>
+                  </Field>
+                ) : null}
                 <Field
                   id="cg-cgas"
                   label="Deposit in Capital Gains Account Scheme"
@@ -739,9 +835,9 @@ export function CapitalGainsSchedule({
         <strong>Computed from an owner-unverified release (A-060 to A-066):</strong> transfers in FY
         2025-26 are classified short- or long-term, s.111A / s.112 / s.112A rates, the ₹1.25L
         exemption, 31 January 2018 grandfathering, indexation for old property and s.70/74 set-off
-        and s.115BBH for virtual digital assets are applied by the engine, as are the ss.54, 54F and
-        54EC exemptions when an entry's details name the section and the new asset. Other exemptions
-        (ss.54B, 54D, 54G) are not computed.
+        and s.115BBH for virtual digital assets are applied by the engine, as are the ss.54, 54B,
+        54D, 54EC, 54F and 54G exemptions when an entry's details name the section and the new
+        asset. Other exemptions are not computed.
       </p>
 
       {locked ? (

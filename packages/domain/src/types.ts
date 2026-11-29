@@ -332,7 +332,7 @@ export interface SelectedRegimeDetail {
       amount: DecimalString;
       longTerm: boolean;
       /** Reinvestment exemption already deducted from `amount`. */
-      exemption?: { section: '54' | '54F' | '54EC'; amount: DecimalString };
+      exemption?: { section: '54' | '54F' | '54EC' | '54B' | '54D' | '54G'; amount: DecimalString };
     }>;
   };
   presumptive: {

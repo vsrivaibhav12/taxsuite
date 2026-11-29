@@ -33,6 +33,11 @@ const baseForm: CapitalTransactionFormValues = {
   buyerSharePercent: '',
   buyerAddress: '',
   buyerPin: '',
+  usedForAgriculture: '',
+  compulsoryAcquisition: '',
+  usedForIndustry: '',
+  shiftedFromUrbanArea: '',
+  shiftingExpenses: '',
   exemptionSection: '',
   propertyKind: '',
   newAssetCost: '',
@@ -323,5 +328,63 @@ describe('transferee details on a property sale', () => {
     expect(capitalTransactionFormSchema.safeParse({ ...sale, buyerPin: '5600' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('ss.54B, 54D and 54G details', () => {
+  const property: CapitalTransactionFormValues = {
+    ...baseForm,
+    assetClass: 'IMMOVABLE_PROPERTY',
+    newAssetCost: '600000.00',
+    newAssetDate: '2026-03-01',
+  };
+
+  it('asks the question each section turns on and the matching property kind', () => {
+    const farm = {
+      ...property,
+      exemptionSection: '54B' as const,
+      propertyKind: 'AGRICULTURAL_LAND' as const,
+    };
+    expect(capitalTransactionFormSchema.safeParse(farm).success).toBe(false);
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...farm, usedForAgriculture: 'true' }).success,
+    ).toBe(true);
+    expect(
+      capitalTransactionFormSchema.safeParse({
+        ...farm,
+        propertyKind: 'RESIDENTIAL_HOUSE',
+        usedForAgriculture: 'true',
+      }).success,
+    ).toBe(false);
+    const industrial = {
+      ...property,
+      exemptionSection: '54D' as const,
+      propertyKind: 'INDUSTRIAL_UNDERTAKING' as const,
+      compulsoryAcquisition: 'true' as const,
+    };
+    expect(capitalTransactionFormSchema.safeParse(industrial).success).toBe(false);
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...industrial, usedForIndustry: 'true' }).success,
+    ).toBe(true);
+  });
+
+  it('writes only the answers that belong to the chosen section', () => {
+    const shifting = capitalTransactionFormSchema.parse({
+      ...property,
+      exemptionSection: '54G',
+      propertyKind: 'INDUSTRIAL_UNDERTAKING',
+      shiftedFromUrbanArea: 'true',
+      shiftingExpenses: '100000.00',
+      usedForAgriculture: 'true',
+    });
+    const details = buildCapitalTransactionPayload(shifting).details;
+    expect(details).toMatchObject({
+      exemptionSection: '54G',
+      shiftedFromUrbanArea: 'true',
+      shiftingExpenses: '100000.00',
+      newAssetCost: '600000.00',
+    });
+    expect(details).not.toHaveProperty('usedForAgriculture');
+    expect(details).not.toHaveProperty('newAssetKind');
   });
 });

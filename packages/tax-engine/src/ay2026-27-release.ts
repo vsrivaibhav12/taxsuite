@@ -133,6 +133,10 @@ const P: Record<string, unknown> = {
   'CG.EXEMPTION_54.MONTHS_AFTER_PURCHASE': '24',
   'CG.EXEMPTION_54.MONTHS_AFTER_CONSTRUCTION': '36',
   'CG.EXEMPTION_54EC.MONTHS_AFTER': '6',
+  'CG.EXEMPTION_54B.MONTHS_AFTER': '24',
+  'CG.EXEMPTION_54D.MONTHS_AFTER': '36',
+  'CG.EXEMPTION_54G.MONTHS_BEFORE': '12',
+  'CG.EXEMPTION_54G.MONTHS_AFTER': '36',
   'CG.CII': [
     { year: '2001-02', index: '100' },
     { year: '2002-03', index: '105' },
@@ -579,6 +583,35 @@ const SOURCES: Record<string, RuleParameterSource> = {
     's.54EC(1)',
     ITA,
     A('A-071', 'Bonds must be bought within six months after the transfer (owner-unverified).'),
+  ),
+  'CG.EXEMPTION_54B.MONTHS_AFTER': cite(
+    's.54B(1)',
+    ITA,
+    A(
+      'A-077',
+      'New agricultural land is bought within two years after the transfer (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54D.MONTHS_AFTER': cite(
+    's.54D(1)',
+    ITA,
+    A(
+      'A-078',
+      'Land or a building for the industrial undertaking is bought or built within three years after the compensation is received; the transfer date stands in for the receipt date (owner-unverified).',
+    ),
+  ),
+  'CG.EXEMPTION_54G.MONTHS_BEFORE': cite(
+    's.54G(1)',
+    ITA,
+    A('A-079', 'New assets bought one year before the transfer qualify (owner-unverified).'),
+  ),
+  'CG.EXEMPTION_54G.MONTHS_AFTER': cite(
+    's.54G(1)',
+    ITA,
+    A(
+      'A-079',
+      'New assets bought or built within three years after the transfer qualify (owner-unverified).',
+    ),
   ),
   'CG.LOSS_CARRY_FORWARD_YEARS': cite(
     's.74',
