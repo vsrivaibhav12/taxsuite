@@ -548,13 +548,9 @@ describe('ITR-3 AY 2026-27: salary, house property and other sources beside the 
     // 6,00,000 less the 75,000 standard deduction under the new regime.
     expect(computation.incomeByHead['SALARY']).toBe('525000.00');
     expect(computation.incomeByHead['OTHER_SOURCES']).toBe('100000.00');
-    expect(at(p, `${ROOT}/ScheduleS/TotIncUnderHeadSalaries`)).toBe(
-      Number(computation.incomeByHead['SALARY'].split('.')[0]),
-    );
+    expect(at(p, `${ROOT}/ScheduleS/TotIncUnderHeadSalaries`)).toBe(525000);
     expect(at(p, `${ROOT}/ScheduleOS/IncChargeable`)).toBe(100000);
-    expect(at(p, `${ROOT}/ScheduleCYLA/Salary/IncCYLA/IncOfCurYrAfterSetOff`)).toBe(
-      Number(computation.incomeByHead['SALARY'].split('.')[0]),
-    );
+    expect(at(p, `${ROOT}/ScheduleCYLA/Salary/IncCYLA/IncOfCurYrAfterSetOff`)).toBe(525000);
     expect(
       at(p, `${ROOT}/ScheduleBFLA/OthSrcExclRaceHorse/IncBFLA/IncOfCurYrAfterSetOffBFLosses`),
     ).toBe(100000);
