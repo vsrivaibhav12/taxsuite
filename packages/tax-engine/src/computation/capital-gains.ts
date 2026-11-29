@@ -80,6 +80,8 @@ export interface CapitalGainLine {
   exemption?: { section: ExemptionSection; amount: Decimal };
   /** Present for property bought before the rate change, whichever option was chosen. */
   indexation?: IndexationDetail & { chosen: boolean };
+  /** Saving of the indexed option, given as relief against the tax on the unindexed gain (A-081). */
+  excessTaxRelief?: Decimal;
 }
 
 export interface CapitalGainsComputation {
@@ -98,6 +100,13 @@ export interface CapitalGainsComputation {
   sourceItemIds: UUID[];
   /** House-property loss set off against the special-rate gains above (s.71), if any. */
   houseLossSetOff?: Decimal;
+  /** How the house-property loss above was taken off each bucket, and off the s.112A exemption. */
+  houseLossDetail?: {
+    byBucket: Partial<Record<CapitalGainBucketCode, Decimal>>;
+    exemption: Decimal;
+  };
+  /** Total excess-tax relief to take off the tax on s.112 gains (A-081). */
+  excessTaxRelief?: Decimal;
   /** Gains per bucket before any loss was set off, and each loss absorbed by each bucket. */
   grossByBucket?: Partial<Record<CapitalGainBucketCode, Decimal>>;
   setOffCells?: SetOffCell[];
@@ -184,6 +193,15 @@ export function setOffLossAgainstGains(
     total,
     specialTotal: special,
     houseLossSetOff: applied,
+    houseLossDetail: {
+      byBucket: Object.fromEntries(
+        [...reduced].map(([code, after]) => [
+          code,
+          (buckets.find((bucket) => bucket.code === code)?.gain ?? ZERO).minus(after),
+        ]),
+      ),
+      exemption: gains.exemption112A.minus(exemption),
+    },
   };
 }
 
@@ -234,6 +252,7 @@ function detailMoney(
 
 interface ClassifiedGain {
   indexation?: IndexationDetail & { chosen: boolean };
+  excessTaxRelief?: Decimal;
   bucket: CapitalGainBucketCode;
   longTerm: boolean;
   amount: Decimal;
@@ -388,6 +407,7 @@ export function computeCapitalGains(args: {
       longTerm: classified.longTerm,
       ...(exemption ? { exemption } : {}),
       ...(classified.indexation ? { indexation: classified.indexation } : {}),
+      ...(classified.excessTaxRelief ? { excessTaxRelief: classified.excessTaxRelief } : {}),
     });
     trace.add({
       lineCode: `CG.TXN.${transaction.id}`,
@@ -406,6 +426,9 @@ export function computeCapitalGains(args: {
   const gross = new Map<CapitalGainBucketCode, Decimal>();
   let shortLoss = ZERO;
   let longLoss = ZERO;
+  const lossByCategory = { ST20: ZERO, STAPP: ZERO, LT: ZERO };
+  const categoryOf = (code: CapitalGainBucketCode): 'ST20' | 'STAPP' | 'LT' =>
+    code === 'STCG_111A' ? 'ST20' : code === 'STCG_SLAB' ? 'STAPP' : 'LT';
   let vdaGain = ZERO;
   let vdaLoss = ZERO;
   for (const line of lines) {
@@ -415,6 +438,8 @@ export function computeCapitalGains(args: {
       continue;
     }
     if (line.amount.isNegative()) {
+      const category = categoryOf(line.bucket);
+      lossByCategory[category] = lossByCategory[category].plus(line.amount.negated());
       if (line.longTerm) longLoss = longLoss.plus(line.amount.negated());
       else shortLoss = shortLoss.plus(line.amount.negated());
     } else {
@@ -444,6 +469,27 @@ export function computeCapitalGains(args: {
   const LONG: CapitalGainBucketCode[] = ['LTCG_112A', 'LTCG_112', 'LTCG_112_IDX'];
   const ALL: CapitalGainBucketCode[] = ['STCG_111A', 'STCG_SLAB', ...LONG];
 
+  // A loss first nets against the gains of its own rate category, as the return does (the
+  // category's row is the sum of its transactions); only what is left is set off across
+  // categories (A-083). The netting is not a set-off cell.
+  const CATEGORY_BUCKETS = {
+    ST20: ['STCG_111A'],
+    STAPP: ['STCG_SLAB'],
+    LT: order(LONG),
+  } as const;
+  for (const category of ['ST20', 'STAPP', 'LT'] as const) {
+    let remaining = lossByCategory[category];
+    for (const code of CATEGORY_BUCKETS[category] as readonly CapitalGainBucketCode[]) {
+      const available = gross.get(code) ?? ZERO;
+      if (remaining.isZero() || available.isZero()) continue;
+      const used = remaining.lessThan(available) ? remaining : available;
+      gross.set(code, available.minus(used));
+      remaining = remaining.minus(used);
+    }
+    lossByCategory[category] = remaining;
+  }
+  shortLoss = lossByCategory.ST20.plus(lossByCategory.STAPP);
+  longLoss = lossByCategory.LT;
   const grossByBucket: Partial<Record<CapitalGainBucketCode, Decimal>> = {};
   for (const [code, amount] of gross) grossByBucket[code] = amount;
   const currentYearLoss = { shortTerm: shortLoss, longTerm: longLoss };
@@ -568,6 +614,7 @@ export function computeCapitalGains(args: {
     exemption112A: exemption,
     lines,
     sourceItemIds,
+    excessTaxRelief: lines.reduce((total, line) => total.plus(line.excessTaxRelief ?? ZERO), ZERO),
     grossByBucket,
     setOffCells,
     currentYearLoss,
@@ -695,24 +742,19 @@ function classify(args: {
     const taxIndexed = indexedGain.greaterThan(0) ? indexedGain.times(args.rate112Idx) : ZERO;
     const taxPlain = plainGain.greaterThan(0) ? plainGain.times(args.rate112) : ZERO;
     const indexation = { indexedCost, indexedImprovement, indexedGain, plainGain };
-    if (!taxIndexed.lessThan(taxPlain)) {
-      return {
-        bucket: 'LTCG_112',
-        longTerm: true,
-        amount: plainGain,
-        method: 'consideration - expenses - cost - improvement, without indexation',
-        indexation: { ...indexation, chosen: false },
-      };
-    }
-    {
-      return {
-        indexation: { ...indexation, chosen: true },
-        bucket: 'LTCG_112_IDX',
-        longTerm: true,
-        amount: indexedGain.greaterThan(0) ? indexedGain : ZERO,
-        method: `indexed cost ${formatDecimal(indexedCost)} and improvement ${formatDecimal(indexedImprovement)} (CII ${formatDecimal(transferIndex)}/${formatDecimal(baseIndex)}); lower tax than the unindexed option`,
-      };
-    }
+    // The return takes the unindexed gain into total income and gives the saving of the indexed
+    // option as relief against the tax on it (A-081), so the bucket is always LTCG_112.
+    const cheaper = taxIndexed.lessThan(taxPlain);
+    return {
+      bucket: 'LTCG_112',
+      longTerm: true,
+      amount: plainGain,
+      method: cheaper
+        ? `unindexed gain; the indexed option (cost ${formatDecimal(indexedCost)}, improvement ${formatDecimal(indexedImprovement)}, CII ${formatDecimal(transferIndex)}/${formatDecimal(baseIndex)}) taxes less, so the saving is given as excess-tax relief`
+        : 'consideration - expenses - cost - improvement, without indexation (the indexed option would not tax less)',
+      indexation: { ...indexation, chosen: cheaper },
+      ...(cheaper ? { excessTaxRelief: taxPlain.minus(taxIndexed) } : {}),
+    };
   }
   return {
     bucket: 'LTCG_112',

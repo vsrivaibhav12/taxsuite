@@ -145,8 +145,9 @@ describe('capital gains in the AY 2026-27 release', () => {
         acquisitionCost: '4000000.00',
       }),
     ]);
-    // Indexed cost 40,00,000 x 376/280 = 53,71,428.57; indexed gain 1,28,571.43 at 20% = 25,714.29.
-    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('128571.43');
+    // Unindexed gain 15,00,000 is in total income (A-081); tax 1,87,500 less relief 1,61,785.71 equals
+    // the indexed result: indexed cost 40,00,000 x 376/280 = 53,71,428.57, gain 1,28,571.43 at 20%.
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('1500000.00');
     expect(output.specialRateTax).toBe('25714.29');
   });
 
@@ -755,5 +756,55 @@ describe('loss set-off matrix and indexation figures for the return (ITR-2 mappi
     expect(line?.bucket).toBe('LTCG_112');
     expect(line?.indexation?.chosen).toBe(false);
     expect(line?.indexation?.plainGain).toBe('3000000.00');
+  });
+});
+
+describe('netting inside a rate category and excess-tax relief (A-081, A-083)', () => {
+  it('nets a s.111A loss against s.111A gains before it touches a slab-rate gain', () => {
+    const output = run([
+      txn('n1', {
+        acquisitionDate: '2025-06-01',
+        transferDate: '2025-12-01',
+        grossConsideration: '300000.00',
+        acquisitionCost: '200000.00',
+      }),
+      txn('n2', {
+        acquisitionDate: '2025-06-01',
+        transferDate: '2025-12-01',
+        grossConsideration: '100000.00',
+        acquisitionCost: '150000.00',
+      }),
+      txn('n3', {
+        assetClass: 'UNLISTED_SHARES',
+        sttAmount: '0.00',
+        acquisitionDate: '2025-06-01',
+        transferDate: '2025-12-01',
+        grossConsideration: '400000.00',
+        acquisitionCost: '300000.00',
+      }),
+    ]);
+    const buckets = output.selectedRegimeDetail?.capitalGains?.buckets ?? [];
+    // 1,00,000 less 50,000 stays at 20%; the 1,00,000 slab-rate gain is untouched.
+    expect(buckets.find((bucket) => bucket.code === 'STCG_111A')?.gain).toBe('50000.00');
+    expect(buckets.find((bucket) => bucket.code === 'STCG_SLAB')?.gain).toBe('100000.00');
+    expect(output.selectedRegimeDetail?.capitalGains?.setOff?.cells).toEqual([]);
+  });
+
+  it('keeps the unindexed gain in income and gives the saving as relief', () => {
+    const output = run([
+      txn('n4', {
+        assetClass: 'IMMOVABLE_PROPERTY',
+        sttAmount: '0.00',
+        acquisitionDate: '2018-04-01',
+        transferDate: '2025-10-01',
+        grossConsideration: '5500000.00',
+        acquisitionCost: '4000000.00',
+      }),
+    ]);
+    const line = output.selectedRegimeDetail?.capitalGains?.lines[0];
+    expect(line?.bucket).toBe('LTCG_112');
+    expect(line?.indexation?.chosen).toBe(true);
+    expect(output.incomeByHead['CAPITAL_GAINS']).toBe('1500000.00');
+    expect(output.specialRateTax).toBe('25714.29');
   });
 });

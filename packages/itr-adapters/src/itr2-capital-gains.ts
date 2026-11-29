@@ -32,6 +32,8 @@ export interface Itr2CapitalGainsResult {
   stcg20: Money;
   stcgApp: Money;
   ltcg125: Money;
+  /** House-property loss set off against each category (the CYLA column). */
+  hpSetOff: { stcg20: Money; stcgApp: Money; ltcg125: Money };
   /** The same after brought-forward losses (the BFLA column). */
   afterBf: { stcg20: Money; stcgApp: Money; ltcg125: Money };
   /** Brought-forward capital losses set off, all categories, and by term. */
@@ -58,6 +60,7 @@ const NOT_MAPPED: Itr2CapitalGainsResult = {
   stcg20: ZERO,
   stcgApp: ZERO,
   ltcg125: ZERO,
+  hpSetOff: { stcg20: ZERO, stcgApp: ZERO, ltcg125: ZERO },
   afterBf: { stcg20: ZERO, stcgApp: ZERO, ltcg125: ZERO },
   bfSetOff: ZERO,
   bfUsed: { shortTerm: ZERO, longTerm: ZERO },
@@ -214,14 +217,12 @@ export function mapCapitalGains(
     return NOT_MAPPED;
   };
 
-  if (parseMoney(detail.houseLossSetOff ?? '0').greaterThan(0)) {
+  if (
+    parseMoney(detail.houseLossSetOff ?? '0').greaterThan(0) &&
+    (detail.setOff?.cells ?? []).some((cell) => cell.source === 'BROUGHT_FORWARD')
+  ) {
     return withhold(
-      'A house-property loss is set off against capital gains; the engine applies it after the brought-forward losses and the portal before them, so the schedules would disagree',
-    );
-  }
-  if (detail.lines.some((line) => line.bucket === 'LTCG_112_IDX' || line.indexation?.chosen)) {
-    return withhold(
-      'Land or building is taxed under the indexed option (20% on the indexed gain). The portal taxes the unindexed gain and gives the saving as an excess-tax relief, which changes total income, and the engine does not model that (assumption A-081)',
+      'A house-property loss and a brought-forward capital loss are both set off against gains; the engine applies the brought-forward loss first and the portal the house-property loss first, so the schedules would disagree (assumption A-086)',
     );
   }
   const unreportable = detail.lines.find(
@@ -334,10 +335,29 @@ export function mapCapitalGains(
       engineBfByCategory[category] = engineBfByCategory[category].plus(parseMoney(cell.amount));
     }
   }
+  // The house-property loss the engine set off against gains, per category (CYLA column).
+  const hpByCategory: Record<Category, Money> = {
+    STCG20Per: ZERO,
+    STCGAppRate: ZERO,
+    LTCG12_5Per: ZERO,
+  };
+  for (const [code, amount] of Object.entries(detail.houseLossDetail?.byBucket ?? {})) {
+    const category = CATEGORY[code];
+    if (category) hpByCategory[category] = hpByCategory[category].plus(parseMoney(amount));
+  }
+  hpByCategory.LTCG12_5Per = hpByCategory.LTCG12_5Per.plus(
+    parseMoney(detail.houseLossDetail?.exemption ?? '0'),
+  );
   const afterBfByCategory: Record<Category, Money> = {
-    STCG20Per: afterSetOff.STCG20Per.minus(engineBfByCategory.STCG20Per),
-    STCGAppRate: afterSetOff.STCGAppRate.minus(engineBfByCategory.STCGAppRate),
-    LTCG12_5Per: afterSetOff.LTCG12_5Per.minus(engineBfByCategory.LTCG12_5Per),
+    STCG20Per: afterSetOff.STCG20Per.minus(hpByCategory.STCG20Per).minus(
+      engineBfByCategory.STCG20Per,
+    ),
+    STCGAppRate: afterSetOff.STCGAppRate.minus(hpByCategory.STCGAppRate).minus(
+      engineBfByCategory.STCGAppRate,
+    ),
+    LTCG12_5Per: afterSetOff.LTCG12_5Per.minus(hpByCategory.LTCG12_5Per).minus(
+      engineBfByCategory.LTCG12_5Per,
+    ),
   };
   const engineAfter = (code: Bucket & string): Money =>
     money(detail.buckets.find((bucket) => bucket.code === code)?.gain);
@@ -504,6 +524,9 @@ export function mapCapitalGains(
     const newCost = detailString(t, 'newAssetCost');
     const newDate = detailString(t, 'newAssetDate');
     const deposit = detailString(t, 'cgasDeposit');
+    const depositDate = detailString(t, 'cgasDepositDate');
+    const account = detailString(t, 'cgasAccountNo');
+    const ifsc = detailString(t, 'cgasIfsc');
     if (row.exemptionSection === '54EC') {
       deductions54['DeducClaimDtlsUs54EC']?.push({
         DateofTransfer: date,
@@ -528,14 +551,17 @@ export function mapCapitalGains(
       ...(newCost ? { [costField]: whole(money(newCost)) } : {}),
       ...(newDate ? { DateofPurchase: newDate } : {}),
       ...(deposit ? { AmtDeposited: whole(money(deposit)) } : {}),
+      ...(depositDate ? { DepositDate: depositDate } : {}),
+      ...(account ? { AccountNo: account } : {}),
+      ...(ifsc ? { IFSC: ifsc } : {}),
       AmtDeducted: deduced,
     });
-    if (deposit && money(deposit).greaterThan(0)) {
+    if (deposit && money(deposit).greaterThan(0) && !(depositDate && account && ifsc)) {
       b.gap(
         `${gapUnder}/${key}`,
         'NO_SOURCE',
         'capital transactions',
-        `The Capital Gains Account deposit needs the date, account number and IFSC, which are not captured (transaction ${t.id})`,
+        `The Capital Gains Account deposit needs its date, account number and IFSC (transaction ${t.id})`,
       );
     }
   };
@@ -973,16 +999,24 @@ export function mapCapitalGains(
   if (gain112A.greaterThan(0)) siRows.push(['2A', 12.5, gain112A, taxOf('LTCG_112A')]);
   const gain112 = engineAfter('LTCG_112');
   if (gain112.greaterThan(0)) {
-    const listedOnly = listedLong.length > 0 && otherLong.length === 0 && propertyLong.length === 0;
-    if (listedLong.length > 0 && (otherLong.length > 0 || propertyLong.length > 0)) {
-      b.gap(
-        `${base}/ScheduleSI`,
-        'NO_SOURCE',
-        'capital gains',
-        'Listed securities and other long-term assets are both taxed under s.112; the engine reports one bucket, so the split between Schedule SI codes 21 and 22 cannot be made',
-      );
+    // The engine keeps one s.112 bucket; the split between codes 22 (listed securities) and 21
+    // (everything else) follows each group's share of the positive gains (A-087). The excess-tax
+    // relief of the portal is shown under code 21, whose tax is gross; Part B-TTI takes it off.
+    const weight = (rows: Row[]): Money =>
+      rows.reduce((total, row) => (row.gain.greaterThan(0) ? total.plus(row.gain) : total), ZERO);
+    const listedWeight = weight(listedLong);
+    const otherWeight = weight([...propertyLong, ...otherLong]);
+    const bucketTax = taxOf('LTCG_112');
+    const share = listedWeight.plus(otherWeight).isZero()
+      ? ZERO
+      : listedWeight.dividedBy(listedWeight.plus(otherWeight));
+    const listedIncome = gain112.times(share).toDecimalPlaces(2);
+    const listedTax = bucketTax.times(share).toDecimalPlaces(2);
+    if (listedIncome.greaterThan(0)) siRows.push(['22', 12.5, listedIncome, listedTax]);
+    const otherIncome = gain112.minus(listedIncome);
+    if (otherIncome.greaterThan(0)) {
+      siRows.push(['21', 12.5, otherIncome, bucketTax.minus(listedTax).plus(excessTax)]);
     }
-    siRows.push([listedOnly ? '22' : '21', 12.5, gain112, taxOf('LTCG_112')]);
   }
   const vdaBucket = money(detail.buckets.find((bucket) => bucket.code === 'VDA_115BBH')?.gain);
   if (vdaBucket.greaterThan(0)) siRows.push(['5BBH', 30, vdaBucket, taxOf('VDA_115BBH')]);
@@ -1019,6 +1053,11 @@ export function mapCapitalGains(
     stcg20: afterSetOff.STCG20Per,
     stcgApp: afterSetOff.STCGAppRate,
     ltcg125: afterSetOff.LTCG12_5Per,
+    hpSetOff: {
+      stcg20: hpByCategory.STCG20Per,
+      stcgApp: hpByCategory.STCGAppRate,
+      ltcg125: hpByCategory.LTCG12_5Per,
+    },
     afterBf: {
       stcg20: afterBfByCategory.STCG20Per,
       stcgApp: afterBfByCategory.STCGAppRate,

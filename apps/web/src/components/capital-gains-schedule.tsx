@@ -62,6 +62,13 @@ function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormVal
     buyerSharePercent: detail(item?.details?.buyerSharePercent),
     buyerAddress: detail(item?.details?.buyerAddress),
     buyerPin: detail(item?.details?.buyerPin),
+    buyerStateCode: detail(item?.details?.buyerStateCode),
+    buyerCountryCode: detail(item?.details?.buyerCountryCode),
+    stampDutyValue: detail(item?.details?.stampDutyValue),
+    fmv50CA: detail(item?.details?.fmv50CA),
+    cgasDepositDate: detail(item?.details?.cgasDepositDate),
+    cgasAccountNo: detail(item?.details?.cgasAccountNo),
+    cgasIfsc: detail(item?.details?.cgasIfsc),
     usedForAgriculture: yesNo(item?.details?.usedForAgriculture),
     compulsoryAcquisition: yesNo(item?.details?.compulsoryAcquisition),
     usedForIndustry: yesNo(item?.details?.usedForIndustry),
@@ -113,6 +120,13 @@ function normalized(values: CapitalTransactionFormValues): CapitalTransactionFor
     buyerSharePercent: values.buyerSharePercent.trim(),
     buyerAddress: values.buyerAddress.trim(),
     buyerPin: values.buyerPin.trim(),
+    buyerStateCode: values.buyerStateCode.trim(),
+    buyerCountryCode: values.buyerCountryCode.trim(),
+    stampDutyValue: values.stampDutyValue.trim(),
+    fmv50CA: values.fmv50CA.trim(),
+    cgasDepositDate: values.cgasDepositDate.trim(),
+    cgasAccountNo: values.cgasAccountNo.trim(),
+    cgasIfsc: values.cgasIfsc.trim(),
     exemptionSection: values.exemptionSection,
     usedForAgriculture: values.usedForAgriculture,
     compulsoryAcquisition: values.compulsoryAcquisition,
@@ -426,6 +440,21 @@ function CapitalTransactionForm({
             {...register('sttAmount')}
           />
         </Field>
+        {watch('assetClass') === 'UNLISTED_SHARES' ? (
+          <Field
+            id="cg-fmv-50ca"
+            label="Fair market value under s.50CA"
+            error={errors.fmv50CA?.message}
+          >
+            <input
+              id="cg-fmv-50ca"
+              inputMode="decimal"
+              placeholder="0.00"
+              aria-invalid={Boolean(errors.fmv50CA)}
+              {...register('fmv50CA')}
+            />
+          </Field>
+        ) : null}
         {selectedCategory?.supportsGrandfatheringFmv ? (
           <Field
             id="cg-fmv-2018"
@@ -496,6 +525,41 @@ function CapitalTransactionForm({
                 maxLength={6}
                 aria-invalid={Boolean(errors.buyerPin)}
                 {...register('buyerPin')}
+              />
+            </Field>
+            <Field id="cg-buyer-state" label="State code" error={errors.buyerStateCode?.message}>
+              <input
+                id="cg-buyer-state"
+                inputMode="numeric"
+                maxLength={2}
+                aria-invalid={Boolean(errors.buyerStateCode)}
+                {...register('buyerStateCode')}
+              />
+            </Field>
+            <Field
+              id="cg-buyer-country"
+              label="Country code (91 for India)"
+              error={errors.buyerCountryCode?.message}
+            >
+              <input
+                id="cg-buyer-country"
+                inputMode="numeric"
+                maxLength={4}
+                aria-invalid={Boolean(errors.buyerCountryCode)}
+                {...register('buyerCountryCode')}
+              />
+            </Field>
+            <Field
+              id="cg-stamp-value"
+              label="Stamp-duty value (s.50C)"
+              error={errors.stampDutyValue?.message}
+            >
+              <input
+                id="cg-stamp-value"
+                inputMode="decimal"
+                placeholder="0.00"
+                aria-invalid={Boolean(errors.stampDutyValue)}
+                {...register('stampDutyValue')}
               />
             </Field>
             <Field
@@ -638,6 +702,38 @@ function CapitalTransactionForm({
                     placeholder="0.00"
                     aria-invalid={Boolean(errors.cgasDeposit)}
                     {...register('cgasDeposit')}
+                  />
+                </Field>
+                <Field
+                  id="cg-cgas-date"
+                  label="Deposit date"
+                  error={errors.cgasDepositDate?.message}
+                >
+                  <input
+                    id="cg-cgas-date"
+                    placeholder="YYYY-MM-DD"
+                    aria-invalid={Boolean(errors.cgasDepositDate)}
+                    {...register('cgasDepositDate')}
+                  />
+                </Field>
+                <Field
+                  id="cg-cgas-account"
+                  label="Account number"
+                  error={errors.cgasAccountNo?.message}
+                >
+                  <input
+                    id="cg-cgas-account"
+                    maxLength={30}
+                    aria-invalid={Boolean(errors.cgasAccountNo)}
+                    {...register('cgasAccountNo')}
+                  />
+                </Field>
+                <Field id="cg-cgas-ifsc" label="IFSC" error={errors.cgasIfsc?.message}>
+                  <input
+                    id="cg-cgas-ifsc"
+                    maxLength={11}
+                    aria-invalid={Boolean(errors.cgasIfsc)}
+                    {...register('cgasIfsc')}
                   />
                 </Field>
               </>

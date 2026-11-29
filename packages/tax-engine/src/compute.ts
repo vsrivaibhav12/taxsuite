@@ -523,6 +523,18 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
               ...(chosen.capitalGains.houseLossSetOff?.greaterThan(0)
                 ? { houseLossSetOff: formatDecimal(chosen.capitalGains.houseLossSetOff) }
                 : {}),
+              ...(chosen.capitalGains.houseLossDetail
+                ? {
+                    houseLossDetail: {
+                      byBucket: Object.fromEntries(
+                        Object.entries(chosen.capitalGains.houseLossDetail.byBucket).map(
+                          ([code, amount]) => [code, formatDecimal(amount)],
+                        ),
+                      ),
+                      exemption: formatDecimal(chosen.capitalGains.houseLossDetail.exemption),
+                    },
+                  }
+                : {}),
               ...(capitalGains.setOffCells
                 ? {
                     setOff: {
@@ -1199,6 +1211,23 @@ function computeSpecialRateTax(args: {
       method: `(${formatDecimal(bucket.gain)} - ${formatDecimal(used)} unused basic exemption) x ${formatDecimal(bucket.rate as Decimal)}`,
       legalProvision: 's.111A, s.112, s.112A, s.115BBH',
       explanation: `Gain ${formatDecimal(bucket.gain)} at the special rate; ${formatDecimal(used)} covered by the unused basic exemption.`,
+    });
+  }
+  // Excess-tax relief of property taxed under the indexed option (A-081), never below zero.
+  const relief = capitalGains.excessTaxRelief ?? ZERO;
+  const tax112 = byBucket.get('LTCG_112');
+  if (relief.greaterThan(0) && tax112) {
+    const applied = relief.lessThan(tax112) ? relief : tax112;
+    byBucket.set('LTCG_112', tax112.minus(applied));
+    total = total.minus(applied);
+    trace.add({
+      lineCode: `CG.TAX.${regime}.EXCESS_RELIEF`,
+      label: `${regime} excess-tax relief on indexed property`,
+      amount: formatDecimal(applied.negated()),
+      method: 'tax at 12.5% on the unindexed gain less tax at 20% on the indexed gain',
+      legalProvision: 's.112, second proviso',
+      explanation:
+        'The indexed option would tax less; the saving is relief against the tax on the unindexed gain.',
     });
   }
   return { total, byBucket };

@@ -203,7 +203,8 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   const bfSetOff = parseMoney(hp.broughtForwardSetOff);
   // The loss goes against salary first and then other sources (assumption A-039).
   const againstSalary = setOff.lessThan(salaryIncome) ? setOff : salaryIncome;
-  const againstOther = setOff.minus(againstSalary);
+  const afterSalaryRoom = setOff.minus(againstSalary);
+  const againstOther = afterSalaryRoom.lessThan(otherIncome) ? afterSalaryRoom : otherIncome;
   const salaryAfter = salaryIncome.minus(againstSalary);
   const otherAfter = otherIncome.minus(againstOther);
   const hpAfterBf = hpPositive.minus(bfSetOff);
@@ -411,21 +412,47 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   // withheld with a gap, and the totals below then exclude them.
   const capital = mapCapitalGains(b, base, input, computation);
   const cgNet = capital.stcg20.plus(capital.stcgApp).plus(capital.ltcg125);
-  const cgAfterBf = capital.afterBf.stcg20
-    .plus(capital.afterBf.stcgApp)
-    .plus(capital.afterBf.ltcg125);
-  for (const [head, income, after] of [
-    ['STCG20Per', capital.stcg20, capital.afterBf.stcg20],
-    ['STCGAppRate', capital.stcgApp, capital.afterBf.stcgApp],
-    ['LTCG12_5Per', capital.ltcg125, capital.afterBf.ltcg125],
+  // The house-property loss goes against salary, other sources and slab-rate gains first (the
+  // engine's normal income), then the special-rate gains the engine reports per bucket.
+  const afterOther = afterSalaryRoom.minus(againstOther);
+  const hpOnSlabGains = afterOther.lessThan(capital.stcgApp) ? afterOther : capital.stcgApp;
+  const hpOnGains = {
+    stcg20: capital.hpSetOff.stcg20,
+    stcgApp: capital.hpSetOff.stcgApp.plus(hpOnSlabGains),
+    ltcg125: capital.hpSetOff.ltcg125,
+  };
+  const afterBfAdjusted = {
+    stcg20: capital.afterBf.stcg20,
+    stcgApp: capital.afterBf.stcgApp.minus(hpOnSlabGains),
+    ltcg125: capital.afterBf.ltcg125,
+  };
+  const cgAfterBf = afterBfAdjusted.stcg20
+    .plus(afterBfAdjusted.stcgApp)
+    .plus(afterBfAdjusted.ltcg125);
+  for (const [head, income, hpCut, after] of [
+    ['STCG20Per', capital.stcg20, hpOnGains.stcg20, afterBfAdjusted.stcg20],
+    ['STCGAppRate', capital.stcgApp, hpOnGains.stcgApp, afterBfAdjusted.stcgApp],
+    ['LTCG12_5Per', capital.ltcg125, hpOnGains.ltcg125, afterBfAdjusted.ltcg125],
   ] as const) {
     if (!capital.mapped || (income.isZero() && after.isZero())) continue;
+    const afterCyla = income.minus(hpCut);
     b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrUnderThatHead`, s(income), 'capital gains', true);
-    b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrAfterSetOff`, s(income), 'capital gains', true);
-    b.amount(`${bf}/${head}/IncBFLA/IncOfCurYrUndHeadFromCYLA`, s(income), 'capital gains', true);
+    b.amount(
+      `${cy}/${head}/IncCYLA/HPlossCurYrSetoff`,
+      s(hpCut),
+      'house property loss set off against gains',
+      true,
+    );
+    b.amount(`${cy}/${head}/IncCYLA/IncOfCurYrAfterSetOff`, s(afterCyla), 'capital gains', true);
+    b.amount(
+      `${bf}/${head}/IncBFLA/IncOfCurYrUndHeadFromCYLA`,
+      s(afterCyla),
+      'capital gains after current-year loss',
+      true,
+    );
     b.amount(
       `${bf}/${head}/IncBFLA/BFlossPrevYrUndSameHeadSetoff`,
-      s(income.minus(after)),
+      s(afterCyla.minus(after)),
       'brought-forward capital loss set off',
       true,
     );
@@ -583,7 +610,10 @@ export function buildItr2Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     b.amount(`${year}/TotalSTCGPTILossCF`, s(row.st), `capital loss balance ${row.origin}`, true);
     b.amount(`${year}/TotalLTCGPTILossCF`, s(row.lt), `capital loss balance ${row.origin}`, true);
     b.amount(`${year}/TotalHPPTILossCF`, s(row.hp), `loss balance ${row.origin}`, true);
-    const filed = fact(input, `LOSS_RETURN_FILING_DATE_${row.origin}`);
+    const recorded = input.losses.find(
+      (loss) => loss.originPeriodCode === row.origin && isDate(loss.priorReturnFilingDate),
+    )?.priorReturnFilingDate;
+    const filed = recorded ?? fact(input, `LOSS_RETURN_FILING_DATE_${row.origin}`);
     if (isDate(filed)) {
       b.set(`${year}/DateOfFiling`, filed, 'MAPPED_DIRECT', 'confirmed loss filing-date fact');
     } else {

@@ -180,6 +180,36 @@ export const capitalTransactionFormSchema = z
       .refine((value) => value === '' || /^\d{6}$/.test(value), {
         message: 'Enter a six-digit PIN code, or leave it empty.',
       }),
+    buyerStateCode: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || /^\d{2}$/.test(value), {
+        message: 'Enter the two-digit state code, or leave it empty.',
+      }),
+    buyerCountryCode: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || /^\d{1,4}$/.test(value), {
+        message: 'Enter the numeric country code (91 for India), or leave it empty.',
+      }),
+    stampDutyValue: optionalAmount(
+      'Enter the stamp-duty value as a decimal string with up to two places.',
+    ),
+    fmv50CA: optionalAmount(
+      'Enter the fair market value under s.50CA as a decimal string with up to two places.',
+    ),
+    cgasDepositDate: optionalDate,
+    cgasAccountNo: z
+      .string()
+      .trim()
+      .max(30, { message: 'Keep the account number to 30 characters or fewer.' }),
+    cgasIfsc: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((value) => value === '' || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value), {
+        message: 'Enter the IFSC in the form ABCD0123456, or leave it empty.',
+      }),
     exemptionSection: z.enum(['', '54', '54F', '54EC', '54B', '54D', '54G'], {
       message: 'Choose the exemption.',
     }),
@@ -343,6 +373,12 @@ function buildDetails(values: CapitalTransactionFormValues): Record<string, unkn
     if (values.buyerSharePercent !== '') details.buyerSharePercent = values.buyerSharePercent;
     if (values.buyerAddress !== '') details.buyerAddress = values.buyerAddress;
     if (values.buyerPin !== '') details.buyerPin = values.buyerPin;
+    if (values.buyerStateCode !== '') details.buyerStateCode = values.buyerStateCode;
+    if (values.buyerCountryCode !== '') details.buyerCountryCode = values.buyerCountryCode;
+    if (values.stampDutyValue !== '') details.stampDutyValue = values.stampDutyValue;
+  }
+  if (values.assetClass === 'UNLISTED_SHARES' && values.fmv50CA !== '') {
+    details.fmv50CA = values.fmv50CA;
   }
   if (values.exemptionSection !== '') {
     details.exemptionSection = values.exemptionSection;
@@ -353,6 +389,9 @@ function buildDetails(values: CapitalTransactionFormValues): Record<string, unkn
     }
     if (values.exemptionSection !== '54EC' && values.cgasDeposit !== '') {
       details.cgasDeposit = values.cgasDeposit;
+      if (values.cgasDepositDate !== '') details.cgasDepositDate = values.cgasDepositDate;
+      if (values.cgasAccountNo !== '') details.cgasAccountNo = values.cgasAccountNo;
+      if (values.cgasIfsc !== '') details.cgasIfsc = values.cgasIfsc;
     }
     if (values.exemptionSection === '54B' && values.usedForAgriculture !== '') {
       details.usedForAgriculture = values.usedForAgriculture;
@@ -449,6 +488,13 @@ export function capitalTransactionPatchForChanges(
     next.buyerSharePercent !== previous.buyerSharePercent ||
     next.buyerAddress !== previous.buyerAddress ||
     next.buyerPin !== previous.buyerPin ||
+    next.buyerStateCode !== previous.buyerStateCode ||
+    next.buyerCountryCode !== previous.buyerCountryCode ||
+    next.stampDutyValue !== previous.stampDutyValue ||
+    next.fmv50CA !== previous.fmv50CA ||
+    next.cgasDepositDate !== previous.cgasDepositDate ||
+    next.cgasAccountNo !== previous.cgasAccountNo ||
+    next.cgasIfsc !== previous.cgasIfsc ||
     next.exemptionSection !== previous.exemptionSection ||
     next.propertyKind !== previous.propertyKind ||
     next.newAssetCost !== previous.newAssetCost ||

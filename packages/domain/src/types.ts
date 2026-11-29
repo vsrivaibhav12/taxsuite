@@ -191,6 +191,8 @@ export interface LossBalance {
   utilisedAmount: DecimalString;
   closingAmount: DecimalString;
   verified: boolean;
+  /** Date the return that reported the loss was filed (Schedule CFL). */
+  priorReturnFilingDate?: ISODate;
   updatedAt?: ISODateTime;
 }
 
@@ -337,6 +339,8 @@ export interface SelectedRegimeDetail {
     exemption112A: DecimalString;
     /** House-property loss set off against these gains (s.71(3A)); absent when none was. */
     houseLossSetOff?: DecimalString;
+    /** The same loss by bucket, and the part taken off the s.112A exemption. */
+    houseLossDetail?: { byBucket: Record<string, DecimalString>; exemption: DecimalString };
     /** Gains before set-off, per transaction. */
     lines: Array<{
       transactionId: UUID;

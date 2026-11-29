@@ -214,6 +214,8 @@ export interface LossBalanceRecord {
   utilisedAmount: DecimalString;
   closingAmount: DecimalString;
   verifiedStatus: 'UNVERIFIED' | 'VERIFIED' | 'DISPUTED';
+  /** Date the return that reported the loss was filed (Schedule CFL), when recorded. */
+  priorReturnFilingDate?: string;
 }
 
 /**

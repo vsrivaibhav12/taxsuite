@@ -599,6 +599,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
         loss_head_code: string;
         loss_type_code: string;
         origin_period_code: string | null;
+        prior_filing_date: string | null;
         opening_amount: string;
         utilised_amount: string;
         closing_amount: string;
@@ -606,6 +607,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
       }>(
         `SELECT l.id, l.loss_head_code, l.loss_type_code,
                 l.details_json->>'originPeriodCode' AS origin_period_code,
+                l.details_json->>'priorReturnFilingDate' AS prior_filing_date,
                 l.opening_amount::text AS opening_amount,
                 l.utilised_amount::text AS utilised_amount,
                 l.closing_amount::text AS closing_amount,
@@ -625,6 +627,9 @@ export class PgTaxInputRepository implements TaxInputRepository {
         utilisedAmount: row.utilised_amount,
         closingAmount: row.closing_amount,
         verifiedStatus: row.verified_status,
+        ...(row.prior_filing_date && /^d{4}-d{2}-d{2}$/.test(row.prior_filing_date)
+          ? { priorReturnFilingDate: row.prior_filing_date }
+          : {}),
       }));
     });
   }

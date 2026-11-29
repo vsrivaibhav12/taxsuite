@@ -781,6 +781,9 @@ function toLoss(raw: Record<string, unknown>): LossBalance {
     utilisedAmount: text(raw['utilisedAmount'], 'loss.utilisedAmount'),
     closingAmount: text(raw['closingAmount'], 'loss.closingAmount'),
     verified: raw['verifiedStatus'] === 'VERIFIED',
+    ...(typeof raw['priorReturnFilingDate'] === 'string'
+      ? { priorReturnFilingDate: raw['priorReturnFilingDate'] }
+      : {}),
   };
 }
 

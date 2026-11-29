@@ -393,8 +393,8 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
     expect(checkPortalRules(draft.payload)).toEqual([]);
   });
 
-  it('withholds the schedule and reports a gap for property and other assets', () => {
-    const { computation, draft } = build([salary], {
+  it('maps indexed-option property as the portal does: unindexed gain in income, excess tax as relief', () => {
+    const { computation, draft, issues } = build([salary], {
       regime: 'NEW',
       capitalTransactions: [
         equity('c3', {
@@ -408,8 +408,18 @@ describe('ITR-2 AY 2026-27: listed-equity capital gains', () => {
         }),
       ],
     });
-    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('128571.43');
-    expect(gaps(draft)).toContain('/ITR/ITR2/ScheduleCGFor23');
+    // Unindexed gain 15,00,000 is in total income; tax 1,87,500 less relief 1,61,785.71.
+    expect(computation.incomeByHead['CAPITAL_GAINS']).toBe('1500000.00');
+    expect(computation.specialRateTax).toBe('25714.29');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const itr2 = (draft.payload as { ITR: { ITR2: Record<string, any> } }).ITR.ITR2;
+    const row = itr2.ScheduleCGFor23.LongTermCapGain23.SaleofLandBuild.SaleofLandBuildDtls[0];
+    expect(row.LTCGonImmvblPrprty).toBe(1500000);
+    expect(row.ExcessAmtSec1121a).toBe(161786);
+    expect(itr2.ScheduleCGFor23.LongTermCapGain23.SaleofLandBuild.TotalExcessTax).toBe(161786);
+    expect(itr2.ScheduleSI.SplCodeRateTax[0]).toMatchObject({ SecCode: '21', SplRateInc: 1500000 });
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    expect(issues).toEqual([]);
   });
 
   it('nets a loss inside the same rate category and reports no gap', () => {
@@ -585,6 +595,37 @@ describe('ITR-2 AY 2026-27: property, other assets, virtual digital assets and l
     ]);
   });
 
+  it('writes the filing date of the earlier return when the loss records it', () => {
+    const { draft, issues } = build([salary], {
+      regime: 'NEW',
+      losses: [
+        {
+          id: '00000000-0000-4000-8000-0000000000aa',
+          lossHeadCode: 'CAPITAL_GAINS_LTCL',
+          lossTypeCode: 'BROUGHT_FORWARD',
+          originPeriodCode: 'FY2023-24',
+          openingAmount: '60000.00',
+          utilisedAmount: '0.00',
+          closingAmount: '60000.00',
+          verified: true,
+          priorReturnFilingDate: '2024-07-25',
+        },
+      ],
+      capitalTransactions: [
+        equity('db', {
+          acquisitionDate: '2024-01-01',
+          transferDate: '2025-08-01',
+          grossConsideration: '600000.00',
+          acquisitionCost: '400000.00',
+        }),
+      ],
+    });
+    expect(
+      itr2Of(draft).ScheduleCFL.LossCFFromPrev2ndYearFromAY.CarryFwdLossDetail.DateOfFiling,
+    ).toBe('2024-07-25');
+    expect(issues).toEqual([]);
+  });
+
   it('sets a short-term loss on shares against a long-term gain across categories (table E)', () => {
     const { draft, issues } = build([salary], {
       regime: 'NEW',
@@ -610,6 +651,52 @@ describe('ITR-2 AY 2026-27: property, other assets, virtual digital assets and l
     expect(tableE.InLtcg12_5Per.CurrYrCapGain).toBe(100000);
     expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
     expect(issues).toEqual([]);
+  });
+
+  it('sets a house-property loss off against short-term gains in the old regime', () => {
+    const { draft, issues } = build([property({ interestOnBorrowedCapital: '400000.00' })], {
+      regime: 'OLD',
+      capitalTransactions: [
+        equity('d8', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '500000.00',
+          acquisitionCost: '300000.00',
+        }),
+      ],
+    });
+    const itr2 = itr2Of(draft);
+    const cyla = itr2.ScheduleCYLA.STCG20Per.IncCYLA;
+    expect(cyla.IncOfCurYrUnderThatHead).toBe(200000);
+    expect(cyla.HPlossCurYrSetoff).toBeGreaterThan(0);
+    expect(cyla.IncOfCurYrAfterSetOff).toBe(200000 - cyla.HPlossCurYrSetoff);
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
+    expect(issues.filter((issue) => issue.code !== 'SCHEMA_REQUIRED')).toEqual([]);
+  });
+
+  it('sets a s.111A loss off against a slab-rate gain across categories (table E)', () => {
+    const { draft } = build([salary], {
+      regime: 'NEW',
+      capitalTransactions: [
+        equity('d9', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '100000.00',
+          acquisitionCost: '150000.00',
+        }),
+        asset('da', {
+          acquisitionDate: '2025-06-01',
+          transferDate: '2025-12-01',
+          grossConsideration: '400000.00',
+          acquisitionCost: '300000.00',
+        }),
+      ],
+    });
+    const tableE = itr2Of(draft).ScheduleCGFor23.CurrYrLosses;
+    expect(tableE.InLossSetOff.StclSetoff20Per).toBe(50000);
+    expect(tableE.InStcgAppRate.StclSetoff20Per).toBe(50000);
+    expect(tableE.InStcgAppRate.CurrYrCapGain).toBe(50000);
+    expect(gaps(draft)).not.toContain('/ITR/ITR2/ScheduleCGFor23');
   });
 
   it('keeps a gap for exemptions the schema has no row for (s.54G)', () => {
