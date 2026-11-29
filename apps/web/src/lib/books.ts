@@ -29,6 +29,17 @@ export const BOOKS_LINE_LABELS: Readonly<Record<BooksLine, string>> = Object.fre
   PL_CARRIAGE_INWARD: 'Carriage inward',
   PL_POWER_FUEL_DIRECT: 'Power and fuel (direct)',
   PL_OTHER_DIRECT_EXPENSES: 'Other direct expenses',
+  PL_MFG_PURCHASES_RAW: 'Purchases of raw material (manufacturing)',
+  PL_MFG_DIRECT_WAGES: 'Direct wages (manufacturing)',
+  PL_MFG_CARRIAGE_INWARD: 'Carriage inward (manufacturing)',
+  PL_MFG_POWER_FUEL: 'Power and fuel (manufacturing, direct)',
+  PL_MFG_OTHER_DIRECT: 'Other direct expenses (manufacturing)',
+  PL_MFG_INDIRECT_WAGES: 'Indirect wages (factory)',
+  PL_MFG_FACTORY_RENT: 'Factory rent and rates',
+  PL_MFG_FACTORY_INSURANCE: 'Factory insurance',
+  PL_MFG_FACTORY_POWER: 'Factory fuel and power',
+  PL_MFG_FACTORY_GENERAL: 'Factory general expenses',
+  PL_MFG_DEPRECIATION: 'Depreciation of factory machinery',
   PL_INCOME_RENT: 'Rent received',
   PL_INCOME_COMMISSION: 'Commission received',
   PL_INCOME_DIVIDEND: 'Dividend received',
@@ -109,6 +120,7 @@ export const BOOKS_LINES = Object.freeze(Object.keys(BOOKS_LINE_LABELS) as Books
 
 /** Picker sections, in the order a preparer thinks of the statements; every line is in exactly one. */
 const GROUP_RULES: ReadonlyArray<{ label: string; test: (code: string) => boolean }> = [
+  { label: 'Manufacturing account', test: (c) => c.startsWith('PL_MFG') },
   {
     label: 'Trading account',
     test: (c) => /^PL_(SALES|PROFESSION|PURCHASES|CARRIAGE|POWER_FUEL_DIRECT|OTHER_DIRECT)/.test(c),

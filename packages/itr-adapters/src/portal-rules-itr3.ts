@@ -172,6 +172,75 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     'Total advances should be those from related persons plus those from others',
   );
 
+  // ---- Part A manufacturing account (rules 61 to 66, 68).
+  const mfg = 'ManufacturingAccount';
+  if (at(itr, mfg) !== undefined) {
+    const o = `${mfg}/OpeningInventory`;
+    equal(
+      61,
+      `${base}/${o}/OpngInvntryTotal`,
+      numberAt(itr, `${o}/OpngInvntryTotal`),
+      (numberAt(itr, `${o}/OpngStckRawMat`) ?? 0) + (numberAt(itr, `${o}/OpngStckWrkinPrgrs`) ?? 0),
+      'Total opening inventory should be raw material plus work in progress',
+    );
+    equal(
+      62,
+      `${base}/${o}/DirectExpenses`,
+      numberAt(itr, `${o}/DirectExpenses`),
+      sumOf(o, ['CarriageInward', 'PowerAndFuel', 'OthDirectExpenses']),
+      'Total direct expenses should be the sum of their break-up',
+    );
+    equal(
+      63,
+      `${base}/${o}/TotalFactoryOverheads`,
+      numberAt(itr, `${o}/TotalFactoryOverheads`),
+      sumOf(o, [
+        'IndirectWages',
+        'FactoryRentAndRates',
+        'FactoryInsurance',
+        'FactoryFuelAndPower',
+        'FactoryGeneralExpenses',
+        'DeprctnOfFactoryMachinery',
+      ]),
+      'Total factory overheads should be the sum of their break-up',
+    );
+    equal(
+      64,
+      `${base}/${o}/TotalDebtsManfctrngAcc`,
+      numberAt(itr, `${o}/TotalDebtsManfctrngAcc`),
+      sumOf(o, [
+        'OpngInvntryTotal',
+        'Purchases',
+        'DirectWages',
+        'DirectExpenses',
+        'TotalFactoryOverheads',
+      ]),
+      'Total debits to the manufacturing account should be inventory, purchases, wages, direct expenses and overheads',
+    );
+    equal(
+      65,
+      `${base}/${mfg}/ClosingStock/ClsngStckTotal`,
+      numberAt(itr, `${mfg}/ClosingStock/ClsngStckTotal`),
+      sumOf(`${mfg}/ClosingStock`, ['ClsngStckRawMaterial', 'ClsngStckWrkInPrgrs']),
+      'Total closing stock should be raw material plus work in progress',
+    );
+    equal(
+      66,
+      `${base}/${mfg}/CostOfGoodsPrdcd`,
+      numberAt(itr, `${mfg}/CostOfGoodsPrdcd`),
+      (numberAt(itr, `${o}/TotalDebtsManfctrngAcc`) ?? NaN) -
+        (numberAt(itr, `${mfg}/ClosingStock/ClsngStckTotal`) ?? NaN),
+      'Cost of goods produced should be total debits less closing stock',
+    );
+    equal(
+      68,
+      `${base}/TradingAccount/GoodsCostPrdcdFrmMA`,
+      numberAt(itr, 'TradingAccount/GoodsCostPrdcdFrmMA'),
+      numberAt(itr, `${mfg}/CostOfGoodsPrdcd`),
+      'Cost of goods produced in the trading account should equal the manufacturing account',
+    );
+  }
+
   // ---- Part A trading account (rules 72, 73, 75, 79).
   const trading = 'TradingAccount';
   equal(
@@ -360,8 +429,9 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     271,
     bpPath('DepreciationDebPLCosAct'),
     numberAt(itr, `${bp}/DepreciationDebPLCosAct`),
-    numberAt(itr, `${pl}/DebitsToPL/DepreciationAmort`),
-    'Depreciation debited in Schedule BP should equal the profit and loss account',
+    (numberAt(itr, `${pl}/DebitsToPL/DepreciationAmort`) ?? NaN) +
+      (numberAt(itr, 'ManufacturingAccount/OpeningInventory/DeprctnOfFactoryMachinery') ?? 0),
+    'Depreciation debited in Schedule BP should equal the profit and loss account plus the factory machinery',
   );
   equal(
     240,

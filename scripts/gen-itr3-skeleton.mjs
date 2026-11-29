@@ -11,6 +11,7 @@ const defs = schema.definitions;
 const SECTIONS = [
   'PARTA_BS',
   'PARTA_PL',
+  'ManufacturingAccount',
   'TradingAccount',
   'PARTA_OI',
   'ITR3ScheduleBP',

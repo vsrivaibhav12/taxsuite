@@ -808,3 +808,89 @@ describe('ITR-3 AY 2026-27: capital gains beside the business', () => {
     expect(checkPortalRules(p)).toEqual([]);
   });
 });
+
+describe('ITR-3 AY 2026-27: a manufacturer', () => {
+  const ROOT = '/ITR/ITR3';
+  // The hand-worked books of the engine's statements test: cost of goods produced 5,40,000,
+  // gross profit 5,00,000 and profit before tax 3,80,000.
+  const manufacturingLedgers = [
+    ledger('Owner Capital', 'BS_CAPITAL', '395000.00', 'CR'),
+    ledger('Sundry Creditors', 'BS_CREDITORS', '100000.00', 'CR'),
+    ledger('Plant', 'BS_FIXED_ASSET_NET', '300000.00', 'DR'),
+    ledger('Cash', 'BS_CASH', '90000.00', 'DR'),
+    ledger('Sundry Debtors', 'BS_DEBTORS', '360000.00', 'DR'),
+    ledger('Stock in hand', 'STOCK_LEDGER', '70000.00', 'DR'),
+    ledger('Sales', 'PL_SALES_GOODS', '1000000.00', 'CR'),
+    ledger('Raw material', 'PL_MFG_PURCHASES_RAW', '300000.00', 'DR'),
+    ledger('Factory wages', 'PL_MFG_DIRECT_WAGES', '100000.00', 'DR'),
+    ledger('Carriage', 'PL_MFG_CARRIAGE_INWARD', '10000.00', 'DR'),
+    ledger('Power', 'PL_MFG_POWER_FUEL', '20000.00', 'DR'),
+    ledger('Job work', 'PL_MFG_OTHER_DIRECT', '5000.00', 'DR'),
+    ledger('Supervisors', 'PL_MFG_INDIRECT_WAGES', '40000.00', 'DR'),
+    ledger('Factory rent', 'PL_MFG_FACTORY_RENT', '20000.00', 'DR'),
+    ledger('Factory insurance', 'PL_MFG_FACTORY_INSURANCE', '5000.00', 'DR'),
+    ledger('Factory fuel', 'PL_MFG_FACTORY_POWER', '15000.00', 'DR'),
+    ledger('Factory sundries', 'PL_MFG_FACTORY_GENERAL', '10000.00', 'DR'),
+    ledger('Machinery depreciation', 'PL_MFG_DEPRECIATION', '30000.00', 'DR'),
+    ledger('Salaries', 'PL_EXP_SALARY_WAGES', '100000.00', 'DR'),
+    ledger('Office depreciation', 'PL_EXP_DEPRECIATION', '20000.00', 'DR'),
+  ];
+  const stockFacts = [
+    ['BOOKS_STOCK_OPENING_FINISHED', '0.00'],
+    ['BOOKS_STOCK_CLOSING_FINISHED', '40000.00'],
+    ['BOOKS_STOCK_OPENING_RAW_MATERIAL', '50000.00'],
+    ['BOOKS_STOCK_OPENING_WIP', '20000.00'],
+    ['BOOKS_STOCK_CLOSING_RAW_MATERIAL', '60000.00'],
+    ['BOOKS_STOCK_CLOSING_WIP', '25000.00'],
+  ].map(([code, value], index) => fact(300 + index, code!, value!));
+  const manufacturer = () =>
+    ({
+      books: { ...caseInput().books!, ledgers: manufacturingLedgers },
+      facts: [...FACTS.filter((item) => !item.factCode.startsWith('BOOKS_STOCK')), ...stockFacts],
+      incomeItems: [
+        {
+          ...business,
+          details: {
+            scheme: 'BOOKS',
+            natureOfBusiness: '09028',
+            netProfitPerBooks: '380000.00',
+            bookDepreciation: '50000.00',
+            additions: [],
+            depreciationBlocks: [{ code: 'PLANT_MACHINERY_GENERAL', openingWdv: '300000.00' }],
+          },
+        },
+      ],
+    }) as unknown as Partial<TaxCaseInput>;
+
+  it('writes the manufacturing account and links its cost of goods to the trading account', () => {
+    const { draft, unexplained } = lossIssues(manufacturer());
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    expect(at(p, `${ROOT}/ManufacturingAccount/OpeningInventory/TotalDebtsManfctrngAcc`)).toBe(
+      625000,
+    );
+    expect(at(p, `${ROOT}/ManufacturingAccount/OpeningInventory/TotalFactoryOverheads`)).toBe(
+      120000,
+    );
+    expect(at(p, `${ROOT}/ManufacturingAccount/ClosingStock/ClsngStckTotal`)).toBe(85000);
+    expect(at(p, `${ROOT}/ManufacturingAccount/CostOfGoodsPrdcd`)).toBe(540000);
+    expect(at(p, `${ROOT}/TradingAccount/GoodsCostPrdcdFrmMA`)).toBe(540000);
+    expect(at(p, `${ROOT}/TradingAccount/GrossProfitFrmBusProf`)).toBe(500000);
+    expect(at(p, `${ROOT}/PARTA_PL/DebitsToPL/PBT`)).toBe(380000);
+    // Rule 271: factory plus office depreciation.
+    expect(at(p, `${ROOT}/ITR3ScheduleBP/BusinessIncOthThanSpec/DepreciationDebPLCosAct`)).toBe(
+      50000,
+    );
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('catches a cost of goods produced that does not match the trading account', () => {
+    const { draft } = lossIssues(manufacturer());
+    const tampered = structuredClone(draft.payload);
+    const trading = at(tampered, `${ROOT}/TradingAccount`) as Record<string, number>;
+    trading['GoodsCostPrdcdFrmMA'] = (trading['GoodsCostPrdcdFrmMA'] ?? 0) + 5;
+    expect(checkPortalRules(tampered).map((violation) => violation.rule)).toEqual(
+      expect.arrayContaining([68, 75]),
+    );
+  });
+});

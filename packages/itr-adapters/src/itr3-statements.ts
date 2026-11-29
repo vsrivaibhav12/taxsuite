@@ -72,7 +72,62 @@ export function mapStatements(
       'schema-required amounts default to zero',
     );
   }
-  const { trading, profitAndLoss: pl, balanceSheet: bs } = statements;
+  const { trading, manufacturing, profitAndLoss: pl, balanceSheet: bs } = statements;
+
+  // ---- Part A manufacturing account (A-115), written only when the books have one.
+  let goodsProduced = 0;
+  let factoryDepreciation = 0;
+  if (manufacturing.present) {
+    b.set(
+      `${base}/ManufacturingAccount`,
+      structuredClone(ITR3_ZERO_SKELETON['ManufacturingAccount']),
+      'MAPPED_DERIVED',
+      'schema-required amounts default to zero',
+    );
+    const m = new Statement(b, `${base}/ManufacturingAccount`, source);
+    const opening = 'OpeningInventory';
+    const openingRaw = m.amount(`${opening}/OpngStckRawMat`, manufacturing.openingRawMaterial);
+    const openingWip = m.amount(
+      `${opening}/OpngStckWrkinPrgrs`,
+      manufacturing.openingWorkInProgress,
+    );
+    m.put(`${opening}/OpngInvntryTotal`, openingRaw + openingWip);
+    const purchasesRaw = m.amount(`${opening}/Purchases`, manufacturing.purchases);
+    const directWages = m.amount(`${opening}/DirectWages`, manufacturing.directWages);
+    const carriageIn = m.amount(`${opening}/CarriageInward`, manufacturing.carriageInward);
+    const powerFuel = m.amount(`${opening}/PowerAndFuel`, manufacturing.powerFuel);
+    const otherDirectCost = m.amount(`${opening}/OthDirectExpenses`, manufacturing.otherDirect);
+    const directTotal = m.put(
+      `${opening}/DirectExpenses`,
+      carriageIn + powerFuel + otherDirectCost,
+    );
+    const overheads = total(
+      m.amount(`${opening}/IndirectWages`, manufacturing.indirectWages),
+      m.amount(`${opening}/FactoryRentAndRates`, manufacturing.factoryRent),
+      m.amount(`${opening}/FactoryInsurance`, manufacturing.factoryInsurance),
+      m.amount(`${opening}/FactoryFuelAndPower`, manufacturing.factoryPower),
+      m.amount(`${opening}/FactoryGeneralExpenses`, manufacturing.factoryGeneral),
+      (factoryDepreciation = m.amount(
+        `${opening}/DeprctnOfFactoryMachinery`,
+        manufacturing.depreciation,
+      )),
+    );
+    m.put(`${opening}/TotalFactoryOverheads`, overheads);
+    const debits = m.put(
+      `${opening}/TotalDebtsManfctrngAcc`,
+      openingRaw + openingWip + purchasesRaw + directWages + directTotal + overheads,
+    );
+    const closingRaw = m.amount(
+      'ClosingStock/ClsngStckRawMaterial',
+      manufacturing.closingRawMaterial,
+    );
+    const closingWip = m.amount(
+      'ClosingStock/ClsngStckWrkInPrgrs',
+      manufacturing.closingWorkInProgress,
+    );
+    m.put('ClosingStock/ClsngStckTotal', closingRaw + closingWip);
+    goodsProduced = m.put('CostOfGoodsPrdcd', debits - closingRaw - closingWip);
+  }
 
   // ---- Part A trading account.
   const t = new Statement(b, `${base}/TradingAccount`, source);
@@ -105,9 +160,10 @@ export function mapStatements(
   const directExpenses = t.put('DirectExpenses', total(carriage, power, otherDirect));
   t.put('DirectExpensesTotal', directExpenses);
   t.put('DutyTaxPay/ExciseCustomsVAT/TotExciseCustomsVAT', 0);
+  if (manufacturing.present) t.put('GoodsCostPrdcdFrmMA', goodsProduced);
   const grossProfit = t.put(
     'GrossProfitFrmBusProf',
-    tradingCredits - openingStock - purchases - directExpenses,
+    tradingCredits - openingStock - purchases - directExpenses - goodsProduced,
   );
 
   // ---- Part A profit and loss account.
@@ -403,5 +459,6 @@ export function mapStatements(
   const proprietorFund = s.put(`${funds}/TotPropFund`, capital + reservesTotal);
   s.put('FundSrc/TotFundSrc', proprietorFund + loanFunds + deferredLiability + advances);
 
-  return { profitBeforeTax, depreciation, roundingAbsorbed };
+  // Schedule BP's depreciation debited is the factory's and the profit and loss account's (rule 271).
+  return { profitBeforeTax, depreciation: depreciation + factoryDepreciation, roundingAbsorbed };
 }

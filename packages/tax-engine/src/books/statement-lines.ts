@@ -30,6 +30,18 @@ export const STATEMENT_LINES = {
   PL_CARRIAGE_INWARD: line('Carriage inward', 'PL', 'DR'),
   PL_POWER_FUEL_DIRECT: line('Power and fuel (direct)', 'PL', 'DR'),
   PL_OTHER_DIRECT_EXPENSES: line('Other direct expenses', 'PL', 'DR'),
+  // Manufacturing account (Part A, ITR-3): raw material, wages, direct and factory costs.
+  PL_MFG_PURCHASES_RAW: line('Purchases of raw material (manufacturing)', 'PL', 'DR'),
+  PL_MFG_DIRECT_WAGES: line('Direct wages (manufacturing)', 'PL', 'DR'),
+  PL_MFG_CARRIAGE_INWARD: line('Carriage inward (manufacturing)', 'PL', 'DR'),
+  PL_MFG_POWER_FUEL: line('Power and fuel (manufacturing, direct)', 'PL', 'DR'),
+  PL_MFG_OTHER_DIRECT: line('Other direct expenses (manufacturing)', 'PL', 'DR'),
+  PL_MFG_INDIRECT_WAGES: line('Indirect wages (factory)', 'PL', 'DR'),
+  PL_MFG_FACTORY_RENT: line('Factory rent and rates', 'PL', 'DR'),
+  PL_MFG_FACTORY_INSURANCE: line('Factory insurance', 'PL', 'DR'),
+  PL_MFG_FACTORY_POWER: line('Factory fuel and power', 'PL', 'DR'),
+  PL_MFG_FACTORY_GENERAL: line('Factory general expenses', 'PL', 'DR'),
+  PL_MFG_DEPRECIATION: line('Depreciation of factory machinery', 'PL', 'DR'),
   // Other income (profit and loss credits).
   PL_INCOME_RENT: line('Rent received', 'PL', 'CR'),
   PL_INCOME_COMMISSION: line('Commission received', 'PL', 'CR'),

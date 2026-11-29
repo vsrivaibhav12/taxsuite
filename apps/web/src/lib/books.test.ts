@@ -73,7 +73,7 @@ describe('books helpers', () => {
   });
 
   it('labels every line the API accepts', () => {
-    expect(BOOKS_LINES).toHaveLength(94);
+    expect(BOOKS_LINES).toHaveLength(105);
     for (const line of BOOKS_LINES) expect(BOOKS_LINE_LABELS[line]).toBeTruthy();
   });
 });

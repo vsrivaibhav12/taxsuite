@@ -11,6 +11,8 @@ import {
 export const STOCK_FACT_CODES = {
   openingFinishedGoods: 'BOOKS_STOCK_OPENING_FINISHED',
   closingFinishedGoods: 'BOOKS_STOCK_CLOSING_FINISHED',
+  openingRawMaterial: 'BOOKS_STOCK_OPENING_RAW_MATERIAL',
+  openingWorkInProgress: 'BOOKS_STOCK_OPENING_WIP',
   closingRawMaterial: 'BOOKS_STOCK_CLOSING_RAW_MATERIAL',
   closingWorkInProgress: 'BOOKS_STOCK_CLOSING_WIP',
   closingStores: 'BOOKS_STOCK_CLOSING_STORES',
@@ -36,6 +38,8 @@ export function stockFromFacts(input: TaxCaseInput): {
     stock: {
       openingFinishedGoods: read('openingFinishedGoods', true),
       closingFinishedGoods: read('closingFinishedGoods', true),
+      openingRawMaterial: read('openingRawMaterial', false),
+      openingWorkInProgress: read('openingWorkInProgress', false),
       closingRawMaterial: read('closingRawMaterial', false),
       closingWorkInProgress: read('closingWorkInProgress', false),
       closingStores: read('closingStores', false),
@@ -110,7 +114,9 @@ export function reconcileBooksWithStatements(args: {
     );
   }
   const statedDepreciation = parseMoney(String(item.details['bookDepreciation'] ?? '0'));
-  const statementDepreciation = built.statements.profitAndLoss.depreciation;
+  const statementDepreciation = built.statements.profitAndLoss.depreciation.plus(
+    built.statements.manufacturing.depreciation,
+  );
   if (!statedDepreciation.minus(statementDepreciation).isZero()) {
     issues.blocker(
       'BOOKS_DEPRECIATION_MISMATCH',

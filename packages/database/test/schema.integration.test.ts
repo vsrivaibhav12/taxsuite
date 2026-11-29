@@ -146,6 +146,7 @@ suite('database schema and tenant isolation', () => {
       '024_ledger_statement_lines',
       '025_itr3_release_rows',
       '026_portal_fetch_runs',
+      '027_manufacturing_statement_lines',
     ]);
   });
 

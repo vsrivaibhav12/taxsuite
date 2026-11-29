@@ -15,7 +15,7 @@ describe('ledger mapping lines', () => {
 
   it('keeps the database check and the OpenAPI enum in step with the code', () => {
     const migration = readFileSync(
-      resolve(root, 'database/024_ledger_statement_lines.sql'),
+      resolve(root, 'database/027_manufacturing_statement_lines.sql'),
       'utf8',
     );
     const openapi = readFileSync(resolve(root, 'api/openapi.yaml'), 'utf8');

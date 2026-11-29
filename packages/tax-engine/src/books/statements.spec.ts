@@ -170,12 +170,72 @@ describe('statements from a trial balance', () => {
     expect(blockers(result)).toEqual([]);
   });
 
-  it('blocks raw material, work in progress and stores until a manufacturing account exists', () => {
+  it('blocks closing stores, which a stock figure cannot place', () => {
     const result = buildBooksStatements({
       ledgers: BASE,
-      stock: { ...NO_STOCK, closingRawMaterial: '100.00' },
+      stock: { ...NO_STOCK, closingStores: '100.00' },
     });
     expect(blockers(result)).toContain('MANUFACTURING_STOCK_NOT_SUPPORTED');
+  });
+
+  it('builds the manufacturing account and carries its cost of goods produced to the trading account', () => {
+    // Opening stock 70,000 (raw 50,000, work in progress 20,000) is in the stock ledger.
+    // Debits 6,25,000 = 70,000 + 3,00,000 + 1,00,000 + 35,000 + 1,20,000; closing 85,000; cost 5,40,000.
+    const ledgers = [
+      ledger('Owner Capital', 'BS_CAPITAL', '395000.00', 'CR'),
+      ledger('Sundry Creditors', 'BS_CREDITORS', '100000.00', 'CR'),
+      ledger('Plant', 'BS_FIXED_ASSET_NET', '300000.00', 'DR'),
+      ledger('Cash', 'BS_CASH', '90000.00', 'DR'),
+      ledger('Sundry Debtors', 'BS_DEBTORS', '360000.00', 'DR'),
+      ledger('Stock in hand', 'STOCK_LEDGER', '70000.00', 'DR'),
+      ledger('Sales', 'PL_SALES_GOODS', '1000000.00', 'CR'),
+      ledger('Raw material', 'PL_MFG_PURCHASES_RAW', '300000.00', 'DR'),
+      ledger('Factory wages', 'PL_MFG_DIRECT_WAGES', '100000.00', 'DR'),
+      ledger('Carriage', 'PL_MFG_CARRIAGE_INWARD', '10000.00', 'DR'),
+      ledger('Power', 'PL_MFG_POWER_FUEL', '20000.00', 'DR'),
+      ledger('Job work', 'PL_MFG_OTHER_DIRECT', '5000.00', 'DR'),
+      ledger('Supervisors', 'PL_MFG_INDIRECT_WAGES', '40000.00', 'DR'),
+      ledger('Factory rent', 'PL_MFG_FACTORY_RENT', '20000.00', 'DR'),
+      ledger('Factory insurance', 'PL_MFG_FACTORY_INSURANCE', '5000.00', 'DR'),
+      ledger('Factory fuel', 'PL_MFG_FACTORY_POWER', '15000.00', 'DR'),
+      ledger('Factory sundries', 'PL_MFG_FACTORY_GENERAL', '10000.00', 'DR'),
+      ledger('Machinery depreciation', 'PL_MFG_DEPRECIATION', '30000.00', 'DR'),
+      ledger('Salaries', 'PL_EXP_SALARY_WAGES', '100000.00', 'DR'),
+      ledger('Office depreciation', 'PL_EXP_DEPRECIATION', '20000.00', 'DR'),
+    ];
+    const result = buildBooksStatements({
+      ledgers,
+      stock: {
+        openingFinishedGoods: '0.00',
+        closingFinishedGoods: '40000.00',
+        openingRawMaterial: '50000.00',
+        openingWorkInProgress: '20000.00',
+        closingRawMaterial: '60000.00',
+        closingWorkInProgress: '25000.00',
+        closingStores: '0.00',
+      },
+    });
+    const m = result.manufacturing;
+    expect(m.present).toBe(true);
+    expect(fixed(m.directExpensesTotal)).toBe('35000.00');
+    expect(fixed(m.factoryOverheadsTotal)).toBe('120000.00');
+    expect(fixed(m.totalDebits)).toBe('625000.00');
+    expect(fixed(m.closingTotal)).toBe('85000.00');
+    expect(fixed(m.costOfGoodsProduced)).toBe('540000.00');
+    expect(fixed(result.trading.goodsCostProduced)).toBe('540000.00');
+    // 10,00,000 + 40,000 - 5,40,000.
+    expect(fixed(result.trading.grossProfit)).toBe('500000.00');
+    // Office depreciation only; the factory depreciation is inside the cost of goods produced.
+    expect(fixed(result.profitAndLoss.depreciation)).toBe('20000.00');
+    expect(fixed(result.profitAndLoss.pbt)).toBe('380000.00');
+    expect(blockers(result)).toEqual([]);
+    expect(result.tieOuts.every((item) => item.passed)).toBe(true);
+  });
+
+  it('has an empty manufacturing account when the business does not manufacture', () => {
+    const result = buildBooksStatements({ ledgers: BASE, stock: NO_STOCK });
+    expect(result.manufacturing.present).toBe(false);
+    expect(fixed(result.manufacturing.costOfGoodsProduced)).toBe('0.00');
   });
 
   it('rejects a malformed stock amount', () => {

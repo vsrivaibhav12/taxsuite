@@ -15,12 +15,15 @@ export interface StatementLedger {
 
 /**
  * Stock is valued, not posted, so a trial balance cannot supply it (A-095). Opening and closing
- * finished goods and trading stock go through the trading account. Raw material, work in progress
- * and stores need a manufacturing account, which is not built: a non-zero amount blocks.
+ * finished goods and trading stock go through the trading account; raw material and work in
+ * progress go through the manufacturing account (A-115). Closing stores and spares would need a
+ * credit to the consumption of stores, which a stock figure cannot place: a non-zero amount blocks.
  */
 export interface StatementStock {
   openingFinishedGoods: string;
   closingFinishedGoods: string;
+  openingRawMaterial?: string;
+  openingWorkInProgress?: string;
   closingRawMaterial: string;
   closingWorkInProgress: string;
   closingStores: string;
@@ -56,7 +59,36 @@ export interface BooksFinancialStatements {
     otherDirect: Decimal;
     directExpensesTotal: Decimal;
     closingStock: Decimal;
+    /** Cost of goods produced, transferred from the manufacturing account (zero without one). */
+    goodsCostProduced: Decimal;
     grossProfit: Decimal;
+  };
+  /** Part A manufacturing account (A-115); every figure is zero when the business does not manufacture. */
+  manufacturing: {
+    openingRawMaterial: Decimal;
+    openingWorkInProgress: Decimal;
+    openingTotal: Decimal;
+    purchases: Decimal;
+    directWages: Decimal;
+    carriageInward: Decimal;
+    powerFuel: Decimal;
+    otherDirect: Decimal;
+    directExpensesTotal: Decimal;
+    indirectWages: Decimal;
+    factoryRent: Decimal;
+    factoryInsurance: Decimal;
+    factoryPower: Decimal;
+    factoryGeneral: Decimal;
+    depreciation: Decimal;
+    factoryOverheadsTotal: Decimal;
+    totalDebits: Decimal;
+    closingRawMaterial: Decimal;
+    closingWorkInProgress: Decimal;
+    closingTotal: Decimal;
+    /** Total debits less closing stock; negative when the closing stock exceeds the costs. */
+    costOfGoodsProduced: Decimal;
+    /** True when any manufacturing ledger or stock figure is present. */
+    present: boolean;
   };
   profitAndLoss: {
     grossProfit: Decimal;
@@ -296,19 +328,84 @@ export function buildBooksStatements(args: {
       issues,
     ),
     closingStores: stockAmount(args.stock.closingStores, 'closing stores', issues),
+    openingRawMaterial: stockAmount(
+      args.stock.openingRawMaterial ?? '0.00',
+      'opening raw material',
+      issues,
+    ),
+    openingWorkInProgress: stockAmount(
+      args.stock.openingWorkInProgress ?? '0.00',
+      'opening work in progress',
+      issues,
+    ),
   };
-  if (
-    !stock.closingRawMaterial.isZero() ||
-    !stock.closingWorkInProgress.isZero() ||
-    !stock.closingStores.isZero()
-  ) {
+  if (!stock.closingStores.isZero()) {
     issues.push({
       severity: 'BLOCKER',
       code: 'MANUFACTURING_STOCK_NOT_SUPPORTED',
       message:
-        'closing raw material, work in progress or stores need a manufacturing account, which is not built; enter finished goods only',
+        'closing stores and spares cannot be placed from a stock figure alone (the consumption of stores would have to fall by the same amount); post the stores in the books or enter zero',
     });
   }
+
+  // Part A manufacturing account (A-115).
+  const manufacturing = (() => {
+    const purchases = get('PL_MFG_PURCHASES_RAW');
+    const directWages = get('PL_MFG_DIRECT_WAGES');
+    const carriageInward = get('PL_MFG_CARRIAGE_INWARD');
+    const powerFuel = get('PL_MFG_POWER_FUEL');
+    const otherDirect = get('PL_MFG_OTHER_DIRECT');
+    const directExpensesTotal = sum(carriageInward, powerFuel, otherDirect);
+    const indirectWages = get('PL_MFG_INDIRECT_WAGES');
+    const factoryRent = get('PL_MFG_FACTORY_RENT');
+    const factoryInsurance = get('PL_MFG_FACTORY_INSURANCE');
+    const factoryPower = get('PL_MFG_FACTORY_POWER');
+    const factoryGeneral = get('PL_MFG_FACTORY_GENERAL');
+    const depreciation = get('PL_MFG_DEPRECIATION');
+    const factoryOverheadsTotal = sum(
+      indirectWages,
+      factoryRent,
+      factoryInsurance,
+      factoryPower,
+      factoryGeneral,
+      depreciation,
+    );
+    const openingTotal = stock.openingRawMaterial.plus(stock.openingWorkInProgress);
+    const totalDebits = sum(
+      openingTotal,
+      purchases,
+      directWages,
+      directExpensesTotal,
+      factoryOverheadsTotal,
+    );
+    const closingTotal = stock.closingRawMaterial.plus(stock.closingWorkInProgress);
+    const present =
+      !totalDebits.isZero() || !closingTotal.isZero() || !stock.openingRawMaterial.isZero();
+    return {
+      openingRawMaterial: stock.openingRawMaterial,
+      openingWorkInProgress: stock.openingWorkInProgress,
+      openingTotal,
+      purchases,
+      directWages,
+      carriageInward,
+      powerFuel,
+      otherDirect,
+      directExpensesTotal,
+      indirectWages,
+      factoryRent,
+      factoryInsurance,
+      factoryPower,
+      factoryGeneral,
+      depreciation,
+      factoryOverheadsTotal,
+      totalDebits,
+      closingRawMaterial: stock.closingRawMaterial,
+      closingWorkInProgress: stock.closingWorkInProgress,
+      closingTotal,
+      costOfGoodsProduced: totalDebits.minus(closingTotal),
+      present,
+    };
+  })();
 
   const trading = (() => {
     const salesGoods = get('PL_SALES_GOODS');
@@ -324,7 +421,8 @@ export function buildBooksStatements(args: {
       .plus(stock.closingFinishedGoods)
       .minus(stock.openingFinishedGoods)
       .minus(purchases)
-      .minus(directExpensesTotal);
+      .minus(directExpensesTotal)
+      .minus(manufacturing.costOfGoodsProduced);
     return {
       salesGoods,
       salesServices,
@@ -337,6 +435,7 @@ export function buildBooksStatements(args: {
       otherDirect,
       directExpensesTotal,
       closingStock: stock.closingFinishedGoods,
+      goodsCostProduced: manufacturing.costOfGoodsProduced,
       grossProfit,
     };
   })();
@@ -492,6 +591,7 @@ export function buildBooksStatements(args: {
   return {
     lines,
     trading,
+    manufacturing,
     profitAndLoss: {
       grossProfit: trading.grossProfit,
       otherIncome,

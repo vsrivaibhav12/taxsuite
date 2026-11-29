@@ -251,6 +251,18 @@ export const ITR3_ZERO_SKELETON: Record<string, unknown> = {
     TurnverFrmSpecActivity: 0,
     NetIncomeFrmSpecActivity: 0,
   },
+  ManufacturingAccount: {
+    OpeningInventory: {
+      OpngInvntryTotal: 0,
+      DirectExpenses: 0,
+      TotalFactoryOverheads: 0,
+      TotalDebtsManfctrngAcc: 0,
+    },
+    ClosingStock: {
+      ClsngStckTotal: 0,
+    },
+    CostOfGoodsPrdcd: 0,
+  },
   TradingAccount: {
     OperatingRevenueTotal: 0,
     SalesGrossReceiptsTotal: 0,

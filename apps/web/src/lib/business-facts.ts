@@ -53,6 +53,20 @@ export const BUSINESS_FACTS: readonly BusinessFactDefinition[] = Object.freeze([
     required: true,
   },
   {
+    code: 'BOOKS_STOCK_OPENING_RAW_MATERIAL',
+    label: 'Opening stock, raw material (manufacturing account)',
+    group: 'STOCK',
+    kind: 'amount',
+    required: false,
+  },
+  {
+    code: 'BOOKS_STOCK_OPENING_WIP',
+    label: 'Opening stock, work in progress (manufacturing account)',
+    group: 'STOCK',
+    kind: 'amount',
+    required: false,
+  },
+  {
     code: 'BOOKS_STOCK_CLOSING_RAW_MATERIAL',
     label: 'Closing stock, raw material',
     group: 'STOCK',
