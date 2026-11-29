@@ -49,5 +49,6 @@ import {
       inject: [PgCapitalLossesRepository, WORKFLOW_REPOSITORY],
     },
   ],
+  exports: [CapitalLossesService],
 })
 export class TaxInputsModule {}

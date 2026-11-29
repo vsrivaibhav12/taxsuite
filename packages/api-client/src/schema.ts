@@ -253,6 +253,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Everything the case canvas shows, in one response
+         * @description Returns the case, its client and taxpayer profile, documents, facts, income items, credits, deductions, elections, capital transactions, loss balances, the 25 newest calculation runs, return packages and readiness. Each section is read through the same service as its own endpoint. A section the caller cannot read, or that fails, is empty and named in `failed`; only a missing or forbidden case fails the request. The case and profile ETags are included for use as If-Match on later writes.
+         */
+        get: operations["getCaseCanvas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/portal-captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest a file the preparer downloaded from the portal in their own browser
+         * @description Used by the TaxSuite browser extension. The body is the raw downloaded file. It is recorded as a one-artifact portal-fetch run and passes the same checks as a local acquisition run (valid format, right taxpayer, right assessment year). Nothing contacts the portal and nothing is submitted; extracted values remain proposals until a preparer confirms them. A repeated Idempotency-Key returns the earlier run.
+         */
+        post: operations["createPortalCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal-fetch-connector/status": {
         parameters: {
             query?: never;
@@ -2777,6 +2821,27 @@ export interface components {
             /** Format: uuid */
             targetId?: string;
         };
+        CanvasReadModel: {
+            taxCase: components["schemas"]["TaxCase"];
+            taxCaseEtag: string;
+            client: components["schemas"]["Client"] | null;
+            profile: components["schemas"]["TaxpayerProfile"] | null;
+            profileEtag: string | null;
+            documents: components["schemas"]["SourceDocument"][];
+            facts: components["schemas"]["TaxFact"][];
+            income: components["schemas"]["IncomeItem"][];
+            credits: components["schemas"]["TaxCredit"][];
+            deductions: components["schemas"]["DeductionClaim"][];
+            elections: components["schemas"]["TaxElection"][];
+            capitalTransactions: components["schemas"]["CapitalTransaction"][];
+            losses: components["schemas"]["LossBalance"][];
+            runs: components["schemas"]["CalculationRun"][];
+            packages: components["schemas"]["ReturnReviewPackage"][];
+            readiness: components["schemas"]["CaseReadiness"] | null;
+            failed: string[];
+            /** Format: date-time */
+            loadedAt: string;
+        };
         CaseReadiness: {
             /** Format: uuid */
             caseId: string;
@@ -4819,6 +4884,67 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getCaseCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canvas read model */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasReadModel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createPortalCapture: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Portal-Kind": "PREFILL_JSON" | "AIS_JSON" | "AIS_PDF" | "TIS_PDF" | "FORM_26AS_TXT" | "FORM_26AS_PDF";
+                /** @description URL-encoded suggested filename; it is sanitised and any PAN in it is masked. */
+                "X-Portal-Filename"?: string;
+                "X-Authorisation-Reference"?: string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Capture recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
         };
     };
     getPortalFetchConnectorStatus: {

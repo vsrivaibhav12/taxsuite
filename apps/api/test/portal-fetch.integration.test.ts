@@ -142,7 +142,9 @@ suite('official portal acquisition workflow against PostgreSQL', () => {
       ],
     );
     await withTenant(pool, FIRM_A, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'A','A')`, [FIRM_A]);
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'A','A')`, [
+        FIRM_A,
+      ]);
       for (const [userId, roleCode] of [
         [PREPARER, 'TAX_PREPARER'],
         [READ_ONLY, 'READ_ONLY'],
@@ -154,7 +156,9 @@ suite('official portal acquisition workflow against PostgreSQL', () => {
       }
     });
     await withTenant(pool, FIRM_B, async (client) => {
-      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'B','B')`, [FIRM_B]);
+      await client.query(`INSERT INTO firms (id, legal_name, display_name) VALUES ($1,'B','B')`, [
+        FIRM_B,
+      ]);
       await client.query(
         `INSERT INTO firm_memberships (firm_id, user_id, role_code) VALUES ($1,$2,'PARTNER')`,
         [FIRM_B, OUTSIDER],
@@ -327,7 +331,9 @@ suite('official portal acquisition workflow against PostgreSQL', () => {
     }
     expect(current?.state).toBe('COMPLETED');
     expect(current?.artifacts.every((item) => item.fetchStatus === 'ALREADY_PRESENT')).toBe(true);
-    expect(current?.artifacts.every((item) => item.ingestionStatus === 'ALREADY_PRESENT')).toBe(true);
+    expect(current?.artifacts.every((item) => item.ingestionStatus === 'ALREADY_PRESENT')).toBe(
+      true,
+    );
 
     const documents = await withTenant(pool, FIRM_A, async (client) =>
       client.query<{ count: string }>(
@@ -349,22 +355,73 @@ suite('official portal acquisition workflow against PostgreSQL', () => {
     expect(reconciliation.status, JSON.stringify(reconciliation.body)).toBe(201);
     expect(reconciliation.body.reconciliationType).toBe('IMPORTS_VS_ENTERED');
 
+    expect((await request(server).get(`/api/v1/portal-fetch-runs/${runId}`)).status).toBe(401);
     expect(
-      (await request(server).get(`/api/v1/portal-fetch-runs/${runId}`)).status,
-    ).toBe(401);
-    expect(
-      (await request(server).get(`/api/v1/portal-fetch-runs/${runId}`).set('x-test-session', 'outsider')).status,
+      (
+        await request(server)
+          .get(`/api/v1/portal-fetch-runs/${runId}`)
+          .set('x-test-session', 'outsider')
+      ).status,
     ).toBe(404);
     expect(
-      (await request(server)
-        .post(`/api/v1/tax-cases/${caseId}/portal-fetch-runs`)
-        .set('x-test-session', 'readonly')
-        .set('idempotency-key', `portal-readonly-${run}`)
-        .send({
-          authenticationMode: 'TAXPAYER',
-          artifactKinds: ['AIS_JSON'],
-          authorisationReference: 'synthetic-consent-reference',
-        })).status,
+      (
+        await request(server)
+          .post(`/api/v1/tax-cases/${caseId}/portal-fetch-runs`)
+          .set('x-test-session', 'readonly')
+          .set('idempotency-key', `portal-readonly-${run}`)
+          .send({
+            authenticationMode: 'TAXPAYER',
+            artifactKinds: ['AIS_JSON'],
+            authorisationReference: 'synthetic-consent-reference',
+          })
+      ).status,
     ).toBe(403);
+  }, 30_000);
+  it('ingests a file captured by the browser extension through the same identity gates', async () => {
+    const capture = (kind: string, bytes: Buffer, key: string, role = 'preparer') =>
+      request(server)
+        .post(`/api/v1/tax-cases/${caseId}/portal-captures`)
+        .set('x-test-session', role)
+        .set('content-type', 'application/octet-stream')
+        .set('x-portal-kind', kind)
+        .set('x-portal-filename', encodeURIComponent('ais.json'))
+        .set('idempotency-key', key)
+        .send(bytes);
+
+    const good = await capture('AIS_JSON', encryptedAis(), `capture-good-${run}`);
+    expect(good.status, JSON.stringify(good.body)).toBe(201);
+    expect(good.body.state).toBe('COMPLETED');
+    expect(good.body.artifacts).toHaveLength(1);
+    expect(['REVIEW_REQUIRED', 'STORED_UNREAD', 'ALREADY_PRESENT']).toContain(
+      good.body.artifacts[0].ingestionStatus,
+    );
+    expect(good.body.artifacts[0].originalDocumentId).toBeTruthy();
+
+    const replay = await capture('AIS_JSON', encryptedAis(), `capture-good-${run}`);
+    expect(replay.body.id).toBe(good.body.id);
+
+    const otherTaxpayer = Buffer.from(
+      JSON.stringify({ ...SYNTHETIC_PREFILL_OFFICIAL_JSON, pan: 'ZZZZZ9999Z' }),
+    );
+    const wrong = await capture('PREFILL_JSON', otherTaxpayer, `capture-wrong-${run}`);
+    expect(wrong.status).toBe(422);
+    expect(JSON.stringify(wrong.body)).toContain('WRONG_CLIENT');
+
+    const notJson = await capture('PREFILL_JSON', Buffer.from('not json'), `capture-fmt-${run}`);
+    expect(notJson.status).toBe(422);
+    expect(JSON.stringify(notJson.body)).toContain('ARTIFACT_FORMAT_MISMATCH');
+
+    expect((await capture('NOT_A_KIND', Buffer.from('x'), `capture-kind-${run}`)).status).toBe(422);
+    expect(
+      (await capture('AIS_JSON', encryptedAis(), `capture-ro-${run}`, 'readonly')).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .post(`/api/v1/tax-cases/${caseId}/portal-captures`)
+          .set('x-portal-kind', 'AIS_JSON')
+          .send(encryptedAis())
+      ).status,
+    ).toBe(401);
   }, 30_000);
 });

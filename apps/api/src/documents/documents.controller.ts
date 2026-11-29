@@ -60,7 +60,7 @@ function idempotencyKeyOf(value: string | undefined): string {
   return value;
 }
 
-function toDocument(document: {
+export function toDocument(document: {
   id: string;
   caseId: string;
   documentType: string;

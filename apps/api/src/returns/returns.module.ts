@@ -13,5 +13,6 @@ import { ReturnPackagesService } from './return-packages.service.js';
     ReturnPackagesLifecycleController,
   ],
   providers: [ReturnDraftService, ReturnPackagesService, FilingRecordsService],
+  exports: [ReturnPackagesService],
 })
 export class ReturnsModule {}

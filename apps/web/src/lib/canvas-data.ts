@@ -17,6 +17,7 @@ type ReturnReviewPackage = components['schemas']['ReturnReviewPackage'];
 type FirmMember = components['schemas']['FirmMember'];
 type CapitalTransaction = components['schemas']['CapitalTransaction'];
 type LossBalance = components['schemas']['LossBalance'];
+type CanvasReadModel = components['schemas']['CanvasReadModel'];
 
 export interface CanvasData {
   taxCase: TaxCase;
@@ -53,8 +54,9 @@ async function json<T>(url: string): Promise<{ value: T; etag: string | null }> 
 }
 
 /**
- * Reads everything the canvas shows through the existing GET endpoints. Nothing
- * is computed here; a failed section is reported by name, never shown as empty.
+ * Reads everything the canvas shows: one request for the case itself (GET .../canvas) plus the
+ * three firm-wide lists. Nothing is computed here; a section that failed to load is reported by
+ * name, never shown as empty.
  */
 export async function loadCanvasData(
   caseId: string,
@@ -64,91 +66,49 @@ export async function loadCanvasData(
    */
   reuse?: Pick<CanvasData, 'assignedCases' | 'clients' | 'members'>,
 ): Promise<CanvasData> {
-  const { value: taxCase, etag: taxCaseEtag } = await json<TaxCase>(`${API}/tax-cases/${caseId}`);
-  const failed: string[] = [];
-  const settle = async <T>(label: string, url: string, fallback: T): Promise<T> => {
+  const { value: model } = await json<CanvasReadModel>(`${API}/tax-cases/${caseId}/canvas`);
+  const failed: string[] = [...model.failed];
+  const lists = async <T>(label: string, url: string): Promise<T[]> => {
     try {
-      return (await json<T>(url)).value;
+      return (await json<{ items: T[] }>(url)).value.items;
     } catch {
       failed.push(label);
-      return fallback;
+      return [];
     }
   };
-  const items = async <T>(label: string, path: string): Promise<T[]> =>
-    (await settle<{ items: T[] }>(label, `${API}/tax-cases/${caseId}/${path}`, { items: [] }))
-      .items;
-
-  const [
-    client,
-    profile,
-    documents,
-    facts,
-    income,
-    credits,
-    deductions,
-    elections,
-    capitalTransactions,
-    losses,
-    runs,
-    packages,
-    readiness,
-    assigned,
-    clients,
-    members,
-  ] = await Promise.all([
-    settle<Client | null>('Client', `${API}/clients/${taxCase.clientId}`, null),
-    json<TaxpayerProfile>(`${API}/clients/${taxCase.clientId}/taxpayer-profile`).catch(() => {
-      failed.push('Taxpayer profile');
-      return null;
-    }),
-    items<SourceDocument>('Documents', 'documents'),
-    items<TaxFact>('Facts', 'facts'),
-    items<IncomeItem>('Income items', 'income-items'),
-    items<TaxCredit>('Tax credits', 'tax-credits'),
-    items<DeductionClaim>('Deductions', 'deductions'),
-    items<TaxElection>('Elections', 'elections'),
-    items<CapitalTransaction>('Capital transactions', 'capital-transactions'),
-    items<LossBalance>('Loss balances', 'losses'),
-    items<CalculationRun>('Calculation runs', 'calculations?limit=25'),
-    items<ReturnReviewPackage>('Return packages', 'return-packages'),
-    settle<CaseReadiness | null>('Readiness', `${API}/tax-cases/${caseId}/readiness`, null),
-    reuse
-      ? Promise.resolve({ items: reuse.assignedCases })
-      : settle<{ items: TaxCase[] }>(
+  const [assignedCases, clients, members] = reuse
+    ? [reuse.assignedCases, reuse.clients, reuse.members]
+    : await Promise.all([
+        lists<TaxCase>(
           'Assigned cases',
           `${API}/tax-cases?assignedTo=me&assignedRole=either&limit=100`,
-          { items: [] },
         ),
-    reuse
-      ? Promise.resolve({ items: reuse.clients })
-      : settle<{ items: Client[] }>('Clients', `${API}/clients?limit=100`, { items: [] }),
-    reuse
-      ? Promise.resolve({ items: reuse.members })
-      : settle<{ items: FirmMember[] }>('Firm members', `${API}/firm-members`, { items: [] }),
-  ]);
+        lists<Client>('Clients', `${API}/clients?limit=100`),
+        lists<FirmMember>('Firm members', `${API}/firm-members`),
+      ]);
 
   return {
-    taxCase,
-    taxCaseEtag,
-    client,
-    profile: profile?.value ?? null,
-    profileEtag: profile?.etag ?? null,
-    documents,
-    facts,
-    income,
-    credits,
-    deductions,
-    elections,
-    capitalTransactions,
-    losses,
-    runs,
-    packages,
-    readiness,
-    assignedCases: assigned.items,
-    clients: clients.items,
-    members: members.items,
+    taxCase: model.taxCase,
+    taxCaseEtag: model.taxCaseEtag,
+    client: model.client,
+    profile: model.profile,
+    profileEtag: model.profileEtag,
+    documents: model.documents,
+    facts: model.facts,
+    income: model.income,
+    credits: model.credits,
+    deductions: model.deductions,
+    elections: model.elections,
+    capitalTransactions: model.capitalTransactions,
+    losses: model.losses,
+    runs: model.runs,
+    packages: model.packages,
+    readiness: model.readiness,
+    assignedCases,
+    clients,
+    members,
     failed,
-    loadedAt: new Date().toISOString(),
+    loadedAt: model.loadedAt,
   };
 }
 

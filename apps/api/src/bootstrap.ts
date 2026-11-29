@@ -59,6 +59,11 @@ export async function createApp(
   // A books import carries a whole trial balance (up to 5 MB of text); every other JSON body keeps
   // the default 100 kB limit. The first parser to read a body wins, so this must come first.
   app.use('/api/v1/tax-cases/:caseId/books/imports', express.json({ limit: '6mb' }));
+  // Portal files captured by the browser extension arrive as raw bytes, whatever their type.
+  app.use(
+    '/api/v1/tax-cases/:caseId/portal-captures',
+    express.raw({ type: () => true, limit: '26mb' }),
+  );
   // Browsers send merge-patch bodies, which the default JSON parser ignores.
   app.useBodyParser('json', { type: ['application/json', 'application/merge-patch+json'] });
   // The upload target streams opaque bytes; JSON parsing would corrupt them.

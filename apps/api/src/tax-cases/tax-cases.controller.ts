@@ -83,7 +83,7 @@ const TaxCaseListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
-function toResponse(view: TaxCaseView): Record<string, unknown> {
+export function toResponse(view: TaxCaseView): Record<string, unknown> {
   return {
     id: view.id,
     clientId: view.clientId,

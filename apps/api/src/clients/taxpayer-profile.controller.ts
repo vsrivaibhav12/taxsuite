@@ -38,7 +38,7 @@ function requiredIfMatch(value: string | undefined): string {
   return value;
 }
 
-function toResponse(view: TaxpayerProfileView): Record<string, unknown> {
+export function toResponse(view: TaxpayerProfileView): Record<string, unknown> {
   return {
     clientId: view.clientId,
     recorded: view.recorded,

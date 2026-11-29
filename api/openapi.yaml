@@ -490,6 +490,75 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CaseReadiness' }
+  /tax-cases/{caseId}/canvas:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Cases]
+      operationId: getCaseCanvas
+      summary: Everything the case canvas shows, in one response
+      description: >-
+        Returns the case, its client and taxpayer profile, documents, facts, income items,
+        credits, deductions, elections, capital transactions, loss balances, the 25 newest
+        calculation runs, return packages and readiness. Each section is read through the same
+        service as its own endpoint. A section the caller cannot read, or that fails, is empty
+        and named in `failed`; only a missing or forbidden case fails the request. The case and
+        profile ETags are included for use as If-Match on later writes.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Canvas read model
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CanvasReadModel' }
+  /tax-cases/{caseId}/portal-captures:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Documents]
+      operationId: createPortalCapture
+      summary: Ingest a file the preparer downloaded from the portal in their own browser
+      description: >-
+        Used by the TaxSuite browser extension. The body is the raw downloaded file. It is recorded
+        as a one-artifact portal-fetch run and passes the same checks as a local acquisition run
+        (valid format, right taxpayer, right assessment year). Nothing contacts the portal and
+        nothing is submitted; extracted values remain proposals until a preparer confirms them.
+        A repeated Idempotency-Key returns the earlier run.
+      parameters:
+        - in: header
+          name: X-Portal-Kind
+          required: true
+          schema: { type: string, enum: [PREFILL_JSON, AIS_JSON, AIS_PDF, TIS_PDF, FORM_26AS_TXT, FORM_26AS_PDF] }
+        - in: header
+          name: X-Portal-Filename
+          required: false
+          description: URL-encoded suggested filename; it is sanitised and any PAN in it is masked.
+          schema: { type: string }
+        - in: header
+          name: X-Authorisation-Reference
+          required: false
+          schema: { type: string }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Capture recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalFetchRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /portal-fetch-connector/status:
     get:
       tags: [Documents]
@@ -4168,6 +4237,28 @@ components:
         detail: { type: string }
         section: { $ref: '#/components/schemas/ReadinessSection' }
         targetId: { type: string, format: uuid }
+    CanvasReadModel:
+      type: object
+      required: [taxCase, taxCaseEtag, client, profile, profileEtag, documents, facts, income, credits, deductions, elections, capitalTransactions, losses, runs, packages, readiness, failed, loadedAt]
+      properties:
+        taxCase: { $ref: '#/components/schemas/TaxCase' }
+        taxCaseEtag: { type: string }
+        client: { oneOf: [{ $ref: '#/components/schemas/Client' }, { type: 'null' }] }
+        profile: { oneOf: [{ $ref: '#/components/schemas/TaxpayerProfile' }, { type: 'null' }] }
+        profileEtag: { type: [string, 'null'] }
+        documents: { type: array, items: { $ref: '#/components/schemas/SourceDocument' } }
+        facts: { type: array, items: { $ref: '#/components/schemas/TaxFact' } }
+        income: { type: array, items: { $ref: '#/components/schemas/IncomeItem' } }
+        credits: { type: array, items: { $ref: '#/components/schemas/TaxCredit' } }
+        deductions: { type: array, items: { $ref: '#/components/schemas/DeductionClaim' } }
+        elections: { type: array, items: { $ref: '#/components/schemas/TaxElection' } }
+        capitalTransactions: { type: array, items: { $ref: '#/components/schemas/CapitalTransaction' } }
+        losses: { type: array, items: { $ref: '#/components/schemas/LossBalance' } }
+        runs: { type: array, items: { $ref: '#/components/schemas/CalculationRun' } }
+        packages: { type: array, items: { $ref: '#/components/schemas/ReturnReviewPackage' } }
+        readiness: { oneOf: [{ $ref: '#/components/schemas/CaseReadiness' }, { type: 'null' }] }
+        failed: { type: array, items: { type: string } }
+        loadedAt: { type: string, format: date-time }
     CaseReadiness:
       type: object
       required: [caseId, generatedAt, overall, dimensions, counts, items, snapshot, submission]

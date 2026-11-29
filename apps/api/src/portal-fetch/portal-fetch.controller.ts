@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, Param, Post, Res } from '@nestjs/common';
+import { safePortalFilename } from '@taxsuite/integrations';
 import { ServiceError } from '@taxsuite/application';
 // Nest needs the service's runtime metadata for constructor injection.
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
@@ -32,6 +33,15 @@ const CreateSchema = z
     authorisationReference: z.string().trim().min(3).max(200),
   })
   .strict();
+
+const PORTAL_KINDS = [
+  'PREFILL_JSON',
+  'AIS_JSON',
+  'AIS_PDF',
+  'TIS_PDF',
+  'FORM_26AS_TXT',
+  'FORM_26AS_PDF',
+] as const;
 
 function idempotencyKeyOf(value: string | undefined): string {
   if (!value || value.length < 12 || value.length > 128) {
@@ -68,6 +78,48 @@ export class PortalFetchController {
       idempotencyKeyOf(key),
     );
     response.status(201);
+    return run;
+  }
+
+  /**
+   * A file the preparer downloaded from the portal in their own browser, sent by the TaxSuite
+   * extension. The body is the raw file; the kind and filename travel in headers.
+   */
+  @Post('tax-cases/:caseId/portal-captures')
+  @RequirePermission('document:write')
+  async capture(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Body() body: unknown,
+    @Headers('x-portal-kind') kindHeader: string | undefined,
+    @Headers('x-portal-filename') filenameHeader: string | undefined,
+    @Headers('x-authorisation-reference') authorisationHeader: string | undefined,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const kind = parse(z.enum(PORTAL_KINDS), kindHeader);
+    if (!Buffer.isBuffer(body)) {
+      throw new ServiceError(
+        'VALIDATION_FAILED',
+        'Send the downloaded file as the raw request body',
+      );
+    }
+    let suggested: string | undefined;
+    try {
+      suggested = filenameHeader ? decodeURIComponent(filenameHeader) : undefined;
+    } catch {
+      suggested = undefined;
+    }
+    const run = await this.coordinator.ingestCapture(actorOf(session), parse(Uuid, caseId), {
+      kind,
+      filename: safePortalFilename(kind, suggested, 'capture'),
+      bytes: body,
+      idempotencyKey: idempotencyKeyOf(key),
+      authorisationReference:
+        authorisationHeader?.trim() || 'Browser extension capture by the signed-in preparer',
+    });
+    response.status(201);
+    response.setHeader('Cache-Control', 'no-store');
     return run;
   }
 

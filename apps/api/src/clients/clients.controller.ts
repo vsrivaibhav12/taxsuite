@@ -51,7 +51,7 @@ const ClientListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
-function toResponse(view: ClientView): Record<string, unknown> {
+export function toResponse(view: ClientView): Record<string, unknown> {
   return {
     id: view.id,
     clientKind: view.clientKind,

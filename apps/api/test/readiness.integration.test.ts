@@ -548,4 +548,41 @@ suite('server-authoritative readiness and snapshot currency (PostgreSQL, RLS)', 
       expect(JSON.stringify(own)).not.toContain(caseA);
     });
   });
+  it('serves the canvas read model identical to the individual endpoints, and no other firm', async () => {
+    const caseId = await openCase('preparer-a', FIRM_A, PREPARER_A, REVIEWER_A, 'Canvas');
+    await seedFacts(FIRM_A, caseId, PREPARER_A);
+    await completeInputs('preparer-a', caseId);
+    const base = caseUrl(caseId);
+
+    const canvas = await as('preparer-a').get(`${base}/canvas`);
+    expect(canvas.status).toBe(200);
+    expect(canvas.headers['cache-control']).toBe('no-store');
+    expect(canvas.body.failed).toEqual([]);
+
+    const single = async (path: string) => (await as('preparer-a').get(`${base}/${path}`)).body;
+    const taxCase = await as('preparer-a').get(base);
+    expect(canvas.body.taxCase).toEqual(taxCase.body);
+    expect(canvas.body.taxCaseEtag).toBe(taxCase.headers.etag);
+    expect(canvas.body.income).toEqual((await single('income-items')).items);
+    expect(canvas.body.credits).toEqual((await single('tax-credits')).items);
+    expect(canvas.body.deductions).toEqual((await single('deductions')).items);
+    expect(canvas.body.elections).toEqual((await single('elections')).items);
+    expect(canvas.body.facts).toEqual((await single('facts')).items);
+    expect(canvas.body.documents).toEqual((await single('documents')).items);
+    expect(canvas.body.capitalTransactions).toEqual((await single('capital-transactions')).items);
+    expect(canvas.body.losses).toEqual((await single('losses')).items);
+    expect(canvas.body.runs).toEqual((await single('calculations?limit=25')).items);
+    expect(canvas.body.packages).toEqual((await single('return-packages')).items);
+    expect(canvas.body.income.length).toBeGreaterThan(0);
+
+    const clientId = taxCase.body.clientId as string;
+    const client = await as('preparer-a').get(`/api/v1/clients/${clientId}`);
+    expect(canvas.body.client).toEqual(client.body);
+    const profile = await as('preparer-a').get(`/api/v1/clients/${clientId}/taxpayer-profile`);
+    expect(canvas.body.profile).toEqual(profile.status === 200 ? profile.body : null);
+    expect(canvas.body.readiness.submission).toEqual((await single('readiness')).submission);
+
+    expect((await as('preparer-b').get(`${base}/canvas`)).status).toBe(404);
+    expect((await request(server).get(`${base}/canvas`)).status).toBe(401);
+  });
 });

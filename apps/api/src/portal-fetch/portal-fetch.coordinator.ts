@@ -112,7 +112,8 @@ export class PortalFetchCoordinator {
       onState: async (artifactId, patch) => {
         await this.service.transitionArtifact(actor, artifactId, patch);
       },
-      onDownload: async (artifact, download) => this.registerDownload(actor, run, artifact, download),
+      onDownload: async (artifact, download) =>
+        this.registerDownload(actor, run, artifact, download),
     });
     const current = await this.service.get(actor, runId);
     if (current.state === 'CANCELLED') return;
@@ -137,6 +138,59 @@ export class PortalFetchCoordinator {
     } else {
       await this.service.transitionRun(actor, runId, 'COMPLETED');
     }
+  }
+
+  /**
+   * Ingests a file the user downloaded from the portal in their own browser (the TaxSuite Chrome
+   * extension). It records a one-artifact portal-fetch run so the same state, audit trail and
+   * identity gates (right taxpayer, right assessment year) apply as for a local acquisition run.
+   * Nothing here contacts the portal, and the file is only a proposal until a preparer confirms it.
+   */
+  async ingestCapture(
+    actor: ActorContext,
+    caseId: string,
+    input: {
+      kind: PortalDownload['kind'];
+      filename: string;
+      bytes: Buffer;
+      idempotencyKey: string;
+      authorisationReference: string;
+    },
+  ): Promise<PortalFetchRunRecord> {
+    const created = await this.service.create(
+      actor,
+      caseId,
+      {
+        authenticationMode: 'TAXPAYER',
+        artifactKinds: [input.kind],
+        authorisationReference: input.authorisationReference,
+      },
+      input.idempotencyKey,
+    );
+    // A replayed idempotency key returns the earlier run without ingesting the file twice.
+    if (created.state !== 'DRAFT') return created;
+    const artifact = created.artifacts[0];
+    if (!artifact) throw new ServiceError('CONFLICT', 'The capture run has no artifact');
+    await this.service.launch(actor, created.id);
+    await this.service.transitionRun(actor, created.id, 'RUNNING');
+    try {
+      const patch = await this.registerDownload(actor, created, artifact, {
+        kind: input.kind,
+        filename: input.filename,
+        bytes: input.bytes,
+      });
+      await this.service.transitionArtifact(actor, artifact.id, patch);
+      await this.service.transitionRun(actor, created.id, 'COMPLETED');
+    } catch (error) {
+      await this.service.transitionRun(actor, created.id, 'COMPLETED_WITH_ERRORS');
+      if (error instanceof PortalArtifactError) {
+        throw new ServiceError('VALIDATION_FAILED', error.message, [
+          { path: '/file', code: error.code, message: error.message },
+        ]);
+      }
+      throw error;
+    }
+    return this.service.get(actor, created.id);
   }
 
   private async resolveIdentity(
@@ -185,7 +239,9 @@ export class PortalFetchCoordinator {
       validatePortalDownload(download);
       await this.service.transitionArtifact(actor, artifact.id, { ingestionStatus: 'VALIDATING' });
       const identity =
-        artifact.kind === 'AIS_PDF' || artifact.kind === 'TIS_PDF' || artifact.kind === 'FORM_26AS_PDF'
+        artifact.kind === 'AIS_PDF' ||
+        artifact.kind === 'TIS_PDF' ||
+        artifact.kind === 'FORM_26AS_PDF'
           ? null
           : await this.resolveIdentity(actor, run);
       const originalBytes = download.bytes;
@@ -239,14 +295,19 @@ export class PortalFetchCoordinator {
       if (derivativeBytes && derivativeType && derivativeMime) {
         derivative = await this.intake.register(actor, run.caseId, {
           documentType: derivativeType,
-          filename: download.filename.replace(/\.[^.]+$/, '') + `.${derivativeType === 'AIS_RAW' ? 'json' : 'txt'}`,
+          filename:
+            download.filename.replace(/\.[^.]+$/, '') +
+            `.${derivativeType === 'AIS_RAW' ? 'json' : 'txt'}`,
           mimeType: derivativeMime,
           bytes: derivativeBytes,
           metadata: this.metadata(run, artifact, original.document.id, transformation),
           idempotencyKey: `portal-fetch:${artifact.id}:derivative`,
         });
       }
-      const needsParser = derivativeType !== null || artifact.kind === 'PREFILL_JSON' || artifact.kind === 'FORM_26AS_TXT';
+      const needsParser =
+        derivativeType !== null ||
+        artifact.kind === 'PREFILL_JSON' ||
+        artifact.kind === 'FORM_26AS_TXT';
       const proposals = needsParser && jobProducedProposals(derivative.job);
       const duplicate = derivative.duplicate;
       derivativeBytes = null;
@@ -267,8 +328,11 @@ export class PortalFetchCoordinator {
         userActionCode: null,
       };
     } catch (error) {
-      const code = error instanceof PortalArtifactError ? error.code : 'ARTIFACT_REGISTRATION_FAILED';
-      const identityFailure = ['WRONG_CLIENT', 'WRONG_PERIOD', 'IDENTITY_UNVERIFIABLE'].includes(code);
+      const code =
+        error instanceof PortalArtifactError ? error.code : 'ARTIFACT_REGISTRATION_FAILED';
+      const identityFailure = ['WRONG_CLIENT', 'WRONG_PERIOD', 'IDENTITY_UNVERIFIABLE'].includes(
+        code,
+      );
       await this.service.transitionArtifact(actor, artifact.id, {
         fetchStatus: 'FAILED',
         ingestionStatus: identityFailure ? 'REJECTED_IDENTITY' : 'NOT_READY',
