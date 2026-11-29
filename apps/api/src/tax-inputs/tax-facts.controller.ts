@@ -53,6 +53,11 @@ const ReconciliationCreate = z
     sourceA: z.string().trim().min(1).max(100),
     sourceB: z.string().trim().min(1).max(100),
     parameters: z.record(z.string(), z.unknown()).optional(),
+    sourceDocumentIds: z
+      .array(z.string().uuid())
+      .max(100)
+      .refine((items) => new Set(items).size === items.length)
+      .optional(),
   })
   .strict();
 
@@ -246,7 +251,11 @@ export class ReconciliationsController {
     const input = parse(ReconciliationCreate, body);
     const record =
       input.reconciliationType === 'IMPORTS_VS_ENTERED'
-        ? await this.importReconciliation.run(actorOf(session), parse(Uuid, caseId))
+        ? await this.importReconciliation.run(
+            actorOf(session),
+            parse(Uuid, caseId),
+            input.sourceDocumentIds,
+          )
         : await this.inputs.reconcile(actorOf(session), parse(Uuid, caseId), {
             reconciliationType: input.reconciliationType,
             sourceA: input.sourceA,

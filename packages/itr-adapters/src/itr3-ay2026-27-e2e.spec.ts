@@ -321,3 +321,154 @@ describe('ITR-3 AY 2026-27: a trader on regular books to the official schema', (
     expect(rules).toEqual(expect.arrayContaining([52, 254]));
   });
 });
+
+// ---- Loss schedules (A-108, A-109).
+const losingLedgers = () =>
+  LEDGERS.map((item) => {
+    if (item.ledgerName === 'Sales') return { ...item, closingAmount: '500000.00' };
+    if (item.ledgerName === 'Owner Capital') return { ...item, closingAmount: '2500000.00' };
+    return item;
+  });
+
+const losingBusiness = {
+  ...business,
+  details: { ...business.details, netProfitPerBooks: '-1300000.00' },
+};
+
+const bfLoss = (n: number, head: string, origin: string, amount: string, filed?: string) => ({
+  id: ID(n),
+  lossHeadCode: head,
+  lossTypeCode: 'BROUGHT_FORWARD',
+  originPeriodCode: origin,
+  openingAmount: amount,
+  utilisedAmount: '0.00',
+  closingAmount: amount,
+  verified: true,
+  ...(filed ? { priorReturnFilingDate: filed } : {}),
+});
+
+function lossIssues(extra: Partial<TaxCaseInput>) {
+  const built = build(extra);
+  const gapPaths = new Set(
+    built.draft.mapping.filter((entry) => !entry.status.startsWith('MAPPED')).map((e) => e.path),
+  );
+  const unexplained = built.issues.filter(
+    (issue) =>
+      issue.category === 'SCHEMA_DEFECT' ||
+      (!gapPaths.has(issue.pointer) &&
+        ![...gapPaths].some((gap) => issue.pointer.startsWith(`${gap}/`))),
+  );
+  return { ...built, unexplained: unexplained.map((i) => `${i.pointer}: ${i.message}`) };
+}
+
+describe('ITR-3 AY 2026-27: business loss schedules', () => {
+  const ROOT = '/ITR/ITR3';
+  const losing = () => ({
+    incomeItems: [losingBusiness],
+    books: { ...caseInput().books!, ledgers: losingLedgers() },
+  });
+  const cfl = (name: string) =>
+    `${ROOT}/ScheduleCFL/${name}/LossSummaryDetail/BusLossOthThanSpecLossCF`;
+
+  it('carries the year loss and the unabsorbed depreciation forward', () => {
+    const { draft, computation, unexplained } = lossIssues(losing() as never);
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    // Loss before depreciation 1,185,000 (-1,300,000 + 100,000 book depreciation + 15,000 s.40A(3)).
+    expect(computation.selectedRegimeDetail?.businessBooks?.settlement.currentYearLoss).toBe(
+      '1185000.00',
+    );
+    expect(at(p, `${ROOT}/ITR3ScheduleBP/IncChrgUnHdProftGain`)).toBe(-1285000);
+    expect(at(p, `${ROOT}/ScheduleCYLA/TotalCurYr/TotBusLoss`)).toBe(1185000);
+    expect(at(p, `${ROOT}/ScheduleCYLA/LossRemAftSetOff/BalBusLossAftSetoff`)).toBe(1185000);
+    expect(at(p, cfl('CurrentAYloss'))).toBe(1185000);
+    expect(at(p, cfl('TotalLossCFSummary'))).toBe(1185000);
+    expect(at(p, `${ROOT}/ITR3ScheduleUD/CurBalCFNY`)).toBe(100000);
+    expect(at(p, `${ROOT}/ITR3ScheduleUD/TotDepritBalCFNY`)).toBe(0);
+    expect(at(p, `${ROOT}/PartB-TI/LossesOfCurrentYearCarriedFwd`)).toBe(1185000);
+    expect(at(p, `${ROOT}/PartB-TI/GrossTotalIncome`)).toBe(0);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('sets brought-forward business losses off oldest first and carries the rest', () => {
+    const { draft, unexplained } = lossIssues({
+      losses: [
+        bfLoss(30, 'BUSINESS_LOSS', 'FY2023-24', '300000.00', '2024-07-30'),
+        bfLoss(31, 'BUSINESS_LOSS', 'FY2021-22', '50000.00', '2022-07-31'),
+      ] as never,
+    });
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    // Income 2,15,000: 50,000 of FY2021-22 and 1,65,000 of FY2023-24 are set off; 1,35,000 is left.
+    const bfla = `${ROOT}/ScheduleBFLA`;
+    expect(at(p, `${bfla}/BusProfExclSpecProf/IncBFLA/BFlossPrevYrUndSameHeadSetoff`)).toBe(215000);
+    expect(at(p, `${bfla}/TotalBFLossSetOff/TotBFLossSetoff`)).toBe(215000);
+    const row = (name: string) => `${ROOT}/ScheduleCFL/${name}/CarryFwdLossDetail`;
+    expect(at(p, `${row('LossCFCurrentAssmntYear2025')}/BusLossOthThanSpecLossCF`)).toBe(300000);
+    expect(at(p, `${row('LossCFCurrentAssmntYear2023')}/DateOfFiling`)).toBe('2022-07-31');
+    expect(at(p, cfl('TotalOfBFLossesEarlierYrs'))).toBe(350000);
+    expect(at(p, cfl('TotalLossCFSummary'))).toBe(135000);
+    expect(at(p, `${ROOT}/PartB-TI/BroughtFwdLossesSetoff`)).toBe(215000);
+    expect(at(p, `${ROOT}/PartB-TI/GrossTotalIncome`)).toBe(0);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('asks for the filing date of an earlier return that is not recorded', () => {
+    const { draft } = lossIssues({
+      losses: [bfLoss(30, 'BUSINESS_LOSS', 'FY2023-24', '100000.00')] as never,
+    });
+    expect(
+      draft.mapping.some(
+        (entry) =>
+          entry.path.endsWith('LossCFCurrentAssmntYear2025/CarryFwdLossDetail/DateOfFiling') &&
+          entry.status === 'NO_SOURCE',
+      ),
+    ).toBe(true);
+  });
+
+  it('writes unabsorbed depreciation of two origin years in Schedule UD', () => {
+    const { draft, unexplained } = lossIssues({
+      losses: [
+        bfLoss(40, 'UNABSORBED_DEPRECIATION', 'FY2019-20', '40000.00'),
+        bfLoss(41, 'UNABSORBED_DEPRECIATION', 'FY2022-23', '80000.00'),
+      ] as never,
+    });
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    expect(at(p, `${ROOT}/ITR3ScheduleUD/ScheduleUD`)).toEqual([
+      expect.objectContaining({ AssYr: '2020-21', AmtBFUD: 40000, AmtDeprSOCY: 40000, BalCFNY: 0 }),
+      expect.objectContaining({ AssYr: '2023-24', AmtBFUD: 80000, AmtDeprSOCY: 80000, BalCFNY: 0 }),
+    ]);
+    expect(at(p, `${ROOT}/ITR3ScheduleUD/TotBFUDepritAmt`)).toBe(120000);
+    expect(at(p, `${ROOT}/ScheduleBFLA/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`)).toBe(120000);
+    expect(at(p, `${ROOT}/PartB-TI/GrossTotalIncome`)).toBe(95000);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+
+  it('does not carry the year loss forward when the return is late, but keeps depreciation', () => {
+    const { draft, unexplained } = lossIssues({
+      ...(losing() as never),
+      facts: FACTS.map((item) =>
+        item.factCode === 'ITR_FILING_DATE' ? { ...item, value: '2026-11-15' } : item,
+      ),
+    });
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    expect(at(p, cfl('CurrentAYloss'))).toBe(0);
+    expect(at(p, `${ROOT}/PartB-TI/LossesOfCurrentYearCarriedFwd`)).toBe(0);
+    expect(at(p, `${ROOT}/ITR3ScheduleUD/CurBalCFNY`)).toBe(100000);
+    expect(at(p, `${ROOT}/PartA_GEN1/FilingStatus/ReturnFileSec`)).toBe(12);
+  });
+
+  it('catches a tampered loss figure', () => {
+    const { draft } = lossIssues({
+      losses: [bfLoss(30, 'BUSINESS_LOSS', 'FY2023-24', '300000.00', '2024-07-30')] as never,
+    });
+    const tampered = structuredClone(draft.payload) as Record<string, any>;
+    tampered['ITR'].ITR3.ScheduleBFLA.TotalBFLossSetOff.TotBFLossSetoff += 1;
+    tampered[
+      'ITR'
+    ].ITR3.ScheduleCFL.TotalLossCFSummary.LossSummaryDetail.BusLossOthThanSpecLossCF += 7;
+    expect(checkPortalRules(tampered).length).toBeGreaterThan(0);
+  });
+});

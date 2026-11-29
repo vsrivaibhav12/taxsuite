@@ -473,14 +473,211 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     'Total depreciation should be the sum of the summaries',
   );
 
-  // ---- Links to Part B-TI (rules 561 and the Part B-TI identities).
+  // ---- Loss schedules, the business row (rules 557 to 575, 584 to 629, 931 to 934).
+  const n = (path: string): number => numberAt(itr, path) ?? 0;
+  const businessProfit = Math.max(
+    numberAt(itr, 'ITR3ScheduleBP/BusinessIncOthThanSpec/NetPLBusOthThanSpec7A7B7C') ?? 0,
+    0,
+  );
   equal(
     561,
     `${base}/ScheduleCYLA/BusProfExclSpecProf/IncCYLA/IncOfCurYrUnderThatHead`,
     numberAt(itr, 'ScheduleCYLA/BusProfExclSpecProf/IncCYLA/IncOfCurYrUnderThatHead'),
-    numberAt(itr, 'ITR3ScheduleBP/BusinessIncOthThanSpec/NetPLBusOthThanSpec7A7B7C'),
-    'Business income in Schedule CYLA should equal A37 of Schedule BP',
+    businessProfit,
+    'Business income in Schedule CYLA should equal A37 of Schedule BP (a loss is carried in the totals)',
   );
+  const cyla = 'ScheduleCYLA';
+  equal(
+    560,
+    `${base}/${cyla}/BusProfExclSpecProf/IncCYLA/IncOfCurYrAfterSetOff`,
+    numberAt(itr, `${cyla}/BusProfExclSpecProf/IncCYLA/IncOfCurYrAfterSetOff`),
+    n(`${cyla}/BusProfExclSpecProf/IncCYLA/IncOfCurYrUnderThatHead`) -
+      n(`${cyla}/BusProfExclSpecProf/IncCYLA/HPlossCurYrSetoff`) -
+      n(`${cyla}/BusProfExclSpecProf/IncCYLA/OthSrcLossNoRaceHorseSetoff`),
+    'Income remaining after set-off in Schedule CYLA should be the income less the losses set off',
+  );
+  if (n(`${cyla}/TotalLossSetOff/TotBusLossSetoff`) > n(`${cyla}/TotalCurYr/TotBusLoss`)) {
+    out.push({
+      rule: 574,
+      pointer: `${base}/${cyla}/TotalLossSetOff/TotBusLossSetoff`,
+      message:
+        "In Schedule CYLA, 'Total loss set off' cannot be more than the 'Loss to be set off'",
+    });
+  }
+  equal(
+    575,
+    `${base}/${cyla}/LossRemAftSetOff/BalBusLossAftSetoff`,
+    numberAt(itr, `${cyla}/LossRemAftSetOff/BalBusLossAftSetoff`),
+    Math.max(n(`${cyla}/TotalCurYr/TotBusLoss`) - n(`${cyla}/TotalLossSetOff/TotBusLossSetoff`), 0),
+    'Loss remaining after set-off should be the loss less the loss set off',
+  );
+  const bfla = 'ScheduleBFLA';
+  const bfRow = `${bfla}/BusProfExclSpecProf/IncBFLA`;
+  const bfOffsets =
+    n(`${bfRow}/BFlossPrevYrUndSameHeadSetoff`) +
+    n(`${bfRow}/BFUnabsorbedDeprSetoff`) +
+    n(`${bfRow}/BFAllUs35Cl4Setoff`);
+  equal(
+    609,
+    `${base}/${bfRow}/IncOfCurYrAfterSetOffBFLosses`,
+    numberAt(itr, `${bfRow}/IncOfCurYrAfterSetOffBFLosses`),
+    n(`${bfRow}/IncOfCurYrUndHeadFromCYLA`) - bfOffsets,
+    'In Schedule BFLA, the income remaining should be column 1 less columns 2, 3 and 4',
+  );
+  if (bfOffsets > n(`${bfRow}/IncOfCurYrUndHeadFromCYLA`)) {
+    out.push({
+      rule: 608,
+      pointer: `${base}/${bfRow}`,
+      message: 'In Schedule BFLA, the sum of columns 2, 3 and 4 should not exceed column 1',
+    });
+  }
+  equal(
+    589,
+    `${base}/${bfla}/TotalBFLossSetOff/TotBFLossSetoff`,
+    numberAt(itr, `${bfla}/TotalBFLossSetOff/TotBFLossSetoff`),
+    n(`${bfRow}/BFlossPrevYrUndSameHeadSetoff`),
+    'In Schedule BFLA, the total of brought-forward loss set off should be the sum of its rows',
+  );
+  equal(
+    592,
+    `${base}/${bfla}/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`,
+    numberAt(itr, `${bfla}/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`),
+    numberAt(itr, 'ITR3ScheduleUD/TotCurYrdepritSetoffInc'),
+    'Brought-forward depreciation set off in Schedule BFLA should be the same as in Schedule UD',
+  );
+  const cflSummary = (name: string): number | undefined =>
+    numberAt(itr, `ScheduleCFL/${name}/LossSummaryDetail/BusLossOthThanSpecLossCF`);
+  equal(
+    585,
+    `${base}/ScheduleCFL/AdjTotBFLossInBFLA/LossSummaryDetail/BusLossOthThanSpecLossCF`,
+    cflSummary('AdjTotBFLossInBFLA'),
+    n(`${bfRow}/BFlossPrevYrUndSameHeadSetoff`),
+    'Business loss adjusted in Schedule CFL should equal the brought-forward loss set off in Schedule BFLA',
+  );
+  const cflRows: Array<{ path: string; node: Json }> = [];
+  for (const [key, value] of Object.entries(node(at(itr, 'ScheduleCFL')) ?? {})) {
+    const detail = node(node(value)?.['CarryFwdLossDetail']);
+    if (detail) cflRows.push({ path: `ScheduleCFL/${key}/CarryFwdLossDetail`, node: detail });
+  }
+  let rowTotal = 0;
+  for (const row of cflRows) {
+    const num = (key: string): number => {
+      const value = row.node[key];
+      return typeof value === 'number' ? value : 0;
+    };
+    rowTotal += num('BusLossOthThanSpecLossCF');
+    equal(
+      621,
+      `${base}/${row.path}/BusLossOthThanSpecLossCF`,
+      num('BusLossOthThanSpecLossCF'),
+      num('BrtFwdBusLoss') - num('AdjustAccTax115BACAmt'),
+      'In Schedule CFL, 5c should be 5a less 5b',
+    );
+  }
+  equal(
+    622,
+    `${base}/ScheduleCFL/TotalOfBFLossesEarlierYrs`,
+    cflSummary('TotalOfBFLossesEarlierYrs'),
+    rowTotal,
+    'Total of brought-forward losses should be the amount in the individual assessment years',
+  );
+  if ((cflSummary('AdjTotBFLossInBFLA') ?? 0) > (cflSummary('TotalOfBFLossesEarlierYrs') ?? 0)) {
+    out.push({
+      rule: 611,
+      pointer: `${base}/${bfRow}/BFlossPrevYrUndSameHeadSetoff`,
+      message:
+        'The brought-forward loss set off in Schedule BFLA should not exceed the brought-forward losses in Schedule CFL',
+    });
+  }
+  equal(
+    623,
+    `${base}/ScheduleCFL/TotalLossCFSummary`,
+    cflSummary('TotalLossCFSummary'),
+    Math.max(
+      (cflSummary('TotalOfBFLossesEarlierYrs') ?? 0) -
+        (cflSummary('AdjTotBFLossInBFLA') ?? 0) +
+        (cflSummary('CurrentAYloss') ?? 0),
+      0,
+    ),
+    'In Schedule CFL, the total to carry forward should be brought forward less adjusted plus the year',
+  );
+  const timely = numberAt(itr, 'PartA_GEN1/FilingStatus/ReturnFileSec') === 11;
+  if (timely) {
+    equal(
+      618,
+      `${base}/ScheduleCFL/CurrentAYloss`,
+      cflSummary('CurrentAYloss'),
+      n(`${cyla}/LossRemAftSetOff/BalBusLossAftSetoff`),
+      'Business loss in Schedule CFL should equal the business loss remaining after set-off in Schedule CYLA',
+    );
+  }
+  const ud = 'ITR3ScheduleUD';
+  const udRaw = at(itr, `${ud}/ScheduleUD`);
+  const column = { c3: 0, c4: 0, c5: 0 };
+  (Array.isArray(udRaw) ? udRaw : []).forEach((raw: unknown, index: number) => {
+    const row = node(raw);
+    if (!row) return;
+    const num = (key: string): number => {
+      const value = row[key];
+      return typeof value === 'number' ? value : 0;
+    };
+    column.c3 += num('AmtBFUD');
+    column.c4 += num('AmtDeprSOCY');
+    column.c5 += num('BalCFNY');
+    const pointer = `${base}/${ud}/ScheduleUD/${index}`;
+    if (num('AmtDeprSOCY') > num('AmtBFUD') - num('AdjustAccTax115BACAmt')) {
+      out.push({
+        rule: 625,
+        pointer,
+        message: 'In Schedule UD, column 4 cannot be more than column 3 less 3a in any row',
+      });
+    }
+    equal(
+      626,
+      `${pointer}/BalCFNY`,
+      num('BalCFNY'),
+      num('AmtBFUD') - num('AdjustAccTax115BACAmt') - num('AmtDeprSOCY'),
+      'In Schedule UD, column 5 should be column 3 less 3a less column 4',
+    );
+  });
+  equal(
+    628,
+    `${base}/${ud}/TotBFUDepritAmt`,
+    numberAt(itr, `${ud}/TotBFUDepritAmt`),
+    column.c3,
+    'In Schedule UD, the total of column 3 should be the sum of the rows',
+  );
+  equal(
+    628,
+    `${base}/${ud}/TotCurYrdepritSetoffInc`,
+    numberAt(itr, `${ud}/TotCurYrdepritSetoffInc`),
+    column.c4,
+    'In Schedule UD, the total of column 4 should be the sum of the rows',
+  );
+  equal(
+    628,
+    `${base}/${ud}/TotDepritBalCFNY`,
+    numberAt(itr, `${ud}/TotDepritBalCFNY`),
+    column.c5,
+    'In Schedule UD, the total of column 5 should be the sum of the rows',
+  );
+  const allowedDepreciation = numberAt(
+    itr,
+    'ITR3ScheduleBP/BusinessIncOthThanSpec/DepreciationAllowITAct32/TotDeprAllowITAct',
+  );
+  if (
+    allowedDepreciation !== undefined &&
+    (numberAt(itr, `${ud}/CurBalCFNY`) ?? 0) > allowedDepreciation
+  ) {
+    out.push({
+      rule: 629,
+      pointer: `${base}/${ud}/CurBalCFNY`,
+      message:
+        'In Schedule UD, the balance for the current assessment year should not exceed the depreciation allowable in Schedule BP',
+    });
+  }
+
+  // ---- Links to Part B-TI.
   const ti = 'PartB-TI';
   equal(
     930,
@@ -489,6 +686,31 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
     numberAt(itr, 'ScheduleCYLA/BusProfExclSpecProf/IncCYLA/IncOfCurYrAfterSetOff'),
     'Business income in Part B-TI should be the income left after set-off in Schedule CYLA',
   );
+  equal(
+    931,
+    `${base}/${ti}/BroughtFwdLossesSetoff`,
+    numberAt(itr, `${ti}/BroughtFwdLossesSetoff`),
+    n(`${bfla}/TotalBFLossSetOff/TotBFLossSetoff`) +
+      n(`${bfla}/TotalBFLossSetOff/TotUnabsorbedDeprSetoff`) +
+      n(`${bfla}/TotalBFLossSetOff/TotAllUs35cl4Setoff`),
+    'Brought-forward losses set off in Part B-TI should be the total in Schedule BFLA',
+  );
+  equal(
+    932,
+    `${base}/${ti}/GrossTotalIncome`,
+    numberAt(itr, `${ti}/GrossTotalIncome`),
+    n(`${ti}/BalanceAfterSetoffLosses`) - n(`${ti}/BroughtFwdLossesSetoff`),
+    'Gross total income should be the balance after set-off less the brought-forward losses set off',
+  );
+  if (timely) {
+    equal(
+      934,
+      `${base}/${ti}/LossesOfCurrentYearCarriedFwd`,
+      numberAt(itr, `${ti}/LossesOfCurrentYearCarriedFwd`),
+      cflSummary('CurrentAYloss'),
+      'Losses of the year to be carried forward should equal the total of current-year losses in Schedule CFL',
+    );
+  }
   return out;
 }
 

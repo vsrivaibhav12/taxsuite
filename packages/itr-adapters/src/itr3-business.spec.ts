@@ -268,16 +268,13 @@ describe('ITR-3 Schedule BP and Part A-OI from the engine', () => {
     expect(mine).toEqual([]);
   });
 
-  it('withholds the schedules when the business has a loss or unabsorbed depreciation', () => {
+  it('maps a loss and unabsorbed depreciation inside the business head', () => {
     const { result, b } = run({
       netProfitPerBooks: '80000.00',
       depreciationBlocks: [{ code: 'FURNITURE_FITTINGS', openingWdv: '3000000.00' }],
     });
-    expect(result.withheld).toBe(true);
-    expect(
-      b.mapping.some(
-        (entry) => entry.status === 'NO_SOURCE' && entry.path.endsWith('ITR3ScheduleBP'),
-      ),
-    ).toBe(true);
+    expect(result.withheld).toBe(false);
+    expect(result.incomeChargeable).toBeLessThan(0);
+    expect(b.mapping.some((entry) => entry.status === 'NO_SOURCE')).toBe(false);
   });
 });

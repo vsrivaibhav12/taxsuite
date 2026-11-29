@@ -23,6 +23,7 @@ import {
   type ImportKind,
 } from '../lib/imports';
 import { problemText, utcTimestamp } from '../lib/workbench';
+import { PortalFetch } from './portal-fetch';
 
 type SourceDocument = components['schemas']['SourceDocument'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
@@ -624,44 +625,48 @@ export function ImportsReconciliation({
   const [details, setDetails] = useState<string | null>(null);
   const imports = documents.filter((document) => isImportDocument(document.documentType));
 
-  const reconcile = useCallback(async () => {
-    setRunning(true);
-    setRunError(null);
-    try {
-      const response = await apiFetch(`${API}/tax-cases/${caseId}/reconciliations`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          reconciliationType: IMPORTS_TYPE,
-          sourceA: 'ENTERED',
-          sourceB: 'IMPORTS',
-        }),
-      });
-      if (!response.ok) {
-        setRunError(
-          response.status === 403
-            ? 'You do not have permission to run a reconciliation.'
-            : await problemText(response),
-        );
-        return;
+  const reconcile = useCallback(
+    async (sourceDocumentIds?: string[]) => {
+      setRunning(true);
+      setRunError(null);
+      try {
+        const response = await apiFetch(`${API}/tax-cases/${caseId}/reconciliations`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            reconciliationType: IMPORTS_TYPE,
+            sourceA: 'ENTERED',
+            sourceB: 'IMPORTS',
+            ...(sourceDocumentIds ? { sourceDocumentIds } : {}),
+          }),
+        });
+        if (!response.ok) {
+          setRunError(
+            response.status === 403
+              ? 'You do not have permission to run a reconciliation.'
+              : await problemText(response),
+          );
+          return;
+        }
+        setReloadKey((value) => value + 1);
+        onChanged();
+      } catch (failure) {
+        setRunError(textOf(failure));
+      } finally {
+        setRunning(false);
       }
-      setReloadKey((value) => value + 1);
-      onChanged();
-    } catch (failure) {
-      setRunError(textOf(failure));
-    } finally {
-      setRunning(false);
-    }
-  }, [caseId, onChanged]);
+    },
+    [caseId, onChanged],
+  );
 
   return (
     <div className="income-editor">
       <div className="wizard-subsection">
-        <h3>Import taxpayer data</h3>
+        <PortalFetch caseId={caseId} locked={locked} onChanged={onChanged} onCompare={reconcile} />
+        <h3>Import taxpayer data manually</h3>
         <p className="small muted">
-          Import AIS, Form 26AS or taxpayer prefill data as proposals. The adapters read TaxSuite
-          import contracts because the official portal layouts are not published; see the format
-          note for what each reads.
+          Import AIS, Form 26AS or taxpayer prefill data as proposals. Manual contract uploads and
+          candidate raw portal layouts stay distinct; raw layouts remain owner-unverified.
         </p>
         <ImportForm caseId={caseId} locked={locked} onImported={() => onChanged()} />
         {imports.length === 0 ? (
@@ -728,7 +733,7 @@ export function ImportsReconciliation({
           <button
             type="button"
             className="primary"
-            onClick={() => void reconcile()}
+            onClick={() => void reconcile(undefined)}
             disabled={running || locked || imports.length === 0}
           >
             {running ? 'Comparing…' : 'Compare imports with entered data'}

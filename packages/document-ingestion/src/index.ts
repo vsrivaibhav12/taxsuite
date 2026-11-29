@@ -1,6 +1,6 @@
 import type { SourceProvenance, UUID } from '@taxsuite/domain';
 
-export type SourceFormat = 'PDF' | 'CSV' | 'XLSX' | 'JSON' | 'IMAGE' | 'TEXT' | 'HTML';
+export type SourceFormat = 'PDF' | 'CSV' | 'XLSX' | 'JSON' | 'IMAGE' | 'TEXT' | 'HTML' | 'BINARY';
 
 /** Declared capabilities of one parser release. Every extractor must expose these. */
 export interface ExtractorDescriptor {
@@ -66,6 +66,7 @@ export * from './imports/ais-json';
 export * from './imports/common';
 export * from './imports/form26as-csv';
 export * from './imports/prefill-json';
+export * from './imports/portal-original';
 export * from './imports/official-sources';
 export * from './imports/raw-ais-json';
 export * from './imports/raw-form26as-text';

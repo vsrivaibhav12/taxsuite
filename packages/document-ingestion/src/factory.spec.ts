@@ -93,6 +93,8 @@ describe('shared extraction factory', () => {
       'prefill.json',
       'ais.json',
       'form26as.csv',
+      'raw.official.source',
+      'portal.original',
     ]);
     // No synthetic Form 16 test double is ever part of the production registry.
     expect(apiMode.descriptors().map((item) => item.extractorCode)).not.toContain(

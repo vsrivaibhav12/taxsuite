@@ -11,6 +11,8 @@ import {
   InlineJobQueue,
   BooksService,
   NoticeService,
+  PortalArtifactIntakeService,
+  PortalFetchService,
   tallySourceFromEnv,
   ServiceError,
   SessionService,
@@ -38,6 +40,7 @@ import {
   type ClientRepository,
   type BooksRepository,
   type NoticeRepository,
+  type PortalFetchRepository,
 } from '@taxsuite/application';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
@@ -48,6 +51,7 @@ import {
   PgIdentityRepository,
   PgBooksRepository,
   PgNoticeRepository,
+  PgPortalFetchRepository,
   PgAuditLog,
   PgReturnPackageRepository,
   PgSessionRepository,
@@ -72,6 +76,12 @@ import { sessionPolicyFromEnv } from '../auth/auth-settings.js';
 import { apiRuntime } from '../runtime.js';
 import { BullMqJobQueue } from './bullmq-job-queue.js';
 import { contentScannerFromEnv } from './content-scanner.js';
+import { PlaywrightPortalAcquisition } from '@taxsuite/integrations';
+import {
+  PORTAL_ACQUISITION,
+  PORTAL_FETCH_ENABLED,
+  PortalFetchCoordinator,
+} from '../portal-fetch/portal-fetch.coordinator.js';
 
 export const PG_POOL = 'PG_POOL';
 export const SENSITIVE_FIELD_PROTECTOR = 'SENSITIVE_FIELD_PROTECTOR';
@@ -81,6 +91,7 @@ export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
 export const NOTICE_REPOSITORY = 'NOTICE_REPOSITORY';
 export const BOOKS_REPOSITORY = 'BOOKS_REPOSITORY';
+export const PORTAL_FETCH_REPOSITORY = 'PORTAL_FETCH_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export const JOB_QUEUE = 'JOB_QUEUE';
 export const EXTRACTION_EXECUTOR = 'EXTRACTION_EXECUTOR';
@@ -225,6 +236,48 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       useFactory: (repository: BooksRepository) =>
         new BooksService(repository, tallySourceFromEnv(process.env.TALLY_CONNECTOR_URL)),
       inject: [BOOKS_REPOSITORY],
+    },
+    {
+      provide: PORTAL_FETCH_REPOSITORY,
+      useFactory: (pg: Pool): PortalFetchRepository => new PgPortalFetchRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
+      provide: PORTAL_ACQUISITION,
+      useFactory: () => apiRuntime().portalAcquisition ?? new PlaywrightPortalAcquisition(),
+    },
+    {
+      provide: PORTAL_FETCH_ENABLED,
+      useValue: process.env.PORTAL_FETCH_ENABLED === 'true' || process.env.NODE_ENV !== 'production',
+    },
+    {
+      provide: PortalFetchService,
+      useFactory: (repository: PortalFetchRepository, audit: AuditLog) =>
+        new PortalFetchService(repository, audit),
+      inject: [PORTAL_FETCH_REPOSITORY, 'AUDIT_LOG'],
+    },
+    {
+      provide: PortalArtifactIntakeService,
+      useFactory: (repository: WorkflowRepository, documents: DocumentService) =>
+        new PortalArtifactIntakeService(repository, documents),
+      inject: [WORKFLOW_REPOSITORY, DocumentService],
+    },
+    {
+      provide: PortalFetchCoordinator,
+      useFactory: (
+        service: PortalFetchService,
+        intake: PortalArtifactIntakeService,
+        identities: TaxpayerIdentityService,
+        acquisition,
+        enabled: boolean,
+      ) => new PortalFetchCoordinator(service, intake, identities, acquisition, enabled),
+      inject: [
+        PortalFetchService,
+        PortalArtifactIntakeService,
+        TaxpayerIdentityService,
+        PORTAL_ACQUISITION,
+        PORTAL_FETCH_ENABLED,
+      ],
     },
     {
       provide: NoticeService,
@@ -457,6 +510,10 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     CaseReadinessService,
     BooksService,
     NoticeService,
+    PortalFetchService,
+    PortalArtifactIntakeService,
+    PortalFetchCoordinator,
+    PORTAL_FETCH_REPOSITORY,
     WORKFLOW_REPOSITORY,
     TAX_INPUT_REPOSITORY,
     COMPUTATION_REPOSITORY,

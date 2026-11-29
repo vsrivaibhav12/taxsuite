@@ -1,3 +1,6 @@
+export * from './portal-artifacts';
+export * from './playwright-portal-acquisition';
+
 export type IntegrationKind =
   'TALLY_CONNECTOR' | 'AIS_TIS_26AS' | 'FORM_16' | 'BROKER_REPORT' | 'ERI_GATEWAY';
 

@@ -19,12 +19,17 @@ in some third-party guides is not treated as a source.
 
 ## What the adapters read instead
 
-Each adapter reads a documented **TaxSuite import contract**, versioned in the file itself. A file that
+Each contract adapter reads a documented **TaxSuite import contract**, versioned in the file itself. A file that
 declares another contract or version, or that does not match its contract, is rejected with a visible reason
 and produces no facts. The contract is labelled `TAXSUITE_CONTRACT_NOT_OFFICIAL_LAYOUT` in the import's
-source fact and in each adapter's limitations. A raw portal download is **not** read until a mapping from a
-client-authorised sample is reviewed by the CA; adding that mapping is a new parser version, never a silent
-change to v1.
+source fact and in each adapter's limitations.
+
+**Update 29 November 2026:** the production registry also contains candidate raw layouts for AIS JSON,
+TRACES 26AS text and prefill JSON. They are explicitly `CANDIDATE_NOT_OFFICIAL_LAYOUT`, remain
+owner-unverified, fail closed on unknown shapes and emit proposals only. The new user-assisted portal
+connector registers encrypted originals before creating linked plaintext derivatives. Live selectors and
+real-file mappings still require owner verification; the candidate registry is not a claim of official
+compatibility. Adding or changing a mapping remains a new parser version, never a silent change to v1.
 
 | Adapter | Extractor code | Contract | Document type · MIME |
 | --- | --- | --- | --- |

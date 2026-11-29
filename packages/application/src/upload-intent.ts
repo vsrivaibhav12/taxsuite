@@ -21,6 +21,9 @@ const ACCEPTED_TYPES: Readonly<Record<string, AcceptedType>> = Object.freeze({
   'image/png': { extension: 'png', maxBytes: 10 * MIB },
   'image/jpeg': { extension: 'jpg', maxBytes: 10 * MIB },
   'text/csv': { extension: 'csv', maxBytes: 25 * MIB },
+  'text/plain': { extension: 'txt', maxBytes: 25 * MIB },
+  'application/zip': { extension: 'zip', maxBytes: 25 * MIB },
+  'application/octet-stream': { extension: 'bin', maxBytes: 25 * MIB },
   'application/json': { extension: 'json', maxBytes: 10 * MIB },
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {
     extension: 'xlsx',

@@ -44,7 +44,7 @@ export function rawSourceType(documentType: string): RawSourceType | null {
 
 /** Map the extractor input format to the raw-source format vocabulary. */
 function rawFormat(format: SourceFormat): RawSourceFormat | null {
-  if (format === 'IMAGE') return null;
+  if (format === 'IMAGE' || format === 'BINARY') return null;
   return format;
 }
 
@@ -121,7 +121,7 @@ export class RawOfficialSourceExtractor implements DocumentExtractor {
     formats: ['JSON', 'CSV', 'PDF', 'XLSX', 'TEXT'] as const,
     limitations: Object.freeze([
       'Parses only registered, versioned official-source layouts; unknown layouts are rejected',
-      'Candidate adapters are not production-ready and must be CA-reviewed before verification',
+      'Candidate layouts remain owner-unverified; unknown layouts fail closed',
       'PAN, TAN and Aadhaar-shaped tokens are redacted from warnings; original files are retained',
       'Every parsed value is a proposed fact that requires preparer confirmation',
     ]),

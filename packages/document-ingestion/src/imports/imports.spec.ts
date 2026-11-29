@@ -310,16 +310,24 @@ describe('production registration', () => {
       content: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
     }) as unknown as ExtractionRequest;
 
-  it('lists the three import adapters beside the Form 16 PDF parser', () => {
+  it('lists contract, candidate raw and evidence-only adapters beside the Form 16 PDF parser', () => {
     expect(
       executor
         .descriptors()
         .map((item) => item.extractorCode)
         .sort(),
-    ).toEqual(['ais.json', 'form16.pdf', 'form26as.csv', 'prefill.json']);
+    ).toEqual([
+      'ais.json',
+      'form16.pdf',
+      'form26as.csv',
+      'portal.original',
+      'prefill.json',
+      'raw.official.source',
+    ]);
+    const contractCodes = new Set(['ais.json', 'form26as.csv', 'prefill.json']);
     for (const descriptor of executor
       .descriptors()
-      .filter((item) => item.extractorCode !== 'form16.pdf')) {
+      .filter((item) => contractCodes.has(item.extractorCode))) {
       expect(descriptor.limitations.join(' ')).toContain('TAXSUITE_CONTRACT_NOT_OFFICIAL_LAYOUT');
     }
   });

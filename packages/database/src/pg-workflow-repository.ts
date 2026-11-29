@@ -371,8 +371,8 @@ export class PgWorkflowRepository implements WorkflowRepository, ImportIdentityC
         `INSERT INTO source_documents (
            id, firm_id, tax_case_id, document_type, original_filename, mime_type,
            file_size_bytes, object_storage_key, status, upload_token_hash,
-           upload_intent_expires_at, upload_intent_json, uploaded_by
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'UPLOAD_PENDING',$9,$10,$11::jsonb,$12)
+           upload_intent_expires_at, upload_intent_json, metadata_json, uploaded_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'UPLOAD_PENDING',$9,$10,$11::jsonb,$12::jsonb,$13)
          RETURNING ${DOCUMENT_COLUMNS}`,
         [
           input.documentId,
@@ -385,6 +385,7 @@ export class PgWorkflowRepository implements WorkflowRepository, ImportIdentityC
           input.objectKey,
           input.tokenHash,
           input.expiresAt,
+          JSON.stringify(input.intent),
           JSON.stringify(input.intent),
           input.createdBy,
         ],

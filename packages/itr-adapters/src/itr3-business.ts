@@ -10,8 +10,8 @@ import type { StatementMappingResult } from './itr3-statements';
  * is a whole rupee added from rounded leaves, as the portal's own rules re-add them (rules 148 to
  * 159, 240 to 277 and 304 to 337 of the ITR-3 validation rules V1.0).
  *
- * Not written, and reported as a gap so the draft cannot be filed from: any business loss, brought
- * forward loss or unabsorbed depreciation (the CYLA, BFLA, CFL and UD set-off columns), a s.35 or
+ * Not written, and reported as a gap so the draft cannot be filed from: a loss set off against
+ * another head, a s.35 or
  * s.35AD claim (Schedule ESR and the specified-business columns), presumptive income beside books,
  * and speculative income.
  */
@@ -149,15 +149,16 @@ export function mapBusiness(
     return { incomeChargeable: 0, withheld: true };
   }
   const settlement = detail.settlement;
-  const lossesPresent =
-    parseMoney(settlement.currentYearLoss).greaterThan(0) ||
-    parseMoney(settlement.currentYearUnabsorbedDepreciation).greaterThan(0) ||
-    settlement.broughtForward.length > 0 ||
-    parseMoney(settlement.carryForward.businessLoss).greaterThan(0) ||
-    parseMoney(settlement.carryForward.unabsorbedDepreciation).greaterThan(0);
-  if (lossesPresent) {
+  // A loss or unabsorbed depreciation inside the business head is written to Schedules CYLA, BFLA,
+  // CFL and UD (itr3-losses.ts). Set-off against another head is not: the other heads' schedules
+  // are not built, so the portal rules could not check it.
+  if (
+    parseMoney(settlement.lossAgainstOtherHeads).greaterThan(0) ||
+    parseMoney(settlement.depreciationAgainstOtherHeads).greaterThan(0) ||
+    parseMoney(settlement.currentYearSpeculativeLoss).greaterThan(0)
+  ) {
     return withhold(
-      'The business has a loss or unabsorbed depreciation, or earlier losses are recorded; the loss set-off schedules (CYLA, BFLA, CFL, UD) are not built for ITR-3 yet',
+      'A business loss or unabsorbed depreciation is set off against another head of income; Schedules CYLA and BFLA for those heads are not built for ITR-3 yet',
     );
   }
   if (line.speculative || detail.lines.length > 1) {
@@ -352,13 +353,6 @@ export function mapBusiness(
   set(`${dep}/PlantMachinerySummary/TotPlntMach`, bySection('PlantMachinerySummary'));
   set(`${dep}/BuildingSummary/TotBuildng`, bySection('BuildingSummary'));
   set(`${dep}/TotalDepreciation`, totalDepreciation);
-  b.set(
-    `${base}/ITR3ScheduleUD`,
-    { ...(structuredClone(ITR3_ZERO_SKELETON['ITR3ScheduleUD']) as object), CurrAssYr: '2026-27' },
-    'MAPPED_DERIVED',
-    source,
-    'no unabsorbed depreciation or allowance is brought forward or carried forward',
-  );
 
   // ---- Schedule BP, part A (business other than speculative and specified).
   const bp = `${base}/ITR3ScheduleBP`;

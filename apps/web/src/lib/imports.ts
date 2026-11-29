@@ -30,10 +30,34 @@ export const IMPORT_KINDS = [
   },
 ] as const;
 
-export type ImportKind = (typeof IMPORT_KINDS)[number];
+export const RAW_IMPORT_KINDS = [
+  {
+    documentType: 'AIS_RAW',
+    label: 'AIS portal JSON (candidate layout)',
+    mimeType: 'application/json',
+    extension: '.json',
+    contract: 'taxsuite.raw.ais.json.itrwala.v1-candidate',
+  },
+  {
+    documentType: 'FORM_26AS_RAW',
+    label: 'Form 26AS portal text (candidate layout)',
+    mimeType: 'text/plain',
+    extension: '.txt',
+    contract: 'taxsuite.raw.form26as.text.itrwala.v1-candidate',
+  },
+  {
+    documentType: 'TAXPAYER_PREFILL_RAW',
+    label: 'Taxpayer prefill portal JSON (candidate layout)',
+    mimeType: 'application/json',
+    extension: '.json',
+    contract: 'taxsuite.raw.prefill.json.v1-candidate',
+  },
+] as const;
+
+export type ImportKind = (typeof IMPORT_KINDS)[number] | (typeof RAW_IMPORT_KINDS)[number];
 
 export function importKind(documentType: string): ImportKind | undefined {
-  return IMPORT_KINDS.find((kind) => kind.documentType === documentType);
+  return [...IMPORT_KINDS, ...RAW_IMPORT_KINDS].find((kind) => kind.documentType === documentType);
 }
 
 export function isImportDocument(documentType: string): boolean {

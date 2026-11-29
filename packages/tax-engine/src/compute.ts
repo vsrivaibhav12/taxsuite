@@ -33,6 +33,7 @@ import { reconcileBooksWithStatements } from './books/statements-input';
 import { computeBooksIncome, type BooksComputation } from './computation/business-books';
 import {
   isBusinessLossHead,
+  filedInTime,
   readBusinessLossBalances,
   settleBusinessLosses,
   type BusinessSettlement,
@@ -142,6 +143,8 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     .plus(books.speculativeIncome);
   const businessPre = businessRoom.isNegative() ? ZERO : businessRoom;
   let businessBlocked = false;
+  const timeliness = filedInTime(input);
+  let timelinessReported = false;
   const capitalGains = computeCapitalGains({ input, reader, trace, issues });
   const regimes = reader.stringList('REGIME.COMPARISON_CODES');
   if (regimes.length === 0 && !issues.hasBlockers()) {
@@ -184,7 +187,21 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
         houseProperty.contribution.isNegative() ? ZERO : houseProperty.contribution,
       ),
       currentPeriodCode: input.case.taxPeriod.periodCode,
+      carryForwardAllowed: timeliness !== 'LATE',
     });
+    if (
+      !timelinessReported &&
+      timeliness === 'LATE' &&
+      (businessSettlement.unabsorbedAgainstGains.greaterThan(0) ||
+        businessSettlement.currentYearSpeculativeLoss.greaterThan(0))
+    ) {
+      timelinessReported = true;
+      issues.warning(
+        'LOSS_NOT_CARRIED_FORWARD_LATE_RETURN',
+        "the return is filed after the s.139(1) due date, so the year's business and speculative loss cannot be carried forward (ss.72(3), 73(4), 80); unabsorbed depreciation still carries forward",
+        '/facts',
+      );
+    }
     const settledElsewhere = businessSettlement.lossAgainstOtherHeads.plus(
       businessSettlement.depreciationAgainstOtherHeads,
     );

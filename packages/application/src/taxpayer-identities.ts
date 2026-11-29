@@ -392,7 +392,10 @@ export class TaxpayerIdentityService {
     actor: ActorContext,
     clientId: UUID,
     representativeAssessee: boolean,
-    context: { purpose: 'RETURN_DRAFT' | 'RETURN_FREEZE'; caseId: UUID },
+    context: {
+      purpose: 'RETURN_DRAFT' | 'RETURN_FREEZE' | 'PORTAL_ARTIFACT_DECRYPTION';
+      caseId: UUID;
+    },
   ): Promise<ResolvedReturnIdentity> {
     const client = await this.clients.findById(actor.firmId, clientId);
     if (!client) throw new ServiceError('NOT_FOUND', `Client ${clientId} was not found`);

@@ -12,6 +12,8 @@ const FORMAT_BY_MIME: Readonly<Record<string, SourceFormat>> = Object.freeze({
   'text/plain': 'TEXT',
   'text/html': 'HTML',
   'application/pdf': 'PDF',
+  'application/octet-stream': 'BINARY',
+  'application/zip': 'BINARY',
   'image/png': 'IMAGE',
   'image/jpeg': 'IMAGE',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',

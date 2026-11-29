@@ -233,6 +233,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal-fetch-connector/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report whether local visible-browser acquisition is available */
+        get: operations["getPortalFetchConnectorStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/portal-fetch-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List official-data fetch runs for a case */
+        get: operations["listPortalFetchRuns"];
+        put?: never;
+        /**
+         * Create an authorised official-data fetch run
+         * @description Creates acquisition metadata only. Portal passwords, OTPs, CAPTCHA answers and browser cookies are never accepted.
+         */
+        post: operations["createPortalFetchRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-fetch-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a fetch run and every artifact state */
+        get: operations["getPortalFetchRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-fetch-runs/{runId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch visible-browser acquisition on the preparer machine */
+        post: operations["launchPortalFetchRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-fetch-runs/{runId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume acquisition or check pending AIS generation */
+        post: operations["resumePortalFetchRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-fetch-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an active fetch run and close its browser context */
+        post: operations["cancelPortalFetchRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-fetch-artifacts/{artifactId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry one failed artifact or check AIS generation again */
+        post: operations["retryPortalFetchArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/documents/upload-intents": {
         parameters: {
             query?: never;
@@ -2406,6 +2541,64 @@ export interface components {
             items: components["schemas"]["TaxCase"][];
             nextCursor?: string | null;
         };
+        PortalFetchRunCreate: {
+            /** @enum {string} */
+            authenticationMode: "TAXPAYER" | "ERI_PORTAL";
+            artifactKinds: ("PREFILL_JSON" | "AIS_JSON" | "AIS_PDF" | "TIS_PDF" | "FORM_26AS_TXT" | "FORM_26AS_PDF")[];
+            authorisationReference: string;
+        };
+        PortalFetchArtifact: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** @enum {string} */
+            kind: "PREFILL_JSON" | "AIS_JSON" | "AIS_PDF" | "TIS_PDF" | "FORM_26AS_TXT" | "FORM_26AS_PDF";
+            /** @enum {string} */
+            fetchStatus: "PENDING" | "AUTH_REQUIRED" | "PORTAL_REQUESTED" | "GENERATING" | "DOWNLOADING" | "NEEDS_USER_ACTION" | "DOWNLOADED" | "ALREADY_PRESENT" | "NO_DATA" | "RETRYABLE_FAILURE" | "FAILED" | "CANCELLED";
+            /** @enum {string} */
+            ingestionStatus: "NOT_READY" | "VALIDATING" | "REGISTERING" | "QUEUED" | "REVIEW_REQUIRED" | "STORED_UNREAD" | "COMPLETED" | "REJECTED_IDENTITY" | "EXTRACTION_FAILED" | "SCAN_FAILED" | "ALREADY_PRESENT";
+            portalReferenceId: string | null;
+            /** Format: uuid */
+            originalDocumentId: string | null;
+            /** Format: uuid */
+            derivativeDocumentId: string | null;
+            originalSha256: string | null;
+            userActionCode: string | null;
+            errorCode: string | null;
+            attemptCount: number;
+            /** Format: date-time */
+            retrievedAt: string | null;
+            version: number;
+        };
+        PortalFetchRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            authenticationMode: "TAXPAYER" | "ERI_PORTAL";
+            periodCode: string;
+            assessmentYear: string;
+            financialYear: string;
+            /** @enum {string} */
+            state: "DRAFT" | "AUTH_REQUIRED" | "RUNNING" | "NEEDS_USER_ACTION" | "GENERATING" | "COMPLETED" | "COMPLETED_WITH_ERRORS" | "CANCELLED" | "FAILED";
+            authorisationReference: string;
+            /** Format: uuid */
+            requestedBy: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            artifacts: components["schemas"]["PortalFetchArtifact"][];
+        };
         DocumentRegister: {
             documentType: string;
             filename: string;
@@ -3253,6 +3446,7 @@ export interface components {
             reconciliationType: "FORM16_TDS_VS_TAX_CREDITS" | "FORM16_SALARY_VS_INCOME_ITEMS" | "IMPORTS_VS_ENTERED";
             sourceA: string;
             sourceB: string;
+            sourceDocumentIds?: string[];
         };
         RuleReleaseSummary: {
             code: string;
@@ -4562,6 +4756,219 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPortalFetchConnectorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local connector availability */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** @enum {string} */
+                        mode: "LOCAL_VISIBLE_BROWSER";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPortalFetchRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fetch runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PortalFetchRun"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createPortalFetchRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalFetchRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Fetch run created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getPortalFetchRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fetch run detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    launchPortalFetchRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acquisition started; user authentication may be required */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    resumePortalFetchRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acquisition resumed */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    cancelPortalFetchRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fetch run cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    retryPortalFetchArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artifact acquisition restarted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFetchRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     createDocumentUploadIntent: {

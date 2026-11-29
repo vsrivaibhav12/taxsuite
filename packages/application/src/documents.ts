@@ -38,6 +38,7 @@ export interface UploadIntentInput {
   mimeType: string;
   sizeBytes: number;
   documentType: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface UploadIntentView {
@@ -131,7 +132,8 @@ function intentOf(record: SourceDocumentRecord): UploadIntent {
 }
 
 /** Content sniffing for the formats the upload boundary accepts. */
-export function detectContentType(bytes: Buffer): string | null {
+export function detectContentType(bytes: Buffer, filename = ''): string | null {
+  const lowerName = filename.toLowerCase();
   if (bytes.length >= 5 && bytes.subarray(0, 5).toString('latin1') === '%PDF-') {
     return 'application/pdf';
   }
@@ -154,19 +156,29 @@ export function detectContentType(bytes: Buffer): string | null {
     bytes[2] === 0x03 &&
     bytes[3] === 0x04
   ) {
+    if (lowerName.endsWith('.zip')) return 'application/zip';
     return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   }
   const text = bytes.toString('utf8');
+  if (lowerName.endsWith('.json') && /^[0-9a-f]{64}/i.test(text.slice(0, 64))) {
+    return 'application/octet-stream';
+  }
   const trimmed = text.trimStart();
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       JSON.parse(text);
       return 'application/json';
     } catch {
+      if (lowerName.endsWith('.json')) return 'application/octet-stream';
       return null;
     }
   }
-  if (text.length > 0 && !text.includes('\u0000')) return 'text/csv';
+  if (text.length > 0 && !text.includes('\u0000')) {
+    if (lowerName.endsWith('.txt') && text.includes('^') && /PART[-\s]*[IVX]+/i.test(text)) {
+      return 'text/plain';
+    }
+    return 'text/csv';
+  }
   return null;
 }
 
@@ -299,7 +311,7 @@ export class DocumentService {
       tokenHash,
       expiresAt: intent.expiresAt,
       createdBy: actor.userId,
-      intent: { maxBytes: intent.maxBytes },
+      intent: { maxBytes: intent.maxBytes, ...input.metadata },
     });
     await this.repository.appendAudit({
       firmId: actor.firmId,
@@ -355,7 +367,7 @@ export class DocumentService {
         `Uploaded ${bytes.length} bytes, intent reserved ${record.fileSizeBytes}`,
       );
     }
-    const detected = detectContentType(bytes);
+    const detected = detectContentType(bytes, record.originalFilename);
     if (!detected || detected !== record.mimeType) {
       throw new ServiceError(
         'VALIDATION_FAILED',
@@ -566,7 +578,7 @@ export class DocumentService {
     }
     const object = await this.storage.getObject(record.objectStorageKey);
     const actualSha = sha256Hex(object.body);
-    const detected = detectContentType(object.body);
+    const detected = detectContentType(object.body, record.originalFilename);
     try {
       verifyUploadedObject(
         intent,

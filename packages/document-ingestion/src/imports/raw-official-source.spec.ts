@@ -7,6 +7,7 @@ import {
 import { SYNTHETIC_FORM26AS_TEXT } from './fixtures';
 import { Form26asTextRawAdapter } from './raw-form26as-text';
 import type { RawLayoutAdapter, RawLayoutVersion } from './raw-official-source';
+import { PORTAL_ORIGINAL_CODE } from './portal-original';
 import {
   RAW_OFFICIAL_SOURCE_CODE,
   RAW_OFFICIAL_SOURCE_VERSION,
@@ -198,14 +199,12 @@ describe('Form 26AS text candidate adapter', () => {
 });
 
 describe('raw official source test executor', () => {
-  it('is not part of the production registry', () => {
+  it('keeps candidate raw adapters distinct and never registers the synthetic Form 16 parser', () => {
     const production = createProductionExtractionExecutor();
-    expect(
-      production
-        .descriptors()
-        .map((item) => item.extractorCode)
-        .sort(),
-    ).toEqual(['ais.json', 'form16.pdf', 'form26as.csv', 'prefill.json']);
+    const codes = production.descriptors().map((item) => item.extractorCode);
+    expect(codes).toContain(RAW_OFFICIAL_SOURCE_CODE);
+    expect(codes).toContain(PORTAL_ORIGINAL_CODE);
+    expect(codes).not.toContain('form16.synthetic');
   });
 
   it('routes FORM_26AS_RAW text/plain through the candidate adapter', async () => {

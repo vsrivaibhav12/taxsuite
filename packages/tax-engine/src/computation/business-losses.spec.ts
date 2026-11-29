@@ -125,6 +125,19 @@ describe('settling business losses', () => {
     expect(fixed(second.contribution)).toBe('-25000.00');
   });
 
+  it('does not carry the year loss forward when the return is late, but keeps depreciation (ss.72(3), 80)', () => {
+    const late = settle({
+      incomeBeforeDepreciation: d('-100000'),
+      depreciation: d('30000'),
+      speculativeIncome: d('-5000'),
+      carryForwardAllowed: false,
+    });
+    expect(fixed(late.carryForward.businessLoss)).toBe('0.00');
+    expect(fixed(late.carryForward.speculativeLoss)).toBe('0.00');
+    expect(fixed(late.carryForward.unabsorbedDepreciation)).toBe('30000.00');
+    expect(fixed(late.currentYearLoss)).toBe('100000.00');
+  });
+
   it('does not let unabsorbed depreciation lapse however old', () => {
     const result = settle({
       incomeBeforeDepreciation: d('100000'),
@@ -186,6 +199,45 @@ describe('business losses in a full computation', () => {
     expect(output.incomeByHead['BUSINESS_PROFESSION']).toBe('0.00');
     const booksDetail = output.selectedRegimeDetail?.businessBooks;
     expect(booksDetail?.settlement.carryForward.businessLoss).toBe('100000.00');
+  });
+
+  it('drops the year loss when the confirmed filing date is after the due date, and says so', () => {
+    const run = (filed: string) => {
+      const input = withFyPeriodCode(syntheticInput());
+      const fact = (n: number, factCode: string, value: string) =>
+        ({
+          id: ID(n),
+          factCode,
+          value,
+          valueType: 'DATE',
+          status: 'CONFIRMED',
+          version: 1,
+        }) as never;
+      return computeTaxCase(
+        syntheticRequest({
+          input: {
+            ...input,
+            incomeItems: [books({ netProfitPerBooks: '-100000.00' })],
+            capitalTransactions: [],
+            losses: [],
+            deductions: [],
+            credits: [],
+            facts: [fact(90, 'ITR_DUE_DATE', '2026-07-31'), fact(91, 'ITR_FILING_DATE', filed)],
+          },
+          rules: createAy202627Bundle(),
+        }),
+      );
+    };
+    const late = run('2026-08-05');
+    expect(late.selectedRegimeDetail?.businessBooks?.settlement.carryForward.businessLoss).toBe(
+      '0.00',
+    );
+    expect(JSON.stringify(late.warnings)).toContain('LOSS_NOT_CARRIED_FORWARD_LATE_RETURN');
+    const inTime = run('2026-07-31');
+    expect(inTime.selectedRegimeDetail?.businessBooks?.settlement.carryForward.businessLoss).toBe(
+      '100000.00',
+    );
+    expect(JSON.stringify(inTime.warnings)).not.toContain('LATE_RETURN');
   });
 
   it('uses a recorded brought-forward business loss against the year profit', () => {

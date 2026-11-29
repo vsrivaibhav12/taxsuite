@@ -8,6 +8,7 @@ import {
   type ItrDraftResult,
 } from './itr1-ay2026-27';
 import { mapBusiness } from './itr3-business';
+import { mapBusinessLosses, type LossMappingResult } from './itr3-losses';
 import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
 import { mapStatements } from './itr3-statements';
 import { toDecimal, toNumber } from './rupee';
@@ -212,6 +213,7 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   // ---- The statements and the business schedules.
   const built = statementsFromInput(input);
   let businessIncome = 0;
+  let losses: LossMappingResult | undefined;
   if (!built) {
     b.gap(
       `${base}/PARTA_BS`,
@@ -235,7 +237,16 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       statements,
       otherIncomeCreditedToPl: otherCredited,
     });
-    businessIncome = business.withheld ? 0 : business.incomeChargeable;
+    const settlement = computation.selectedRegimeDetail?.businessBooks?.settlement;
+    if (!business.withheld && settlement) {
+      losses = mapBusinessLosses(b, base, {
+        input,
+        settlement,
+        bpIncome: business.incomeChargeable,
+      });
+      // A loss is carried in the loss schedules; Part B-TI and the CYLA income column take a profit only.
+      businessIncome = Math.max(business.incomeChargeable, 0);
+    }
     if (built.missingStockFacts.length > 0) {
       b.gap(
         `${base}/TradingAccount`,
@@ -269,62 +280,33 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     (value) => !value.isZero(),
   );
 
-  // Loss schedules: business income alone, so each head's row simply passes it through.
-  b.set(
-    `${base}/ScheduleCYLA`,
-    structuredClone(ITR3_ZERO_SKELETON['ScheduleCYLA']),
-    'MAPPED_DERIVED',
-    'schema-required amounts default to zero',
-  );
-  b.set(
-    `${base}/ScheduleBFLA`,
-    structuredClone(ITR3_ZERO_SKELETON['ScheduleBFLA']),
-    'MAPPED_DERIVED',
-    'schema-required amounts default to zero',
-  );
-  b.set(
-    `${base}/ScheduleCFL`,
-    structuredClone(ITR3_ZERO_SKELETON['ScheduleCFL']),
-    'MAPPED_DERIVED',
-    'no loss is carried forward',
-  );
-  const pass = (head: string): void => {
+  // Loss schedules: written by mapBusinessLosses when the business was mapped; otherwise zero.
+  if (!losses) {
     b.set(
-      `${base}/ScheduleCYLA/${head}/IncCYLA`,
-      {
-        IncOfCurYrUnderThatHead: businessIncome,
-        HPlossCurYrSetoff: 0,
-        OthSrcLossNoRaceHorseSetoff: 0,
-        IncOfCurYrAfterSetOff: businessIncome,
-      },
+      `${base}/ScheduleCYLA`,
+      structuredClone(ITR3_ZERO_SKELETON['ScheduleCYLA']),
       'MAPPED_DERIVED',
-      'business income, no loss to set off',
+      'schema-required amounts default to zero',
     );
     b.set(
-      `${base}/ScheduleBFLA/${head}/IncBFLA`,
-      {
-        IncOfCurYrUndHeadFromCYLA: businessIncome,
-        BFUnabsorbedDeprSetoff: 0,
-        BFAllUs35Cl4Setoff: 0,
-        IncOfCurYrAfterSetOffBFLosses: businessIncome,
-      },
+      `${base}/ScheduleBFLA`,
+      structuredClone(ITR3_ZERO_SKELETON['ScheduleBFLA']),
       'MAPPED_DERIVED',
-      'business income, no brought-forward loss',
+      'schema-required amounts default to zero',
     );
-  };
-  pass('BusProfExclSpecProf');
-  b.set(
-    `${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`,
-    businessIncome,
-    'MAPPED_DERIVED',
-    'business income',
-  );
+    b.set(
+      `${base}/ScheduleCFL`,
+      structuredClone(ITR3_ZERO_SKELETON['ScheduleCFL']),
+      'MAPPED_DERIVED',
+      'no loss is carried forward',
+    );
+  }
   if (!stray) {
     b.gap(
       `${base}/ScheduleCYLA`,
       'NO_SOURCE',
       'loss set-off',
-      'Written for business income alone; any loss needs the set-off schedules',
+      "Written for business income alone; a set-off against another head needs that head's schedules",
     );
   }
 
@@ -375,7 +357,27 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     'total of the heads, no loss set off',
     true,
   );
-  b.amount(`${ti}/GrossTotalIncome`, s(headsTotal), 'total of the heads, no loss set off', true);
+  const broughtForwardSetOff = losses
+    ? losses.broughtForwardLossSetOff + losses.broughtForwardDepreciationSetOff
+    : 0;
+  b.set(
+    `${ti}/BroughtFwdLossesSetoff`,
+    broughtForwardSetOff,
+    'MAPPED_DERIVED',
+    'Schedule BFLA total of brought-forward losses and depreciation set off',
+  );
+  b.amount(
+    `${ti}/GrossTotalIncome`,
+    s(headsTotal.minus(broughtForwardSetOff)),
+    'balance after current-year loss set-off, less brought-forward set-off',
+    true,
+  );
+  b.set(
+    `${ti}/LossesOfCurrentYearCarriedFwd`,
+    losses?.currentYearLossCarried ?? 0,
+    'MAPPED_DERIVED',
+    "Schedule CFL, the year's loss carried forward",
+  );
   b.amount(
     `${ti}/DeductionsUndSchVIADtl/PartBchapterVIA`,
     computation.deductionsAllowed,

@@ -79,14 +79,18 @@ export class ImportReconciliationService {
     private readonly reviewer: ExtractedFactReviewer,
   ) {}
 
-  async run(actor: ActorContext, caseId: UUID): Promise<ReconciliationRecord> {
+  async run(
+    actor: ActorContext,
+    caseId: UUID,
+    sourceDocumentIds?: readonly UUID[],
+  ): Promise<ReconciliationRecord> {
     const taxCase = await this.requireCase(actor, caseId, true);
     const period = await this.cases.findPeriodByCode(taxCase.periodCode);
     const [income, credits, confirmed, loaded, person] = await Promise.all([
       this.inputs.listIncomeItems(actor.firmId, caseId),
       this.inputs.listTaxCredits(actor.firmId, caseId),
       this.workflow.listTaxFacts(actor.firmId, caseId, { status: 'CONFIRMED' }),
-      this.loadImportedFacts(actor, caseId),
+      this.loadImportedFacts(actor, caseId, false, sourceDocumentIds),
       this.people.clientFor(actor.firmId, taxCase.clientId),
     ]);
 
@@ -326,9 +330,16 @@ export class ImportReconciliationService {
     actor: ActorContext,
     caseId: UUID,
     includeRejected = false,
+    sourceDocumentIds?: readonly UUID[],
   ): Promise<LoadedFact[]> {
-    const documents = (await this.workflow.listDocuments(actor.firmId, caseId)).filter((document) =>
-      (IMPORT_DOCUMENT_TYPES as readonly string[]).includes(document.documentType),
+    if (sourceDocumentIds?.length === 0) {
+      throw new ServiceError('VALIDATION_FAILED', 'sourceDocumentIds cannot be empty');
+    }
+    const selected = sourceDocumentIds ? new Set(sourceDocumentIds) : null;
+    const documents = (await this.workflow.listDocuments(actor.firmId, caseId)).filter(
+      (document) =>
+        (IMPORT_DOCUMENT_TYPES as readonly string[]).includes(document.documentType) &&
+        (!selected || selected.has(document.id)),
     );
     const loaded: LoadedFact[] = [];
     for (const document of documents) {

@@ -2,6 +2,13 @@
 
 Status: framework built and tested on synthetic data (23 November 2026). **No official compatibility is claimed.** No genuine AIS, Form 26AS or prefill download has been tested, because none has been supplied and authorised.
 
+**Update 29 November 2026:** candidate raw adapters now also run in production as owner-unverified
+layouts, consistent with the build-then-owner-verify direction. Their output remains proposal-only and
+unknown layouts fail closed. The table below describes the validation-readiness state at 23 November;
+it is not a statement that candidate code no longer exists. The new portal acquisition workflow is
+covered by synthetic artifact tests and a PostgreSQL/API integration fixture, but has not yet been
+exercised against the authenticated live portal.
+
 ## 1. Two separate tracks
 
 | Track | Reads | Code | Status |

@@ -22,7 +22,10 @@ test.describe('imports and reconciliation', () => {
       await page.goto(caseUrl());
       const area = section(page);
       await expect(area.getByText('No imports yet.')).toBeVisible();
-      await expect(area.getByText('A raw portal download is not read.')).toBeVisible();
+      await expect(area.getByText('Fetch official data', { exact: true })).toBeVisible();
+      await expect(
+        area.getByText('raw layouts remain owner-unverified', { exact: false }),
+      ).toBeVisible();
 
       await importFile(page, 'Annual Information Statement (AIS)', {
         name: 'ais-synthetic.json',

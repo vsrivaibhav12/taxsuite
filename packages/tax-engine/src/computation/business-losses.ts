@@ -20,6 +20,24 @@ export function isBusinessLossHead(lossHeadCode: string): boolean {
   return lossHeadCode in BUSINESS_LOSS_HEADS;
 }
 
+function confirmedDate(input: TaxCaseInput, code: string): string | undefined {
+  const value = input.facts.find(
+    (item) => item.factCode === code && item.status === 'CONFIRMED',
+  )?.value;
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+/**
+ * Whether this return is filed by the s.139(1) due date, from the confirmed facts ITR_FILING_DATE
+ * and ITR_DUE_DATE; 'UNKNOWN' when either is missing (A-108, owner-unverified).
+ */
+export function filedInTime(input: TaxCaseInput): 'IN_TIME' | 'LATE' | 'UNKNOWN' {
+  const filed = confirmedDate(input, 'ITR_FILING_DATE');
+  const due = confirmedDate(input, 'ITR_DUE_DATE');
+  if (filed === undefined || due === undefined) return 'UNKNOWN';
+  return filed <= due ? 'IN_TIME' : 'LATE';
+}
+
 export interface BusinessLossBalance {
   lossId: UUID;
   kind: BusinessLossKind;
@@ -122,7 +140,14 @@ export function settleBusinessLosses(args: {
   balances: BusinessLossBalance[];
   otherRoom: Decimal;
   currentPeriodCode: string;
+  /**
+   * False when the return is filed after the s.139(1) due date: ss.72(3), 73(4) and 80 then bar
+   * carrying the year's business and speculative loss forward (assumption A-108). Unabsorbed
+   * depreciation is exempt (s.32(2)); a loss set off in the year is unaffected.
+   */
+  carryForwardAllowed?: boolean;
 }): BusinessSettlement {
+  const carryAllowed = args.carryForwardAllowed !== false;
   const balances = args.balances.map((balance) => ({ ...balance }));
   let income = args.incomeBeforeDepreciation.minus(args.depreciation);
   let currentLoss = ZERO;
@@ -162,7 +187,7 @@ export function settleBusinessLosses(args: {
   const lossAgainstOtherHeads = min(currentLoss, otherRoom);
   otherRoom = otherRoom.minus(lossAgainstOtherHeads);
   const unabsorbedAgainstGains = currentLoss.minus(lossAgainstOtherHeads);
-  const businessLossCarried = unabsorbedAgainstGains;
+  const businessLossCarried = carryAllowed ? unabsorbedAgainstGains : ZERO;
 
   // s.73: speculative losses only against speculative income.
   speculative = speculative.minus(take('SPECULATIVE', speculative));
@@ -203,7 +228,7 @@ export function settleBusinessLosses(args: {
   const carriedSpeculative = balances
     .filter((balance) => balance.kind === 'SPECULATIVE')
     .reduce((sum, balance) => sum.plus(balance.remaining), ZERO)
-    .plus(speculativeLoss);
+    .plus(carryAllowed ? speculativeLoss : ZERO);
 
   return {
     businessIncome: income,

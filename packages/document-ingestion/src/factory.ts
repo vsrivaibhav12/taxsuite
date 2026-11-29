@@ -21,6 +21,11 @@ import { AisJsonRawAdapter } from './imports/raw-ais-json';
 import { Form26asTextRawAdapter } from './imports/raw-form26as-text';
 import { PrefillJsonRawAdapter } from './imports/raw-prefill-json';
 import {
+  PORTAL_ORIGINAL_CODE,
+  PORTAL_ORIGINAL_VERSION,
+  PortalOriginalExtractor,
+} from './imports/portal-original';
+import {
   RAW_OFFICIAL_SOURCE_CODE,
   RAW_OFFICIAL_SOURCE_VERSION,
   RawLayoutRegistry,
@@ -32,11 +37,10 @@ import { ExtractorRegistry } from './registry';
  * The single production registry. API inline execution and the BullMQ worker
  * must both call this factory so their behaviour cannot drift.
  *
- * Registered: the reviewed single-layout Form 16 PDF parser and the three
- * structured import adapters (prefill JSON, AIS JSON, Form 26AS CSV), which read
- * TaxSuite import contracts, not official portal layouts. Form 16 JSON is
- * deliberately unsupported: the synthetic fixture parser is a test double and
- * is never part of a production registry.
+ * Registered: the reviewed single-layout Form 16 PDF parser, the three
+ * structured TaxSuite contracts, and the candidate raw portal layouts. Raw
+ * candidates stay explicitly owner-unverified and emit proposals only. Form 16
+ * JSON is deliberately unsupported: its synthetic parser is a test double.
  */
 export function createProductionExtractionExecutor(): RegistryExtractionExecutor {
   const registry = new ExtractorRegistry();
@@ -44,6 +48,12 @@ export function createProductionExtractionExecutor(): RegistryExtractionExecutor
   registry.register(new PrefillJsonExtractor());
   registry.register(new AisJsonExtractor());
   registry.register(new Form26asCsvExtractor());
+  const rawLayouts = new RawLayoutRegistry();
+  rawLayouts.register(new Form26asTextRawAdapter());
+  rawLayouts.register(new AisJsonRawAdapter());
+  rawLayouts.register(new PrefillJsonRawAdapter());
+  registry.register(new RawOfficialSourceExtractor(rawLayouts));
+  registry.register(new PortalOriginalExtractor());
   return new RegistryExtractionExecutor(registry, (request: ExtractionRequest) => {
     if (request.documentType === 'FORM_16' && request.mimeType === 'application/pdf') {
       return { extractorCode: FORM16_PDF_CODE, parserVersion: FORM16_PDF_VERSION };
@@ -56,6 +66,25 @@ export function createProductionExtractionExecutor(): RegistryExtractionExecutor
     }
     if (request.documentType === 'FORM_26AS' && request.mimeType === 'text/csv') {
       return { extractorCode: FORM26AS_CSV_CODE, parserVersion: FORM26AS_CSV_VERSION };
+    }
+    if (
+      request.documentType === 'AIS_DOWNLOAD' ||
+      request.documentType === 'FORM_26AS_DOWNLOAD' ||
+      request.documentType === 'AIS_PDF' ||
+      request.documentType === 'TIS_PDF' ||
+      request.documentType === 'FORM_26AS_PDF'
+    ) {
+      return { extractorCode: PORTAL_ORIGINAL_CODE, parserVersion: PORTAL_ORIGINAL_VERSION };
+    }
+    if (
+      (request.documentType === 'FORM_26AS_RAW' && request.mimeType === 'text/plain') ||
+      (request.documentType === 'AIS_RAW' && request.mimeType === 'application/json') ||
+      (request.documentType === 'TAXPAYER_PREFILL_RAW' && request.mimeType === 'application/json')
+    ) {
+      return {
+        extractorCode: RAW_OFFICIAL_SOURCE_CODE,
+        parserVersion: RAW_OFFICIAL_SOURCE_VERSION,
+      };
     }
     return null;
   });
