@@ -700,3 +700,53 @@ describe('ITR-3 AY 2026-27: schedules behind the taxes paid', () => {
     expect(rules).toEqual(expect.arrayContaining([1004]));
   });
 });
+
+describe('ITR-3 AY 2026-27: Chapter VI-A', () => {
+  const ROOT = '/ITR/ITR3';
+  const elections = [
+    { id: ID(903), electionCode: 'REGIME_PREFERENCE', selectedValue: 'OLD_REGIME' },
+  ];
+  const claim = (n: number, provisionCode: string, amount: string) => ({
+    id: ID(n),
+    provisionCode,
+    claimedAmount: amount,
+    approvedAmount: amount,
+    evidenceStatus: 'SUPPORTED',
+    details: {},
+  });
+
+  it('writes the allowed deductions by section with the part totals Part B-TI repeats', () => {
+    const { draft, computation } = lossIssues({
+      elections,
+      deductions: [claim(90, '80C', '150000.00'), claim(91, '80D', '25000.00')],
+    } as unknown as Partial<TaxCaseInput>);
+    expect(computation.deductionsAllowed).toBe('175000.00');
+    const p = draft.payload;
+    expect(at(p, `${ROOT}/ScheduleVIA/DeductUndChapVIA/Section80C`)).toBe(150000);
+    expect(at(p, `${ROOT}/ScheduleVIA/DeductUndChapVIA/TotPartBchapterVIA`)).toBe(175000);
+    expect(at(p, `${ROOT}/PartB-TI/DeductionsUndSchVIADtl/PartBchapterVIA`)).toBe(175000);
+    expect(at(p, `${ROOT}/PartB-TI/DeductionsUndSchVIADtl/TotDeductUndSchVIA`)).toBe(175000);
+    expect(at(p, `${ROOT}/PartB-TI/TotalIncome`)).toBe(
+      Number(computation.totalIncome.split('.')[0]),
+    );
+    expect(checkPortalRules(p)).toEqual([]);
+    expect(
+      draft.mapping.some(
+        (entry) => entry.path === `${ROOT}/Schedule80C` && entry.status === 'NO_SOURCE',
+      ),
+    ).toBe(true);
+  });
+
+  it('catches a Part B total that is not the sum of its sections', () => {
+    const { draft } = lossIssues({
+      elections,
+      deductions: [claim(90, '80C', '150000.00')],
+    } as unknown as Partial<TaxCaseInput>);
+    const tampered = structuredClone(draft.payload);
+    const via = at(tampered, `${ROOT}/ScheduleVIA/DeductUndChapVIA`) as Record<string, number>;
+    via['TotPartBchapterVIA'] = (via['TotPartBchapterVIA'] ?? 0) + 1000;
+    expect(checkPortalRules(tampered).map((violation) => violation.rule)).toEqual(
+      expect.arrayContaining([790]),
+    );
+  });
+});

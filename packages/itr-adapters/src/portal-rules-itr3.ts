@@ -31,6 +31,37 @@ function numberAt(root: Json | undefined, path: string): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+const VIA_PART_B = [
+  'Section80C',
+  'Section80CCC',
+  'Section80CCDEmployeeOrSE',
+  'Section80CCD1B',
+  'Section80CCDEmployer',
+  'Section80D',
+  'Section80DD',
+  'Section80DDB',
+  'Section80E',
+  'Section80EE',
+  'Section80EEA',
+  'Section80EEB',
+  'Section80G',
+  'Section80GG',
+  'Section80GGA',
+  'Section80GGC',
+];
+const VIA_PART_CA_D = ['Section80TTA', 'Section80TTB', 'Section80U', 'AnyOthSec80CCH'];
+const VIA_PART_C = [
+  'Section80IA',
+  'Section80IAB',
+  'Section80IB',
+  'Section80IBA',
+  'Section80IC',
+  'Section80JJA',
+  'Section80JJAA',
+  'Section80QQB',
+  'Section80RRB',
+];
+
 export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
   const out: PortalRuleViolation[] = [];
   const base = '/ITR/ITR3';
@@ -777,6 +808,59 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
       'Losses of the year to be carried forward should equal the total of current-year losses in Schedule CFL',
     );
   }
+  // ---- Schedule VIA (rules 790, 791, 793, 942, 943).
+  const viaPart = (group: string, fields: string[]): number =>
+    fields.reduce((total, key) => total + n(`ScheduleVIA/${group}/${key}`), 0);
+  for (const group of ['DeductUndChapVIA', 'UsrDeductUndChapVIA']) {
+    if (at(itr, `ScheduleVIA/${group}`) === undefined) continue;
+    equal(
+      790,
+      `${base}/ScheduleVIA/${group}/TotPartBchapterVIA`,
+      numberAt(itr, `ScheduleVIA/${group}/TotPartBchapterVIA`),
+      viaPart(group, VIA_PART_B),
+      'In Chapter VI-A, Part B should equal the individual deductions claimed',
+    );
+    equal(
+      791,
+      `${base}/ScheduleVIA/${group}/TotPartCAandDchapterVIA`,
+      numberAt(itr, `ScheduleVIA/${group}/TotPartCAandDchapterVIA`),
+      viaPart(group, VIA_PART_CA_D),
+      'In Chapter VI-A, Parts CA and D should equal the individual deductions claimed',
+    );
+    equal(
+      793,
+      `${base}/ScheduleVIA/${group}/TotPartCchapterVIA`,
+      numberAt(itr, `ScheduleVIA/${group}/TotPartCchapterVIA`),
+      viaPart(group, VIA_PART_C),
+      'In Chapter VI-A, Part C should equal the total of its sections',
+    );
+  }
+  equal(
+    942,
+    `${base}/PartB-TI/DeductionsUndSchVIADtl/PartBchapterVIA`,
+    numberAt(itr, 'PartB-TI/DeductionsUndSchVIADtl/PartBchapterVIA'),
+    n('ScheduleVIA/DeductUndChapVIA/TotPartBchapterVIA') +
+      n('ScheduleVIA/DeductUndChapVIA/TotPartCAandDchapterVIA'),
+    'Part B-TI deductions 12(a) should equal Parts B and CA and D of Schedule VIA',
+  );
+  equal(
+    943,
+    `${base}/PartB-TI/DeductionsUndSchVIADtl/PartCchapterVIA`,
+    numberAt(itr, 'PartB-TI/DeductionsUndSchVIADtl/PartCchapterVIA'),
+    n('ScheduleVIA/DeductUndChapVIA/TotPartCchapterVIA'),
+    'Part B-TI deductions 12(b) should equal Part C of Schedule VIA',
+  );
+  equal(
+    935,
+    `${base}/PartB-TI/TotalIncome`,
+    numberAt(itr, 'PartB-TI/TotalIncome'),
+    Math.max(
+      n('PartB-TI/GrossTotalIncome') - n('PartB-TI/DeductionsUndSchVIADtl/TotDeductUndSchVIA'),
+      0,
+    ),
+    'Total income should be gross total income less Chapter VI-A deductions',
+  );
+
   // ---- Taxes paid and the schedules behind them (rules 961, 971, 986, 987, 1003 to 1011, 1023, 1029).
   const paidRoot = 'PartB_TTI/TaxPaid/TaxesPaid';
   const rowsOf = (path: string): Json[] => {

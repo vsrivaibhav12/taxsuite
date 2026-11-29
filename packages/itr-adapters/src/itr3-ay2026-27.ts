@@ -9,6 +9,7 @@ import {
 } from './itr1-ay2026-27';
 import { mapHouseProperty } from './itr1-ay2026-27';
 import { mapOtherSourcesSchedule, mapSalarySchedule } from './itr-heads';
+import { mapScheduleVia } from './itr-via';
 import { mapTaxesPaidSchedules } from './itr-taxes-paid';
 import { mapBusiness } from './itr3-business';
 import { mapBusinessLosses, type LossMappingResult } from './itr3-losses';
@@ -272,7 +273,9 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   // ---- The other heads: Schedules S, HP and OS, and the rows that carry them through the loss schedules.
   const heads = computation.incomeByHead;
   const salary = parseMoney(heads['SALARY'] ?? '0');
-  const houseProperty = parseMoney(heads['HOUSE_PROPERTY'] ?? '0');
+  // House property before any set-off: the loss schedules apply the brought-forward and
+  // current-year losses to it, so Part B-TI must start from this figure.
+  const houseProperty = parseMoney(detail.houseProperty.incomeBeforeSetOff);
   const otherSources = parseMoney(heads['OTHER_SOURCES'] ?? '0');
   const capitalGains = parseMoney(heads['CAPITAL_GAINS'] ?? '0');
   const hpDetail = detail.houseProperty;
@@ -482,23 +485,32 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     'MAPPED_DERIVED',
     "Schedule CFL, the year's losses carried forward",
   );
-  b.amount(
+  // Schedule VIA: the deductions the engine allowed, by section, and the totals Part B-TI repeats.
+  const via = mapScheduleVia(b, `${base}/ScheduleVIA`, detail, computation.deductionsAllowed);
+  b.set(
     `${ti}/DeductionsUndSchVIADtl/PartBchapterVIA`,
-    computation.deductionsAllowed,
-    'deductionsAllowed',
+    via.partBAndCaD,
+    'MAPPED_DERIVED',
+    'Schedule VIA, Part B plus Parts CA and D',
   );
-  b.amount(
+  b.set(
+    `${ti}/DeductionsUndSchVIADtl/PartCchapterVIA`,
+    via.partC,
+    'MAPPED_DERIVED',
+    'Schedule VIA, Part C',
+  );
+  b.set(
     `${ti}/DeductionsUndSchVIADtl/TotDeductUndSchVIA`,
-    computation.deductionsAllowed,
-    'deductionsAllowed',
-    true,
+    via.partBAndCaD + via.partC,
+    'MAPPED_DERIVED',
+    'Schedule VIA total',
   );
-  if (!parseMoney(computation.deductionsAllowed).isZero()) {
+  if (via.partBAndCaD + via.partC > 0) {
     b.gap(
-      `${base}/ScheduleVIA`,
+      `${base}/Schedule80C`,
       'NO_SOURCE',
       'Chapter VI-A deductions',
-      'Chapter VI-A deductions are carried in Part B-TI but Schedule VIA and its sub-schedules are not built for ITR-3',
+      'The sub-schedules behind a Chapter VI-A claim (80C, 80D, 80G and the others) are not built for ITR-3; the portal checks the claim against them',
     );
   }
   b.amount(`${ti}/TotalIncome`, computation.totalIncome, 'totalIncome');
