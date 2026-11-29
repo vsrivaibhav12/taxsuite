@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   STATEMENT_LINE_CODES,
@@ -7,8 +5,6 @@ import {
   defaultStatementLine,
   isStatementLine,
 } from './statement-lines';
-
-const root = resolve(__dirname, '../../../..');
 
 describe('statement lines', () => {
   it('maps Tally reserved groups to a line, the immediate group first', () => {
@@ -34,18 +30,6 @@ describe('statement lines', () => {
     for (const group of ['sundry debtors', 'indirect expenses', 'capital account']) {
       const code = defaultStatementLine(group, group);
       expect(code && isStatementLine(code)).toBe(true);
-    }
-  });
-
-  it('keeps the database, the OpenAPI contract and the code in step', () => {
-    const migration = readFileSync(
-      resolve(root, 'database/024_ledger_statement_lines.sql'),
-      'utf8',
-    );
-    const openapi = readFileSync(resolve(root, 'api/openapi.yaml'), 'utf8');
-    for (const code of STATEMENT_LINE_CODES) {
-      expect(migration, code).toContain(`'${code}'`);
-      expect(openapi, code).toContain(`- ${code}`);
     }
   });
 

@@ -148,6 +148,8 @@ const BY_GROUP: Readonly<Record<string, StatementLineCode>> = Object.freeze({
   'unsecured loans': 'BS_LOAN_UNSECURED_OTHER',
   'loans & advances (asset)': 'BS_ADVANCES_RECOVERABLE',
   'deposits (asset)': 'BS_DEPOSITS',
+  // Tally's reserved "Profit & Loss A/c" sits directly under the root: profit brought forward (A-056).
+  primary: 'BS_RESERVE_OTHER',
   'stock-in-hand': 'STOCK_LEDGER',
   'duties & taxes': 'BS_CURRENT_LIABILITY_OTHER',
   provisions: 'BS_PROVISION_OTHER',
