@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { apiFetch } from '../../../../lib/api';
 import {
-  BOOKS_LINES,
+  BOOKS_LINE_GROUPS,
   BOOKS_LINE_LABELS,
   canConfirm,
   connectorMessage,
@@ -17,6 +17,7 @@ import {
   type TallyHandshake,
 } from '../../../../lib/books';
 import type { CanvasData } from '../../../../lib/canvas-data';
+import { CanvasBusinessFacts } from './canvas-business-facts';
 import { problemText } from '../../../../lib/workbench';
 
 const API = '/api/v1';
@@ -143,7 +144,9 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
         setError(await problemText(response));
         return;
       }
-      setMessage('Books confirmed. Nothing computes from them yet.');
+      setMessage(
+        'Books confirmed. Answer the business questions below, then take a new input snapshot.',
+      );
       await loadList();
       await loadDetail(detail.id);
     } finally {
@@ -310,10 +313,14 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
                       }}
                     >
                       <option value="">Unmapped</option>
-                      {BOOKS_LINES.map((line) => (
-                        <option key={line} value={line}>
-                          {BOOKS_LINE_LABELS[line]}
-                        </option>
+                      {BOOKS_LINE_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.lines.map((line) => (
+                            <option key={line} value={line}>
+                              {BOOKS_LINE_LABELS[line]}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </td>
@@ -351,11 +358,13 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
             </button>
           </div>
           <p className="canvas-faint canvas-small">
-            Classification is a working label, not an ITR schedule line. Profit and loss, balance
-            sheet schedules and Form 3CD arrive with the regular-books engine.
+            Each ledger is placed on a trading, profit and loss or balance sheet line. The ITR-3
+            draft is built from these placements once the books are confirmed and the closing stock
+            is entered; the manufacturing account and Form 3CD are not built yet.
           </p>
         </section>
       ) : null}
+      <CanvasBusinessFacts data={data} />
     </div>
   );
 }

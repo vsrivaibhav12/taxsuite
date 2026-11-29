@@ -107,6 +107,60 @@ export const BOOKS_LINE_LABELS: Readonly<Record<BooksLine, string>> = Object.fre
 
 export const BOOKS_LINES = Object.freeze(Object.keys(BOOKS_LINE_LABELS) as BooksLine[]);
 
+/** Picker sections, in the order a preparer thinks of the statements; every line is in exactly one. */
+const GROUP_RULES: ReadonlyArray<{ label: string; test: (code: string) => boolean }> = [
+  {
+    label: 'Trading account',
+    test: (c) => /^PL_(SALES|PROFESSION|PURCHASES|CARRIAGE|POWER_FUEL_DIRECT|OTHER_DIRECT)/.test(c),
+  },
+  { label: 'Profit and loss: other income', test: (c) => c.startsWith('PL_INCOME') },
+  { label: 'Profit and loss: expenses', test: (c) => c.startsWith('PL_EXP') },
+  { label: 'Profit and loss: tax', test: (c) => c.startsWith('PL_TAX') },
+  {
+    label: 'Balance sheet: capital, reserves and loans',
+    test: (c) => /^BS_(CAPITAL$|RESERVE|LOAN|DEFERRED_TAX_LIABILITY|ADVANCE_)/.test(c),
+  },
+  {
+    label: 'Balance sheet: current liabilities and provisions',
+    test: (c) => /^BS_(CREDITORS|LEASE|ACCRUED|CURRENT_LIABILITY|PROVISION)/.test(c),
+  },
+  {
+    label: 'Balance sheet: fixed assets and investments',
+    test: (c) => /^BS_(FIXED|ACCUMULATED_DEPRECIATION|CAPITAL_WORK|INVESTMENT)/.test(c),
+  },
+  {
+    label: 'Balance sheet: current assets',
+    test: (c) =>
+      /^BS_(DEBTORS|CASH|BANK|OTHER_CURRENT|ADVANCES_RECOVERABLE|DEPOSITS|BALANCE_REVENUE|MISC|DEFERRED_TAX_ASSET|ACCUMULATED_LOSS)/.test(
+        c,
+      ),
+  },
+  { label: 'Stock and other', test: (c) => c === 'STOCK_LEDGER' || c === 'NOT_APPLICABLE' },
+];
+const COARSE_LABEL = 'Working labels (coarse)';
+
+export interface BooksLineGroup {
+  label: string;
+  lines: BooksLine[];
+}
+
+/** The 94 lines as picker sections: the coarse working labels first, then the statement lines. */
+export const BOOKS_LINE_GROUPS: readonly BooksLineGroup[] = Object.freeze(
+  (() => {
+    const groups: BooksLineGroup[] = [{ label: COARSE_LABEL, lines: [] }];
+    for (const rule of GROUP_RULES) groups.push({ label: rule.label, lines: [] });
+    for (const line of BOOKS_LINES) {
+      if (!/^(PL_|BS_|STOCK_LEDGER|NOT_APPLICABLE)/.test(line)) {
+        groups[0]?.lines.push(line);
+        continue;
+      }
+      const index = GROUP_RULES.findIndex((rule) => rule.test(line));
+      (index === -1 ? groups[0] : groups[index + 1])?.lines.push(line);
+    }
+    return groups.filter((group) => group.lines.length > 0);
+  })(),
+);
+
 export function formatFromFileName(name: string): 'JSON' | 'CSV' | null {
   const lower = name.toLowerCase();
   if (lower.endsWith('.json')) return 'JSON';

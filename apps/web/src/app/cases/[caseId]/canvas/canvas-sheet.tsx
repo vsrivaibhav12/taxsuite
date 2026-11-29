@@ -329,9 +329,9 @@ export function CanvasSheet({
             onChanged={onChanged}
           />
           <Gated>
-            Only presumptive income (ss.44AD, 44ADA, 44AE) is computed. A Tally trial balance can be
-            imported in the Books drawer, but regular books of account and Form 3CD do not feed a
-            computation yet.
+            Presumptive income (ss.44AD, 44ADA, 44AE) and business income on regular books are
+            computed. Import and confirm a Tally trial balance in the Books drawer and answer the
+            business questions there; the manufacturing account and Form 3CD are not built yet.
           </Gated>
         </Card>
       ) : null}
