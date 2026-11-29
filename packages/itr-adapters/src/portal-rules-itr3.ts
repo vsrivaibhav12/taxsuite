@@ -488,6 +488,21 @@ export function checkItr3(itr: Json, tolerance: number): PortalRuleViolation[] {
   );
   const cyla = 'ScheduleCYLA';
   equal(
+    571,
+    `${base}/${cyla}/Salary/IncCYLA/IncOfCurYrUnderThatHead`,
+    numberAt(itr, `${cyla}/Salary/IncCYLA/IncOfCurYrUnderThatHead`),
+    numberAt(itr, 'ScheduleS/TotIncUnderHeadSalaries'),
+    'Salary income in Schedule CYLA should equal the income under the head salaries in Schedule S',
+  );
+  const hpTotal = numberAt(itr, 'ScheduleHP/TotalIncomeChargeableUnHP');
+  equal(
+    552,
+    `${base}/${cyla}/HP/IncCYLA/IncOfCurYrUnderThatHead`,
+    numberAt(itr, `${cyla}/HP/IncCYLA/IncOfCurYrUnderThatHead`),
+    hpTotal === undefined ? undefined : Math.max(hpTotal, 0),
+    'House property income in Schedule CYLA should equal the income chargeable in Schedule HP',
+  );
+  equal(
     560,
     `${base}/${cyla}/BusProfExclSpecProf/IncCYLA/IncOfCurYrAfterSetOff`,
     numberAt(itr, `${cyla}/BusProfExclSpecProf/IncCYLA/IncOfCurYrAfterSetOff`),

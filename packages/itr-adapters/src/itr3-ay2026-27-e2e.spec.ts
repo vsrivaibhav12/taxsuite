@@ -475,3 +475,91 @@ describe('ITR-3 AY 2026-27: business loss schedules', () => {
     expect(checkPortalRules(tampered).length).toBeGreaterThan(0);
   });
 });
+
+// ---- Salary, house property and other sources beside the business.
+const employment = {
+  id: ID(60),
+  headCode: 'SALARY',
+  sourceName: 'Employer A',
+  grossAmount: '600000.00',
+  exemptAmount: '0.00',
+  currencyCode: 'INR',
+  details: {
+    employerName: 'Employer A',
+    employerTan: 'BLRA12345B',
+    employerAddress: {
+      addrDetail: '1 MG Road',
+      cityOrTownOrDistrict: 'Bengaluru',
+      stateCode: '15',
+      pinCode: '560001',
+    },
+  },
+};
+
+const interest = (n: number, subheadCode: string, amount: string) => ({
+  id: ID(n),
+  headCode: 'OTHER_SOURCES',
+  subheadCode,
+  sourceName: subheadCode,
+  grossAmount: amount,
+  exemptAmount: '0.00',
+  currencyCode: 'INR',
+  details: {},
+});
+
+const letOut = {
+  id: ID(65),
+  headCode: 'HOUSE_PROPERTY',
+  subheadCode: 'LET_OUT',
+  sourceName: 'Flat in Pune',
+  grossAmount: '120000.00',
+  exemptAmount: '0.00',
+  currencyCode: 'INR',
+  details: {
+    propertyType: 'LET_OUT',
+    tenantName: 'Ravi Kumar',
+    address: {
+      addrDetail: '14 Park Street',
+      cityOrTownOrDistrict: 'Pune',
+      stateCode: '27',
+      countryCode: '91',
+      pinCode: '411001',
+    },
+  },
+};
+
+describe('ITR-3 AY 2026-27: salary, house property and other sources beside the business', () => {
+  const ROOT = '/ITR/ITR3';
+  const withHeads = () =>
+    ({
+      incomeItems: [
+        business,
+        employment,
+        interest(61, 'SAVINGS_ACCOUNT_INTEREST', '40000.00'),
+        interest(62, 'FIXED_DEPOSIT_INTEREST', '60000.00'),
+        letOut,
+      ],
+    }) as unknown as Partial<TaxCaseInput>;
+
+  it('writes the three schedules and carries each head through the set-off schedules', () => {
+    const { draft, computation, unexplained } = lossIssues(withHeads());
+    expect(unexplained).toEqual([]);
+    const p = draft.payload;
+    // 6,00,000 less the 75,000 standard deduction under the new regime.
+    expect(computation.incomeByHead['SALARY']).toBe('525000.00');
+    expect(computation.incomeByHead['OTHER_SOURCES']).toBe('100000.00');
+    expect(at(p, `${ROOT}/ScheduleS/TotIncUnderHeadSalaries`)).toBe(
+      Number(computation.incomeByHead['SALARY'].split('.')[0]),
+    );
+    expect(at(p, `${ROOT}/ScheduleOS/IncChargeable`)).toBe(100000);
+    expect(at(p, `${ROOT}/ScheduleCYLA/Salary/IncCYLA/IncOfCurYrAfterSetOff`)).toBe(
+      Number(computation.incomeByHead['SALARY'].split('.')[0]),
+    );
+    expect(
+      at(p, `${ROOT}/ScheduleBFLA/OthSrcExclRaceHorse/IncBFLA/IncOfCurYrAfterSetOffBFLosses`),
+    ).toBe(100000);
+    const total = Number(computation.totalIncome.split('.')[0]);
+    expect(at(p, `${ROOT}/PartB-TI/TotalIncome`)).toBe(total);
+    expect(checkPortalRules(p)).toEqual([]);
+  });
+});

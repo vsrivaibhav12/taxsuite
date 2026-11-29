@@ -7,6 +7,8 @@ import {
   type ItrDraftInput,
   type ItrDraftResult,
 } from './itr1-ay2026-27';
+import { mapHouseProperty } from './itr1-ay2026-27';
+import { mapOtherSourcesSchedule, mapSalarySchedule } from './itr-heads';
 import { mapBusiness } from './itr3-business';
 import { mapBusinessLosses, type LossMappingResult } from './itr3-losses';
 import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
@@ -257,28 +259,56 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
     }
   }
 
-  // ---- Heads other than business: amounts only; their schedules are not built.
+  // ---- The other heads: Schedules S, HP and OS, and the rows that carry them through the loss schedules.
   const heads = computation.incomeByHead;
   const salary = parseMoney(heads['SALARY'] ?? '0');
   const houseProperty = parseMoney(heads['HOUSE_PROPERTY'] ?? '0');
   const otherSources = parseMoney(heads['OTHER_SOURCES'] ?? '0');
   const capitalGains = parseMoney(heads['CAPITAL_GAINS'] ?? '0');
-  if (
-    heads['SALARY'] !== undefined ||
-    heads['HOUSE_PROPERTY'] !== undefined ||
-    heads['OTHER_SOURCES'] !== undefined ||
-    heads['CAPITAL_GAINS'] !== undefined
-  ) {
+  const hpDetail = detail.houseProperty;
+  if (input.incomeItems.some((item) => item.headCode === 'SALARY')) {
+    mapSalarySchedule(b, base, {
+      input,
+      detail,
+      salaryIncome: salary,
+      identity: request.identity,
+    });
+  }
+  if (heads['HOUSE_PROPERTY'] !== undefined || hpDetail.properties.length > 0) {
+    mapHouseProperty(b, `${base}/ScheduleHP`, input, hpDetail, { itr1Limits: false });
+  }
+  if (input.incomeItems.some((item) => item.headCode === 'OTHER_SOURCES')) {
+    mapOtherSourcesSchedule(b, base, {
+      input,
+      otherIncome: otherSources,
+      skeleton: ITR3_ZERO_SKELETON['ScheduleOS'],
+    });
+  }
+  if (heads['CAPITAL_GAINS'] !== undefined || input.capitalTransactions.length > 0) {
     b.gap(
-      base,
+      `${base}/ScheduleCG`,
       'NO_SOURCE',
-      'income heads',
-      'Salary, house property, other sources and capital gains are carried in Part B-TI but their schedules and the loss set-off between heads are not built for ITR-3; do not file from this draft',
+      'income head CAPITAL_GAINS',
+      'Capital gains are carried in Part B-TI but Schedule CG and the special-rate schedules are not built for ITR-3; do not file from this draft',
     );
   }
-  const stray = [salary, houseProperty, otherSources, capitalGains].some(
-    (value) => !value.isZero(),
-  );
+  const hpLossPresent =
+    houseProperty.isNegative() ||
+    (hpDetail.broughtForward?.length ?? 0) > 0 ||
+    !parseMoney(hpDetail.lossCarriedForward).isZero();
+  if (hpLossPresent) {
+    b.gap(
+      `${base}/ScheduleCYLA`,
+      'NO_SOURCE',
+      'house property loss',
+      'A house property loss or a brought-forward house property loss needs its set-off against the other heads, which is not built for ITR-3 yet; do not file from this draft',
+    );
+  }
+  const rupees = (value: ReturnType<typeof parseMoney>): number =>
+    value.toDecimalPlaces(0, 4).toNumber();
+  const salaryRupees = rupees(salary);
+  const hpRupees = rupees(houseProperty.isNegative() ? parseMoney('0') : houseProperty);
+  const osRupees = rupees(otherSources);
 
   // Loss schedules: written by mapBusinessLosses when the business was mapped; otherwise zero.
   if (!losses) {
@@ -301,14 +331,67 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
       'no loss is carried forward',
     );
   }
-  if (!stray) {
-    b.gap(
-      `${base}/ScheduleCYLA`,
-      'NO_SOURCE',
-      'loss set-off',
-      "Written for business income alone; a set-off against another head needs that head's schedules",
+  // The other heads pass through the set-off schedules unchanged; a loss between heads is the gap above.
+  const carry = (
+    cylaRow: string,
+    bflaRow: string,
+    amount: number,
+    cylaExtra: Record<string, number>,
+    bflaExtra: Record<string, number>,
+  ): void => {
+    b.set(
+      `${base}/ScheduleCYLA/${cylaRow}/IncCYLA`,
+      {
+        IncOfCurYrUnderThatHead: amount,
+        ...cylaExtra,
+        IncOfCurYrAfterSetOff: amount,
+      },
+      'MAPPED_DERIVED',
+      'income of the head, no loss set off against it',
+    );
+    b.set(
+      `${base}/ScheduleBFLA/${bflaRow}/IncBFLA`,
+      {
+        IncOfCurYrUndHeadFromCYLA: amount,
+        ...bflaExtra,
+        IncOfCurYrAfterSetOffBFLosses: amount,
+      },
+      'MAPPED_DERIVED',
+      'income of the head, no brought-forward loss set off against it',
+    );
+  };
+  if (heads['SALARY'] !== undefined) {
+    carry(
+      'Salary',
+      'Salary',
+      salaryRupees,
+      { HPlossCurYrSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
+      {},
     );
   }
+  if (heads['HOUSE_PROPERTY'] !== undefined) {
+    carry(
+      'HP',
+      'HP',
+      hpRupees,
+      { BusLossSetoff: 0, OthSrcLossNoRaceHorseSetoff: 0 },
+      { BFlossPrevYrUndSameHeadSetoff: 0, BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
+    );
+  }
+  if (heads['OTHER_SOURCES'] !== undefined) {
+    carry(
+      'OthSrcExclRaceHorse',
+      'OthSrcExclRaceHorse',
+      osRupees,
+      { HPlossCurYrSetoff: 0, BusLossSetoff: 0 },
+      { BFUnabsorbedDeprSetoff: 0, BFAllUs35Cl4Setoff: 0 },
+    );
+  }
+  b.override(
+    `${base}/ScheduleBFLA/IncomeOfCurrYrAftCYLABFLA`,
+    (losses?.businessAfterBroughtForward ?? 0) + salaryRupees + hpRupees + osRupees,
+    'sum of the heads after set-off',
+  );
 
   // ---- Part B - TI.
   const ti = `${base}/PartB-TI`;
