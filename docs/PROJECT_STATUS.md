@@ -1,6 +1,6 @@
 # SVMD TaxSuite — Project status
 
-**Authoritative status document. Last verified: 2026-11-24.**
+**Authoritative status document. Last verified: 2026-11-29 (`pnpm verify` passed: 1408 unit tests passed, 1 skipped; 138 browser tests passed, 1 skipped; 23 migrations).**
 Where this document conflicts with an older report, this document wins for current state.
 Historical checkpoint reports remain in `docs/` as dated evidence and are not rewritten.
 
@@ -52,7 +52,7 @@ release.
 | `pnpm format:check` | passed |
 | `pnpm validate:rules` | passed (rule and release schemas; no rule files or releases present) |
 | `pnpm validate:fixtures` | passed (1 golden slot `DRAFT`, 0 approved) |
-| `pnpm validate:openapi` | passed (85 operations as of 23 November 2026) |
+| `pnpm validate:openapi` | passed (137 operations as of 29 November 2026) |
 | `pnpm test:dev-auth` | 9/9 (production refusal, discovery/JWKS, token, denial, redirect allowlist, picker form-action policy, PKCE/state, replay, expiry) |
 | `pnpm test:e2e` | 34 Playwright tests: 33 passed and the headed-only PDF check skipped in headless; `E2E_HEADED=1` runs all three document-review checks including the PDF capture; screenshots in `docs/evidence/p4/` |
 | `pnpm test` with restricted roles, `CI=true` | 12 packages, 64 test files, 491 passed, 1 skipped |
@@ -483,7 +483,7 @@ Counts are purpose-specific; they are not interchangeable and not a measure of t
 ### Backlog
 
 `docs/backlog.csv` has 77 tickets (data rows counted from the `Status` column):
-**Done 7, In Progress 30, Not Started 32, Blocked 8**. The eight blocked tickets are `QA-001A`,
+**Done 7, In Progress 41, Not Started 21, Blocked 8**. The eight blocked tickets are `QA-001A`,
 `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-005`; the five LEGAL tickets are the R2
 `LEGAL_SOURCE_REQUIRED` queue (1961 Act ss. 288A/288B rounding, 2025 Act s. 516 rounding, 1962
 Rule 119A interest-base rounding, 2026 Rules interest-base rounding, and the new provision-level

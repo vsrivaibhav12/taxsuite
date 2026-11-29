@@ -26,5 +26,5 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Loss set-off (house property only) | A-026, A-037 | UNVERIFIED | | Other loss heads still block the run; per-year allocation of brought-forward loss added for ITR-2 |
 | ITR-2 adapter and JSON export | A-038 to A-040 | UNVERIFIED | | Built 2026-11-27; journey in `e2e/26-itr2-journey.spec.ts`; portal rules not coded; needs a portal upload test |
 | Books import (Tally trial balance, tie-outs, ledger classification) | A-041, A-042, A-056 | UNVERIFIED | | Built 2026-11-28; file import plus live connector client (TallyConnector 2.0.1, checked against its mock Tally only); nothing computes from books |
-| Capital gains | | UNVERIFIED | | Not built yet |
+| Capital gains (engine, ss.54 family exemptions, s.115BBH, s.74 losses, ITR-2 schedules) | A-060..A-088 | UNVERIFIED | | Built 2026-11-28/29; open items in `docs/ITR2_CAPITAL_GAINS_OPEN_QUESTIONS.md` |
 | Canvas workspace and design system | | UNVERIFIED | | |
