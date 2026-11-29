@@ -10,14 +10,14 @@ The 21 November remediation added migration `006_privilege_separation`, mandator
 The 22 November Wave 2 remediation added versioned rounding policies, confirmed-snapshot-only FINAL computation, statutory-instruction interest, the calculation-run API and persistence (migrations 007–008), the reviewer screen and engineering-only maker-checker decisions. No tax provision or expected fixture result changed and no statutory release exists. The same day added SEC-003 (P4 Increment 0: development OIDC provider, synthetic seed, auth orchestration and HTTP sign-in evidence); P4 Increment 1 then added the Playwright suite, curated screenshots and usability report, moving SEC-003 to Done. WF-001A moved to In Progress when increments 1–4 landed. The 22 November correctness cycle added C1
 (release-driven regime election resolution) and C2 (interest no longer treated as zero when
 uncomputable) plus a blocked `LEGAL-005` specification ticket for statutory interest. Status counts
-are Done 7, In Progress 41, Not Started 21, Blocked 8.
+are Done 7, In Progress 44, Not Started 18, Blocked 8.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
 | Done | 7 | Acceptance criteria, tests, runtime and approvals all satisfied |
-| In Progress | 41 | Substantive work exists; named criteria remain |
+| In Progress | 44 | Substantive work exists; named criteria remain |
 | Blocked | 8 | External decision, source or CA action required |
-| Not Started | 21 | No substantive implementation |
+| Not Started | 18 | No substantive implementation |
 
 The eight blocked tickets are `QA-001A`, `QA-001C`, `ERI-001` and `LEGAL-001`–`LEGAL-005`. The five
 LEGAL tickets are the R2 `LEGAL_SOURCE_REQUIRED` queue: `LEGAL-001` (1961 Act ss. 288A/288B
@@ -98,10 +98,10 @@ interest releases, not engineering-only computation.
 | API-001 | 1 | Expose typed tax-input resource APIs | In Progress | Income items, deduction claims, tax credits and elections expose list/create/read/update/delete with decimal strings, ETag `If-Match` (412 on stale), append-only revisions and firm/case scope; runtime-tested. Capital transactions and losses remain contract-only, and the post-approval delete lock is not implemented. |
 | REC-003 | 3 | Expose reconciliation result and reviewer-resolution APIs | Done | `GET` run detail, paginated item list, a run-summary list (newest first, no item detail, never recomputed) and `PATCH` item resolution are implemented and contract-tested. Resolution records code, mandatory note, reviewer and time, uses If-Match (412 on stale), writes a tax-input revision and audit event, and returns 404 across firms. |
 | TAX-PGBP-001 | 8 | Implement presumptive taxation engine (44AD/44ADA/44AE) | In Progress | Presumptive engine (44AD/44ADA/44AE) built 2026-11-27; owner-unverified (A-028, A-029). |
-| TAX-PGBP-002 | 8 | Implement normal-books P&L and depreciation engine | Not Started | Not started. |
-| TAX-PGBP-003 | 8 | Implement disallowances and Tally tax-adjustment mapping | Not Started | Not started. |
+| TAX-PGBP-002 | 8 | Implement normal-books P&L and depreciation engine | In Progress | Book profit, s.32 block depreciation and the trading, profit and loss and balance sheet statements from a confirmed trial balance built 2026-11-29; manufacturing account not built; owner-unverified (A-090, A-093 to A-097). |
+| TAX-PGBP-003 | 8 | Implement disallowances and Tally tax-adjustment mapping | In Progress | Disallowances and allowances by section and the Tally ledger-to-statement-line mapping built 2026-11-29; ledger classification by name and the web mapping screens still open; owner-unverified (A-091, A-094). |
 | ITR-005 | 8 | Build AY 2026-27 ITR-4 adapter | In Progress | ITR-4 adapter, portal rules, Category B/D warnings built; owner-unverified (A-031..A-035). |
-| ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | Not Started | Not started. |
+| ITR-006 | 8 | Build AY 2026-27 ITR-3 adapter | In Progress | ITR-3 adapter built 2026-11-29 for business income on regular books: statements, Part A-OI, Schedule BP, depreciation, B-TI and B-TTI, with ITR-3 portal rules; other heads, loss set-off and Schedule VIA are gaps; owner-unverified (A-098 to A-102). |
 
 ## Tickets advanced this cycle (Wave 2 remediation — 22 November 2026)
 
