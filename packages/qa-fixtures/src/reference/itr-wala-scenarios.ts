@@ -519,6 +519,65 @@ function capitalGainScenarios(): ItrWalaDifferentialScenario[] {
       },
     ),
     make(
+      'AY2026-CG-MIXED-BUCKETS-LOW-INCOME',
+      'No salary: 1,00,000 short-term equity, 2,00,000 long-term equity and 1,50,000 other long-term gains share the unused basic exemption, highest rate first.',
+      [],
+      [
+        equity('cg14', '2025-06-01', '2025-12-01', '400000.00', '300000.00'),
+        equity('cg15', '2023-01-01', '2025-08-01', '600000.00', '400000.00'),
+        transfer('cg16', 'UNLISTED_SHARES', '2022-01-01', '2025-10-01', '650000.00', '500000.00'),
+      ],
+      {
+        capital_gains: { stcg_111a: 100_000, ltcg_112a: 200_000, ltcg_other: 150_000 },
+      },
+      [
+        {
+          field: 'OLD.taxBeforeInterest',
+          ours: '9750',
+          reference: '0',
+          reason:
+            'After the basic exemption and the Rs 1,25,000 s.112A exemption, Rs 75,000 of the other long-term gain is taxed at 12.5% (Rs 9,375 plus cess). The reference gives the old-regime rebate against that tax; TaxSuite follows the department and gives it on slab tax only (A-066), the same adjudicated difference as AY2026-CG-OLD-REGIME-REBATE-ON-SPECIAL.',
+          legalBasis:
+            'Income-tax Act, 1961 s.87A; Finance Act 2025 amendment; CBDT Circular 13/2025',
+        },
+      ],
+    ),
+    make(
+      'AY2026-CG-LTCG-112A-BELOW-EXEMPTION',
+      'A 1,00,000 long-term equity gain stays under the Rs 1,25,000 exemption, on salary.',
+      [salaryItem('sa19', '900000.00')],
+      [equity('cg17', '2023-01-01', '2025-08-01', '500000.00', '400000.00')],
+      { salary: { gross: 900_000, professional_tax: 0 }, capital_gains: { ltcg_112a: 100_000 } },
+    ),
+    make(
+      'AY2026-CG-SLAB-AND-SPECIAL-ON-SALARY',
+      'Salary with a slab-rate debt-fund gain, a short-term equity gain and a long-term equity gain.',
+      [salaryItem('sa20', '800000.00')],
+      [
+        transfer('cg18', 'DEBT_OTHER_MF', '2025-05-01', '2025-09-01', '450000.00', '400000.00'),
+        equity('cg19', '2025-06-01', '2025-12-01', '350000.00', '300000.00'),
+        equity('cg20', '2023-01-01', '2025-08-01', '700000.00', '500000.00'),
+      ],
+      {
+        salary: { gross: 800_000, professional_tax: 0 },
+        capital_gains: { stcg_slab: 50_000, stcg_111a: 50_000, ltcg_112a: 200_000 },
+      },
+    ),
+    make(
+      'AY2026-CG-ALL-BUCKETS-WITH-VDA',
+      'Salary with equity, other long-term and virtual-digital-asset gains together.',
+      [salaryItem('sa21', '2000000.00')],
+      [
+        equity('cg21', '2023-01-01', '2025-08-01', '900000.00', '500000.00'),
+        transfer('cg22', 'UNLISTED_SHARES', '2022-01-01', '2025-10-01', '800000.00', '500000.00'),
+        transfer('cg23', 'VDA_CRYPTO', '2025-05-01', '2025-09-01', '250000.00', '0.00'),
+      ],
+      {
+        salary: { gross: 2_000_000, professional_tax: 0 },
+        capital_gains: { ltcg_112a: 400_000, ltcg_other: 300_000, vda: 250_000 },
+      },
+    ),
+    make(
       'AY2026-CG-STCG-SLAB-WITH-SALARY',
       'A 1,50,000 short-term debt-fund gain taxed at slab rates, on salary.',
       [salaryItem('sa13', '900000.00')],

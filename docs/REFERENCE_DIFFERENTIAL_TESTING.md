@@ -56,7 +56,11 @@ Each scenario compares:
 - total income per regime; and
 - tax before interest per regime.
 
-Interest, credits, capital gains, presumptive income, retirement exemptions and unsupported income heads are deliberately outside the first comparison set.
+Interest, credits, presumptive income, retirement exemptions and unsupported income heads are outside the comparison set.
+
+## Capital-gains scenarios
+
+Thirteen static scenarios plus four mixed-bucket cases (AY2026-CG-*) compare positive gains in the five reference buckets (111A, 112A, 112, slab-rate, VDA): basic-exemption absorption order, the Rs 1,25,000 s.112A exemption, surcharge bands and marginal relief. The reference models no loss set-off and no indexed option for pre-July-2024 property, so TaxSuite's category netting, cross-category set-off and excess-tax relief (A-081, A-083) cannot be compared here; they rest on the unit tests and the ITR-2 portal-rule checks. Two scenarios carry an adjudicated EXPECTED_DIFF on the old-regime rebate against s.112 tax (A-066).
 
 ## Seeded fuzz scenarios
 
