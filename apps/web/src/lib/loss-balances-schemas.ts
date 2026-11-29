@@ -125,6 +125,12 @@ export const lossBalanceFormSchema = z.object({
     .string()
     .trim()
     .max(40, { message: 'Keep the acknowledgement number to 40 characters or fewer.' }),
+  priorReturnFilingDate: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || isCalendarDate(value), {
+      message: 'Use a valid calendar date in YYYY-MM-DD form, or leave it empty.',
+    }),
   sourceReference: z
     .string()
     .trim()
@@ -161,6 +167,9 @@ function buildDetails(values: LossBalanceFormValues): Record<string, unknown> {
   };
   if (values.priorReturnAckNumber !== '') {
     details.priorReturnAckNumber = values.priorReturnAckNumber;
+  }
+  if (values.priorReturnFilingDate !== '') {
+    details.priorReturnFilingDate = values.priorReturnFilingDate;
   }
   if (values.note !== '') {
     details.note = values.note;
@@ -216,6 +225,7 @@ export function lossBalancePatchForChanges(
     next.section139_1Status !== previous.section139_1Status ||
     next.rollForwardStatus !== previous.rollForwardStatus ||
     next.priorReturnAckNumber !== previous.priorReturnAckNumber ||
+    next.priorReturnFilingDate !== previous.priorReturnFilingDate ||
     next.note !== previous.note
   ) {
     patch.details = buildDetails(next);

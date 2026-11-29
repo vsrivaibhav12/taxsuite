@@ -23,6 +23,7 @@ const baseForm: LossBalanceFormValues = {
   carryForwardExpiryDate: '2032-03-31',
   verifiedStatus: 'VERIFIED',
   rollForwardStatus: 'CONFIRMED_FROM_PRIOR_ITR',
+  priorReturnFilingDate: '',
   priorReturnAckNumber: '987654321012345',
   sourceReference: 'ITR-2 AY 2024-25 Schedule CFL',
   note: 'Verified against filed acknowledgement',
@@ -160,5 +161,23 @@ describe('loss balance exact BigInt totals', () => {
   it('sums balances in integer paise without floating point', () => {
     expect(formatPaise(sumAmountPaise(['0.10', '0.20', '85000.50']))).toBe('85000.80');
     expect(formatPaise(sumAmountPaise([null, undefined, '']))).toBe('0.00');
+  });
+});
+
+describe('prior return filing date', () => {
+  it('is written to the details when given and validated as a calendar date', () => {
+    const parsed = lossBalanceFormSchema.parse({
+      ...baseForm,
+      priorReturnFilingDate: '2024-07-29',
+    });
+    expect(buildLossBalancePayload(parsed).details).toMatchObject({
+      priorReturnFilingDate: '2024-07-29',
+    });
+    expect(
+      lossBalanceFormSchema.safeParse({ ...baseForm, priorReturnFilingDate: '2024-02-30' }).success,
+    ).toBe(false);
+    expect(
+      buildLossBalancePayload(lossBalanceFormSchema.parse(baseForm)).details,
+    ).not.toHaveProperty('priorReturnFilingDate');
   });
 });

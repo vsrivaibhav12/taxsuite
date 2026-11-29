@@ -111,18 +111,26 @@ function activeBand(bands: readonly SlabBand[], income: Decimal): SlabBand {
 }
 
 /**
- * Surcharge when part of the income is taxed at special rates (capital gains). The tax on that
- * part carries the surcharge at the band rate but never above `specialCapRate` (provisos to
- * ss.111A, 112, 112A). Marginal relief compares the total payable with what would be payable on
- * an income of exactly the threshold. The statute does not say how a mixed income shrinks to the
- * threshold; every part is shrunk in proportion, as the open-source reference does (assumption
- * A-074, owner-unverified). The band is chosen on total income, so the 25% and 37% bands, which
- * are tested without special-rate income, are not modelled for such cases.
+ * Surcharge when part of the income is taxed at special rates (capital gains). Surcharge on the
+ * tax on gains under ss.111A, 112 and 112A is capped at `specialCapRate`; virtual digital
+ * asset income (s.115BBH) is not capped. The bands above that rate (25% and 37%) are tested on
+ * total income excluding the capped gains; when only total income including them passes
+ * Rs 2 crore the rate is the capped one on the whole tax. Marginal relief compares the total
+ * payable with that on an income of exactly the threshold; the statute does not say how a mixed
+ * income shrinks to it, so every part that counts toward the tested income is shrunk in
+ * proportion, as the open-source reference does (assumption A-074, owner-unverified).
+ * Dividend income, which the statute also excludes from the higher-band test, is not modelled.
  */
 export function computeMixedSurcharge(args: {
   slabTaxAfterRebate: Decimal;
   normalIncome: Decimal;
-  specials: ReadonlyArray<{ taxable: Decimal; inTotalIncome: Decimal; rate: Decimal }>;
+  specials: ReadonlyArray<{
+    taxable: Decimal;
+    inTotalIncome: Decimal;
+    rate: Decimal;
+    /** True when the surcharge on this part's tax is capped (ss.111A, 112, 112A). */
+    capped: boolean;
+  }>;
   specialTax: Decimal;
   totalIncome: Decimal;
   regime: string;
@@ -132,34 +140,56 @@ export function computeMixedSurcharge(args: {
   trace: CalculationTraceBuilder;
   issues: IssueCollector;
 }): Decimal {
-  const { totalIncome, regime, slabs, reader, trace, issues } = args;
+  const { totalIncome, regime, slabs, reader, trace, issues, specialCapRate } = args;
   const parameterCode = `SURCHARGE.BANDS.${regime}`;
   if (!reader.has(parameterCode)) return ZERO;
   const bands = readBands(reader, parameterCode, issues);
   if (bands.length === 0) return ZERO;
-  const band = activeBand(bands, totalIncome);
-  const capped = (rate: Decimal): Decimal =>
-    rate.greaterThan(args.specialCapRate) ? args.specialCapRate : rate;
 
-  let surcharge = args.slabTaxAfterRebate
-    .times(band.rate)
-    .plus(args.specialTax.times(capped(band.rate)));
+  const cappedIncome = args.specials
+    .filter((part) => part.capped)
+    .reduce((sum, part) => sum.plus(part.inTotalIncome), ZERO);
+  const excluding = totalIncome.minus(cappedIncome);
+  const higher = (band: SlabBand): boolean => band.rate.greaterThan(specialCapRate);
+  const measureOf = (band: SlabBand): Decimal => (higher(band) ? excluding : totalIncome);
+
+  let band = bands[0] as SlabBand;
+  for (const candidate of bands) {
+    if (measureOf(candidate).greaterThanOrEqualTo(candidate.from)) band = candidate;
+  }
+  const partRate = (rate: Decimal, capped: boolean): Decimal =>
+    capped && rate.greaterThan(specialCapRate) ? specialCapRate : rate;
+  const partTax = (part: { taxable: Decimal; rate: Decimal }): Decimal =>
+    part.taxable.times(part.rate);
+  const specialSurchargeAt = (rate: Decimal): Decimal =>
+    args.specials.reduce(
+      (sum, part) => sum.plus(partTax(part).times(partRate(rate, part.capped))),
+      ZERO,
+    );
+
+  let surcharge = args.slabTaxAfterRebate.times(band.rate).plus(specialSurchargeAt(band.rate));
   let relief = ZERO;
-  if (reader.boolean('SURCHARGE.MARGINAL_RELIEF', false) && band.from.gt(0) && totalIncome.gt(0)) {
+  const measure = measureOf(band);
+  if (reader.boolean('SURCHARGE.MARGINAL_RELIEF', false) && band.from.gt(0) && measure.gt(0)) {
     let belowRate = ZERO;
     for (const candidate of bands) {
       if (candidate.from.lessThan(band.from)) belowRate = candidate.rate;
     }
-    const excess = totalIncome.minus(band.from);
-    const shrink = excess.dividedBy(totalIncome);
+    const excess = measure.minus(band.from);
+    const shrink = excess.dividedBy(measure);
     const slabAtThreshold = taxForBands(args.normalIncome.times(ONE.minus(shrink)), slabs);
-    const specialAtThreshold = args.specials.reduce((sum, part) => {
-      const taxable = part.taxable.minus(part.inTotalIncome.times(shrink));
-      return taxable.greaterThan(0) ? sum.plus(taxable.times(part.rate)) : sum;
-    }, ZERO);
-    const taxAtThreshold = slabAtThreshold
-      .times(ONE.plus(belowRate))
-      .plus(specialAtThreshold.times(ONE.plus(capped(belowRate))));
+    // Total-income bands shrink every part; higher bands shrink only the income that was tested.
+    const shrinks = (part: { capped: boolean }): boolean => !higher(band) || !part.capped;
+    const atThreshold = args.specials.map((part) => {
+      const taxable = shrinks(part)
+        ? part.taxable.minus(part.inTotalIncome.times(shrink))
+        : part.taxable;
+      return { ...part, taxable: taxable.greaterThan(0) ? taxable : ZERO };
+    });
+    const taxAtThreshold = atThreshold.reduce(
+      (sum, part) => sum.plus(partTax(part).times(ONE.plus(partRate(belowRate, part.capped)))),
+      slabAtThreshold.times(ONE.plus(belowRate)),
+    );
     const payable = args.slabTaxAfterRebate.plus(args.specialTax).plus(surcharge);
     const over = payable.minus(taxAtThreshold.plus(excess));
     if (over.gt(0)) {
@@ -172,10 +202,10 @@ export function computeMixedSurcharge(args: {
     label: `${regime} regime surcharge on slab and special-rate tax`,
     amount: formatDecimal(surcharge),
     method:
-      'slab tax x band rate + special-rate tax x min(band rate, cap); marginal relief on a proportional income mix',
+      'slab tax x band rate + special-rate tax x band rate (capped parts at the cap); marginal relief on a proportional income mix',
     legalProvision: reader.citation(parameterCode)?.legalProvision,
     ruleParameterCode: parameterCode,
-    explanation: `Total income ${formatDecimal(totalIncome)}, band from ${formatDecimal(band.from)} at ${formatDecimal(band.rate)}; relief ${formatDecimal(relief)} (A-074).`,
+    explanation: `Total income ${formatDecimal(totalIncome)}, tested income ${formatDecimal(measure)}, band from ${formatDecimal(band.from)} at ${formatDecimal(band.rate)}; relief ${formatDecimal(relief)} (A-074).`,
   });
   return surcharge;
 }

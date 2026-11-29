@@ -256,6 +256,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
                 ? bucket.gain.plus(regimeGains.exemption112A)
                 : bucket.gain,
             rate: bucket.rate as Decimal,
+            capped: bucket.code !== 'VDA_115BBH',
           })),
         specialTax,
         totalIncome,

@@ -53,6 +53,11 @@ function defaultsFor(item: CapitalTransaction | null): CapitalTransactionFormVal
     transferExpenses: item?.transferExpenses ?? '0.00',
     sttAmount: item?.sttAmount ?? '0.00',
     fmv31Jan2018: detail(item?.details?.fmv31Jan2018),
+    buyerName: detail(item?.details?.buyerName),
+    buyerPan: detail(item?.details?.buyerPan),
+    buyerSharePercent: detail(item?.details?.buyerSharePercent),
+    buyerAddress: detail(item?.details?.buyerAddress),
+    buyerPin: detail(item?.details?.buyerPin),
     exemptionSection: (['54', '54F', '54EC'].includes(detail(item?.details?.exemptionSection))
       ? detail(item?.details?.exemptionSection)
       : '') as CapitalTransactionFormValues['exemptionSection'],
@@ -87,6 +92,11 @@ function normalized(values: CapitalTransactionFormValues): CapitalTransactionFor
     transferExpenses: values.transferExpenses.trim(),
     sttAmount: values.sttAmount.trim(),
     fmv31Jan2018: values.fmv31Jan2018.trim(),
+    buyerName: values.buyerName.trim(),
+    buyerPan: values.buyerPan.trim().toUpperCase(),
+    buyerSharePercent: values.buyerSharePercent.trim(),
+    buyerAddress: values.buyerAddress.trim(),
+    buyerPin: values.buyerPin.trim(),
     exemptionSection: values.exemptionSection,
     propertyKind: values.propertyKind,
     newAssetCost: values.newAssetCost.trim(),
@@ -400,6 +410,61 @@ function CapitalTransactionForm({
               <option value="OTHER">Land or other building</option>
             </select>
           </Field>
+        ) : null}
+        {watch('assetClass') === 'IMMOVABLE_PROPERTY' ? (
+          <>
+            <Field id="cg-buyer-name" label="Buyer name" error={errors.buyerName?.message}>
+              <input
+                id="cg-buyer-name"
+                maxLength={120}
+                aria-invalid={Boolean(errors.buyerName)}
+                {...register('buyerName')}
+              />
+            </Field>
+            <Field id="cg-buyer-pan" label="Buyer PAN (optional)" error={errors.buyerPan?.message}>
+              <input
+                id="cg-buyer-pan"
+                maxLength={10}
+                aria-invalid={Boolean(errors.buyerPan)}
+                {...register('buyerPan')}
+              />
+            </Field>
+            <Field
+              id="cg-buyer-share"
+              label="Buyer share of the sale (%)"
+              error={errors.buyerSharePercent?.message}
+            >
+              <input
+                id="cg-buyer-share"
+                inputMode="decimal"
+                placeholder="100"
+                aria-invalid={Boolean(errors.buyerSharePercent)}
+                {...register('buyerSharePercent')}
+              />
+            </Field>
+            <Field id="cg-buyer-pin" label="Property PIN code" error={errors.buyerPin?.message}>
+              <input
+                id="cg-buyer-pin"
+                inputMode="numeric"
+                maxLength={6}
+                aria-invalid={Boolean(errors.buyerPin)}
+                {...register('buyerPin')}
+              />
+            </Field>
+            <Field
+              id="cg-buyer-address"
+              label="Property address"
+              error={errors.buyerAddress?.message}
+              wide
+            >
+              <input
+                id="cg-buyer-address"
+                maxLength={300}
+                aria-invalid={Boolean(errors.buyerAddress)}
+                {...register('buyerAddress')}
+              />
+            </Field>
+          </>
         ) : null}
         <Field
           id="cg-exemption"

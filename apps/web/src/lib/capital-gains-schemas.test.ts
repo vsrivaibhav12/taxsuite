@@ -28,6 +28,11 @@ const baseForm: CapitalTransactionFormValues = {
   transferExpenses: '450.25',
   sttAmount: '295.00',
   fmv31Jan2018: '962.00',
+  buyerName: '',
+  buyerPan: '',
+  buyerSharePercent: '',
+  buyerAddress: '',
+  buyerPin: '',
   exemptionSection: '',
   propertyKind: '',
   newAssetCost: '',
@@ -281,5 +286,42 @@ describe('reinvestment exemption details', () => {
     ).toEqual({
       details: expect.objectContaining({ newAssetCost: '900000.00' }),
     });
+  });
+});
+
+describe('transferee details on a property sale', () => {
+  const sale: CapitalTransactionFormValues = {
+    ...baseForm,
+    assetClass: 'IMMOVABLE_PROPERTY',
+    buyerName: 'Synthetic Buyer',
+    buyerPan: 'abcde1234f',
+    buyerSharePercent: '50',
+    buyerAddress: '12 Example Road',
+    buyerPin: '560001',
+  };
+
+  it('writes the buyer details for property only', () => {
+    const parsed = capitalTransactionFormSchema.parse(sale);
+    expect(buildCapitalTransactionPayload(parsed).details).toMatchObject({
+      buyerName: 'Synthetic Buyer',
+      buyerPan: 'ABCDE1234F',
+      buyerSharePercent: '50',
+      buyerPin: '560001',
+    });
+    expect(
+      buildCapitalTransactionPayload({ ...parsed, assetClass: 'LISTED_EQUITY' }).details,
+    ).not.toHaveProperty('buyerName');
+  });
+
+  it('rejects a malformed PAN, share or PIN code', () => {
+    expect(capitalTransactionFormSchema.safeParse({ ...sale, buyerPan: 'ABC' }).success).toBe(
+      false,
+    );
+    expect(
+      capitalTransactionFormSchema.safeParse({ ...sale, buyerSharePercent: '150' }).success,
+    ).toBe(false);
+    expect(capitalTransactionFormSchema.safeParse({ ...sale, buyerPin: '5600' }).success).toBe(
+      false,
+    );
   });
 });

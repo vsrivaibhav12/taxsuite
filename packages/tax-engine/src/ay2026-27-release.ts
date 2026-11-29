@@ -457,7 +457,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     FA25,
     A(
       'A-012',
-      'Old-regime surcharge up to 37%; the 15% cap on dividend and capital-gain income is not modelled.',
+      'Old-regime surcharge up to 37%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); dividend income is not modelled.',
     ),
   ),
   'CG.PERIOD.FROM': cite(
@@ -535,7 +535,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     ITA,
     A(
       'A-073',
-      'Income from transfer of a virtual digital asset is taxed at 30% on consideration less cost of acquisition, with no other deduction, no set-off of loss, no carry-forward and no basic-exemption adjustment; the 15% surcharge cap and no s.87A rebate are assumed (owner-unverified).',
+      'Income from transfer of a virtual digital asset is taxed at 30% on consideration less cost of acquisition, with no other deduction, no set-off of loss, no carry-forward and no basic-exemption adjustment; no s.87A rebate and no 15% surcharge cap are assumed, so the income counts toward the 25% and 37% band test (owner-unverified).',
     ),
   ),
   'CG.EXEMPTION_54.COST_CAP': cite(
@@ -598,7 +598,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     FA25,
     A(
       'A-012',
-      'New-regime surcharge capped at 25%; the 15% cap on dividend and capital-gain income is not modelled.',
+      'New-regime surcharge capped at 25%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); dividend income is not modelled.',
     ),
   ),
   'SURCHARGE.MARGINAL_RELIEF': cite(

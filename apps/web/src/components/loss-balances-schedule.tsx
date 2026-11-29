@@ -60,6 +60,7 @@ function defaultsFor(item: LossBalance | null): LossBalanceFormValues {
     verifiedStatus: item?.verifiedStatus ?? 'UNVERIFIED',
     rollForwardStatus: rf,
     priorReturnAckNumber: detail(item?.details?.priorReturnAckNumber),
+    priorReturnFilingDate: detail(item?.details?.priorReturnFilingDate),
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     note: detail(item?.details?.note),
   };
@@ -76,6 +77,7 @@ function normalized(values: LossBalanceFormValues): LossBalanceFormValues {
     verifiedStatus: values.verifiedStatus,
     rollForwardStatus: values.rollForwardStatus,
     priorReturnAckNumber: values.priorReturnAckNumber.trim(),
+    priorReturnFilingDate: values.priorReturnFilingDate.trim(),
     sourceReference: values.sourceReference.trim(),
     note: values.note.trim(),
   };
@@ -344,6 +346,18 @@ function LossBalanceForm({
             placeholder="987654321012345"
             aria-invalid={Boolean(errors.priorReturnAckNumber)}
             {...register('priorReturnAckNumber')}
+          />
+        </Field>
+        <Field
+          id="loss-filing-date"
+          label="Date that return was filed (needed for Schedule CFL)"
+          error={errors.priorReturnFilingDate?.message}
+        >
+          <input
+            id="loss-filing-date"
+            placeholder="YYYY-MM-DD"
+            aria-invalid={Boolean(errors.priorReturnFilingDate)}
+            {...register('priorReturnFilingDate')}
           />
         </Field>
         <Field id="loss-reference" label="Source reference" error={errors.sourceReference?.message}>

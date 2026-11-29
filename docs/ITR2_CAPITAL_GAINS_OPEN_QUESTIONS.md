@@ -11,9 +11,10 @@ mapping can be written without guessing (R2, R4, R12).
 ## Land and building (Schedule CG, `SaleofLandBuild`)
 
 1. **Transferee details.** Each row may carry `TrnsfImmblPrprty` (buyer name, PAN or Aadhaar,
-   percentage share, amount, address, state, country, PIN). The workspace records none of this.
-   It needs a form on the transaction and a decision on whether the portal requires it for every
-   sale.
+   percentage share, amount, address, state, country, PIN).
+   The transaction form now captures buyer name, PAN, share, property address and PIN
+   (2026-11-29); the state code and country are not yet captured, and whether the portal requires
+   the block for every sale is still to confirm.
 2. **Schedule SI code for ordinary s.112 gains at 12.5%.** The schema offers `21`, `22` and
    `21ciii` among others. `22` also appears as `Proviso112SectionCode`, which suggests the
    no-indexation option, but the schema does not say what `21` means for AY 2026-27. Confirm
@@ -39,8 +40,9 @@ mapping can be written without guessing (R2, R4, R12).
 ## Losses
 
 8. **Date of filing of earlier returns.** Schedule CFL needs `DateOfFiling` for each earlier year.
-   Loss balances record the year of origin but no filing date. Add the field (and the s.139(3)
-   timeliness status already held) or take it from the prior-year ITR JSON.
+   Loss balances record the year of origin but no filing date. The loss form now captures it
+   (`priorReturnFilingDate`, 2026-11-29); existing rows need it filled in, or it can be taken from
+   the prior-year ITR JSON.
 9. **Current-year set-off matrix.** `CurrYrLosses` is a rate-by-rate table (`InStcg20Per`,
    `InLtcg12_5Per`, `StclSetoff20Per`, `LtclSetOff12_5Per` and so on). The engine reports net
    buckets and the loss used per brought-forward balance, not the set-off per cell. It must emit
@@ -50,6 +52,6 @@ mapping can be written without guessing (R2, R4, R12).
 
 ## What would unblock the work
 
-Answers to items 2, 3 and 5, a decision on items 1 and 8 (capture the fields or take them from
-JSON), and the owner's confirmation of A-068. Item 9 is an engine change that can be built as soon
+Answers to items 2, 3 and 5, confirmation that the captured fields in items 1 and 8 are enough,
+and the owner's confirmation of A-068. Item 9 is an engine change that can be built as soon
 as the set-off order in the schema is confirmed.

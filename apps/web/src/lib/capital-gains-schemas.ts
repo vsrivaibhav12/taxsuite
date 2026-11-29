@@ -150,6 +150,33 @@ export const capitalTransactionFormSchema = z
     fmv31Jan2018: optionalAmount(
       'Enter FMV on 31-Jan-2018 as a decimal string with up to two places.',
     ),
+    buyerName: z
+      .string()
+      .trim()
+      .max(120, { message: 'Keep the buyer name to 120 characters or fewer.' }),
+    buyerPan: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((value) => value === '' || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value), {
+        message: 'Enter the buyer PAN in the form ABCDE1234F, or leave it empty.',
+      }),
+    buyerSharePercent: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/.test(value), {
+        message: 'Enter the buyer share as a percentage up to 100, or leave it empty.',
+      }),
+    buyerAddress: z
+      .string()
+      .trim()
+      .max(300, { message: 'Keep the property address to 300 characters or fewer.' }),
+    buyerPin: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || /^\d{6}$/.test(value), {
+        message: 'Enter a six-digit PIN code, or leave it empty.',
+      }),
     exemptionSection: z.enum(['', '54', '54F', '54EC'], { message: 'Choose the exemption.' }),
     propertyKind: z.enum(['', 'RESIDENTIAL_HOUSE', 'OTHER'], {
       message: 'Choose the property kind.',
@@ -259,6 +286,14 @@ function buildDetails(values: CapitalTransactionFormValues): Record<string, unkn
   if (values.assetClass === 'IMMOVABLE_PROPERTY' && values.propertyKind !== '') {
     details.propertyKind = values.propertyKind;
   }
+  if (values.assetClass === 'IMMOVABLE_PROPERTY') {
+    // Transferee details the ITR-2 land-and-building schedule asks for (not computed on).
+    if (values.buyerName !== '') details.buyerName = values.buyerName;
+    if (values.buyerPan !== '') details.buyerPan = values.buyerPan;
+    if (values.buyerSharePercent !== '') details.buyerSharePercent = values.buyerSharePercent;
+    if (values.buyerAddress !== '') details.buyerAddress = values.buyerAddress;
+    if (values.buyerPin !== '') details.buyerPin = values.buyerPin;
+  }
   if (values.exemptionSection !== '') {
     details.exemptionSection = values.exemptionSection;
     if (values.newAssetCost !== '') details.newAssetCost = values.newAssetCost;
@@ -342,6 +377,11 @@ export function capitalTransactionPatchForChanges(
     next.assetDescription !== previous.assetDescription ||
     next.fmv31Jan2018 !== previous.fmv31Jan2018 ||
     next.note !== previous.note ||
+    next.buyerName !== previous.buyerName ||
+    next.buyerPan !== previous.buyerPan ||
+    next.buyerSharePercent !== previous.buyerSharePercent ||
+    next.buyerAddress !== previous.buyerAddress ||
+    next.buyerPin !== previous.buyerPin ||
     next.exemptionSection !== previous.exemptionSection ||
     next.propertyKind !== previous.propertyKind ||
     next.newAssetCost !== previous.newAssetCost ||

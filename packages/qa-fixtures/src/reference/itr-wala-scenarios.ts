@@ -473,6 +473,52 @@ function capitalGainScenarios(): ItrWalaDifferentialScenario[] {
       ],
     ),
     make(
+      'AY2026-CG-HIGH-INCOME-25PCT-BAND',
+      'Salary of 2.5 crore plus a 50,00,000 long-term equity gain: the 25% band is tested without the gain.',
+      [salaryItem('sa15', '25000000.00')],
+      [equity('cg10', '2023-01-01', '2025-08-01', '5500000.00', '500000.00')],
+      {
+        salary: { gross: 25_000_000, professional_tax: 0 },
+        capital_gains: { ltcg_112a: 5_000_000 },
+      },
+    ),
+    make(
+      'AY2026-CG-ONLY-INCLUSIVE-PASSES-2CR',
+      'Salary of 1.2 crore plus a 1 crore short-term equity gain: only the inclusive total passes 2 crore.',
+      [salaryItem('sa16', '12000000.00')],
+      [equity('cg11', '2025-05-01', '2025-09-01', '10500000.00', '500000.00')],
+      {
+        salary: { gross: 12_000_000, professional_tax: 0 },
+        capital_gains: { stcg_111a: 10_000_000 },
+      },
+    ),
+    make(
+      'AY2026-CG-VDA-AT-HIGH-INCOME',
+      'Salary of 60,00,000 plus 50,00,000 of virtual digital asset income, which has no 15% surcharge cap.',
+      [salaryItem('sa17', '6000000.00')],
+      [transfer('cg12', 'VDA_CRYPTO', '2025-05-01', '2025-09-01', '5000000.00', '0.00')],
+      { salary: { gross: 6_000_000, professional_tax: 0 }, capital_gains: { vda: 5_000_000 } },
+    ),
+    make(
+      'AY2026-CG-OVER-5CR',
+      'Salary of 6 crore plus a 1 crore long-term gain on unlisted shares: the 37% and 25% bands.',
+      [salaryItem('sa18', '60000000.00')],
+      [
+        transfer(
+          'cg13',
+          'UNLISTED_SHARES',
+          '2022-01-01',
+          '2025-10-01',
+          '11000000.00',
+          '1000000.00',
+        ),
+      ],
+      {
+        salary: { gross: 60_000_000, professional_tax: 0 },
+        capital_gains: { ltcg_other: 10_000_000 },
+      },
+    ),
+    make(
       'AY2026-CG-STCG-SLAB-WITH-SALARY',
       'A 1,50,000 short-term debt-fund gain taxed at slab rates, on salary.',
       [salaryItem('sa13', '900000.00')],
@@ -518,7 +564,9 @@ export function createItrWalaFuzzScenarios(
   const next = lcg(seed);
   return Array.from({ length: count }, (_, index) => {
     const suffix = `fz${String(index).padStart(4, '0')}`;
-    const salary = wholeRupees(next, 0, 5_000_000);
+    const salary = chance(next, 10)
+      ? wholeRupees(next, 5_000_000, 80_000_000)
+      : wholeRupees(next, 0, 5_000_000);
     const professionalTax = wholeRupees(next, 0, 2_500);
     const savingsInterest = wholeRupees(next, 0, 150_000);
     const fixedDepositInterest = chance(next, 50) ? wholeRupees(next, 0, 100_000) : 0;
