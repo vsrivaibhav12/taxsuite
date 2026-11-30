@@ -121,6 +121,7 @@ export function InlineDeductions({
                 version={item.version}
                 amount={item.claimedAmount}
                 patchKey="claimedAmount"
+                details={item.details}
                 fieldKey={`deduction.${item.provisionCode}.claimedAmount`}
                 label={`${provisionLabel(item.provisionCode)} claimed amount`}
                 locked={locked}
@@ -260,6 +261,7 @@ export function InlineCredits({
                 version={item.version}
                 amount={item.amountClaimed}
                 patchKey="amountClaimed"
+                details={item.details}
                 fieldKey={`credit.${item.id}.amountClaimed`}
                 label={`${creditKind(item.creditType)?.label ?? item.creditType} credit ${index + 1} claimed amount`}
                 locked={locked}
@@ -383,6 +385,7 @@ export function InlineOtherSources({
                     version={item.version}
                     amount={item.grossAmount}
                     patchKey="grossAmount"
+                    details={item.details}
                     fieldKey={`income.${item.id}.grossAmount`}
                     label={`Other source ${index + 1} gross amount`}
                     locked={locked}

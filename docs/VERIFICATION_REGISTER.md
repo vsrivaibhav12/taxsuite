@@ -52,3 +52,9 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Bulk preparation runner | | UNVERIFIED | | Built 2026-11-30; library only, no endpoint or queue |
 | Bulk readiness endpoint `POST /tax-cases/bulk-readiness` and dashboard panel | | UNVERIFIED | | Built 2026-11-30; read-only, per-case isolation, firm isolation tested in `bulk-readiness.integration.test.ts`; runs inline, not through the Redis queue (unavailable here) |
 | Next-in-review-queue link in the case switcher | | UNVERIFIED | | Built 2026-11-30; skips cases the user prepared; no browser test yet |
+| Item 9 indexed versus unindexed property tests | A-065, A-081 | UNVERIFIED | | Added 2026-11-30 (`phase1-indexation.spec.ts`); relief never goes below zero special-rate tax and creates no loss |
+| Item 7 business plus house-property loss guardrail test | A-092 | UNVERIFIED | | Added 2026-11-30 in `business-losses.spec.ts` |
+| Item 2 rounding boundaries and item 6 surcharge monotonicity sweep | | UNVERIFIED | | Added 2026-11-30; no INTEREST_BASE rounding policy is released (s.288B interest bases are not rounded); needs a new release, not an edit of R1 |
+| Expression working note, cell undo/redo | | UNVERIFIED | | Built 2026-11-30; the raw expression is saved in the record's `details.amountExpression` (the server replaces details whole, so the cell sends it back whole); undo and redo are ordinary version-checked saves, session-local |
+| Sticky tax delta bar | | UNVERIFIED | | Built 2026-11-30; stored-run figures only, no browser-side computation; the other regime is a difference, never a saving |
+| Copy-only client request list | | UNVERIFIED | | Built 2026-11-30; prior-year comparison only, not yet cross-checked with AIS or 26AS |

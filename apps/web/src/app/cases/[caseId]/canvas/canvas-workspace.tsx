@@ -544,6 +544,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
 
         <CanvasSheet
           data={data}
+          stale={stale}
           sections={sections}
           locked={locked}
           hint={hint}

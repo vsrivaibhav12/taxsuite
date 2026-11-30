@@ -7,7 +7,11 @@ import { useItemAutosave } from '../../../../../lib/use-item-autosave';
 
 interface CellValues {
   amount: string;
+  /** The raw `=expression` behind the amount, kept as an audited working note; null for a plain amount. */
+  expression: string | null;
 }
+
+const EXPRESSION_KEY = 'amountExpression';
 
 const STATE_TEXT: Record<string, string> = {
   pending: 'Editing…',
@@ -32,6 +36,7 @@ export function InlineAmountCell({
   version,
   amount,
   patchKey,
+  details,
   fieldKey,
   label,
   locked,
@@ -43,36 +48,95 @@ export function InlineAmountCell({
   amount: string;
   /** Request-body property the amount is sent as, for example `claimedAmount`. */
   patchKey: string;
+  /**
+   * The record's current `details`. The server replaces details as a whole, so the cell sends
+   * the full object back with only its own working-note key changed. Omit to disable the note.
+   */
+  details?: Record<string, unknown>;
   fieldKey: string;
   label: string;
   locked: boolean;
   onSaved: () => void;
 }) {
+  const storedExpression =
+    typeof details?.[EXPRESSION_KEY] === 'string' ? (details[EXPRESSION_KEY] as string) : null;
   const [value, setValue] = useState(amount);
   const valueRef = useRef(amount);
+  // Latest saved amount and note, readable from the parse callback the controller holds on to.
+  const savedRef = useRef({ amount, expression: storedExpression });
+  savedRef.current = { amount, expression: storedExpression };
   const listeners = useRef(new Set<() => void>());
+
+  // Undo and redo are ordinary saves: stepping back puts the earlier saved amount in the cell and
+  // the autosave controller writes it as a new, version-checked change, so history only grows.
+  // `settled` is the amount the cell is committed to, including a step whose save is still in flight.
+  const undoStack = useRef<string[]>([]);
+  const redoStack = useRef<string[]>([]);
+  const settled = useRef(amount);
 
   // A reload brings the server's normalised value (for example 25000 -> 25000.00).
   useEffect(() => {
     setValue(amount);
     valueRef.current = amount;
+    if (amount !== settled.current) {
+      // A normal save or a change from elsewhere: it becomes the newest step and clears redo.
+      undoStack.current.push(settled.current);
+      redoStack.current = [];
+      settled.current = amount;
+    }
   }, [amount, version]);
+
+  function step(direction: 'undo' | 'redo'): boolean {
+    // Mid-edit, Ctrl+Z belongs to the text box; stepping applies only to a committed, untouched cell.
+    if (valueRef.current !== settled.current || locked) return false;
+    const from = direction === 'undo' ? undoStack.current : redoStack.current;
+    const to = direction === 'undo' ? redoStack.current : undoStack.current;
+    const target = from.pop();
+    if (target === undefined) return false;
+    to.push(settled.current);
+    settled.current = target;
+    setValue(target);
+    valueRef.current = target;
+    listeners.current.forEach((listener) => listener());
+    return true;
+  }
 
   const { saveState, saveMessage } = useItemAutosave<CellValues>({
     collectionUrl,
     itemId,
     initialVersion: version,
-    initialValues: { amount },
-    getValues: () => ({ amount: valueRef.current }),
+    initialValues: { amount, expression: storedExpression },
+    getValues: () => ({ amount: valueRef.current, expression: null }),
     parse: (values) => {
       // Plain amounts, shorthand (85k) and =expressions all resolve to an exact two-decimal amount.
       const resolved = resolveAmountInput(values.amount);
+      const isExpression = values.amount.trim().startsWith('=');
       return resolved && DECIMAL_TWO_PLACES.test(resolved.amount)
-        ? { success: true, data: { amount: resolved.amount } }
+        ? {
+            success: true,
+            data: {
+              amount: resolved.amount,
+              // The note is kept while the text still shows the expression; a plain value clears it.
+              expression: isExpression
+                ? resolved.raw
+                : values.amount.trim() === savedRef.current.amount
+                  ? savedRef.current.expression
+                  : null,
+            },
+          }
         : { success: false };
     },
-    patchFor: (previous, next) =>
-      previous.amount === next.amount ? null : { [patchKey]: next.amount },
+    patchFor: (previous, next) => {
+      if (previous.amount === next.amount && previous.expression === next.expression) return null;
+      const patch: Record<string, unknown> = { [patchKey]: next.amount };
+      if (details) {
+        // The server replaces `details` as a whole, so send it back whole with only the note changed.
+        const rest = { ...details };
+        delete rest[EXPRESSION_KEY];
+        patch['details'] = next.expression ? { ...rest, [EXPRESSION_KEY]: next.expression } : rest;
+      }
+      return patch;
+    },
     subscribe: (listener) => {
       listeners.current.add(listener);
       return () => listeners.current.delete(listener);
@@ -100,12 +164,24 @@ export function InlineAmountCell({
         value={value}
         disabled={locked}
         aria-invalid={failed || undefined}
+        onKeyDown={(event) => {
+          if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+          const key = event.key.toLowerCase();
+          const direction =
+            key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
+          if (direction && step(direction)) event.preventDefault();
+        }}
         onChange={(event) => {
           setValue(event.target.value);
           valueRef.current = event.target.value;
           listeners.current.forEach((listener) => listener());
         }}
       />
+      {!typedExpression && storedExpression ? (
+        <small className="sheet-state" role="note" title="Working note saved with this amount">
+          {storedExpression}
+        </small>
+      ) : null}
       {typedExpression && resolved ? (
         <small className="sheet-state" role="note">
           = {resolved.amount}

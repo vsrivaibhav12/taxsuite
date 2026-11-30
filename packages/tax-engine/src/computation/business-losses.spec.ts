@@ -279,3 +279,49 @@ describe('business losses in a full computation', () => {
     );
   });
 });
+
+describe('business loss together with a house-property loss (item 7 guardrail)', () => {
+  const salary: IncomeItem = {
+    id: ID(20),
+    headCode: 'SALARY',
+    sourceName: 'Employer A',
+    grossAmount: '1400000.00',
+    exemptAmount: '0.00',
+    currencyCode: 'INR',
+    details: { employerName: 'Employer A', professionalTax: '0.00' },
+  };
+  // Business loss cannot be set off against salary (s.71(2A)), so it needs other-source income.
+  const interest: IncomeItem = {
+    id: ID(22),
+    headCode: 'OTHER_SOURCES',
+    subheadCode: 'BANK_INTEREST',
+    sourceName: 'Bank',
+    grossAmount: '300000.00',
+    exemptAmount: '0.00',
+    currencyCode: 'INR',
+    details: {},
+  } as IncomeItem;
+  const selfOccupied: IncomeItem = {
+    id: ID(21),
+    headCode: 'HOUSE_PROPERTY',
+    sourceName: 'Home',
+    grossAmount: '0.00',
+    exemptAmount: '0.00',
+    currencyCode: 'INR',
+    details: { propertyType: 'SELF_OCCUPIED', interestOnBorrowedCapital: '250000.00' },
+  } as IncomeItem;
+
+  it('blocks when both losses need other income, because their order is not in this release', () => {
+    expect(() =>
+      compute([salary, interest, selfOccupied, books({ netProfitPerBooks: '-100000.00' })]),
+    ).toThrow(/BUSINESS_AND_HOUSE_LOSS_TOGETHER/);
+  });
+
+  it('computes either loss on its own, and the same result every time', () => {
+    const businessOnly = compute([salary, books({ netProfitPerBooks: '-100000.00' })]);
+    const houseOnly = compute([salary, selfOccupied]);
+    expect(businessOnly.grossTotalIncome).toBe('1325000.00');
+    expect(houseOnly.incomeByHead['HOUSE_PROPERTY']).toBeDefined();
+    expect(JSON.stringify(compute([salary, selfOccupied]))).toBe(JSON.stringify(houseOnly));
+  });
+});

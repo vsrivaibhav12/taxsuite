@@ -170,3 +170,59 @@ describe('rounding policies stay out of the way of exact paise (item 2)', () => 
     expect(payable).toBeDefined();
   });
 });
+
+describe('total payable never falls as income rises across every surcharge threshold (item 6)', () => {
+  function liabilityFor(salaryGross: number, gain: number): number {
+    const input = withFyPeriodCode(syntheticInput());
+    const output = computeTaxCase(
+      syntheticRequest({
+        input: {
+          ...input,
+          incomeItems: [{ ...SALARY, grossAmount: `${salaryGross}.00` }],
+          capitalTransactions: gain
+            ? [
+                {
+                  ...LATE_GAIN,
+                  acquisitionCost: '0.00',
+                  grossConsideration: `${gain}.00`,
+                },
+              ]
+            : [],
+          deductions: [],
+          credits: [],
+        },
+        rules: createAy202627Bundle(),
+      }),
+    );
+    // Tax, surcharge and cess before interest, so credits and interest cannot hide a fall.
+    return (
+      Number(output.normalRateTax) -
+      Number(output.rebate) +
+      Number(output.specialRateTax) +
+      Number(output.surcharge) +
+      Number(output.cess)
+    );
+  }
+
+  const lakh = 100000;
+  // A grid fine enough to straddle 50 lakh, 1 crore, 2 crore and 5 crore of total income.
+  const grid: number[] = [];
+  for (const centre of [50, 100, 200, 500]) {
+    for (let offset = -4; offset <= 4; offset += 1)
+      grid.push((centre + offset * 0.5) * lakh + 75000);
+  }
+
+  for (const [label, gain] of [
+    ['no special-rate income', 0],
+    ['a Rs 10 lakh short-term equity gain', 10 * lakh],
+  ] as const) {
+    it(`holds with ${label}`, () => {
+      let previous = -1;
+      for (const salaryGross of grid) {
+        const total = liabilityFor(salaryGross, gain);
+        expect(total, `salary ${salaryGross}`).toBeGreaterThanOrEqual(previous);
+        previous = total;
+      }
+    });
+  }
+});

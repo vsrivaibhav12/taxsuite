@@ -295,6 +295,45 @@ test.describe('single-canvas workspace', () => {
     await expect(page.getByText(/Tax figures are stale until you recompute/)).toBeVisible();
   });
 
+  test('an expression in a cell saves its exact amount and keeps the expression as a working note', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const cell = page.getByLabel('80D claimed amount').first();
+    await cell.fill('=2000*12+1000');
+    await expect(page.getByText('= 25000.00')).toBeVisible();
+    await expect(page.getByText('Saved').first()).toBeVisible();
+
+    await page.reload();
+    const reloaded = page.getByLabel('80D claimed amount').first();
+    await expect(reloaded).toHaveValue('25000.00');
+    await expect(page.getByText('=2000*12+1000')).toBeVisible();
+
+    // An invalid expression is refused in the cell and nothing is saved.
+    await reloaded.fill('=1/3');
+    await expect(page.getByText('Not a valid amount')).toBeVisible();
+  });
+
+  test('undo and redo in a cell are new saved changes, never edits to history', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const cell = page.getByLabel('80D claimed amount').first();
+    await cell.fill('30000');
+    await expect(cell).toHaveValue('30000.00');
+    await cell.fill('40000');
+    await expect(cell).toHaveValue('40000.00');
+
+    await cell.press('Control+z');
+    await expect(cell).toHaveValue('30000.00');
+    await cell.press('Control+Shift+z');
+    await expect(cell).toHaveValue('40000.00');
+
+    // Both steps were saved as ordinary changes: a reload shows the latest value.
+    await page.reload();
+    await expect(page.getByLabel('80D claimed amount').first()).toHaveValue('40000.00');
+  });
+
   test('advances case status, points blocked submit to Review & Sign, and jumps to sheet sections', async ({
     page,
   }) => {

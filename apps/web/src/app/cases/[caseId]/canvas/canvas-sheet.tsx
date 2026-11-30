@@ -1,5 +1,6 @@
 'use client';
 
+import { CanvasDeltaBar } from './canvas-delta-bar';
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -130,6 +131,7 @@ function traverseSheet(event: ReactKeyboardEvent<HTMLElement>) {
  */
 export function CanvasSheet({
   data,
+  stale,
   sections,
   locked,
   onChanged,
@@ -140,6 +142,8 @@ export function CanvasSheet({
   exceptionsOnly,
 }: {
   data: CanvasData;
+  /** True after an edit, until the run is recomputed. */
+  stale: boolean;
   sections: AnchorSection[];
   locked: boolean;
   onChanged: () => void;
@@ -165,6 +169,7 @@ export function CanvasSheet({
       aria-label="Return sheet"
       onKeyDown={traverseSheet}
     >
+      <CanvasDeltaBar data={data} stale={stale} />
       <div className="canvas-title">
         <div>
           <h1>

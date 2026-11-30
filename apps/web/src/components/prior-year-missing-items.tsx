@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { buildClientRequest } from '../lib/client-request';
 import {
   findMissingItems,
   type CurrentCaseInputs,
@@ -125,6 +126,19 @@ export function PriorYearMissingItems({
                   </li>
                 ))}
               </ul>
+              <details>
+                <summary>Draft request for the client (copy only, never sent)</summary>
+                <pre aria-label="Draft request">{buildClientRequest(report, 'there').message}</pre>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(buildClientRequest(report, 'there').message)
+                  }
+                >
+                  Copy request
+                </button>
+                <p className="muted small">Edit the greeting before you send it yourself.</p>
+              </details>
             </>
           )}
         </div>
