@@ -88,6 +88,7 @@ paths:
         Returns 200 only when the database answers a trivial query within two seconds. The body
         names dependencies as `up` or `down` and never carries error text or hostnames.
       responses:
+        '429': { description: Rate limit exceeded }
         '200':
           description: Ready to serve
           content:
@@ -5432,9 +5433,9 @@ components:
         isLocked: { type: boolean }
         downloadUrl: { type: [string, 'null'], format: uri }
         kind: { type: string, enum: [REVIEW_DRAFT, FILING_PACKAGE] }
-        current: { type: boolean, description: Whether this is the newest package for its run }
+        current: { type: boolean, description: 'Whether this is the newest package for its run' }
         superseded: { type: boolean }
-        exportable: { type: boolean, description: True when no release gate is open, so the payload may be downloaded }
+        exportable: { type: boolean, description: 'True when no release gate is open, so the payload may be downloaded' }
     ValidationReport:
       type: object
       required: [status, errors, warnings]

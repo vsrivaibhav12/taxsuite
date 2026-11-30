@@ -3906,7 +3906,7 @@ export interface components {
             /** @description Whether this is the newest package for its run */
             current?: boolean;
             superseded?: boolean;
-            /** @description True when no release gate is open */
+            /** @description True when no release gate is open, so the payload may be downloaded */
             exportable?: boolean;
         };
         ValidationReport: {
@@ -4415,6 +4415,13 @@ export interface operations {
                         };
                     };
                 };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A dependency is down */
             503: {
