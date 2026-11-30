@@ -6,6 +6,7 @@ import {
   ControlPlaneService,
   DocumentService,
   ExtractionService,
+  FirmExpressPolicyService,
   FirmMemberService,
   ImportReconciliationService,
   InlineJobQueue,
@@ -47,8 +48,10 @@ import {
   PgClientRepository,
   PgComputationRepository,
   PgControlPlaneRepository,
+  PgFirmExpressPolicyRepository,
   PgFirmMemberRepository,
   PgIdentityRepository,
+  createCaseAutoAdvanceHook,
   PgBooksRepository,
   PgNoticeRepository,
   PgPortalFetchRepository,
@@ -179,6 +182,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       provide: 'FIRM_MEMBER_REPOSITORY',
       useFactory: (pg: Pool): FirmMemberRepository => new PgFirmMemberRepository(pg),
       inject: [PG_POOL],
+    },
+    {
+      provide: FirmExpressPolicyService,
+      useFactory: (pg: Pool, audit: AuditLog) =>
+        new FirmExpressPolicyService(new PgFirmExpressPolicyRepository(pg), audit),
+      inject: [PG_POOL, 'AUDIT_LOG'],
     },
     {
       provide: 'TAX_CASE_REPOSITORY',
@@ -366,12 +375,25 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         storage: ObjectStorage,
         executor: ExtractionExecutor,
         protector: SensitiveFieldProtector,
+        pg: Pool,
       ) =>
-        new ExtractionService(repository, storage, executor, {
-          provider: repository as WorkflowRepository & ImportIdentityContextProvider,
-          protector: protector instanceof UnconfiguredFieldProtector ? null : protector,
-        }),
-      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, EXTRACTION_EXECUTOR, SENSITIVE_FIELD_PROTECTOR],
+        new ExtractionService(
+          repository,
+          storage,
+          executor,
+          {
+            provider: repository as WorkflowRepository & ImportIdentityContextProvider,
+            protector: protector instanceof UnconfiguredFieldProtector ? null : protector,
+          },
+          createCaseAutoAdvanceHook(pg),
+        ),
+      inject: [
+        WORKFLOW_REPOSITORY,
+        OBJECT_STORAGE,
+        EXTRACTION_EXECUTOR,
+        SENSITIVE_FIELD_PROTECTOR,
+        PG_POOL,
+      ],
     },
     {
       provide: JOB_QUEUE,
@@ -408,11 +430,13 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         storage: ObjectStorage,
         queue: JobQueue,
         scanner: ContentScanner,
+        pg: Pool,
       ) =>
         new DocumentService(workflow, storage, queue, scanner, {
           publicBaseUrl: process.env.PUBLIC_BASE_URL ?? '',
+          onCaseChanged: createCaseAutoAdvanceHook(pg),
         }),
-      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, JOB_QUEUE, CONTENT_SCANNER],
+      inject: [WORKFLOW_REPOSITORY, OBJECT_STORAGE, JOB_QUEUE, CONTENT_SCANNER, PG_POOL],
     },
     {
       provide: TaxInputService,
@@ -421,15 +445,21 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         workflow: WorkflowRepository,
         cases: TaxCaseRepository,
         releases: ComputationService,
+        pg: Pool,
       ) =>
-        new TaxInputService(inputs, workflow, cases, {
-          listReleases: (framework) => releases.listReleases(framework),
-        }),
+        new TaxInputService(
+          inputs,
+          workflow,
+          cases,
+          { listReleases: (framework) => releases.listReleases(framework) },
+          createCaseAutoAdvanceHook(pg),
+        ),
       inject: [
         TAX_INPUT_REPOSITORY,
         WORKFLOW_REPOSITORY,
         'TAX_CASE_REPOSITORY',
         ComputationService,
+        PG_POOL,
       ],
     },
     {
@@ -496,6 +526,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
   exports: [
     ClientService,
     FirmMemberService,
+    FirmExpressPolicyService,
     TaxpayerProfileService,
     TaxpayerIdentityService,
     TaxCaseService,

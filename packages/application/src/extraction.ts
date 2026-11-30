@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { UUID } from '@taxsuite/domain';
+import type { CaseChangeHook } from './case-auto-advance';
 import { ServiceError } from './errors';
 import type { WorkflowRepository } from './document-workflow';
 import type { ObjectStorage } from './storage';
@@ -108,6 +109,7 @@ export class ExtractionService {
     private readonly storage: ObjectStorage,
     private readonly executor: ExtractionExecutor,
     private readonly identityGuard?: ImportIdentityGuard,
+    private readonly onCaseChanged?: CaseChangeHook,
   ) {}
 
   /**
@@ -142,6 +144,7 @@ export class ExtractionService {
       documentId: context.document.id,
     });
 
+    let advanceAfter = false;
     try {
       const executed = await withTimeout(this.executeOnce(context), job.timeoutMs);
       await this.repository.heartbeatJob(firmId, jobId);
@@ -182,6 +185,8 @@ export class ExtractionService {
           candidateCount: outcome.candidates.length,
         },
       });
+      // Outside the failure handling below: a failed advance check must never mark the job failed.
+      advanceAfter = true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const isTimeout = error instanceof ExtractionTimeoutError;
@@ -198,6 +203,13 @@ export class ExtractionService {
         message,
         retryable: isTimeout || !(error instanceof ServiceError),
       });
+    }
+    if (advanceAfter) {
+      try {
+        await this.onCaseChanged?.(firmId, context.document.caseId, null, 'EXTRACTION_COMPLETED');
+      } catch {
+        // The check is best effort; the job already succeeded.
+      }
     }
   }
 

@@ -10,6 +10,8 @@ export * from './election-definitions';
 export * from './errors';
 export * from './extraction';
 export * from './firm-members';
+export * from './express-mode';
+export * from './case-auto-advance';
 export * from './import-identity';
 export * from './import-reconciliation';
 export * from './import-reconciliation-service';
