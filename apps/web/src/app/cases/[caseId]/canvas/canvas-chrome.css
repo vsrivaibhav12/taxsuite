@@ -697,3 +697,109 @@
 .canvas-drawers {
   flex: 1 1 auto;
 }
+
+/* Verify Mode: the pinned document takes the left half, the live sheet the right half. The section
+   strip is hidden and the consequence rail only returns when there is room for all three. */
+.canvas-verify-toggle {
+  flex: none;
+}
+.canvas-shell[data-verify='true'][data-split] .canvas-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.canvas-shell[data-verify='true'] .canvas-anchor,
+.canvas-shell[data-verify='true'] .canvas-rail {
+  display: none;
+}
+@media (min-width: 1680px) {
+  .canvas-shell[data-verify='true'][data-split] .canvas-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 312px;
+  }
+  .canvas-shell[data-verify='true'] .canvas-rail {
+    display: block;
+  }
+}
+@media (max-width: 1199px) {
+  .canvas-shell[data-verify='true'][data-split] .canvas-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas-shell[data-verify='true'] .canvas-verify {
+    min-height: 60vh;
+  }
+}
+.canvas-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px;
+  background: var(--paper);
+  border-right: 1px solid var(--cline);
+  overflow: hidden;
+}
+.canvas-verify-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.canvas-verify-head h2 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.canvas-verify-head select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+}
+.canvas-verify-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.canvas-verify-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--cline2);
+}
+.canvas-verify-source {
+  padding: 8px 10px;
+  border: 1px solid var(--cline2);
+  border-radius: 8px;
+  background: var(--ind50);
+}
+.canvas-verify-source p {
+  margin: 0 0 4px;
+}
+.canvas-prov-snippet {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--ind);
+  background: var(--soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.canvas-verify-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.canvas-verify-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: 1px solid var(--cline);
+  border-radius: 8px;
+}
+.canvas-verify-image {
+  max-width: none;
+  height: auto;
+}
+.canvas-verify-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
