@@ -2140,6 +2140,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/tds-cross-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Cross-year TDS ledger of a case (rule 37BA)
+         * @description `deferred` lists tax deducted in this case's year that is claimable in another year; `incoming` lists open entries of the same client from other years that are claimable in this case's period, so an unclaimed credit surfaces here. Listing creates no tax credit. Legal basis: Income-tax Rules, 1962, rule 37BA; the rule text is not collected in the knowledge base, so the ledger follows the ITR Schedule TDS2 columns only (ASSUMPTION_OWNER_UNVERIFIED).
+         */
+        get: operations["listTdsCrossYear"];
+        put?: never;
+        /** Record TDS deducted in this case's year but claimable in another year */
+        post: operations["createTdsCrossYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/tds-cross-year/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark an open ledger entry claimed or withdrawn
+         * @description CLAIMED is recorded in the case of the claimable period after the preparer posted the credit to the tax-credit schedule; this call never creates the credit. A claimed or withdrawn entry cannot be reopened.
+         */
+        patch: operations["updateTdsCrossYear"];
+        trace?: never;
+    };
     "/tax-cases/{caseId}/notices": {
         parameters: {
             query?: never;
@@ -3365,7 +3411,7 @@ export interface components {
         };
         ImportReconciliationDecisionInput: {
             /** @enum {string} */
-            decision: "ACCEPT" | "CORRECT" | "REJECT" | "ESCALATE";
+            decision: "ACCEPT" | "CORRECT" | "REJECT" | "ESCALATE" | "MARK_AIS_FEEDBACK";
             note: string;
             /** @description Required for CORRECT; replaces the single imported amount named by itemData.correctable. */
             correctedValue?: components["schemas"]["DecimalString"];
@@ -4061,6 +4107,52 @@ export interface components {
             assigneeUserId?: string | null;
             notes?: string;
             documentIds?: string[];
+        };
+        TdsCrossYearCreate: {
+            /** @description Must differ from the case period. */
+            claimablePeriodCode: string;
+            deductorTan: string;
+            deductorName: string;
+            sectionCode: string;
+            amountDeducted: components["schemas"]["DecimalString"];
+            reason: string;
+        };
+        TdsCrossYearUpdate: {
+            /** @enum {string} */
+            status: "CLAIMED" | "WITHDRAWN";
+            /** Format: uuid */
+            claimedTaxCreditId?: string | null;
+        };
+        TdsCrossYearEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            originCaseId: string;
+            deductedPeriodCode: string;
+            claimablePeriodCode: string;
+            deductorTan: string;
+            deductorName: string;
+            sectionCode: string;
+            amountDeducted: components["schemas"]["DecimalString"];
+            reason: string;
+            ruleBasis: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLAIMED" | "WITHDRAWN";
+            /** Format: uuid */
+            claimedCaseId: string | null;
+            /** Format: uuid */
+            claimedTaxCreditId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TdsCrossYearView: {
+            deferred: components["schemas"]["TdsCrossYearEntry"][];
+            incoming: components["schemas"]["TdsCrossYearEntry"][];
         };
         CaseNotice: {
             /** Format: uuid */
@@ -8543,6 +8635,101 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsCrossYearCreate"];
+            };
+        };
+        responses: {
+            /** @description Entry recorded */
+            201: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    updateTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsCrossYearUpdate"];
+            };
+        };
+        responses: {
+            /** @description Entry updated */
+            200: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailure"];
         };
     };

@@ -7,6 +7,7 @@ export { PgControlPlaneRepository } from './pg-control-plane-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';
 export { PgIdentityRepository } from './identity-repository';
 export { PgNoticeRepository } from './notice-repository';
+export { PgTdsCrossYearRepository } from './tds-cross-year-repository';
 export { PgPortalFetchRepository } from './portal-fetch-repository';
 export { PgBooksRepository } from './books-repository';
 export { PgReturnPackageRepository } from './return-package-repository';

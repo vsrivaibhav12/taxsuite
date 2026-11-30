@@ -28,7 +28,14 @@ const IMPORT_DOCUMENT_TYPES = [
 ] as const;
 const MONEY = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
 
-export type ImportDecision = 'ACCEPT' | 'CORRECT' | 'REJECT' | 'ESCALATE';
+/**
+ * MARK_AIS_FEEDBACK records that the preparer will give feedback on the AIS line in the income-tax
+ * portal. It is record-only: nothing is sent to the portal (R14), the imported facts stay proposals,
+ * and the item is stored as ESCALATED with a tagged note. ASSUMPTION_OWNER_UNVERIFIED: no separate
+ * resolution code is added; it stays an open item for readiness until the AIS is updated.
+ */
+export type ImportDecision = 'ACCEPT' | 'CORRECT' | 'REJECT' | 'ESCALATE' | 'MARK_AIS_FEEDBACK';
+export const AIS_FEEDBACK_NOTE_TAG = '[AIS_FEEDBACK] ';
 
 /** Client and profile facts a prefill is compared with; read-only. */
 export interface ReconciliationPeople {
@@ -186,8 +193,10 @@ export class ImportReconciliationService {
     },
   ): Promise<ReconciliationItemRecord> {
     await this.requireCase(actor, caseId, true);
-    const note = request.note.trim();
-    if (note.length < 5 || note.length > 2000) {
+    const feedback = request.decision === 'MARK_AIS_FEEDBACK';
+    const typed = request.note.trim();
+    const note = feedback ? `${AIS_FEEDBACK_NOTE_TAG}${typed}` : typed;
+    if (typed.length < 5 || note.length > 2000) {
       throw invalid('/note', 'note must contain 5 to 2000 characters');
     }
     const run = await this.inputs.findReconciliation(actor.firmId, caseId, runId);
@@ -234,7 +243,7 @@ export class ImportReconciliationService {
       correctedField = { ...correctable, value: request.correctedValue };
     }
 
-    if (request.decision !== 'ESCALATE' && factIds.length > 0) {
+    if (request.decision !== 'ESCALATE' && !feedback && factIds.length > 0) {
       const loaded = new Map(
         (await this.loadImportedFacts(actor, caseId, true)).map((entry) => [entry.fact.id, entry]),
       );

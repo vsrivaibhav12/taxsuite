@@ -98,7 +98,7 @@ const ReconciliationResolve = z
 
 const ImportDecision = z
   .object({
-    decision: z.enum(['ACCEPT', 'CORRECT', 'REJECT', 'ESCALATE']),
+    decision: z.enum(['ACCEPT', 'CORRECT', 'REJECT', 'ESCALATE', 'MARK_AIS_FEEDBACK']),
     note: z.string().trim().min(5).max(2000),
     correctedValue: z
       .string()

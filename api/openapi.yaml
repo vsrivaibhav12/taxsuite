@@ -3292,6 +3292,94 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LedgerMappingsInput' }
+  /tax-cases/{caseId}/tds-cross-year:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listTdsCrossYear
+      summary: Cross-year TDS ledger of a case (rule 37BA)
+      description: >-
+        `deferred` lists tax deducted in this case's year that is claimable in another year;
+        `incoming` lists open entries of the same client from other years that are claimable in
+        this case's period, so an unclaimed credit surfaces here. Listing creates no tax credit.
+        Legal basis: Income-tax Rules, 1962, rule 37BA; the rule text is not collected in the
+        knowledge base, so the ledger follows the ITR Schedule TDS2 columns only
+        (ASSUMPTION_OWNER_UNVERIFIED).
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Ledger entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearView' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createTdsCrossYear
+      summary: Record TDS deducted in this case's year but claimable in another year
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TdsCrossYearCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Entry recorded
+          headers:
+            ETag:
+              description: Quoted version concurrency token.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearEntry' }
+  /tax-cases/{caseId}/tds-cross-year/{entryId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: entryId
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateTdsCrossYear
+      summary: Mark an open ledger entry claimed or withdrawn
+      description: >-
+        CLAIMED is recorded in the case of the claimable period after the preparer posted the
+        credit to the tax-credit schedule; this call never creates the credit. A claimed or
+        withdrawn entry cannot be reopened.
+      parameters:
+        - in: header
+          name: If-Match
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TdsCrossYearUpdate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Entry updated
+          headers:
+            ETag:
+              description: Quoted version concurrency token.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearEntry' }
   /tax-cases/{caseId}/notices:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4818,7 +4906,7 @@ components:
       additionalProperties: false
       required: [decision, note]
       properties:
-        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT, ESCALATE] }
+        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT, ESCALATE, MARK_AIS_FEEDBACK] }
         note: { type: string, minLength: 5, maxLength: 2000 }
         correctedValue:
           description: Required for CORRECT; replaces the single imported amount named by itemData.correctable.
@@ -5604,6 +5692,55 @@ components:
           type: array
           uniqueItems: true
           items: { type: string, format: uuid }
+    TdsCrossYearCreate:
+      type: object
+      additionalProperties: false
+      required: [claimablePeriodCode, deductorTan, deductorName, sectionCode, amountDeducted, reason]
+      properties:
+        claimablePeriodCode:
+          { type: string, minLength: 3, maxLength: 24, description: Must differ from the case period. }
+        deductorTan: { type: string, minLength: 10, maxLength: 10 }
+        deductorName: { type: string, minLength: 1, maxLength: 200 }
+        sectionCode: { type: string, minLength: 1, maxLength: 12 }
+        amountDeducted: { $ref: '#/components/schemas/DecimalString' }
+        reason: { type: string, minLength: 5, maxLength: 1000 }
+    TdsCrossYearUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [CLAIMED, WITHDRAWN] }
+        claimedTaxCreditId: { type: [string, 'null'], format: uuid }
+    TdsCrossYearEntry:
+      type: object
+      required:
+        [id, clientId, originCaseId, deductedPeriodCode, claimablePeriodCode, deductorTan,
+         deductorName, sectionCode, amountDeducted, reason, ruleBasis, status, claimedCaseId,
+         claimedTaxCreditId, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        originCaseId: { type: string, format: uuid }
+        deductedPeriodCode: { type: string }
+        claimablePeriodCode: { type: string }
+        deductorTan: { type: string }
+        deductorName: { type: string }
+        sectionCode: { type: string }
+        amountDeducted: { $ref: '#/components/schemas/DecimalString' }
+        reason: { type: string }
+        ruleBasis: { type: string }
+        status: { type: string, enum: [OPEN, CLAIMED, WITHDRAWN] }
+        claimedCaseId: { type: [string, 'null'], format: uuid }
+        claimedTaxCreditId: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TdsCrossYearView:
+      type: object
+      required: [deferred, incoming]
+      properties:
+        deferred: { type: array, items: { $ref: '#/components/schemas/TdsCrossYearEntry' } }
+        incoming: { type: array, items: { $ref: '#/components/schemas/TdsCrossYearEntry' } }
     CaseNotice:
       type: object
       required:
