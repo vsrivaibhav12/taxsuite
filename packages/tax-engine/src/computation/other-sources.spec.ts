@@ -85,4 +85,45 @@ describe('other-source income', () => {
     expect(formatDecimal(result.familyPensionDeduction)).toBe('15000.00');
     expect(formatDecimal(result.taxable)).toBe('45000.00');
   });
+
+  it.each(['LOTTERY', 'Lottery winnings', 'ONLINE_GAMING', 'betting'])(
+    'blocks %s instead of taxing it at slab rates (s.115BB is not modelled)',
+    (subheadCode) => {
+      const input = syntheticInput({
+        incomeItems: [
+          {
+            id: '00000000-0000-4000-8000-0000000000o9',
+            headCode: 'OTHER_SOURCES',
+            subheadCode,
+            grossAmount: '100000.00',
+            exemptAmount: '0.00',
+            currencyCode: 'INR',
+            details: {},
+          },
+        ],
+      });
+      const { trace, issues, reader } = testContext();
+      computeOtherSourcesIncome({ input, trace, issues, reader });
+      expect(issues.list().map((issue) => issue.code)).toContain('LOTTERY_WINNINGS_UNSUPPORTED');
+    },
+  );
+
+  it('does not mistake interest or dividends for winnings', () => {
+    const input = syntheticInput({
+      incomeItems: ['BANK_INTEREST', 'DIVIDEND', 'FIXED_DEPOSIT_INTEREST'].map(
+        (subheadCode, i) => ({
+          id: `00000000-0000-4000-8000-0000000000p${i}`,
+          headCode: 'OTHER_SOURCES',
+          subheadCode,
+          grossAmount: '1000.00',
+          exemptAmount: '0.00',
+          currencyCode: 'INR',
+          details: {},
+        }),
+      ),
+    });
+    const { trace, issues, reader } = testContext();
+    computeOtherSourcesIncome({ input, trace, issues, reader });
+    expect(issues.list().map((issue) => issue.code)).not.toContain('LOTTERY_WINNINGS_UNSUPPORTED');
+  });
 });

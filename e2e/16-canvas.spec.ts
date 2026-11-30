@@ -314,6 +314,26 @@ test.describe('single-canvas workspace', () => {
     await expect(page.getByText('Not a valid amount')).toBeVisible();
   });
 
+  test('a save keeps the focused cell and the scroll position of the sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto(`/cases/${state.document.caseId}/canvas`);
+    const cell = page.getByLabel('80D claimed amount').first();
+    await cell.scrollIntoViewIfNeeded();
+    const sheet = page.locator('main.canvas-sheet');
+    await sheet.evaluate((element) => {
+      element.scrollTop = Math.min(120, element.scrollHeight - element.clientHeight);
+    });
+    await cell.focus();
+    const before = await sheet.evaluate((element) => element.scrollTop);
+
+    await cell.fill('51000');
+    await expect(cell).toHaveValue('51000.00'); // the reload brought the server value back
+
+    const after = await sheet.evaluate((element) => element.scrollTop);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
+    await expect(cell).toBeFocused();
+  });
+
   test('undo and redo in a cell are new saved changes, never edits to history', async ({
     page,
   }) => {

@@ -238,8 +238,8 @@ body:has(.canvas-shell) .session-bar {
 .canvas-sheet {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 20px 24px 64px;
+  gap: 14px;
+  padding: 12px 24px 64px;
   overflow: auto;
   min-width: 0;
 }

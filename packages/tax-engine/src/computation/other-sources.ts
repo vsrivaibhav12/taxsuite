@@ -43,6 +43,16 @@ export function computeOtherSourcesIncome(args: {
 
   for (const item of items) {
     sourceItemIds.push(item.id);
+    if (isWinnings(item)) {
+      // Section 115BB taxes these at a flat 30% with no deduction or allowance. That rate, its
+      // interaction with the s.87A rebate, the surcharge and the ITR schedule are not modelled, so
+      // slab-rate treatment would be wrong. The run stops instead of returning a plausible figure.
+      issues.blocker(
+        'LOTTERY_WINNINGS_UNSUPPORTED',
+        `income item ${item.id} looks like winnings from a lottery, game, race or betting (s.115BB, flat 30%); that treatment is not modelled, so the run is blocked rather than taxing it at slab rates`,
+        `/incomeItems/${item.id}`,
+      );
+    }
     const itemTaxable = taxableAmount(item, issues);
     const itemExempt = safeMoney(item.exemptAmount, `incomeItems[${item.id}].exemptAmount`, issues);
     taxable = taxable.plus(itemTaxable);
@@ -99,6 +109,18 @@ export function computeOtherSourcesIncome(args: {
     familyPensionDeduction,
     sourceItemIds,
   };
+}
+
+const WINNINGS = /LOTTER|WINNING|GAMBL|BETTING|HORSERACE|CROSSWORD|ONLINEGAM/;
+
+/** An other-source item whose subhead or declared category names lottery, game or betting winnings. */
+function isWinnings(item: {
+  subheadCode?: string | null;
+  details?: Record<string, unknown> | null;
+}): boolean {
+  const category = item.details?.['sourceCategory'];
+  const text = `${normalizeSubhead(item.subheadCode ?? undefined)} ${normalizeSubhead(typeof category === 'string' ? category : undefined)}`;
+  return WINNINGS.test(text);
 }
 
 function normalizeSubhead(subheadCode: string | undefined): string {

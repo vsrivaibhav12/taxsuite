@@ -5,7 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sheet-table th {
-  padding: 7px 14px;
+  padding: 5px 14px;
   background: var(--soft);
   color: var(--cmuted);
   font-size: 11px;
@@ -16,8 +16,8 @@
 }
 .sheet-table td,
 .sheet-table tfoot th {
-  min-height: 38px;
-  padding: 7px 14px;
+  min-height: 34px;
+  padding: 4px 14px;
   border-bottom: 1px solid var(--cline);
   vertical-align: middle;
 }

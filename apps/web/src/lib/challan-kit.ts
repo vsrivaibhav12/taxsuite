@@ -129,7 +129,7 @@ export function buildChallanKit(
     { key: 'penalty', label: 'Penalty', value: '0.00' },
     {
       key: 'fee234F',
-      label: 'Fee under section 234F (check which box the portal puts it in)',
+      label: 'Fee under section 234F (part of the total)',
       value: fromPaise(feePaid),
     },
     { key: 'others', label: 'Others', value: '0.00' },
@@ -137,6 +137,8 @@ export function buildChallanKit(
   ];
   const notes = [
     'Owner-unverified: the computation behind these figures is not yet marked VERIFIED in the Verification Register.',
+    'On the e-Pay Tax screen choose the Income Tax Act 1961 option, then Income Tax (Other than Companies) with Self-Assessment Tax (300) for assessment year 2026-27.',
+    'The portal help names no separate box for the s.234F fee (the minor head 500 list covers other fees, such as s.234G, but not 234F); it is paid inside the self-assessment total, so check the total on the portal against the total here.',
     'The fee under s.234F is applied first, then interest, then tax (s.140A(1)); the split of tax between income tax, surcharge and cess is proportional.',
     'After paying, add the BSR code, date and serial number from the challan as a tax credit with its document; interest is then recomputed from the payment date, never set to zero.',
   ];

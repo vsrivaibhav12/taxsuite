@@ -60,3 +60,6 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Expression working note, cell undo/redo | | UNVERIFIED | | Built 2026-11-30; the raw expression is saved in the record's `details.amountExpression` (the server replaces details whole, so the cell sends it back whole); undo and redo are ordinary version-checked saves, session-local |
 | Sticky tax delta bar | | UNVERIFIED | | Built 2026-11-30; stored-run figures only, no browser-side computation; the other regime is a difference, never a saving |
 | Copy-only client request list | | UNVERIFIED | | Built 2026-11-30; prior-year comparison only, not yet cross-checked with AIS or 26AS |
+| Lottery and gaming winnings guardrail | A-260 | UNVERIFIED | | Built 2026-11-30; blocks the run instead of taxing winnings at slab rates; s.115BB itself not modelled |
+| Challan kit: s.234F fee line, minor head 300 note | A-261 | UNVERIFIED | | Updated 2026-11-30 from the department's e-Pay Tax help |
+| Sheet density (row padding, card gap) and focus/scroll kept after a save | A-262 | UNVERIFIED | | Measured 2026-11-30 at 1366 x 768 before the change (2,512 px sheet, 45 px rows); `16-canvas.spec.ts` proves a save keeps the focused cell and the scroll position |
