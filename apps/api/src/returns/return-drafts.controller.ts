@@ -58,4 +58,18 @@ export class ReturnDraftsController {
       parse(Uuid, runId) as UUID,
     );
   }
+  /** Form 3CD particulars drafted for a chartered accountant. Read-only; not an audit report. */
+  @Get(':caseId/calculations/:runId/form-3cd')
+  @RequirePermission('case:read')
+  async form3cd(
+    @CurrentSession() session: ServerSession,
+    @Param('caseId') caseId: string,
+    @Param('runId') runId: string,
+  ) {
+    return this.drafts.form3cd(
+      actorOf(session),
+      parse(Uuid, caseId) as UUID,
+      parse(Uuid, runId) as UUID,
+    );
+  }
 }
