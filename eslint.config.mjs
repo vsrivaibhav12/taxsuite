@@ -29,7 +29,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'apps/extension/scripts/**/*.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: {

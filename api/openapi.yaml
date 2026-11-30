@@ -5431,6 +5431,10 @@ components:
         approvalStatus: { type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED] }
         isLocked: { type: boolean }
         downloadUrl: { type: [string, 'null'], format: uri }
+        kind: { type: string, enum: [REVIEW_DRAFT, FILING_PACKAGE] }
+        current: { type: boolean, description: Whether this is the newest package for its run }
+        superseded: { type: boolean }
+        exportable: { type: boolean, description: True when no release gate is open, so the payload may be downloaded }
     ValidationReport:
       type: object
       required: [status, errors, warnings]

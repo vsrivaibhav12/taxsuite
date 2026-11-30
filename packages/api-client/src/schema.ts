@@ -3901,6 +3901,13 @@ export interface components {
             isLocked: boolean;
             /** Format: uri */
             downloadUrl?: string | null;
+            /** @enum {string} */
+            kind?: "REVIEW_DRAFT" | "FILING_PACKAGE";
+            /** @description Whether this is the newest package for its run */
+            current?: boolean;
+            superseded?: boolean;
+            /** @description True when no release gate is open */
+            exportable?: boolean;
         };
         ValidationReport: {
             /** @enum {string} */

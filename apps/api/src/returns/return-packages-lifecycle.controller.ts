@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
-import { ServiceError } from '@taxsuite/application';
+import { ServiceError, canonicalJson } from '@taxsuite/application';
 import type { UUID } from '@taxsuite/domain';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -127,7 +127,10 @@ export class ReturnPackagesLifecycleController {
       'Content-Disposition',
       `attachment; filename="return-package-${result.formCode}-v${result.packageVersion}.json"`,
     );
-    return result.payload;
+    // The exact bytes whose SHA-256 is the approved payload hash, so a filed copy can be checked
+    // against the approval byte for byte (R13). Re-serialising the parsed object would reorder keys.
+    response.type('application/json');
+    return canonicalJson(result.payload);
   }
 
   @Post(':packageId/filing-records')

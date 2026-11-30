@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaxSuite portal assistant</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1b1f2a;
+        --muted: #5b6475;
+        --line: #d6dae3;
+        --accent: #3f3fd1;
+        --ok: #1d7a46;
+        --bad: #b3261e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161c;
+          --fg: #e8eaf1;
+          --muted: #9aa3b5;
+          --line: #2c3140;
+          --accent: #8c8cff;
+          --ok: #5bd18b;
+          --bad: #ff8a80;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 13px;
+        margin: 20px 0 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      p,
+      .note {
+        color: var(--muted);
+        margin: 4px 0 8px;
+      }
+      section {
+        border-top: 1px solid var(--line);
+        padding-top: 4px;
+      }
+      label {
+        display: block;
+        margin: 8px 0 2px;
+        font-weight: 600;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        max-width: 100%;
+      }
+      input[type='text'],
+      input[type='url'],
+      select {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        cursor: pointer;
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 6px 0;
+      }
+      li {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px;
+        margin: 6px 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      #status {
+        position: sticky;
+        top: 0;
+        padding: 8px;
+        margin: 0 0 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+      }
+      #status.ok {
+        color: var(--ok);
+      }
+      #status.bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TaxSuite portal assistant</h1>
+    <p>
+      It works in your own signed-in browser. It never presses a portal button: you validate, submit
+      and e-verify on the portal yourself.
+    </p>
+    <div id="status" role="status" aria-live="polite" hidden></div>
+
+    <section>
+      <h2>1 · Connect</h2>
+      <label for="base-url">TaxSuite address</label>
+      <input id="base-url" type="url" placeholder="https://tax.example.org" />
+      <div class="row">
+        <button id="save-url" type="button">Save and connect</button>
+        <button id="refresh-cases" type="button">Reload cases</button>
+      </div>
+      <label for="case-select">Case</label>
+      <select id="case-select"></select>
+    </section>
+
+    <section>
+      <h2>2 · Send portal files to TaxSuite</h2>
+      <p class="note">
+        Download the file on the portal as usual. It appears here, or choose a file you already
+        saved. TaxSuite checks it is the right taxpayer and year before storing it as a proposal.
+      </p>
+      <ul id="captures"></ul>
+      <label for="choose-file">Or choose a downloaded file</label>
+      <input id="choose-file" type="file" />
+      <ul id="chosen"></ul>
+    </section>
+
+    <section>
+      <h2>3 · Attach the approved return JSON</h2>
+      <p class="note">
+        Only an approved, exportable package is offered. Open the portal's upload page first. After
+        attaching, use the portal's own buttons.
+      </p>
+      <ul id="packages"></ul>
+      <button id="reload-packages" type="button">Reload packages</button>
+    </section>
+
+    <section>
+      <h2>4 · Record the filing</h2>
+      <p class="note">
+        After you have filed on the portal, open the acknowledgement page, read it here, check the
+        values and confirm.
+      </p>
+      <button id="read-ack" type="button">Read acknowledgement from this page</button>
+      <div id="ack"></div>
+    </section>
+
+    <script type="module" src="panel/panel.js"></script>
+  </body>
+</html>

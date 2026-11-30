@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "TaxSuite portal assistant",
+  "version": "0.1.0",
+  "description": "Sends files you download from the income-tax portal to TaxSuite, attaches your approved return JSON, and records the acknowledgement you confirm. It never presses portal buttons.",
+  "minimum_chrome_version": "114",
+  "action": { "default_title": "TaxSuite" },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["sidePanel", "cookies", "tabs"],
+  "host_permissions": [
+    "https://eportal.incometax.gov.in/*",
+    "https://www.incometax.gov.in/*",
+    "https://www.tdscpc.gov.in/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://eportal.incometax.gov.in/*",
+        "https://www.incometax.gov.in/*",
+        "https://www.tdscpc.gov.in/*"
+      ],
+      "js": ["content/hook-main.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://eportal.incometax.gov.in/*",
+        "https://www.incometax.gov.in/*",
+        "https://www.tdscpc.gov.in/*"
+      ],
+      "js": ["content/relay.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
