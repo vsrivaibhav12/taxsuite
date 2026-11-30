@@ -64,6 +64,8 @@ export async function createApp(
   // A books import carries a whole trial balance (up to 5 MB of text); every other JSON body keeps
   // the default 100 kB limit. The first parser to read a body wins, so this must come first.
   app.use('/api/v1/tax-cases/:caseId/books/imports', express.json({ limit: '6mb' }));
+  // A forwarded notice (.eml or PDF, base64 inside JSON) is read in memory and never stored.
+  app.use('/api/v1/intimations', express.json({ limit: '8mb' }));
   // Portal files captured by the browser extension arrive as raw bytes, whatever their type.
   app.use(
     '/api/v1/tax-cases/:caseId/portal-captures',

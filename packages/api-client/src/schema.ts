@@ -2163,6 +2163,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/intimations/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a forwarded income-tax notice file into an unconfirmed proposal
+         * @description Parses an uploaded .eml, PDF (text layer) or pasted text of a section 143(1) intimation, a 139(9) notice or a 148A notice. Nothing is stored, sent or fetched; no mailbox or portal is contacted. Every field is a proposal with a source snippet and confidence, unreadable fields stay null and are listed, and the PAN is returned masked only. The notice is linked to a case by PAN fingerprint and assessment year, or stays unlinked. For a linked 143(1) the figures are diffed with the newest frozen return package and a draft section 154 working note is returned as plain text. The note is never sent anywhere. Layouts are unverified against real notices.
+         */
+        post: operations["ingestIntimation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/notices/{noticeId}": {
         parameters: {
             query?: never;
@@ -4061,6 +4081,116 @@ export interface components {
             assigneeUserId?: string | null;
             notes?: string;
             documentIds?: string[];
+        };
+        IntimationIngestRequest: {
+            /** @enum {string} */
+            format: "EML_BASE64" | "PDF_BASE64" | "TEXT";
+            /** @description Base64 file bytes for EML_BASE64 and PDF_BASE64; plain text for TEXT. */
+            content: string;
+            filename?: string | null;
+            /**
+             * Format: uuid
+             * @description A person-chosen link; rejected if it contradicts the PAN or year in the file.
+             */
+            caseId?: string;
+        };
+        IntimationStringField: {
+            value: string | null;
+            snippet: string | null;
+            confidence: number;
+        };
+        IntimationLine: {
+            code: string;
+            label: string;
+            /** @description Decimal string as per return of income. */
+            filed: string | null;
+            /** @description Decimal string department figure. */
+            computed: string | null;
+            snippet: string;
+            confidence: number;
+        };
+        IntimationProposal: {
+            parserVersion: string;
+            /** @enum {string} */
+            status: "PROPOSAL_UNCONFIRMED";
+            source: {
+                /** @enum {string} */
+                kind: "EML" | "TEXT" | "PDF";
+                filename: string | null;
+                emailDate: string | null;
+                emailSubject: string | null;
+                emailFrom: string | null;
+            };
+            noticeKind: components["schemas"]["IntimationStringField"];
+            section: components["schemas"]["IntimationStringField"];
+            assessmentYear: components["schemas"]["IntimationStringField"];
+            noticeDate: components["schemas"]["IntimationStringField"];
+            responseDueDate: components["schemas"]["IntimationStringField"];
+            din: components["schemas"]["IntimationStringField"];
+            referenceNumber: components["schemas"]["IntimationStringField"];
+            panMasked: components["schemas"]["IntimationStringField"];
+            outcome: {
+                /** @enum {string} */
+                kind: "DEMAND" | "REFUND" | "NIL";
+                amount: string;
+                snippet: string;
+                confidence: number;
+            } | null;
+            lines: components["schemas"]["IntimationLine"][];
+            unreadable: string[];
+            warnings: string[];
+        };
+        IntimationDiffLine: {
+            code: string;
+            label: string;
+            intimationFiled: string | null;
+            intimationComputed: string | null;
+            frozen: string | null;
+            /** @enum {string} */
+            status: "MATCH" | "MISMATCH" | "NOT_COMPARABLE";
+            delta: string | null;
+            returnFigureDiffers: boolean;
+            snippet: string;
+            note: string | null;
+        };
+        IntimationIngestResult: {
+            proposal: components["schemas"]["IntimationProposal"];
+            link: {
+                /** @enum {string} */
+                status: "LINKED" | "UNLINKED";
+                /** Format: uuid */
+                caseId: string | null;
+                /** Format: uuid */
+                clientId: string | null;
+                /** @enum {string|null} */
+                method: "PAN_FINGERPRINT_AND_AY" | "MANUAL" | null;
+                reason: string | null;
+                message: string;
+            };
+            frozen: {
+                /** Format: uuid */
+                packageId: string;
+                packageVersion: number;
+                payloadSha256: string;
+                /** Format: uuid */
+                runId: string;
+            } | null;
+            diff: {
+                comparable: boolean;
+                reason: string | null;
+                lines: components["schemas"]["IntimationDiffLine"][];
+                cleanMatch: boolean;
+                mismatchCount: number;
+                notComparableCount: number;
+            };
+            /** @description Draft section 154 working note for a preparer to edit. Never sent or submitted. */
+            rectificationNote: string | null;
+            registerDraft: {
+                noticeTypeLabel: string;
+                referenceNumber: string | null;
+                receivedDate: string | null;
+                notes: string;
+            } | null;
         };
         CaseNotice: {
             /** Format: uuid */
@@ -8608,6 +8738,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    ingestIntimation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntimationIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Unconfirmed proposal, link outcome and comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntimationIngestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailure"];
         };
     };

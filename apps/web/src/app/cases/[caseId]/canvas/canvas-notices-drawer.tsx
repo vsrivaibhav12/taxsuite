@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../../../lib/api';
 import { loadFirmMembers, loadSession, type SessionSummary } from '../../../../lib/session-cache';
+import { CanvasIntimationImport } from './canvas-intimation-import';
 import { DRAWER_LABELS } from '../../../../lib/canvas';
 import type { CanvasData } from '../../../../lib/canvas-data';
 import {
@@ -347,6 +348,16 @@ export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClo
         <div className="canvas-banner canvas-banner-bad" role="alert">
           {loadError}
         </div>
+      ) : null}
+
+      {caseEditable ? (
+        <CanvasIntimationImport
+          caseId={caseId}
+          canWrite={canWrite}
+          onRecorded={(created) =>
+            setNotices((current) => [created, ...current.filter((item) => item.id !== created.id)])
+          }
+        />
       ) : null}
 
       <div className="canvas-factreview">

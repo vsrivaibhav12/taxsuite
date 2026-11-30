@@ -11,6 +11,7 @@ import {
   InlineJobQueue,
   BooksService,
   NoticeService,
+  IntimationService,
   PortalArtifactIntakeService,
   PortalFetchService,
   tallySourceFromEnv,
@@ -285,6 +286,33 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       inject: [NOTICE_REPOSITORY],
     },
     {
+      provide: IntimationService,
+      useFactory: (
+        clients: ClientRepository,
+        cases: TaxCaseRepository,
+        packages: ReturnPackageRepository,
+        computations: ComputationService,
+        protector: SensitiveFieldProtector,
+      ) =>
+        new IntimationService({
+          clients,
+          cases,
+          packages,
+          protector,
+          runs: {
+            loadRunOutput: async (actor, caseId, runId) =>
+              (await computations.getRun(actor, caseId, runId)).output,
+          },
+        }),
+      inject: [
+        'CLIENT_REPOSITORY',
+        'TAX_CASE_REPOSITORY',
+        'RETURN_PACKAGE_REPOSITORY',
+        ComputationService,
+        SENSITIVE_FIELD_PROTECTOR,
+      ],
+    },
+    {
       provide: ControlPlaneService,
       useFactory: (repository, audit: AuditLog) => new ControlPlaneService(repository, audit),
       inject: [CONTROL_PLANE_REPOSITORY, 'AUDIT_LOG'],
@@ -510,6 +538,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     CaseReadinessService,
     BooksService,
     NoticeService,
+    IntimationService,
     PortalFetchService,
     PortalArtifactIntakeService,
     PortalFetchCoordinator,

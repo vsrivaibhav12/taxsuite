@@ -153,9 +153,10 @@ export class PgClientRepository implements ClientRepository {
           WHERE firm_id = $1
             AND ($2::text IS NULL OR lower(display_name) LIKE $2 ESCAPE '\\')
             AND ($3::text IS NULL OR (lower(display_name), id) > ($3, $4::uuid))
+            AND ($6::text IS NULL OR pan_fingerprint = $6)
           ORDER BY lower(display_name), id
           LIMIT $5`,
-        [firmId, pattern, cursor?.name ?? null, cursor?.id ?? null, query.limit + 1],
+        [firmId, pattern, cursor?.name ?? null, cursor?.id ?? null, query.limit + 1, query.panFingerprint ?? null],
       );
       const hasMore = rows.length > query.limit;
       const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
