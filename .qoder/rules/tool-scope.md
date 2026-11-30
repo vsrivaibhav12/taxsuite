@@ -18,6 +18,10 @@ replace R1–R15 in `AGENTS.md`; they state how the installed tools may be used 
 - **Portal and ERI automation is forbidden.** Filing is manual official-JSON export plus user
   submission; never drive the income-tax portal, AIS/26AS, bank or ERI endpoints with a browser or
   request tool — R11, R14.
+- **The TaxSuite browser extension is a product feature, not an assistant tool** (owner decision
+  2026-11-30, `docs/DIRECTION_2026-11-30_BROWSER_EXTENSION.md`). It may be built and tested against
+  synthetic files and a mock page. The rule above still applies to the assistant: it never drives
+  the live portal itself.
 - **Cloud publishing requires explicit owner approval**: deploying, publishing a site, uploading
   builds or client data to external services, or creating public URLs. Report the blocker instead
   of publishing — R14, R15.
