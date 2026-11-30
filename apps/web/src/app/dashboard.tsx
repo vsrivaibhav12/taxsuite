@@ -14,6 +14,7 @@ import {
   problemText,
   shortId,
 } from '../lib/workbench';
+import { TRIAGE_LANE_LABELS, TRIAGE_LANE_ORDER, triage } from '../lib/triage';
 
 type TaxCase = components['schemas']['TaxCase'];
 type TaxPeriod = components['schemas']['TaxPeriod'];
@@ -107,6 +108,8 @@ export function Dashboard() {
   const cases = data?.cases ?? [];
   const inPreparation = cases.filter((item) => PREPARATION_STATUSES.has(item.status)).length;
   const awaitingReview = cases.filter((item) => REVIEW_STATUSES.has(item.status)).length;
+  const today = new Date().toISOString().slice(0, 10);
+  const lanes = triage(cases, today);
   const visiblePeriods = data?.periods.slice(0, MAX_VISIBLE_PERIODS) ?? [];
 
   return (
@@ -165,6 +168,36 @@ export function Dashboard() {
           <strong>{data?.periods.length ?? 0}</strong>
         </div>
       </section>
+
+      {cases.length > 0 ? (
+        <section className="panel" aria-labelledby="needs-action-heading">
+          <h2 id="needs-action-heading">What needs action next</h2>
+          <p className="muted small">
+            Grouped by status and due date. Missing documents and open mismatches are listed in each
+            case workspace.
+          </p>
+          {TRIAGE_LANE_ORDER.filter((lane) => lanes[lane].length > 0).map((lane) => (
+            <div key={lane}>
+              <h3>
+                {TRIAGE_LANE_LABELS[lane]} ({lanes[lane].length})
+              </h3>
+              <ul>
+                {lanes[lane].map((item) => (
+                  <li key={item.id}>
+                    <a href={`/cases/${item.id}/canvas`}>
+                      {caseLabel(item.caseReference, item.id)}
+                    </a>{' '}
+                    <span className="muted small">
+                      {data?.clientNames.get(item.clientId)?.displayName ?? shortId(item.clientId)}
+                      {item.dueDate ? `, due ${dueDateLabel(item.dueDate)}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       <section className="panel" aria-labelledby="assigned-cases-heading">
         <h2 id="assigned-cases-heading">My assigned cases</h2>

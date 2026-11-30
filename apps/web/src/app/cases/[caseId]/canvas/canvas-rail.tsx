@@ -2,6 +2,8 @@
 
 import type { components } from '@taxsuite/api-client';
 import { runsByRegime, latestRunWithOutput } from '../../../../lib/canvas-data';
+import { buildChallanKit } from '../../../../lib/challan-kit';
+import { diffAgainstLastReview } from '../../../../lib/review-diff';
 import { formatInr } from '../../../../lib/format-inr';
 import { readinessTarget, type ReadinessTarget } from '../../../../lib/canvas';
 import { READINESS_STATE_LABELS, type CaseReadiness } from '../../../../lib/readiness';
@@ -53,11 +55,17 @@ export function CanvasRail({
   const run = latestRunWithOutput(runs);
   const output = run?.output ?? null;
   const regimes = runsByRegime(runs);
+  const sinceReview = diffAgainstLastReview(runs, run);
   const comparison = run?.output?.regimeComparison ?? null;
   const reviewPackage = packages.find((item) => item.current) ?? packages[0] ?? null;
   // Staleness comes from the server (readiness compares the latest snapshot with the current inputs).
   const serverStale = readiness?.snapshot?.state === 'STALE';
   const isStale = stale || serverStale;
+  const challan = buildChallanKit(run, {
+    periodCode: taxCase.periodCode,
+    paymentType: 'SELF_ASSESSMENT',
+    stale: isStale,
+  });
   const preview = run?.resultStatus === 'NOT_A_TAX_RESULT';
   const interestOk = output?.interest.status === 'COMPUTED';
   const heads = output ? Object.entries(output.incomeByHead) : [];
@@ -68,7 +76,65 @@ export function CanvasRail({
 
   return (
     <aside className="canvas-rail" aria-label="Live consequence and governance">
-      <section className="canvas-rail-card">
+      {sinceReview ? (
+        <section className="canvas-rail-card" aria-label="Changes since last review">
+          <h2>Changes since last review</h2>
+          {sinceReview.unchanged ? (
+            <p className="canvas-faint canvas-small">
+              Nothing changed since the run you last approved (run {sinceReview.baselineRunSequence}
+              ).
+            </p>
+          ) : (
+            <>
+              <p className="canvas-faint canvas-small">
+                Against run {sinceReview.baselineRunSequence}, the last one approved. That approval
+                no longer covers the current run.
+              </p>
+              <ul className="canvas-list">
+                {[...sinceReview.amounts, ...sinceReview.heads].map((change) => (
+                  <li key={change.key}>
+                    {change.label}: {change.before ?? 'none'} → {change.after ?? 'none'}
+                  </li>
+                ))}
+                {sinceReview.issues.map((issue) => (
+                  <li key={`${issue.change}-${issue.code}`}>
+                    {issue.change === 'ADDED' ? 'New' : 'Cleared'}: {issue.code}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      ) : null}
+      {challan.ok ? (
+        <section className="canvas-rail-card" aria-label="Challan payment kit">
+          <h2>Payment kit (Challan ITNS 280)</h2>
+          <dl className="canvas-kv">
+            {challan.fields.map((field) => (
+              <div key={field.key}>
+                <dt>{field.label}</dt>
+                <dd>
+                  <span className="num">{field.value}</span>{' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => void navigator.clipboard?.writeText(field.value)}
+                    aria-label={`Copy ${field.label}`}
+                  >
+                    Copy
+                  </button>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {challan.notes.map((note) => (
+            <p key={note} className="canvas-faint canvas-small">
+              {note}
+            </p>
+          ))}
+        </section>
+      ) : null}
+      <section className="canvas-rail-card" id="regime-comparison" tabIndex={-1}>
         <h2>Regime comparison</h2>
         {comparison ? (
           <>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { resolveAmountInput } from '../../../../../lib/amount-expression';
 import { DECIMAL_TWO_PLACES } from '../../../../../lib/decimal-amount';
 import { useItemAutosave } from '../../../../../lib/use-item-autosave';
 
@@ -64,9 +65,10 @@ export function InlineAmountCell({
     initialValues: { amount },
     getValues: () => ({ amount: valueRef.current }),
     parse: (values) => {
-      const trimmed = values.amount.trim();
-      return DECIMAL_TWO_PLACES.test(trimmed)
-        ? { success: true, data: { amount: trimmed } }
+      // Plain amounts, shorthand (85k) and =expressions all resolve to an exact two-decimal amount.
+      const resolved = resolveAmountInput(values.amount);
+      return resolved && DECIMAL_TWO_PLACES.test(resolved.amount)
+        ? { success: true, data: { amount: resolved.amount } }
         : { success: false };
     },
     patchFor: (previous, next) =>
@@ -83,6 +85,8 @@ export function InlineAmountCell({
   // The controller's invalid message is form-wide; a single cell names its own problem.
   const status =
     saveState === 'invalid' ? STATE_TEXT.invalid : (saveMessage ?? STATE_TEXT[saveState] ?? '');
+  const resolved = resolveAmountInput(value);
+  const typedExpression = value.trim().startsWith('=');
   const failed = ['invalid', 'error', 'conflict'].includes(saveState);
 
   return (
@@ -102,6 +106,11 @@ export function InlineAmountCell({
           listeners.current.forEach((listener) => listener());
         }}
       />
+      {typedExpression && resolved ? (
+        <small className="sheet-state" role="note">
+          = {resolved.amount}
+        </small>
+      ) : null}
       {status ? (
         <small className={failed ? 'sheet-state sheet-state-bad' : 'sheet-state'} role="status">
           {status}

@@ -39,3 +39,4 @@ export type {
   RegimeComparisonRow,
 } from './filing-pack';
 export { buildItr3Ay2026_27Draft } from './itr3-ay2026-27';
+export * from './round-trip';

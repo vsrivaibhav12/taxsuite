@@ -206,6 +206,12 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       } else if (event.altKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         setExceptionsOnly((current) => !current);
+      } else if (event.altKey && event.key.toLowerCase() === 'r') {
+        // Brings the read-only regime comparison into view. It never changes the recorded election.
+        event.preventDefault();
+        const panel = document.getElementById('regime-comparison');
+        panel?.scrollIntoView({ block: 'nearest' });
+        panel?.focus();
       } else if (event.altKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         openDrawer('explain');

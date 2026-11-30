@@ -40,3 +40,13 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Canvas workspace and design system | | UNVERIFIED | | |
 
 | Official portal acquisition (prefill, AIS, 26AS) | A-103 to A-107 | UNVERIFIED | | Built 2026-11-29; synthetic artifact tests and PostgreSQL/API acquisition, lineage, duplicate and source-set reconciliation coverage; authenticated portal selectors and real layouts still need owner verification |
+| Dividend surcharge-cap guardrail (blocks above the 25%/37% band start when dividends exist) | A-257 | UNVERIFIED | | Built 2026-11-30; blocks a final run, warns on a preview; the 15% dividend cap itself is not modelled |
+| s.234C proviso guardrail (late gains or dividends plus tax paid after them) | A-258 | UNVERIFIED | | Built 2026-11-30; the five-date-bucket exclusion is not modelled, the run is blocked instead; tests in `phase1-guardrails.spec.ts` |
+| s.87A boundary tests and characterization snapshots | A-074, A-075 | UNVERIFIED | | Built 2026-11-30; expected amounts are hand-worked, not owner-verified; snapshots in `computation/__snapshots__/` are the differential baseline |
+| Stage-graph kernel (normal-rate tax chain) | | UNVERIFIED | | Built 2026-11-30; not used by `computeTaxCase`; differential test against the engine in `kernel/tax-chain.spec.ts` |
+| Amount expressions (`=42000*12+15000`) in sheet cells | | UNVERIFIED | | Built 2026-11-30; exact rationals, no eval; the raw expression is not yet stored as a working note |
+| Changes since last review (rail card) | | UNVERIFIED | | Built 2026-11-30; baseline is the newest earlier run with an APPROVED calculation decision; run output only |
+| Exception triage on the dashboard | | UNVERIFIED | | Built 2026-11-30; groups by status and due date only |
+| Challan ITNS 280 payment kit | A-259 | UNVERIFIED | | Built 2026-11-30; refuses stale, preview, late-filed (s.234F not computed) and unresolved-interest runs |
+| ITD JSON round-trip checker | | UNVERIFIED | | Built 2026-11-30; library only, not yet run against a real adapter export |
+| Bulk preparation runner | | UNVERIFIED | | Built 2026-11-30; library only, no endpoint or queue |

@@ -15,7 +15,7 @@ import { RuleParameterReader } from './computation/parameters';
 import { computeSalaryIncome } from './computation/salary';
 import { computeOtherSourcesIncome } from './computation/other-sources';
 import { computeDeductions } from './computation/deductions';
-import { computeSlabTax, readSlabs } from './computation/slabs';
+import { computeSlabTax, readBands, readSlabs } from './computation/slabs';
 import { computeRebate } from './computation/rebate';
 import { computeMixedSurcharge, computeSurcharge } from './computation/surcharge';
 import {
@@ -42,6 +42,117 @@ import { computePresumptiveIncome, type PresumptiveComputation } from './computa
 import { resolveAgeCategory } from './computation/age-category';
 
 const ZERO = parseMoney('0');
+
+/**
+ * Dividend income has its own surcharge cap (15%, Finance Act surcharge proviso). The engine
+ * does not split the tax on dividends out of the slab tax, so where that cap would change the
+ * answer it refuses to report a surcharge rather than present an overstated one (guardrail
+ * item 10; assumption A-257, owner-unverified). PREVIEW records a warning instead.
+ */
+function guardDividendSurchargeCap(args: {
+  dividend: Decimal;
+  totalIncome: Decimal;
+  regime: string;
+  reader: RuleParameterReader;
+  issues: IssueCollector;
+  preview: boolean;
+}): void {
+  const { dividend, totalIncome, regime, reader, issues, preview } = args;
+  const parameterCode = `SURCHARGE.BANDS.${regime}`;
+  if (!dividend.greaterThan(0) || !reader.has('CG.SURCHARGE_CAP') || !reader.has(parameterCode)) {
+    return;
+  }
+  const cap = parseMoney(reader.decimal('CG.SURCHARGE_CAP'));
+  let first: Decimal | undefined;
+  for (const band of readBands(reader, parameterCode, issues)) {
+    if (band.rate.greaterThan(cap) && (first === undefined || band.from.lessThan(first))) {
+      first = band.from;
+    }
+  }
+  if (first === undefined || totalIncome.lessThan(first)) return;
+  const message =
+    `dividend income of ${formatDecimal(dividend)} sits in a ${regime} total income of ${formatDecimal(totalIncome)}, ` +
+    `above ${formatDecimal(first)}, where the surcharge on tax on dividends is capped at ${formatDecimal(cap.times(100))}%; ` +
+    'that cap is not modelled, so the surcharge would be overstated (A-257)';
+  if (preview) {
+    issues.warning(
+      'PREVIEW_DIVIDEND_SURCHARGE_CAP_UNSUPPORTED',
+      `${message}; preview only`,
+      '/incomeItems',
+    );
+  } else {
+    issues.blocker('DIVIDEND_SURCHARGE_CAP_UNSUPPORTED', message, '/incomeItems');
+  }
+}
+
+/**
+ * Section 234C provisos: a shortfall caused by capital gains or dividends that arose after an
+ * instalment date carries no interest if the whole tax on that income was paid in the remaining
+ * instalments (or by 31 March when none is due). The instalment engine charges every shortfall
+ * alike. That is exact whenever no advance or self-assessment tax was paid after the late income
+ * arose, because the exemption then cannot apply. When such a payment exists the exemption may
+ * apply and the interest may be overstated, so a final run is blocked and a preview warns
+ * (guardrail item 10; assumption A-258, owner-unverified). The first instalment date is read from
+ * the release, not fixed here.
+ */
+function guardInstalmentProviso(args: {
+  interest: ReturnType<typeof computeInterest>;
+  input: TaxCaseInput;
+  gainsArise: boolean;
+  dividend: Decimal;
+  reader: RuleParameterReader;
+  issues: IssueCollector;
+  preview: boolean;
+}): void {
+  const { interest, input, issues, preview, reader } = args;
+  const instalment = interest.components.find(
+    (component) => component.code.includes('234C') && component.status === 'COMPUTED',
+  );
+  if (!instalment || !reader.has('INTEREST.PROVISIONS')) return;
+  const instruction = reader
+    .objects('INTEREST.PROVISIONS')
+    .find((item) => String(item['code'] ?? '').includes('234C'));
+  const rawInstalments = instruction?.['instalments'];
+  const firstInstalment =
+    Array.isArray(rawInstalments) && rawInstalments.length > 0
+      ? String((rawInstalments[0] as Record<string, unknown>)['dueDate'] ?? '')
+      : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstInstalment)) return;
+
+  // When the late income arose: capital-gain transfers dated after the first instalment; dividends
+  // carry no date, so they count from the first instalment.
+  const lateDates: string[] = [];
+  if (args.gainsArise) {
+    for (const transaction of input.capitalTransactions) {
+      if (transaction.transferDate && transaction.transferDate > firstInstalment) {
+        lateDates.push(transaction.transferDate);
+      }
+    }
+  }
+  if (args.dividend.greaterThan(0)) lateDates.push(firstInstalment);
+  if (lateDates.length === 0) return;
+  const earliestLate = lateDates.reduce((a, b) => (a < b ? a : b));
+  const periodEnd = input.case.taxPeriod.periodEnd;
+  const paidAfter = input.credits.filter(
+    (credit) =>
+      (credit.creditType === 'ADVANCE_TAX' || credit.creditType === 'SELF_ASSESSMENT_TAX') &&
+      credit.paymentDate !== undefined &&
+      credit.paymentDate >= earliestLate &&
+      credit.paymentDate <= periodEnd,
+  );
+  if (paidAfter.length === 0) return;
+  const message = `s.234C interest of ${instalment.amount ?? 'an unknown amount'} was charged on every instalment shortfall, but income arose on or after ${earliestLate} and tax was paid after it (${paidAfter.length} payment(s) up to ${periodEnd}); the provisos to s.234C may exempt part of that shortfall and are not modelled, so the interest may be overstated (A-258)`;
+  if (preview) {
+    issues.warning(
+      'PREVIEW_INTEREST_234C_PROVISO_UNSUPPORTED',
+      `${message}; preview only`,
+      '/credits',
+    );
+  } else {
+    issues.blocker('INTEREST_234C_PROVISO_UNSUPPORTED', message, '/credits');
+  }
+}
+
 const SUPPORTED_HEADS = new Set([
   'SALARY',
   'OTHER_SOURCES',
@@ -292,6 +403,14 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
     });
 
     const bands = readSlabs(reader, regime, issues, ageCategory);
+    guardDividendSurchargeCap({
+      dividend: otherSources.dividend,
+      totalIncome,
+      regime,
+      reader,
+      issues,
+      preview: mode === 'PREVIEW',
+    });
     const normalIncome = totalIncome.minus(regimeGains.specialTotal);
     const slabTax = computeSlabTax({
       totalIncome: normalIncome.isNegative() ? ZERO : normalIncome,
@@ -456,6 +575,15 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
         trace,
         context,
       }),
+  });
+  guardInstalmentProviso({
+    interest,
+    input,
+    gainsArise: capitalGains.buckets.some((bucket) => bucket.gain.greaterThan(0)),
+    dividend: otherSources.dividend,
+    reader,
+    issues,
+    preview: mode === 'PREVIEW',
   });
   const interestComputed = interest.status === 'COMPUTED' && interest.total !== undefined;
   if (!interestComputed) {

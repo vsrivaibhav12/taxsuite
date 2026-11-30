@@ -10,6 +10,8 @@ export interface OtherSourcesComputation {
   exempt: Decimal;
   bankInterest: Decimal;
   seniorDepositInterest: Decimal;
+  /** Taxable dividend income (subhead DIVIDEND); its surcharge has a separate cap. */
+  dividend: Decimal;
   familyPensionDeduction: Decimal;
   sourceItemIds: UUID[];
 }
@@ -35,6 +37,7 @@ export function computeOtherSourcesIncome(args: {
   let exempt = parseMoney('0');
   let bankInterest = parseMoney('0');
   let seniorDepositInterest = parseMoney('0');
+  let dividend = parseMoney('0');
   let familyPensionGross = parseMoney('0');
   const sourceItemIds: UUID[] = [];
 
@@ -47,6 +50,9 @@ export function computeOtherSourcesIncome(args: {
     if (isFamilyPension(item.subheadCode)) {
       familyPensionGross = familyPensionGross.plus(itemTaxable);
     } else {
+      if (normalizeSubhead(item.subheadCode) === 'DIVIDEND') {
+        dividend = dividend.plus(itemTaxable);
+      }
       if (isBankInterest(item.subheadCode) || item.details['isBankInterest'] === true) {
         bankInterest = bankInterest.plus(itemTaxable);
       }
@@ -89,6 +95,7 @@ export function computeOtherSourcesIncome(args: {
     exempt,
     bankInterest,
     seniorDepositInterest,
+    dividend,
     familyPensionDeduction,
     sourceItemIds,
   };

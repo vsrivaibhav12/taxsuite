@@ -89,9 +89,20 @@ const TRAVERSABLE_SELECTOR =
  * ArrowUp (or Shift+Enter) to the previous one, in sheet order. Only plain
  * text/number inputs take part; selects, textareas, radio groups and modified
  * keystrokes keep their native behaviour. Blur-driven autosave in the
- * schedules means a move is also a save, like a real sheet.
+ * schedules means a move is also a save, like a real sheet. F2 toggles select-all and caret-at-end;
+ * Tab keeps its native order, which follows the sheet.
  */
 function traverseSheet(event: ReactKeyboardEvent<HTMLElement>) {
+  if (event.key === 'F2' && (event.target as HTMLElement).tagName === 'INPUT') {
+    // Spreadsheet F2: toggle between "replace" (whole value selected) and "edit" (caret at the end).
+    event.preventDefault();
+    const input = event.target as HTMLInputElement;
+    const whole = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    if (whole && input.value.length > 0)
+      input.setSelectionRange(input.value.length, input.value.length);
+    else input.select();
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const forward = event.key === 'Enter' ? !event.shiftKey : event.key === 'ArrowDown';
   const backward = event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey);
