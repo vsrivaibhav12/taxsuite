@@ -310,7 +310,7 @@ test.describe('single-canvas workspace', () => {
     await page.reload();
     const reloaded = page.getByLabel('80D claimed amount').first();
     await expect(reloaded).toHaveValue('25000.00');
-    await expect(page.getByText('=2000*12+1000')).toBeVisible();
+    await expect(page.locator('small.sheet-state', { hasText: '=2000*12+1000' })).toBeVisible();
 
     // An invalid expression is refused in the cell and nothing is saved.
     await reloaded.fill('=1/3');
@@ -651,6 +651,34 @@ test.describe('single-canvas workspace', () => {
     await expect(
       gains.getByText(/0 trade\(s\) ready to record, 2 already on the schedule/),
     ).toBeVisible();
+  });
+
+  test('offers a what-if sandbox, a client summary and a source tag on figures', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    const rail = page.getByLabel('Live consequence and governance');
+
+    // The sandbox changes a copy only and shows both regimes.
+    await rail.getByText('What if…').click();
+    await rail.getByLabel('Extra salary (₹, negative to reduce)').fill('100000');
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toBeVisible();
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toContainText('OLD');
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toContainText('NEW');
+    await expect(rail.getByText('Nothing here is saved or sent anywhere.')).toBeVisible();
+
+    // The client summary restates the run and says when it is only a draft.
+    await rail.getByRole('tab', { name: /^Review/ }).click();
+    await rail.getByText('Client summary').click();
+    await expect(rail.getByText('Total income').first()).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Copy as message' })).toBeVisible();
+
+    // A figure entered by hand says so; the tag only reports what the record holds.
+    const tag = page.locator('.canvas-prov summary').first();
+    await tag.click();
+    await expect(page.locator('.canvas-prov-body').first()).toContainText(
+      /Entered by hand|Form 16|Linked document|Statement|Prefill/,
+    );
   });
 
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({

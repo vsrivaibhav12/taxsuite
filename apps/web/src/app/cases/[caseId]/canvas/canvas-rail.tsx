@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import type { components } from '@taxsuite/api-client';
-import { runsByRegime, latestRunWithOutput } from '../../../../lib/canvas-data';
+import { runsByRegime, latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
+import { CanvasClientBrief } from './canvas-client-brief';
+import { CanvasWhatIf } from './canvas-whatif';
 import { buildChallanKit } from '../../../../lib/challan-kit';
 import { diffAgainstLastReview } from '../../../../lib/review-diff';
 import { formatInr } from '../../../../lib/format-inr';
@@ -41,6 +43,7 @@ export function CanvasRail({
   readiness,
   stale,
   packages,
+  data,
   onExplain,
   onNavigate,
 }: {
@@ -49,6 +52,8 @@ export function CanvasRail({
   readiness: CaseReadiness | null;
   stale: boolean;
   packages: ReturnReviewPackage[];
+  /** The loaded case, for the what-if sandbox. */
+  data: CanvasData;
   onExplain: () => void;
   /** Take the preparer to the sheet section or drawer behind a readiness item. */
   onNavigate: (target: ReadinessTarget) => void;
@@ -100,6 +105,7 @@ export function CanvasRail({
       </div>
       {railTab === 'tax' ? (
         <>
+          <CanvasWhatIf data={data} />
           {challan.ok ? (
             <section className="canvas-rail-card" aria-label="Challan payment kit">
               <h2>Payment kit (Challan ITNS 280)</h2>
@@ -237,6 +243,7 @@ export function CanvasRail({
         </>
       ) : (
         <>
+          <CanvasClientBrief data={data} />
           {sinceReview ? (
             <section className="canvas-rail-card" aria-label="Changes since last review">
               <h2>Changes since last review</h2>

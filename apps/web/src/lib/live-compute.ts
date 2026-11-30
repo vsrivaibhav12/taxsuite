@@ -177,9 +177,8 @@ export function buildLiveInput(data: CanvasData): TaxCaseInput | string {
   return input as unknown as TaxCaseInput;
 }
 
-export function liveEstimate(data: CanvasData): LiveEstimate {
-  const input = buildLiveInput(data);
-  if (typeof input === 'string') return { ok: false, reason: input };
+/** Runs the engine on an already-built input; the what-if sandbox uses it on a modified copy. */
+export function estimateFromInput(input: TaxCaseInput): LiveEstimate {
   try {
     const output = computeTaxCase({
       input,
@@ -197,6 +196,12 @@ export function liveEstimate(data: CanvasData): LiveEstimate {
       reason: failure instanceof Error ? failure.message : 'The live estimate failed.',
     };
   }
+}
+
+export function liveEstimate(data: CanvasData): LiveEstimate {
+  const input = buildLiveInput(data);
+  if (typeof input === 'string') return { ok: false, reason: input };
+  return estimateFromInput(input);
 }
 
 /** Signed difference of two decimal strings, in paise, exact. */

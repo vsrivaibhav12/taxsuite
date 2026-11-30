@@ -675,3 +675,25 @@
 .canvas-delta-warn {
   font-weight: 600;
 }
+
+/* A long client name must not squeeze the drawer buttons under the session block. */
+.canvas-switcher {
+  flex: 0 1 300px;
+  min-width: 120px;
+}
+.canvas-switcher-btn {
+  max-width: 100%;
+}
+.canvas-switcher-btn > * {
+  min-width: 0;
+}
+.canvas-switcher-btn strong,
+.canvas-switcher-btn strong + * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-drawers {
+  flex: 1 1 auto;
+}

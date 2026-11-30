@@ -232,6 +232,16 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [openDrawer]);
 
+  // A source tag on a figure can ask for a drawer (for example the documents) to be opened.
+  useEffect(() => {
+    function onOpen(event: Event) {
+      const drawerId = (event as CustomEvent<string>).detail;
+      if (drawerId === 'ais') openDrawer('ais');
+    }
+    window.addEventListener('taxsuite:open-drawer', onOpen);
+    return () => window.removeEventListener('taxsuite:open-drawer', onOpen);
+  }, [openDrawer]);
+
   async function runCommand() {
     const parsed = parseNavCommand(command);
     if (parsed.kind === 'drawer') {
@@ -582,6 +592,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           readiness={readiness}
           stale={stale}
           packages={data.packages}
+          data={data}
           onExplain={() => showDrawer('explain')}
           onNavigate={(target) => {
             if (target.kind === 'drawer') {

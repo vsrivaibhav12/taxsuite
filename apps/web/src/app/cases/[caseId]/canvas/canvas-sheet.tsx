@@ -379,6 +379,7 @@ export function CanvasSheet({
           items={data.income}
           locked={locked}
           onChanged={onChanged}
+          documents={data.documents}
         />
         <details className="canvas-details">
           <summary>Full schedule (add, evidence, history, remove)</summary>
@@ -424,6 +425,7 @@ export function CanvasSheet({
           framework={taxCase.framework}
           locked={locked}
           onChanged={onChanged}
+          documents={data.documents}
         />
         <details className="canvas-details">
           <summary>Full schedule (evidence, history, remove)</summary>
@@ -449,6 +451,7 @@ export function CanvasSheet({
           items={data.credits}
           locked={locked}
           onChanged={onChanged}
+          documents={data.documents}
         />
         <details className="canvas-details">
           <summary>Full schedule (deductor, challan, evidence, history, remove)</summary>

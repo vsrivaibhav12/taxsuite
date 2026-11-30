@@ -25,6 +25,9 @@ import {
 } from '../../../../../lib/other-sources-schemas';
 import { problemText } from '../../../../../lib/workbench';
 import { InlineAmountCell } from './inline-amount-cell';
+import { ProvenanceTag } from './provenance-tag';
+
+type DocumentRef = ReadonlyArray<{ id: string; filename?: string | null }>;
 
 type DeductionClaim = components['schemas']['DeductionClaim'];
 type TaxCredit = components['schemas']['TaxCredit'];
@@ -61,12 +64,15 @@ export function InlineDeductions({
   framework,
   locked,
   onChanged,
+  documents = [],
 }: {
   caseId: string;
   items: DeductionClaim[];
   framework: string | null | undefined;
   locked: boolean;
   onChanged: () => void;
+  /** Source documents, for the source tag beside each amount. */
+  documents?: DocumentRef;
 }) {
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
@@ -131,6 +137,7 @@ export function InlineDeductions({
                 locked={locked}
                 onSaved={onChanged}
               />
+              <ProvenanceTag item={item} documents={documents} />
             </td>
           </tr>
         ))}
@@ -207,11 +214,14 @@ export function InlineCredits({
   items,
   locked,
   onChanged,
+  documents = [],
 }: {
   caseId: string;
   items: TaxCredit[];
   locked: boolean;
   onChanged: () => void;
+  /** Source documents, for the source tag beside each amount. */
+  documents?: DocumentRef;
 }) {
   const [kind, setKind] = useState('');
   const [amount, setAmount] = useState('');
@@ -273,6 +283,7 @@ export function InlineCredits({
                 locked={locked}
                 onSaved={onChanged}
               />
+              <ProvenanceTag item={item} documents={documents} />
             </td>
           </tr>
         ))}
@@ -349,11 +360,14 @@ export function InlineOtherSources({
   items,
   locked,
   onChanged,
+  documents = [],
 }: {
   caseId: string;
   items: IncomeItem[];
   locked: boolean;
   onChanged: () => void;
+  /** Source documents, for the source tag beside each amount. */
+  documents?: DocumentRef;
 }) {
   const url = `${API}/tax-cases/${caseId}/income-items`;
   const rows = items.filter((item) => item.headCode === 'OTHER_SOURCES');
@@ -398,6 +412,7 @@ export function InlineOtherSources({
                     onSaved={onChanged}
                   />
                 )}
+                <ProvenanceTag item={item} documents={documents} />
               </td>
             </tr>
           );
