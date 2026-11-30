@@ -2039,6 +2039,8 @@ function stripDeduction(item: DeductionClaimRecord) {
     sourceDocumentId: item.sourceDocumentId,
     sourceReference: item.sourceReference,
     reviewerNote: item.reviewerNote,
+    // The engine's 80D split, 80G category and 80CCD(2) Basic+DA limits are read from here.
+    details: item.details,
     version: item.version,
   };
 }

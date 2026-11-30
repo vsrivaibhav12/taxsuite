@@ -121,7 +121,6 @@ export function buildLiveInput(data: CanvasData): TaxCaseInput | string {
         details: obj(row['details']),
       };
     }),
-    // The server freezes deduction claims without their details, so the engine sees none either.
     deductions: data.deductions.map((item) => {
       const row = item as unknown as Row;
       return {
@@ -131,7 +130,7 @@ export function buildLiveInput(data: CanvasData): TaxCaseInput | string {
         ...(str(row['eligibleAmount']) ? { eligibleAmount: str(row['eligibleAmount']) } : {}),
         ...(str(row['approvedAmount']) ? { approvedAmount: str(row['approvedAmount']) } : {}),
         evidenceStatus: item.evidenceStatus,
-        details: {},
+        details: obj(row['details']),
       };
     }),
     credits: data.credits.map((item) => {
