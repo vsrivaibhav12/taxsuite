@@ -241,14 +241,17 @@ test.describe('single-canvas workspace', () => {
     await page.goto(`/cases/${state.computation.caseId}/canvas`);
     const rail = page.getByLabel('Live consequence and governance');
     await expect(rail.getByText('Engineering preview, not a tax result')).toBeVisible();
-    await expect(
-      rail.getByText('manual JSON export only; ERI disabled', { exact: false }),
-    ).toBeVisible();
-    await expect(rail.getByText('Payload hash (R13)')).toBeVisible();
     // Both evaluated regimes come from one run's structured comparison; one is marked applied.
     await expect(rail.getByText(/Old regime/).first()).toBeVisible();
     await expect(rail.getByText(/New regime/).first()).toBeVisible();
     await expect(rail.getByText(/· applied/)).toHaveCount(1);
+    // Provenance sits on the Review tab, collapsed until opened.
+    await rail.getByRole('tab', { name: /^Review/ }).click();
+    await rail.getByText('Audit & provenance').click();
+    await expect(
+      rail.getByText('manual JSON export only; ERI disabled', { exact: false }),
+    ).toBeVisible();
+    await expect(rail.getByText('Payload hash')).toBeVisible();
     // Notices and Ops are backed by their APIs and are no longer gated.
     await expect(page.getByRole('button', { name: 'Notices' })).not.toHaveAttribute(
       'aria-disabled',
@@ -539,6 +542,7 @@ test.describe('single-canvas workspace', () => {
   }) => {
     await page.goto(`/cases/${state.computation.caseId}/canvas`);
     const rail = page.getByLabel('Live consequence and governance');
+    await rail.getByRole('tab', { name: /^Review/ }).click();
     const links = rail.locator('.canvas-check-link');
     await expect(links.first()).toBeVisible();
     const before = await page.locator('.canvas-sheet').evaluate((el) => el.scrollTop);
@@ -650,7 +654,7 @@ test.describe('single-canvas workspace', () => {
     await page.getByRole('button', { name: /^Portal JSON/ }).click();
     const portal = page.getByRole('dialog', { name: 'Portal JSON' });
     await expect(portal).toBeVisible();
-    await expect(portal.getByText('ERI submission is disabled (R11/R14)')).toBeVisible();
+    await expect(portal.getByText('ERI submission is disabled')).toBeVisible();
 
     await portal.getByRole('button', { name: /Freeze draft from run #1/ }).click();
     await expect(portal.getByText('Frozen as version 1.')).toBeVisible();
@@ -659,7 +663,7 @@ test.describe('single-canvas workspace', () => {
     await expect(portal.locator('dt', { hasText: 'Payload SHA-256' })).toBeVisible();
 
     // Preparer cannot review their own frozen package (R13).
-    await portal.getByLabel('Note').fill('Self review should be refused');
+    await portal.getByLabel('Note', { exact: true }).fill('Self review should be refused');
     await portal.getByRole('button', { name: 'Record review' }).click();
     await expect(portal.getByRole('alert')).toContainText(/cannot perform package:approve/i);
 
@@ -674,7 +678,9 @@ test.describe('single-canvas workspace', () => {
       const reviewDialog = reviewerPage.getByRole('dialog', { name: 'Review & Sign' });
       await expect(reviewDialog).toBeVisible();
       await expect(reviewDialog.getByText('Payload SHA-256')).toBeVisible();
-      await reviewDialog.getByLabel('Note').fill('Verified frozen payload hash on canvas');
+      await reviewDialog
+        .getByLabel('Note', { exact: true })
+        .fill('Verified frozen payload hash on canvas');
       await reviewDialog.getByRole('button', { name: 'Record review' }).click();
       await expect(
         reviewDialog.getByText('Review recorded against the payload hash.'),

@@ -132,6 +132,7 @@ function traverseSheet(event: ReactKeyboardEvent<HTMLElement>) {
 export function CanvasSheet({
   data,
   stale,
+  altRegime = false,
   sections,
   locked,
   onChanged,
@@ -144,6 +145,8 @@ export function CanvasSheet({
   data: CanvasData;
   /** True after an edit, until the run is recomputed. */
   stale: boolean;
+  /** Alt+R: show the other regime's live figures without changing the election. */
+  altRegime?: boolean;
   sections: AnchorSection[];
   locked: boolean;
   onChanged: () => void;
@@ -169,7 +172,7 @@ export function CanvasSheet({
       aria-label="Return sheet"
       onKeyDown={traverseSheet}
     >
-      <CanvasDeltaBar data={data} stale={stale} />
+      <CanvasDeltaBar data={data} stale={stale} altRegime={altRegime} />
       <div className="canvas-title">
         <div>
           <h1>
@@ -212,8 +215,8 @@ export function CanvasSheet({
       ) : null}
       {trackB ? (
         <p className="canvas-banner canvas-banner-bad" role="note">
-          Track B · Income-tax Act, 2025 (TY 2026-27). Kept separate from Act 1961 workflows (R3).
-          Statutory JSON export stays blocked until notified schemas are verified (R10).
+          Track B · Income-tax Act, 2025 (TY 2026-27). Kept separate from Act 1961 workflows.
+          Statutory JSON export stays blocked until notified schemas are verified.
         </p>
       ) : null}
       {locked ? (
@@ -266,7 +269,7 @@ export function CanvasSheet({
         <p className="canvas-faint canvas-small">
           Refund bank account and identity documents are managed on the{' '}
           <a href={`/clients/${taxCase.clientId}/taxpayer-identity`}>taxpayer identity</a> page,
-          where the full PAN is never shown here (R15).
+          where the full PAN is never shown here.
         </p>
       </Card>
 

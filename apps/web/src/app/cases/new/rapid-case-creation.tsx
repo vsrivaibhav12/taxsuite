@@ -277,7 +277,7 @@ export function RapidCaseCreation() {
     }
     setProposal(next);
     setProposalNote(
-      `${file.name}: proposal only (R12). Nothing here is confirmed or saved until you apply it and create the case.`,
+      `${file.name}: proposal only. Nothing here is confirmed or saved until you apply it and create the case.`,
     );
   }
 
@@ -709,8 +709,8 @@ export function RapidCaseCreation() {
             <h2 id="rapid-rollforward-heading">Prior-year ITR roll-forward (optional)</h2>
             <p className="muted small">
               Attach the official ITR JSON exported from the portal for a prior year. Identity,
-              refund bank accounts and reported schedules are read as proposals only (R12): they
-              prefill this form on request and are never saved as confirmed facts.
+              refund bank accounts and reported schedules are read as proposals only: they prefill
+              this form on request and are never saved as confirmed facts.
             </p>
             <label className="field">
               <span>Prior-year ITR JSON</span>

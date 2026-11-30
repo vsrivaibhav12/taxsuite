@@ -76,6 +76,19 @@ export function useItemAutosave<V>(args: {
     };
   }, [collectionUrl, itemId]);
 
+  // The record was changed elsewhere (Quick Entry, a full schedule edit): adopt its new version so
+  // the next keystroke does not send a stale If-Match and trap the cell in a 412. A cell holding an
+  // unsaved edit is left alone, so a real conflict is still reported.
+  const { initialVersion, initialValues } = args;
+  useEffect(() => {
+    const controller = controllerRef.current;
+    if (!controller || initialValues === null) return;
+    const current = controller.snapshot;
+    if (initialVersion <= current.version) return;
+    if (['pending', 'saving', 'invalid', 'error'].includes(current.status)) return;
+    controller.rebase(initialVersion, initialValues);
+  }, [initialVersion, initialValues]);
+
   // Ask for confirmation if the page is left while a change is not on the server.
   const unsaved = ['pending', 'saving', 'invalid', 'error', 'conflict'].includes(snapshot.status);
   useEffect(() => {

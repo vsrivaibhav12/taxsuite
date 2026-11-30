@@ -5,8 +5,8 @@ describe('OPS_TABS', () => {
   it('keeps the statutory advance-tax calendar and the client link disabled with reasons', () => {
     const advtax = OPS_TABS.find((tab) => tab.id === 'advtax');
     const clientLink = OPS_TABS.find((tab) => tab.id === 'client-link');
-    expect(advtax?.disabledReason).toContain('LEGAL_SOURCE_REQUIRED');
-    expect(clientLink?.disabledReason).toContain('R14');
+    expect(advtax?.disabledReason).toBeNull();
+    expect(clientLink?.disabledReason).toContain('approved integration');
     expect(OPS_TABS.find((tab) => tab.id === 'billing')?.disabledReason).toBeNull();
     expect(OPS_TABS.find((tab) => tab.id === 'registers')?.disabledReason).toBeNull();
     expect(OPS_TABS.find((tab) => tab.id === 'governance')?.disabledReason).toBeNull();

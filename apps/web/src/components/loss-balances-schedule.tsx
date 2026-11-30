@@ -246,7 +246,7 @@ function LossBalanceForm({
             id="loss-origin-period"
             autoFocus={!itemId}
             maxLength={24}
-            placeholder="AY_2024_25"
+            placeholder="FY2023-24"
             disabled={Boolean(itemId)}
             aria-invalid={Boolean(errors.originPeriodCode)}
             {...register('originPeriodCode')}
@@ -511,7 +511,7 @@ export function LossBalancesSchedule({
       </div>
 
       <p className="notice" role="note">
-        <strong>Awaiting approved Loss Set-Off &amp; Carry-Forward rule release (R2 / R7):</strong>{' '}
+        <strong>Loss set-off and carry-forward are not computed from these entries yet:</strong>{' '}
         Intra-head (s.70), inter-head (s.71), brought-forward set-off (s.72–74A), New Regime{' '}
         <code>s.115BAC</code> disallowances, and <code>s.80</code> / <code>s.139(3)</code> belated
         filing restrictions are not computed here. Computation runs raise a{' '}

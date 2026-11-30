@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../../lib/api';
 import { sectionFocusKey, sheetSectionForPath } from '../../../../lib/draft-targets';
-import { sectionOf, type ReturnDraft } from '../../../../lib/return-draft';
+import { sectionOf, stripFormRoot, type ReturnDraft } from '../../../../lib/return-draft';
 import { problemText } from '../../../../lib/workbench';
 
 /**
@@ -91,7 +91,7 @@ export function PortalIssues({
                     {issue.message}
                     <br />
                     <span className="canvas-mono canvas-faint" title={issue.path}>
-                      {issue.path.replace('/ITR/ITR1/', '')}
+                      {stripFormRoot(issue.path)}
                     </span>
                   </td>
                   <td>

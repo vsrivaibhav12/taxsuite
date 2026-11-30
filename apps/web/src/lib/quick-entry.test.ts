@@ -39,6 +39,18 @@ describe('parseEntry', () => {
       target: { kind: 'credit', creditType: 'ADVANCE_TAX' },
     });
   });
+  it('maps income commands and resolves expressions through the supplied resolver', () => {
+    expect(parseEntry('sal 12l')).toMatchObject({
+      ok: true,
+      amount: '1200000.00',
+      target: { kind: 'income', source: 'SALARY' },
+    });
+    expect(parseEntry('sb 12k')).toMatchObject({ target: { source: 'SAVINGS_ACCOUNT_INTEREST' } });
+    expect(parseEntry('fd 30k')).toMatchObject({ target: { source: 'FIXED_DEPOSIT_INTEREST' } });
+    expect(parseEntry('div 5k')).toMatchObject({ target: { source: 'DIVIDEND' } });
+    expect(parseEntry('sal =12000*12', () => '144000.00')).toMatchObject({ amount: '144000.00' });
+    expect(parseEntry('hp 20k').ok).toBe(false);
+  });
   it('refuses salary components and unknown commands without a write path', () => {
     expect(parseEntry('basic 900000').ok).toBe(false);
     expect(parseEntry('rent 40k/mo').ok).toBe(false);

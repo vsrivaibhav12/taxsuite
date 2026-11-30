@@ -153,7 +153,9 @@ test.describe('imports and reconciliation', () => {
 
       // Accept: the imported record becomes a confirmed fact; the entered item stays as entered.
       form = await openDecision(page, fdDecision);
-      await form.getByLabel('Accept').check();
+      // A single-record interest difference can also be posted to its schedule in one step.
+      await expect(form.getByLabel('Accept & post to schedule')).toBeVisible();
+      await form.getByLabel('Accept', { exact: true }).check();
       await expect(
         form.getByText('The entered schedule is not changed', { exact: false }),
       ).toBeVisible();

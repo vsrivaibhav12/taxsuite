@@ -83,4 +83,4 @@ export function deductionSchedulePatchForChanges(
 
 /** Wording for the allowed-amount column; the allowed amount is never computed in the browser. */
 export const ALLOWED_AMOUNT_NOTE =
-  'Not determined: no approved statutory rule release exists. The engineering preview applies synthetic limits and is not an allowed amount.';
+  'Not determined until a calculation run applies the statutory limits; an amount here is only what was claimed.';

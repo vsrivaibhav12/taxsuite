@@ -411,7 +411,7 @@ test.describe('reviewer: reconciliation decisions', () => {
     const area = section(page);
 
     let form = await openDecision(page, 'Fixed deposit interest: entered vs AIS');
-    await form.getByLabel('Accept').check();
+    await form.getByLabel('Accept', { exact: true }).check();
     await form.getByLabel('Reason (recorded with the decision)').fill('FD certificate checked');
     await recordDecision(form);
 
@@ -565,7 +565,9 @@ test.describe('preparer: snapshot, computation and submission', () => {
       ['Start collecting information', 'Collecting'],
       ['Mark information collected', 'Processing'],
     ] as const) {
-      await status.getByRole('button', { name: action }).click();
+      // The first income item already moved a draft case to Collecting, so that step may be done.
+      const step = status.getByRole('button', { name: action });
+      if ((await step.count()) > 0) await step.click();
       await expect(status).toContainText(label);
     }
     const submit = status.getByRole('button', { name: 'Submit for review' });
@@ -594,7 +596,7 @@ test.describe('reviewer: resolves the escalation', () => {
   test('records the decision the escalation was waiting for', async ({ page }) => {
     await page.goto(importsUrl());
     const form = await openDecision(page, 'Residential status: prefill vs client and case');
-    await form.getByLabel('Accept').check();
+    await form.getByLabel('Accept', { exact: true }).check();
     await form
       .getByLabel('Reason (recorded with the decision)')
       .fill('Residency proof received and checked');

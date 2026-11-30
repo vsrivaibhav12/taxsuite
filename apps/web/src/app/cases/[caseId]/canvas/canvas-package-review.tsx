@@ -6,6 +6,7 @@ import { apiFetch } from '../../../../lib/api';
 import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 import { problemText } from '../../../../lib/workbench';
 import { formatDateTime } from '../../../../lib/format-date';
+import { CanvasPackageFiling } from './canvas-package-filing';
 
 type Package = components['schemas']['ReturnReviewPackage'];
 type Decision = 'APPROVED' | 'REJECTED';
@@ -24,9 +25,9 @@ function defaultPackageId(packages: CanvasData['packages']): string | null {
 /**
  * Freeze, inspect and review frozen return packages without leaving the
  * canvas. Freeze and review use exactly the endpoints the dedicated pages use;
- * the server still owns the gates — a review records that the exact payload
- * hash was read (R13) and a filing approval stays refused while any gate is
- * open, so no approve button is offered here.
+ * the server still owns the gates. A review records that the exact payload hash
+ * was read; validation, sign-off, JSON download and the portal acknowledgement
+ * live in `CanvasPackageFiling`, which only calls the lifecycle endpoints.
  */
 export function CanvasPackageReview({
   caseId,
@@ -168,9 +169,7 @@ export function CanvasPackageReview({
           >
             {busy ? 'Freezing…' : `Freeze draft from run #${run.runSequence}`}
           </button>{' '}
-          <span className="canvas-faint">
-            Frozen drafts are encrypted and hash-pinned (R10/R13).
-          </span>
+          <span className="canvas-faint">Frozen drafts are encrypted and pinned to a hash.</span>
         </p>
       ) : null}
       {locked ? (
@@ -308,6 +307,13 @@ export function CanvasPackageReview({
           ) : (
             <p className="canvas-faint canvas-small">This version has a live review.</p>
           )}
+
+          <CanvasPackageFiling
+            packageId={detail.id}
+            payloadSha256={detail.payloadSha256}
+            locked={locked}
+            onChanged={onChanged}
+          />
 
           <p className="canvas-small">
             <a href={`/cases/${caseId}/return-packages/${detail.id}`}>Full package page</a>

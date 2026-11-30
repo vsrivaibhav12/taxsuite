@@ -211,8 +211,10 @@ export function correctedValueError(value: string): string | null {
 
 /** What the imported values will do, in the words the preparer sees. */
 export const DECISION_HELP: Readonly<Record<string, string>> = Object.freeze({
+  ACCEPT_POST:
+    'Confirms the imported record(s) as tax facts and enters the imported amount in the schedule, linked to its source document. Anything already entered is replaced by the imported amount.',
   ACCEPT:
-    'Confirms the imported record(s) as tax facts. The entered schedule is not changed; edit it yourself if it is wrong.',
+    'Confirms the imported record(s) as tax facts only. The entered schedule is not changed; edit it yourself if it is wrong.',
   CORRECT:
     'Confirms the imported record with the corrected amount you enter. The entered schedule is not changed.',
   REJECT:

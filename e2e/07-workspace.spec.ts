@@ -447,9 +447,7 @@ test.describe('work dashboard', () => {
     }) => {
       await page.goto(canvasUrl(state.readiness.caseId));
       const deductions = await fullSchedule(sheetCard(page, 'Chapter VI-A deductions'));
-      await expect(
-        deductions.getByText('Not determined: no approved statutory rule release'),
-      ).toBeVisible();
+      await expect(deductions.getByText('Not determined until a calculation run')).toBeVisible();
 
       await deductions.getByRole('button', { name: 'Add deduction claim' }).click();
       const bad = deductions.getByRole('form', { name: 'Add deduction claim' });

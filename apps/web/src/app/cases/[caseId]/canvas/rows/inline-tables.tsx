@@ -15,6 +15,7 @@ import {
   deductionScheduleSchema,
   provisionLabel,
 } from '../../../../../lib/deduction-schedule-schemas';
+import { resolveAmountInput } from '../../../../../lib/amount-expression';
 import { formatInr } from '../../../../../lib/format-inr';
 import {
   categoryForItem,
@@ -81,7 +82,7 @@ export function InlineDeductions({
     if (busy) return;
     const checked = deductionScheduleSchema.safeParse({
       provisionCode: code,
-      claimedAmount: amount.trim(),
+      claimedAmount: resolveAmountInput(amount)?.amount ?? amount.trim(),
       evidenceStatus: 'NOT_REVIEWED',
       sourceDocumentId: '',
       sourceReference: '',
@@ -91,8 +92,11 @@ export function InlineDeductions({
       return;
     }
     setBusy(true);
-    setError(await create(url, buildDeductionSchedulePayload(checked.data)));
+    const failure = await create(url, buildDeductionSchedulePayload(checked.data));
     setBusy(false);
+    setError(failure);
+    // Keep what was typed when the save failed, so nothing has to be entered again.
+    if (failure !== null) return;
     setCode('');
     setAmount('');
     onChanged();
@@ -219,7 +223,7 @@ export function InlineCredits({
     if (busy) return;
     const checked = creditScheduleSchema.safeParse({
       creditType: kind,
-      amountClaimed: amount.trim(),
+      amountClaimed: resolveAmountInput(amount)?.amount ?? amount.trim(),
       deductorOrBank: '',
       challanOrReference: '',
       paymentDate: '',
@@ -231,8 +235,10 @@ export function InlineCredits({
       return;
     }
     setBusy(true);
-    setError(await create(url, buildCreditSchedulePayload(checked.data)));
+    const failure = await create(url, buildCreditSchedulePayload(checked.data));
     setBusy(false);
+    setError(failure);
+    if (failure !== null) return;
     setKind('');
     setAmount('');
     onChanged();

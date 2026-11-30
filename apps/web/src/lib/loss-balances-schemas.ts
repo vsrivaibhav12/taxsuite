@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { DECIMAL_TWO_PLACES, requiredAmount } from './decimal-amount';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const PERIOD_CODE = /^[A-Za-z0-9_-]{4,24}$/;
+/** Income-year code the engine and ITR adapters read, e.g. FY2023-24. */
+const PERIOD_CODE = /^(?:FY|TY)\d{4}-\d{2}$/;
 
 export const MANUAL_ENTRY_REFERENCE = 'Manual entry';
 export const ZERO_AMOUNT = '0.00';
@@ -103,7 +104,7 @@ export const lossBalanceFormSchema = z.object({
   lossHeadCode: z.enum(LOSS_HEAD_CODES, { message: 'Choose the loss head.' }),
   lossTypeCode: z.enum(LOSS_TYPE_CODES, { message: 'Choose the loss type.' }),
   originPeriodCode: z.string().trim().regex(PERIOD_CODE, {
-    message: 'Enter origin tax period code (4–24 chars, letters/digits/_/-, e.g. AY_2024_25).',
+    message: 'Enter the income year the loss arose in, as FY2023-24.',
   }),
   section139_1Status: z.enum(FILING_TIMELINESS_CODES, {
     message: 'Select original return filing timeliness u/s 139(1).',

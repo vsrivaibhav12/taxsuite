@@ -138,7 +138,7 @@ const SECTION_WORDS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 const ENTRY_PATTERN =
-  /^(basic|da|hra|special|spec|rent|80c|80d|80tta|80ttb|80ccd1b|80ccd2|nps|empnps|fd|sb|tds|adv)\s+\S/i;
+  /^(basic|da|hra|special|spec|rent|80c|80d|80tta|80ttb|80ccd1b|80ccd2|nps|empnps|sal|fd|sb|div|hp|tds|adv)\s+\S/i;
 
 /**
  * Navigation half of the Quick-Entry grammar. Value-writing commands are

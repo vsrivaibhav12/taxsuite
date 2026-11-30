@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../../../lib/api';
+import { loadSession } from '../../../../lib/session-cache';
 import {
   addableHeads,
   anchorSections,
@@ -54,13 +55,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void apiFetch('/api/v1/auth/me', { redirectOnUnauthorized: false })
-      .then(async (response) => {
-        if (!cancelled && response.ok) {
-          setUserId(((await response.json()) as { userId: string }).userId);
-        }
-      })
-      .catch(() => undefined);
+    void loadSession().then((value) => {
+      if (!cancelled && value) setUserId(value.userId);
+    });
     return () => {
       cancelled = true;
     };
@@ -68,6 +65,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [command, setCommand] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
+  const [altRegime, setAltRegime] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [addingHead, setAddingHead] = useState(false);
   const commandRef = useRef<HTMLInputElement>(null);
@@ -222,11 +220,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
         event.preventDefault();
         setExceptionsOnly((current) => !current);
       } else if (event.altKey && event.key.toLowerCase() === 'r') {
-        // Brings the read-only regime comparison into view. It never changes the recorded election.
+        // Flips the live figures to the other regime. It never changes the recorded election.
         event.preventDefault();
-        const panel = document.getElementById('regime-comparison');
-        panel?.scrollIntoView({ block: 'nearest' });
-        panel?.focus();
+        setAltRegime((current) => !current);
       } else if (event.altKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         openDrawer('explain');
@@ -251,6 +247,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
         locked: LOCKED.has(data.taxCase.status),
         deductions: data.deductions,
         credits: data.credits,
+        income: data.income,
       });
       if (result.ok) {
         setHint(null);
@@ -545,6 +542,7 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
         <CanvasSheet
           data={data}
           stale={stale}
+          altRegime={altRegime}
           sections={sections}
           locked={locked}
           hint={hint}

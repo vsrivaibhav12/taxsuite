@@ -36,6 +36,7 @@ const draft = {
 describe('return draft helpers', () => {
   it('names the ITR-1 section of a pointer', () => {
     expect(sectionOf('/ITR/ITR1/ITR1_IncomeDeductions/TotalIncome')).toBe('ITR1_IncomeDeductions');
+    expect(sectionOf('/ITR/ITR3/ScheduleOS/TotOthSrcNoRaceHorse')).toBe('ScheduleOS');
     expect(sectionOf('/ITR/ITR1')).toBe('Document');
     expect(sectionOf('/')).toBe('Document');
   });

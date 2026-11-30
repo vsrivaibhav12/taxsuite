@@ -17,7 +17,7 @@ import {
 const baseForm: LossBalanceFormValues = {
   lossHeadCode: 'CAPITAL_GAINS_STCL',
   lossTypeCode: 'BROUGHT_FORWARD',
-  originPeriodCode: 'AY_2024_25',
+  originPeriodCode: 'FY2023-24',
   section139_1Status: 'FILED_WITHIN_DUE_DATE',
   openingAmount: '85000.50',
   carryForwardExpiryDate: '2032-03-31',
@@ -78,7 +78,7 @@ describe('loss balance payload builder', () => {
     expect(payload).toEqual({
       lossHeadCode: 'CAPITAL_GAINS_STCL',
       lossTypeCode: 'BROUGHT_FORWARD',
-      originPeriodCode: 'AY_2024_25',
+      originPeriodCode: 'FY2023-24',
       openingAmount: '85000.50',
       utilisedAmount: ZERO_AMOUNT,
       closingAmount: '85000.50',

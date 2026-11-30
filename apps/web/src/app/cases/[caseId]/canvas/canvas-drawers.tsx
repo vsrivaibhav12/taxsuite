@@ -130,7 +130,7 @@ export function CanvasDrawer({
 
   if (id === 'ais') {
     return (
-      <Frame id={id} subtitle="Source documents and import reconciliation (R12)" onClose={onClose}>
+      <Frame id={id} subtitle="Source documents and import reconciliation" onClose={onClose}>
         <p className="canvas-faint canvas-small">
           Extracted and imported values are proposals. Each needs a preparer decision; nothing is
           bulk-accepted.
@@ -211,14 +211,10 @@ export function CanvasDrawer({
 
   if (id === 'portal') {
     return (
-      <Frame
-        id={id}
-        subtitle="Frozen return packages with their pinned schema (R10)"
-        onClose={onClose}
-      >
+      <Frame id={id} subtitle="Frozen return packages with their pinned schema" onClose={onClose}>
         <p className="canvas-banner">
-          Manual official JSON export only. ERI submission is disabled (R11/R14). Nothing here files
-          or e-verifies.
+          Manual official JSON export only. ERI submission is disabled. Nothing here files or
+          e-verifies.
         </p>
         <table className="canvas-table">
           <thead>
@@ -285,7 +281,7 @@ export function CanvasDrawer({
     return (
       <Frame
         id={id}
-        subtitle="Approval is recorded against a payload hash; any later change invalidates it (R13)"
+        subtitle="Approval is recorded against a payload hash; any later change invalidates it"
         onClose={onClose}
       >
         <h3>Case status</h3>
@@ -348,8 +344,8 @@ export function CanvasDrawer({
         />
         <p className="canvas-faint canvas-small">
           Approval is recorded against a payload hash; any later change invalidates it and requires
-          a new sign-off (R13). The server refuses a filing approval while any release gate is open,
-          so no approve action is offered here.
+          a new sign-off. The server refuses a filing approval while any release gate is open, so no
+          approve action is offered here.
         </p>
       </Frame>
     );
