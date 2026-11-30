@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BULK_MAX_CASES, outcomeFromReadiness, runBulk } from './bulk-prepare';
+import {
+  BULK_MAX_CASES,
+  outcomeFromReadiness,
+  readinessToBulkResult,
+  runBulk,
+} from './bulk-prepare';
 
 describe('runBulk', () => {
   it('isolates a throwing case and keeps going', async () => {
@@ -62,5 +67,40 @@ describe('outcomeFromReadiness', () => {
     expect(outcomeFromReadiness({ blockingItems: [], awaitingReviewItems: [] }).outcome).toBe(
       'COMPLETED',
     );
+  });
+});
+
+describe('readinessToBulkResult', () => {
+  const base = {
+    items: [] as Array<{ classification: string; title: string; detail: string }>,
+    snapshot: { state: 'CURRENT', snapshotSha256: 'abc' },
+    dimensions: { approval: { runId: 'run-1' } },
+  };
+  it('completes a clean case and carries its own hashes', () => {
+    expect(readinessToBulkResult(base)).toEqual({
+      outcome: 'COMPLETED',
+      reasons: [],
+      evidence: { snapshotSha256: 'abc', runId: 'run-1' },
+    });
+  });
+  it('blocks on a blocking item, a missing snapshot or a stale one', () => {
+    const blocking = {
+      ...base,
+      items: [{ classification: 'BLOCKING', title: 'AIS', detail: 'open' }],
+    };
+    expect(readinessToBulkResult(blocking).reasons).toEqual(['AIS: open']);
+    expect(
+      readinessToBulkResult({ ...base, snapshot: { state: 'NONE', snapshotSha256: null } }).outcome,
+    ).toBe('BLOCKED');
+    expect(
+      readinessToBulkResult({ ...base, snapshot: { state: 'STALE', snapshotSha256: 'x' } }).outcome,
+    ).toBe('BLOCKED');
+  });
+  it('asks for review, never approves', () => {
+    const waiting = {
+      ...base,
+      items: [{ classification: 'REVIEW_REQUIRED', title: 'Run', detail: 'awaiting reviewer' }],
+    };
+    expect(readinessToBulkResult(waiting).outcome).toBe('REVIEW_REQUIRED');
   });
 });

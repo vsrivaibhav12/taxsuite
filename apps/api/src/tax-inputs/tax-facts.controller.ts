@@ -16,6 +16,8 @@ import {
   CaseReadinessService,
   ImportReconciliationService,
   RESOLUTION_CODES,
+  readinessToBulkResult,
+  runBulk,
   ServiceError,
   TaxInputService,
 } from '@taxsuite/application';
@@ -26,6 +28,9 @@ import type { ServerSession } from '../auth/session.js';
 import { parse } from '../common/validation.js';
 
 const Uuid = z.string().uuid();
+const BulkReadinessBody = z
+  .object({ caseIds: z.array(z.string().uuid()).min(1).max(200) })
+  .strict();
 const FACT_STATUSES = ['PROPOSED', 'CONFIRMED', 'DISPUTED', 'SUPERSEDED'] as const;
 
 const FactListQuery = z.object({
@@ -381,6 +386,18 @@ export class CaseReadinessController {
   constructor(private readonly readiness: CaseReadinessService) {}
 
   /** Authoritative workflow readiness, derived from persisted data on every request. */
+  @Post("bulk-readiness")
+  @HttpCode(200)
+  @RequirePermission("case:read")
+  async bulk(@CurrentSession() session: ServerSession, @Body() body: unknown) {
+    const { caseIds } = parse(BulkReadinessBody, body);
+    const actor = actorOf(session);
+    // Read-only: every case goes through the ordinary per-case access check and assessment.
+    return runBulk(caseIds, async (caseId) =>
+      readinessToBulkResult(await this.readiness.assess(actor, caseId)),
+    );
+  }
+
   @Get(":caseId/readiness")
   @RequirePermission("case:read")
   async get(@CurrentSession() session: ServerSession, @Param("caseId") caseId: string) {

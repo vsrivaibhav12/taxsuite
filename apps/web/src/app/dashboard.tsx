@@ -19,6 +19,7 @@ import { TRIAGE_LANE_LABELS, TRIAGE_LANE_ORDER, triage } from '../lib/triage';
 type TaxCase = components['schemas']['TaxCase'];
 type TaxPeriod = components['schemas']['TaxPeriod'];
 type Client = components['schemas']['Client'];
+type BulkReport = components['schemas']['BulkReadinessReport'];
 
 interface SessionInfo {
   userId: string;
@@ -108,6 +109,30 @@ export function Dashboard() {
   const cases = data?.cases ?? [];
   const inPreparation = cases.filter((item) => PREPARATION_STATUSES.has(item.status)).length;
   const awaitingReview = cases.filter((item) => REVIEW_STATUSES.has(item.status)).length;
+  const [bulk, setBulk] = useState<BulkReport | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+
+  /** Read-only readiness check of every case listed here; it approves and files nothing. */
+  async function runBulkReadiness() {
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      const ids = (data?.cases ?? []).slice(0, 200).map((item) => item.id);
+      const response = await apiFetch(`${API}/tax-cases/bulk-readiness`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ caseIds: ids }),
+      });
+      if (!response.ok) throw new Error(await problemText(response));
+      setBulk((await response.json()) as BulkReport);
+    } catch (caught) {
+      setBulkError(messageOf(caught));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const lanes = triage(cases, today);
   const visiblePeriods = data?.periods.slice(0, MAX_VISIBLE_PERIODS) ?? [];
@@ -196,6 +221,51 @@ export function Dashboard() {
               </ul>
             </div>
           ))}
+        </section>
+      ) : null}
+
+      {cases.length > 0 ? (
+        <section className="panel" aria-labelledby="bulk-heading">
+          <h2 id="bulk-heading">Check all my cases</h2>
+          <p className="muted small">
+            Reads readiness for every case above, one result each. It never approves, files or
+            changes a case; a blocked case does not stop the others.
+          </p>
+          <button type="button" onClick={() => void runBulkReadiness()} disabled={bulkBusy}>
+            {bulkBusy ? 'Checking…' : 'Check readiness'}
+          </button>
+          {bulkError ? (
+            <p className="problem" role="alert">
+              Bulk check failed: {bulkError}
+            </p>
+          ) : null}
+          {bulk ? (
+            <div role="status">
+              {(
+                [
+                  ['Completed', bulk.completed],
+                  ['Review required', bulk.reviewRequired],
+                  ['Blocked', bulk.blocked],
+                ] as const
+              ).map(([label, items]) => (
+                <div key={label}>
+                  <h3>
+                    {label} ({items.length})
+                  </h3>
+                  <ul>
+                    {items.map((entry) => (
+                      <li key={entry.caseId}>
+                        <a href={`/cases/${entry.caseId}/canvas`}>{shortId(entry.caseId)}</a>
+                        {entry.reasons.length > 0 ? (
+                          <span className="muted small"> — {entry.reasons[0]}</span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 

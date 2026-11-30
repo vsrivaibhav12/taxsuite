@@ -95,3 +95,34 @@ export function outcomeFromReadiness(args: {
   }
   return { outcome: 'COMPLETED', reasons: [] };
 }
+
+/**
+ * Turns one case's stored readiness into a bulk result. Items that block, and a snapshot that is
+ * missing or stale, make the case BLOCKED; items awaiting a reviewer make it REVIEW_REQUIRED; the
+ * case is COMPLETED only when neither applies. Evidence carries that case's own snapshot hash and
+ * run id, so every result stays tied to its own immutable data.
+ */
+export function readinessToBulkResult(readiness: {
+  items: ReadonlyArray<{ classification: string; title: string; detail: string }>;
+  snapshot: { state: string; snapshotSha256: string | null };
+  dimensions: { approval: { runId: string | null } };
+}): BulkStepResult {
+  const blocking = readiness.items
+    .filter((item) => item.classification === 'BLOCKING')
+    .map((item) => `${item.title}: ${item.detail}`);
+  if (readiness.snapshot.state === 'NONE') blocking.push('No confirmed-input snapshot exists yet.');
+  if (readiness.snapshot.state === 'STALE') {
+    blocking.push('The latest snapshot no longer matches the confirmed inputs.');
+  }
+  const awaiting = readiness.items
+    .filter((item) => item.classification === 'REVIEW_REQUIRED')
+    .map((item) => `${item.title}: ${item.detail}`);
+  const evidence: Record<string, string> = {};
+  if (readiness.snapshot.snapshotSha256)
+    evidence['snapshotSha256'] = readiness.snapshot.snapshotSha256;
+  if (readiness.dimensions.approval.runId) evidence['runId'] = readiness.dimensions.approval.runId;
+  return {
+    ...outcomeFromReadiness({ blockingItems: blocking, awaitingReviewItems: awaiting }),
+    evidence,
+  };
+}

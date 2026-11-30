@@ -50,3 +50,5 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Challan ITNS 280 payment kit | A-259 | UNVERIFIED | | Built 2026-11-30; refuses stale, preview, late-filed (s.234F not computed) and unresolved-interest runs |
 | ITD JSON round-trip checker | | UNVERIFIED | | Built 2026-11-30; library only, not yet run against a real adapter export |
 | Bulk preparation runner | | UNVERIFIED | | Built 2026-11-30; library only, no endpoint or queue |
+| Bulk readiness endpoint `POST /tax-cases/bulk-readiness` and dashboard panel | | UNVERIFIED | | Built 2026-11-30; read-only, per-case isolation, firm isolation tested in `bulk-readiness.integration.test.ts`; runs inline, not through the Redis queue (unavailable here) |
+| Next-in-review-queue link in the case switcher | | UNVERIFIED | | Built 2026-11-30; skips cases the user prepared; no browser test yet |

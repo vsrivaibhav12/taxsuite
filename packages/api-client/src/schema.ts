@@ -231,6 +231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/bulk-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read-only readiness check of up to 200 cases, one result per case
+         * @description Runs the same readiness assessment as the single-case endpoint on each case and sorts the cases into completed, blocked and review-required. A case that cannot be read (not found, no access) or whose assessment fails is reported as blocked with the reason; it never stops the others. Each result carries its own snapshot hash and run id. Nothing is approved, filed, submitted or changed.
+         */
+        post: operations["bulkCaseReadiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/readiness": {
         parameters: {
             query?: never;
@@ -2842,6 +2862,29 @@ export interface components {
             /** Format: date-time */
             loadedAt: string;
         };
+        BulkReadinessRequest: {
+            caseIds: string[];
+        };
+        BulkReadinessResult: {
+            /** Format: uuid */
+            caseId: string;
+            /** @enum {string} */
+            outcome: "COMPLETED" | "BLOCKED" | "REVIEW_REQUIRED";
+            /** @description True when the assessment itself threw. */
+            failed: boolean;
+            reasons: string[];
+            /** @description This case's own snapshotSha256 and runId, when they exist. */
+            evidence?: {
+                [key: string]: string;
+            };
+        };
+        BulkReadinessReport: {
+            total: number;
+            completed: components["schemas"]["BulkReadinessResult"][];
+            blocked: components["schemas"]["BulkReadinessResult"][];
+            reviewRequired: components["schemas"]["BulkReadinessResult"][];
+            results: components["schemas"]["BulkReadinessResult"][];
+        };
         CaseReadiness: {
             /** Format: uuid */
             caseId: string;
@@ -4872,6 +4915,33 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    bulkCaseReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkReadinessRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-case results in the order given, duplicates removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkReadinessReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailure"];
         };
     };

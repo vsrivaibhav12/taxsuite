@@ -18,6 +18,7 @@ import { loadCanvasData, type CanvasData } from '../../../../lib/canvas-data';
 import { previewCommand } from '../../../../lib/command-preview';
 import { memberName } from '../../../../lib/case-intake';
 import { applyQuickEntry } from '../../../../lib/quick-entry-apply';
+import { nextInQueue, reviewQueue } from '../../../../lib/triage';
 import { problemText } from '../../../../lib/workbench';
 import { CanvasCaseAdvance } from './canvas-case-advance';
 import { CanvasDrawer } from './canvas-drawers';
@@ -50,6 +51,20 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [stale, setStale] = useState(false);
   const [drawer, setDrawer] = useState<DrawerId | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch('/api/v1/auth/me', { redirectOnUnauthorized: false })
+      .then(async (response) => {
+        if (!cancelled && response.ok) {
+          setUserId(((await response.json()) as { userId: string }).userId);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [command, setCommand] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
@@ -331,6 +346,9 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   }
 
   const { taxCase, client, readiness } = data;
+  // Cases a reviewer could open next; never one the user prepared (maker-checker).
+  const queue = reviewQueue(data.assignedCases, userId);
+  const nextReview = nextInQueue(queue, taxCase.id);
   const locked = LOCKED.has(taxCase.status);
   const split = drawer !== null && DRAWER_MODE[drawer] === 'split';
   const wide = drawer !== null && DRAWER_MODE[drawer] === 'wide';
@@ -367,6 +385,13 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           </button>
           {switcherOpen ? (
             <ul className="canvas-menu" aria-label="Switch case">
+              {nextReview ? (
+                <li>
+                  <a href={`/cases/${nextReview.id}/canvas`} data-testid="next-review">
+                    Next in review queue ({queue.length}) →
+                  </a>
+                </li>
+              ) : null}
               {data.assignedCases.length === 0 ? (
                 <li className="canvas-faint">No other assigned cases.</li>
               ) : null}

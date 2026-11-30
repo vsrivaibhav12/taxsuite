@@ -467,6 +467,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /tax-cases/bulk-readiness:
+    post:
+      tags: [Tax Cases]
+      operationId: bulkCaseReadiness
+      summary: Read-only readiness check of up to 200 cases, one result per case
+      description: >-
+        Runs the same readiness assessment as the single-case endpoint on each case and sorts
+        the cases into completed, blocked and review-required. A case that cannot be read (not
+        found, no access) or whose assessment fails is reported as blocked with the reason; it
+        never stops the others. Each result carries its own snapshot hash and run id. Nothing is
+        approved, filed, submitted or changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkReadinessRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Per-case results in the order given, duplicates removed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkReadinessReport' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
   /tax-cases/{caseId}/readiness:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -4260,6 +4285,37 @@ components:
         readiness: { oneOf: [{ $ref: '#/components/schemas/CaseReadiness' }, { type: 'null' }] }
         failed: { type: array, items: { type: string } }
         loadedAt: { type: string, format: date-time }
+    BulkReadinessRequest:
+      type: object
+      additionalProperties: false
+      required: [caseIds]
+      properties:
+        caseIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+    BulkReadinessResult:
+      type: object
+      required: [caseId, outcome, failed, reasons]
+      properties:
+        caseId: { type: string, format: uuid }
+        outcome: { type: string, enum: [COMPLETED, BLOCKED, REVIEW_REQUIRED] }
+        failed: { type: boolean, description: True when the assessment itself threw. }
+        reasons: { type: array, items: { type: string } }
+        evidence:
+          type: object
+          additionalProperties: { type: string }
+          description: This case's own snapshotSha256 and runId, when they exist.
+    BulkReadinessReport:
+      type: object
+      required: [total, completed, blocked, reviewRequired, results]
+      properties:
+        total: { type: integer }
+        completed: { type: array, items: { $ref: '#/components/schemas/BulkReadinessResult' } }
+        blocked: { type: array, items: { $ref: '#/components/schemas/BulkReadinessResult' } }
+        reviewRequired: { type: array, items: { $ref: '#/components/schemas/BulkReadinessResult' } }
+        results: { type: array, items: { $ref: '#/components/schemas/BulkReadinessResult' } }
     CaseReadiness:
       type: object
       required: [caseId, generatedAt, overall, dimensions, counts, items, snapshot, submission]
