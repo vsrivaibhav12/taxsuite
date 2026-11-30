@@ -9,8 +9,7 @@ type Run = components['schemas']['CalculationRun'];
  * payable (interest unresolved) the kit refuses rather than showing a figure.
  *
  * Appropriation follows s.140A(1): a payment is applied first to the s.234F fee, then to interest,
- * then to tax. The engine does not compute the fee, so the kit refuses when the return was filed
- * late (the fee would be missing from the total). Within tax the portal wants income tax, surcharge and cess separately; they are shared
+ * then to tax. The fee comes from the engine's interest components. Within tax the portal wants income tax, surcharge and cess separately; they are shared
  * out in proportion to the liability, with the rounding remainder placed on income tax.
  * Assumption A-259, owner-unverified.
  */
@@ -70,16 +69,6 @@ export function buildChallanKit(
       reason: `Period ${options.periodCode} has no assessment year; challan fields are not shown.`,
     };
   }
-  const late = output.interest.components.find(
-    (component) => component.code.includes('234A') && (component.months ?? 0) > 0,
-  );
-  if (late) {
-    return {
-      ok: false,
-      reason:
-        'The return is filed after the due date, so a s.234F fee applies. The engine does not compute it and a total without it would be wrong.',
-    };
-  }
   if (output.netPayableOrRefund === undefined || output.grossTaxLiability === undefined) {
     return {
       ok: false,
@@ -91,12 +80,18 @@ export function buildChallanKit(
   let surcharge: bigint;
   let cess: bigint;
   let interest: bigint;
+  let fee: bigint;
   try {
     payable = toPaise(output.netPayableOrRefund);
     liability = toPaise(output.grossTaxLiability);
     surcharge = toPaise(output.surcharge);
     cess = toPaise(output.cess);
-    interest = toPaise(output.interest.total ?? '0.00');
+    // interest.total includes the s.234F fee, which is appropriated first and shown apart.
+    const feeComponent = output.interest.components.find((component) =>
+      component.code.includes('234F'),
+    );
+    fee = feeComponent?.amount ? toPaise(feeComponent.amount) : 0n;
+    interest = toPaise(output.interest.total ?? '0.00') - fee;
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
   }
@@ -104,9 +99,12 @@ export function buildChallanKit(
     return { ok: false, reason: 'Nothing is payable; the run shows a refund or a nil balance.' };
   }
 
-  const tax = liability - interest; // income tax + surcharge + cess
-  const interestPaid = payable < interest ? payable : interest;
-  const taxPaid = payable - interestPaid;
+  const tax = liability - interest - fee; // income tax + surcharge + cess
+  // s.140A(1): a payment goes first to the s.234F fee, then to interest, then to tax.
+  const feePaid = payable < fee ? payable : fee;
+  const afterFee = payable - feePaid;
+  const interestPaid = afterFee < interest ? afterFee : interest;
+  const taxPaid = afterFee - interestPaid;
   let surchargePaid = 0n;
   let cessPaid = 0n;
   if (tax > 0n) {
@@ -129,12 +127,17 @@ export function buildChallanKit(
     { key: 'cess', label: 'Health and education cess', value: fromPaise(cessPaid) },
     { key: 'interest', label: 'Interest', value: fromPaise(interestPaid) },
     { key: 'penalty', label: 'Penalty', value: '0.00' },
+    {
+      key: 'fee234F',
+      label: 'Fee under section 234F (check which box the portal puts it in)',
+      value: fromPaise(feePaid),
+    },
     { key: 'others', label: 'Others', value: '0.00' },
     { key: 'total', label: 'Total', value: fromPaise(payable) },
   ];
   const notes = [
     'Owner-unverified: the computation behind these figures is not yet marked VERIFIED in the Verification Register.',
-    'Interest is applied first, then tax (s.140A(1)); the split of tax between income tax, surcharge and cess is proportional.',
+    'The fee under s.234F is applied first, then interest, then tax (s.140A(1)); the split of tax between income tax, surcharge and cess is proportional.',
     'After paying, add the BSR code, date and serial number from the challan as a tax credit with its document; interest is then recomputed from the payment date, never set to zero.',
   ];
   return { ok: true, amount: fromPaise(payable), fields, notes };

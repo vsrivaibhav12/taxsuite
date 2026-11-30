@@ -67,6 +67,14 @@ export const otherSourceFormSchema = z.object({
     .refine((value) => !/\d{9,}/.test(value.replace(/[\s-]/g, '')), {
       message: 'Use a masked reference such as XXXX1234; do not enter a full account number.',
     }),
+  /** Date a dividend arose; the s.234C proviso for dividends needs it (A-258). */
+  accrualDate: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^d{4}-d{2}-d{2}$/.test(value), {
+      message: 'Enter the date as day, month and year.',
+    })
+    .optional(),
   sourceDocumentId: z
     .string()
     .trim()
@@ -120,6 +128,9 @@ export type OtherSourcePatch = Omit<OtherSourcePayload, 'headCode' | 'descriptio
 function buildDetails(values: OtherSourceFormValues): Record<string, string> {
   const details: Record<string, string> = { sourceCategory: values.category };
   if (values.accountReference !== '') details.accountReference = values.accountReference;
+  if (values.category === 'DIVIDEND' && (values.accrualDate ?? '') !== '') {
+    details.accrualDate = values.accrualDate as string;
+  }
   return details;
 }
 
@@ -167,7 +178,11 @@ export function otherSourcePatchForChanges(
     patch.description = next.description === '' ? null : next.description;
   }
   if (next.category !== previous.category) patch.subheadCode = subheadFor(next.category);
-  if (next.category !== previous.category || next.accountReference !== previous.accountReference) {
+  if (
+    next.category !== previous.category ||
+    next.accountReference !== previous.accountReference ||
+    (next.accrualDate ?? '') !== (previous.accrualDate ?? '')
+  ) {
     patch.details = buildDetails(next);
   }
   return Object.keys(patch).length > 0 ? patch : null;

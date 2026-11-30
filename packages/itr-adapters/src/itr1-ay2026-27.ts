@@ -1533,7 +1533,17 @@ function buildDraft(request: ItrDraftInput, form: SupportedForm): ItrDraftResult
     typeof filingDate === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(dueDate) &&
     /^\d{4}-\d{2}-\d{2}$/.test(filingDate);
-  if (lateFeeEvidence && filingDate <= dueDate) {
+  // The engine computes the s.234F fee from the released instruction; use it when present.
+  const feeComponent = computation.interest.components.find((item) =>
+    item.legalProvision?.includes('234F'),
+  );
+  if (feeComponent?.amount !== undefined) {
+    b.amount(
+      `${tax}/IntrstPay/LateFilingFee234F`,
+      feeComponent.amount,
+      'interest component citing 234F',
+    );
+  } else if (lateFeeEvidence && filingDate <= dueDate) {
     b.set(
       `${tax}/IntrstPay/LateFilingFee234F`,
       0,

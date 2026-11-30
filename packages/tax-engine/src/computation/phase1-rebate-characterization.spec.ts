@@ -157,12 +157,11 @@ describe('characterization baseline (differential reference for engine refactors
   });
 });
 
-describe('dividend surcharge cap guardrail (A-257, item 10)', () => {
-  function withDividend(salaryGross: string, dividend: string, mode?: 'PREVIEW') {
+describe('surcharge on dividend income is capped at 15% (A-257)', () => {
+  function withDividend(salaryGross: string, dividend: string) {
     const base = salaryOnly(salaryGross);
     return {
       ...base,
-      ...(mode ? { mode } : {}),
       input: {
         ...base.input,
         incomeItems: [
@@ -182,18 +181,38 @@ describe('dividend surcharge cap guardrail (A-257, item 10)', () => {
     } as ReturnType<typeof salaryOnly>;
   }
 
-  it('blocks rather than overstating surcharge when dividends sit above the 25% band start', () => {
-    expect(() => computeTaxCase(withDividend('25000000.00', '100000.00'))).toThrow(
-      /DIVIDEND_SURCHARGE_CAP_UNSUPPORTED/,
-    );
+  it('charges 25% on the other income and 15% on the tax on dividends above Rs 2 crore', () => {
+    // Total income 3,00,00,000 = salary 2,50,00,000 + dividend 50,00,000 (new regime).
+    // Slab tax: 3,00,000 up to 24 lakh + 30% above. On 3 crore 85,80,000; without the dividend
+    // (2.5 crore) 70,80,000, so the tax on dividends is 15,00,000.
+    // Surcharge: 70,80,000 x 25% + 15,00,000 x 15% = 17,70,000 + 2,25,000 = 19,95,000.
+    // The tested income without the dividend is 2.5 crore, so the 25% band applies; marginal
+    // relief gives nothing because the total is far below the threshold total plus the excess.
+    const output = computeTaxCase(withDividend('25075000.00', '5000000.00'));
+    expect(output.totalIncome).toBe('30000000.00');
+    expect(output.normalRateTax).toBe('8580000.00');
+    expect(output.surcharge).toBe('1995000.00');
   });
 
-  it('does not block when total income is below every band above the 15% cap', () => {
-    const output = computeTaxCase(withDividend('9000000.00', '100000.00'));
-    expect(output.totalIncome).toBe('9025000.00');
+  it('tests the higher bands on income without the dividend', () => {
+    // Total 2.2 crore with a 40 lakh dividend: income without it is 1.8 crore, so the 25% band
+    // (from Rs 2 crore) does not apply; the 15% band does, to everything.
+    // Slab tax on 2.2 crore: 3,00,000 + 30% x 1,96,00,000 = 61,80,000; surcharge 15% = 9,27,000.
+    const output = computeTaxCase(withDividend('18075000.00', '4000000.00'));
+    expect(output.totalIncome).toBe('22000000.00');
+    expect(output.surcharge).toBe('927000.00');
   });
 
-  it('does not block a high income with no dividends', () => {
-    expect(() => computeTaxCase(salaryOnly('25000000.00'))).not.toThrow();
+  it('changes nothing when total income is below every band above the cap', () => {
+    const plain = computeTaxCase(salaryOnly('9000000.00'));
+    const mixed = computeTaxCase(withDividend('8900000.00', '100000.00'));
+    expect(mixed.totalIncome).toBe(plain.totalIncome);
+    expect(mixed.surcharge).toBe(plain.surcharge);
+  });
+
+  it('is never more than the same income without the cap would give', () => {
+    const capped = computeTaxCase(withDividend('25075000.00', '5000000.00'));
+    const asSalary = computeTaxCase(salaryOnly('30075000.00'));
+    expect(Number(capped.surcharge)).toBeLessThan(Number(asSalary.surcharge));
   });
 });

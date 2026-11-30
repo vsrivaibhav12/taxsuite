@@ -83,9 +83,10 @@ describe('AY 2026-27 interest (ss.234A, 234B, 234C)', () => {
     expect(output.totalIncome).toBe('1925000.00');
     expect(output.normalRateTax).toBe('185000.00');
     expect(output.cess).toBe('7400.00');
-    // Gross liability includes interest: 1,92,400 + 3,696.00 (234B) + 4,666.20 (234C).
-    expect(output.interest.total).toBe('8362.20');
-    expect(output.grossTaxLiability).toBe('200762.20');
+    // Gross liability includes interest: 1,92,400 + 3,696.00 (234B) + 4,662.00 (234C). Each
+    // instalment shortfall is rounded down to a multiple of Rs 100 first (rule 119A(c)).
+    expect(output.interest.total).toBe('8358.00');
+    expect(output.grossTaxLiability).toBe('200758.00');
   });
 
   it('charges 234B for 4 months and 234C at 3/3/3/1 months when nothing is paid in advance', () => {
@@ -93,8 +94,9 @@ describe('AY 2026-27 interest (ss.234A, 234B, 234C)', () => {
     expect(output.interest.status).toBe('COMPUTED');
     expect(amounts['S234A']).toBe('0.00'); // filed on the due date
     expect(amounts['S234B']).toBe('3696.00'); // 92,400 x 1% x 4 (April to July)
-    // 13,860 x 3% + 41,580 x 3% + 69,300 x 3% + 92,400 x 1%
-    expect(amounts['S234C']).toBe('4666.20');
+    // Shortfalls 13,860, 41,580, 69,300 and 92,400 round down to 13,800, 41,500, 69,300 and
+    // 92,400 (rule 119A(c)): 13,800 x 3% + 41,500 x 3% + 69,300 x 3% + 92,400 x 1%.
+    expect(amounts['S234C']).toBe('4662.00');
   });
 
   it('applies the 12%/36% provisos and reduces the 234B base by advance tax paid', () => {
@@ -102,8 +104,9 @@ describe('AY 2026-27 interest (ss.234A, 234B, 234C)', () => {
       credits: [credit(2, 'TDS', '100000.00'), credit(3, 'ADVANCE_TAX', '20000.00', '2025-06-10')],
     });
     // 20,000 >= 12% of 92,400, so the June instalment carries no interest; September
-    // is short of 36% (33,264): (41,580 - 20,000) x 3% + (69,300 - 20,000) x 3% + 72,400 x 1%.
-    expect(amounts['S234C']).toBe('2850.40');
+    // is short of 36% (33,264): 21,580 rounds down to 21,500, so 21,500 x 3% + 49,300 x 3% +
+    // 72,400 x 1%.
+    expect(amounts['S234C']).toBe('2848.00');
     expect(amounts['S234B']).toBe('2896.00'); // 72,400 x 1% x 4
   });
 

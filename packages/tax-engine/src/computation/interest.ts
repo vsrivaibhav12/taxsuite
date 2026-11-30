@@ -26,7 +26,7 @@ export interface InterestResult {
   components: InterestComponentResult[];
 }
 
-type Trigger = 'LATE_FILING' | 'TAX_SHORTFALL' | 'INSTALMENT_SHORTFALL';
+type Trigger = 'LATE_FILING' | 'TAX_SHORTFALL' | 'INSTALMENT_SHORTFALL' | 'LATE_FEE';
 type BaseMethodology = 'TAX_LESS_PREPAID_BY_DUE_DATE' | 'GROSS_TAX' | 'TAX_LESS_SOURCE_CREDITS';
 type StartFrom = 'DUE_DATE' | 'DAY_AFTER_PERIOD_END';
 type MonthCounting = 'PART_MONTH_AS_FULL' | 'WHOLE_MONTHS';
@@ -58,16 +58,30 @@ interface InterestInstruction {
   /** Fact code that, when CONFIRMED as "true", exempts the person from advance tax (s.207 senior citizen). */
   exemptionFactCode?: string;
   instalments: InstalmentInstruction[];
+  /** LATE_FEE only (s.234F): a flat fee for a late return, capped for low incomes. */
+  fee?: FeeInstruction;
   legalProvision: string;
   sourceId: string;
   effectiveFrom: ISODate;
   effectiveTo?: ISODate;
 }
 
+interface FeeInstruction {
+  /** Fee when the return is filed on or before `earlyUntil`. */
+  earlyAmount: Decimal;
+  earlyUntil: ISODate;
+  /** Fee in every other late case. */
+  otherAmount: Decimal;
+  /** The fee cannot exceed `lowIncomeCap` when total income does not exceed this. */
+  lowIncomeThreshold: Decimal;
+  lowIncomeCap: Decimal;
+}
+
 const TRIGGERS: ReadonlySet<Trigger> = new Set([
   'LATE_FILING',
   'TAX_SHORTFALL',
   'INSTALMENT_SHORTFALL',
+  'LATE_FEE',
 ]);
 const BASES: ReadonlySet<BaseMethodology> = new Set([
   'TAX_LESS_PREPAID_BY_DUE_DATE',
@@ -99,8 +113,16 @@ export function computeInterest(args: {
   preview: boolean;
   /** Optional released rounding for each interest base (Rules 2026 / Rule 119A mechanism). */
   roundBase?: (amount: Decimal, context: string) => Decimal;
+  /**
+   * Tax, with its share of surcharge and cess, on capital gains and dividends that arose after a
+   * date (provisos to s.234C). Absent means the provisos are not applied.
+   */
+  lateTaxAfter?: (date: ISODate) => Decimal;
+  /** Total income of the applied regime, for the s.234F low-income cap. */
+  totalIncome?: Decimal;
 }): InterestResult {
-  const { input, taxBeforeInterest, reader, trace, issues, preview, roundBase } = args;
+  const { input, taxBeforeInterest, reader, trace, issues, preview, roundBase, lateTaxAfter } =
+    args;
   const asOf = input.case.taxPeriod.periodEnd;
   const report: Reporter = (code, message, path) => {
     if (preview) {
@@ -205,6 +227,8 @@ export function computeInterest(args: {
       filing,
       report,
       roundBase,
+      lateTaxAfter,
+      totalIncome: args.totalIncome,
     });
     if (computed.status === 'COMPUTED' || computed.status === 'COMPUTED_ZERO') {
       total = total.plus(parseMoney(computed.amount ?? '0'));
@@ -396,6 +420,27 @@ function parseInstruction(
     }
   }
 
+  let fee: FeeInstruction | undefined;
+  if (trigger === 'LATE_FEE') {
+    const rawFee = raw['fee'];
+    if (rawFee === null || typeof rawFee !== 'object' || Array.isArray(rawFee)) {
+      return fail('LATE_FEE instructions require a fee object');
+    }
+    const item = rawFee as Record<string, unknown>;
+    const earlyUntil = validDate(item['earlyUntil']);
+    if (!earlyUntil) return fail('fee.earlyUntil must be YYYY-MM-DD');
+    const earlyAmount = decimalField(item['earlyAmount'], 'fee.earlyAmount', fail);
+    const otherAmount = decimalField(item['otherAmount'], 'fee.otherAmount', fail);
+    const lowIncomeThreshold = decimalField(
+      item['lowIncomeThreshold'],
+      'fee.lowIncomeThreshold',
+      fail,
+    );
+    const lowIncomeCap = decimalField(item['lowIncomeCap'], 'fee.lowIncomeCap', fail);
+    if (!earlyAmount || !otherAmount || !lowIncomeThreshold || !lowIncomeCap) return null;
+    fee = { earlyAmount, earlyUntil, otherAmount, lowIncomeThreshold, lowIncomeCap };
+  }
+
   return {
     code,
     label: text(raw['label']) ?? code,
@@ -410,6 +455,7 @@ function parseInstruction(
     startFrom: startFromRaw as StartFrom,
     ...(exemptionFactCode === undefined ? {} : { exemptionFactCode }),
     instalments,
+    ...(fee === undefined ? {} : { fee }),
     legalProvision,
     sourceId,
     effectiveFrom,
@@ -425,8 +471,11 @@ function computeComponent(args: {
   filing: ISODate | undefined;
   report: Reporter;
   roundBase?: (amount: Decimal, context: string) => Decimal;
+  lateTaxAfter?: (date: ISODate) => Decimal;
+  totalIncome?: Decimal;
 }): InterestComponentResult {
-  const { instruction, input, taxBeforeInterest, due, filing, report, roundBase } = args;
+  const { instruction, input, taxBeforeInterest, due, filing, report, roundBase, lateTaxAfter } =
+    args;
   const missing = (explanation: string): InterestComponentResult => ({
     code: instruction.code,
     label: instruction.label,
@@ -438,6 +487,9 @@ function computeComponent(args: {
 
   if (!due || !filing) {
     return missing('Required snapshot dates are missing, so interest was not computed.');
+  }
+  if (instruction.trigger === 'LATE_FEE') {
+    return computeLateFee(instruction, args.totalIncome, due, filing, report);
   }
   if (instruction.trigger !== 'LATE_FILING') {
     const exempt = advanceTaxExemption(instruction, input, taxBeforeInterest, report);
@@ -458,7 +510,15 @@ function computeComponent(args: {
     };
   }
   if (instruction.trigger === 'INSTALMENT_SHORTFALL') {
-    return computeInstalments(instruction, input, taxBeforeInterest, filing, report, roundBase);
+    return computeInstalments(
+      instruction,
+      input,
+      taxBeforeInterest,
+      filing,
+      report,
+      roundBase,
+      lateTaxAfter,
+    );
   }
 
   const periodEnd = input.case.taxPeriod.periodEnd;
@@ -500,8 +560,10 @@ function computeInstalments(
   filing: ISODate,
   report: Reporter,
   roundBase?: (amount: Decimal, context: string) => Decimal,
+  lateTaxAfter?: (date: ISODate) => Decimal,
 ): InterestComponentResult {
   const advance = advancePayments(input, report);
+  const periodEnd = input.case.taxPeriod.periodEnd;
   if (advance.missingCreditIds.length > 0) {
     report(
       'INTEREST_FACT_MISSING',
@@ -524,10 +586,18 @@ function computeInstalments(
   const parts: string[] = [];
   for (const instalment of instruction.instalments) {
     if (dateValue(instalment.dueDate) > dateValue(filing)) continue;
-    const taxBase =
+    const fullBase =
       instruction.baseMethodology === 'GROSS_TAX'
         ? taxBeforeInterest
         : taxBeforeInterest.minus(sourceCredits(input, report));
+    // Provisos to s.234C: a shortfall caused by capital gains or dividends that arose after this
+    // instalment date is not charged when the whole tax on that income is paid in the remaining
+    // instalments, or by the end of the year when none is due.
+    const lateTax = lateTaxAfter ? lateTaxAfter(instalment.dueDate) : ZERO;
+    const paidAfterDate = advance.paidBy(periodEnd).minus(advance.paidBy(instalment.dueDate));
+    const excluded =
+      lateTax.greaterThan(ZERO) && paidAfterDate.greaterThanOrEqualTo(lateTax) ? lateTax : ZERO;
+    const taxBase = fullBase.minus(excluded);
     const required = taxBase.times(instalment.cumulativePercent).dividedBy(HUNDRED);
     const paid = advance.paidBy(instalment.dueDate);
     const tolerated =
@@ -545,7 +615,7 @@ function computeInstalments(
     amountTotal = amountTotal.plus(amount);
     longestPeriod = Math.max(longestPeriod, months);
     parts.push(
-      `${instalment.dueDate}: required ${formatDecimal(required)}, paid ${formatDecimal(paid)}, shortfall ${formatDecimal(shortfall)}${tolerated ? ' (within the released tolerance)' : ''}, ${months} month(s), interest ${formatDecimal(amount)}`,
+      `${instalment.dueDate}: required ${formatDecimal(required)}, paid ${formatDecimal(paid)}, shortfall ${formatDecimal(shortfall)}${tolerated ? ' (within the released tolerance)' : ''}${excluded.greaterThan(ZERO) ? ` (tax of ${formatDecimal(excluded)} on income arising after this date excluded, s.234C proviso, as it was paid later)` : ''}, ${months} month(s), interest ${formatDecimal(amount)}`,
     );
   }
 
@@ -569,6 +639,65 @@ function computeInstalments(
       parts.length === 0
         ? `No instalment fell due on or before filing date ${filing}; interest is zero.`
         : `Instalment shortfalls: ${parts.join('; ')}.`,
+  };
+}
+
+/**
+ * Section 234F: a person who has to file under s.139 and does not file within the time in
+ * s.139(1) pays Rs 5,000 when the return comes on or before 31 December of the assessment year
+ * and Rs 10,000 otherwise, but no more than Rs 1,000 when total income is Rs 5 lakh or less.
+ * Read from the department's published text on 2026-11-30; the amounts and dates are released
+ * parameters, not constants here (A-020, owner-unverified).
+ */
+function computeLateFee(
+  instruction: InterestInstruction,
+  totalIncome: Decimal | undefined,
+  due: ISODate,
+  filing: ISODate,
+  report: Reporter,
+): InterestComponentResult {
+  const fee = instruction.fee;
+  const base = {
+    code: instruction.code,
+    label: instruction.label,
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    baseAmount: '0.00',
+    months: 0,
+    ratePerMonth: '0.00',
+  };
+  if (!fee) {
+    return { ...base, status: 'MISSING_FACTS', explanation: 'The fee instruction is incomplete.' };
+  }
+  if (dateValue(filing) <= dateValue(due)) {
+    return {
+      ...base,
+      status: 'COMPUTED_ZERO',
+      amount: '0.00',
+      explanation: `Filing date ${filing} is not after the due date ${due}; no s.234F fee.`,
+    };
+  }
+  if (totalIncome === undefined) {
+    report(
+      'INTEREST_FACT_MISSING',
+      'total income is needed to apply the s.234F low-income cap',
+      '/totalIncome',
+    );
+    return {
+      ...base,
+      status: 'MISSING_FACTS',
+      explanation: 'Total income is missing, so the s.234F fee was not computed.',
+    };
+  }
+  let amount = dateValue(filing) <= dateValue(fee.earlyUntil) ? fee.earlyAmount : fee.otherAmount;
+  const capped =
+    totalIncome.lessThanOrEqualTo(fee.lowIncomeThreshold) && amount.greaterThan(fee.lowIncomeCap);
+  if (capped) amount = fee.lowIncomeCap;
+  return {
+    ...base,
+    status: 'COMPUTED',
+    amount: formatDecimal(amount),
+    explanation: `Return filed on ${filing}, after the due date ${due}: fee ${formatDecimal(amount)}${capped ? ` (capped because total income ${formatDecimal(totalIncome)} does not exceed ${formatDecimal(fee.lowIncomeThreshold)})` : ''}.`,
   };
 }
 

@@ -25,11 +25,12 @@ function policies() {
   return found;
 }
 
-/** Expected HALF_UP result, paise discarded first, to a unit of whole rupees. */
-function expectedHalfUp(paise: bigint, unit: bigint): bigint {
+/** Expected result, paise discarded first, to a unit of whole rupees. */
+function expected(paise: bigint, unit: bigint, method: string): bigint {
   const rupees = paise / 100n; // paise discarded (truncated toward zero)
   const remainder = rupees % unit;
   const base = rupees - remainder;
+  if (method === 'DOWN') return base; // rule 119A(c): a fraction of Rs 100 is ignored
   return remainder * 2n >= unit ? base + unit : base;
 }
 
@@ -38,7 +39,7 @@ describe('released rounding policies at their boundaries', () => {
 
   it('releases a policy for every stage the engine rounds', () => {
     expect(all.map((policy) => policy.targetStage).sort()).toEqual(
-      expect.arrayContaining(['REFUND_OR_PAYABLE', 'TAX_PAYABLE', 'TOTAL_INCOME']),
+      expect.arrayContaining(['INTEREST_BASE', 'REFUND_OR_PAYABLE', 'TAX_PAYABLE', 'TOTAL_INCOME']),
     );
   });
 
@@ -46,7 +47,8 @@ describe('released rounding policies at their boundaries', () => {
     it(`${stage}: below, at and above every boundary in a unit`, () => {
       const policy = all.find((entry) => entry.targetStage === stage);
       if (!policy) return; // a stage with no released policy is left unrounded, by design
-      expect(policy.method).toBe('HALF_UP');
+      // Rule 119A(c) rounds an interest base down; s.288A and 288B round half up.
+      expect(policy.method).toBe(stage === 'INTEREST_BASE' ? 'DOWN' : 'HALF_UP');
       expect(policy.paiseTreatment).toBe('DISCARDED');
       const unit = BigInt(policy.unit);
       for (const multiple of [0n, 1n, 7n, 120000n]) {
@@ -56,7 +58,7 @@ describe('released rounding policies at their boundaries', () => {
           const value = `${paise / 100n}.${(paise % 100n).toString().padStart(2, '0')}`;
           const rounded = applyRounding(policy, parseMoney(value));
           expect(formatDecimal(rounded), `${stage} ${value}`).toBe(
-            `${expectedHalfUp(paise, unit)}.00`,
+            `${expected(paise, unit, policy.method)}.00`,
           );
         }
       }

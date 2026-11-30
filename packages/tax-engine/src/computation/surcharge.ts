@@ -119,9 +119,15 @@ function activeBand(bands: readonly SlabBand[], income: Decimal): SlabBand {
  * payable with that on an income of exactly the threshold; the statute does not say how a mixed
  * income shrinks to it, so every part that counts toward the tested income is shrunk in
  * proportion, as the open-source reference does (assumption A-074, owner-unverified).
- * Dividend income, which the statute also excludes from the higher-band test, is not modelled.
+ * Dividend income is treated like the capped gains: the department's surcharge FAQ caps the
+ * surcharge on tax attributable to dividends at 15% and excludes them from the higher-band test.
+ * The dividend is taxed at slab rates inside normal income, so its tax is the marginal slab tax
+ * (slab tax with the dividend less slab tax without it); at the threshold the dividend shrinks in
+ * proportion with the rest of normal income (assumption A-257, owner-unverified).
  */
 export function computeMixedSurcharge(args: {
+  /** Taxable dividend income inside `normalIncome`; zero when there is none. */
+  dividend?: Decimal;
   slabTaxAfterRebate: Decimal;
   normalIncome: Decimal;
   specials: ReadonlyArray<{
@@ -146,9 +152,24 @@ export function computeMixedSurcharge(args: {
   const bands = readBands(reader, parameterCode, issues);
   if (bands.length === 0) return ZERO;
 
+  // Dividends sit inside normal income, so they can never exceed it.
+  const dividendRaw = args.dividend ?? ZERO;
+  const dividend = dividendRaw.greaterThan(args.normalIncome)
+    ? args.normalIncome
+    : dividendRaw.isNegative()
+      ? ZERO
+      : dividendRaw;
+  /** Slab tax attributable to a dividend of `part` inside normal income `whole` (marginal tax). */
+  const dividendTaxIn = (whole: Decimal, part: Decimal): Decimal =>
+    part.isZero() ? ZERO : taxForBands(whole, slabs).minus(taxForBands(whole.minus(part), slabs));
+  const dividendTax = (() => {
+    const marginal = dividendTaxIn(args.normalIncome, dividend);
+    return marginal.greaterThan(args.slabTaxAfterRebate) ? args.slabTaxAfterRebate : marginal;
+  })();
+
   const cappedIncome = args.specials
     .filter((part) => part.capped)
-    .reduce((sum, part) => sum.plus(part.inTotalIncome), ZERO);
+    .reduce((sum, part) => sum.plus(part.inTotalIncome), dividend);
   const excluding = totalIncome.minus(cappedIncome);
   const higher = (band: SlabBand): boolean => band.rate.greaterThan(specialCapRate);
   const measureOf = (band: SlabBand): Decimal => (higher(band) ? excluding : totalIncome);
@@ -167,7 +188,11 @@ export function computeMixedSurcharge(args: {
       ZERO,
     );
 
-  let surcharge = args.slabTaxAfterRebate.times(band.rate).plus(specialSurchargeAt(band.rate));
+  let surcharge = args.slabTaxAfterRebate
+    .minus(dividendTax)
+    .times(band.rate)
+    .plus(dividendTax.times(partRate(band.rate, true)))
+    .plus(specialSurchargeAt(band.rate));
   let relief = ZERO;
   const measure = measureOf(band);
   if (reader.boolean('SURCHARGE.MARGINAL_RELIEF', false) && band.from.gt(0) && measure.gt(0)) {
@@ -177,7 +202,11 @@ export function computeMixedSurcharge(args: {
     }
     const excess = measure.minus(band.from);
     const shrink = excess.dividedBy(measure);
-    const slabAtThreshold = taxForBands(args.normalIncome.times(ONE.minus(shrink)), slabs);
+    // Normal income shrinks in proportion; the dividend, excluded from a higher-band test, stays.
+    const dividendAt = higher(band) ? dividend : dividend.times(ONE.minus(shrink));
+    const normalAt = args.normalIncome.minus(dividend).times(ONE.minus(shrink)).plus(dividendAt);
+    const slabAtThreshold = taxForBands(normalAt, slabs);
+    const dividendTaxAt = dividendTaxIn(normalAt, dividendAt);
     // Total-income bands shrink every part; higher bands shrink only the income that was tested.
     const shrinks = (part: { capped: boolean }): boolean => !higher(band) || !part.capped;
     const atThreshold = args.specials.map((part) => {
@@ -188,7 +217,10 @@ export function computeMixedSurcharge(args: {
     });
     const taxAtThreshold = atThreshold.reduce(
       (sum, part) => sum.plus(partTax(part).times(ONE.plus(partRate(belowRate, part.capped)))),
-      slabAtThreshold.times(ONE.plus(belowRate)),
+      slabAtThreshold
+        .minus(dividendTaxAt)
+        .times(ONE.plus(belowRate))
+        .plus(dividendTaxAt.times(ONE.plus(partRate(belowRate, true)))),
     );
     const payable = args.slabTaxAfterRebate.plus(args.specialTax).plus(surcharge);
     const over = payable.minus(taxAtThreshold.plus(excess));
@@ -205,7 +237,7 @@ export function computeMixedSurcharge(args: {
       'slab tax x band rate + special-rate tax x band rate (capped parts at the cap); marginal relief on a proportional income mix',
     legalProvision: reader.citation(parameterCode)?.legalProvision,
     ruleParameterCode: parameterCode,
-    explanation: `Total income ${formatDecimal(totalIncome)}, tested income ${formatDecimal(measure)}, band from ${formatDecimal(band.from)} at ${formatDecimal(band.rate)}; relief ${formatDecimal(relief)} (A-074).`,
+    explanation: `Total income ${formatDecimal(totalIncome)}, tested income ${formatDecimal(measure)}, band from ${formatDecimal(band.from)} at ${formatDecimal(band.rate)}; dividend ${formatDecimal(dividend)} with tax ${formatDecimal(dividendTax)} surcharged at no more than ${formatDecimal(specialCapRate)}; relief ${formatDecimal(relief)} (A-074, A-257).`,
   });
   return surcharge;
 }

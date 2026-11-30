@@ -323,6 +323,24 @@ const P: Record<string, unknown> = {
       effectiveTo: TO,
       caApproval: { status: 'OWNER_UNVERIFIED' },
     },
+    {
+      // Rule 119A(c): the amount on which interest is calculated is rounded to a multiple of
+      // Rs 100 and any fraction of Rs 100 is ignored, so the base is rounded down (A-259 series,
+      // read from the department's published rule text on 2026-11-30).
+      policyId: 'AY2026-27.INTEREST_BASE.R119A',
+      policyVersion: 1,
+      targetStage: 'INTEREST_BASE',
+      framework: 'ACT_1961',
+      periodCode: 'FY2025-26',
+      unit: '100',
+      method: 'DOWN',
+      paiseTreatment: 'DISCARDED',
+      legalProvision: 'Income-tax Rules, 1962 rule 119A(c)',
+      sourceId: 'ITA1961',
+      effectiveFrom: FROM,
+      effectiveTo: TO,
+      caApproval: { status: 'OWNER_UNVERIFIED' },
+    },
   ],
   'INTEREST.PROVISIONS': [
     {
@@ -374,6 +392,28 @@ const P: Record<string, unknown> = {
         { dueDate: '2026-03-15', cumulativePercent: '100', months: 1 },
       ],
       legalProvision: 'Income-tax Act, 1961 s.234C',
+      sourceId: 'ITA1961',
+      effectiveFrom: FROM,
+      effectiveTo: TO,
+    },
+    {
+      // s.234F, read from the department's published text on 2026-11-30: Rs 5,000 when the return
+      // is furnished on or before 31 December of the assessment year, Rs 10,000 otherwise, and no
+      // more than Rs 1,000 when total income does not exceed Rs 5 lakh (A-020).
+      code: 'S234F',
+      label: 'Fee for default in furnishing the return (s.234F)',
+      trigger: 'LATE_FEE',
+      ratePerMonth: '0',
+      baseMethodology: 'GROSS_TAX',
+      monthCounting: 'WHOLE_MONTHS',
+      fee: {
+        earlyAmount: '5000',
+        earlyUntil: '2026-12-31',
+        otherAmount: '10000',
+        lowIncomeThreshold: '500000',
+        lowIncomeCap: '1000',
+      },
+      legalProvision: 'Income-tax Act, 1961 s.234F',
       sourceId: 'ITA1961',
       effectiveFrom: FROM,
       effectiveTo: TO,
@@ -501,7 +541,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     FA25,
     A(
       'A-012',
-      'Old-regime surcharge up to 37%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); dividend income is not modelled.',
+      'Old-regime surcharge up to 37%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); the same 15% cap applies to the tax on dividend income (A-257).',
     ),
   ),
   'CG.PERIOD.FROM': cite(
@@ -697,7 +737,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     FA25,
     A(
       'A-012',
-      'New-regime surcharge capped at 25%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); dividend income is not modelled.',
+      'New-regime surcharge capped at 25%. The 15% cap on tax on gains under ss.111A, 112 and 112A, and their exclusion from the 25%/37% band test, apply when the case has such gains (A-074); the same 15% cap applies to the tax on dividend income (A-257).',
     ),
   ),
   'SURCHARGE.MARGINAL_RELIEF': cite(
@@ -934,11 +974,11 @@ const SOURCES: Record<string, RuleParameterSource> = {
     ),
   ),
   'ROUNDING.POLICIES': cite(
-    'ss.288A, 288B',
+    'ss.288A, 288B; rule 119A(c)',
     ITA,
     A(
       'A-018',
-      'Total income and tax/refund rounded to the nearest Rs 10 with paise ignored; the stages interact with later tax steps as the engine orders them.',
+      'Total income and tax/refund rounded to the nearest Rs 10 with paise ignored; the base of every interest charge (234A, 234B, 234C shortfalls) is rounded down to a multiple of Rs 100 under rule 119A(c); the stages interact with later tax steps as the engine orders them.',
     ),
   ),
   'INTEREST.PROVISIONS': cite(
@@ -946,7 +986,7 @@ const SOURCES: Record<string, RuleParameterSource> = {
     ITA,
     A(
       'A-005',
-      '234A runs from the day after the due date to filing; 234B from 1 April to filing with the 90% and Rs 10,000 tests; 234C uses 3/3/3/1 months with 12%/36% provisos. Not modelled: the exclusion of capital-gain, dividend and lottery shortfalls from 234C, self-assessment tax paid before filing reducing the 234B base, and rounding under s.288B.',
+      '234A runs from the day after the due date to filing; 234B from 1 April to filing with the 90% and Rs 10,000 tests; 234C uses 3/3/3/1 months with 12%/36% provisos. The 234C provisos exclude the tax on capital gains and dated dividends that arose after an instalment date when it is paid later (A-258); bases are rounded down to Rs 100 (rule 119A(c)). Not modelled: lottery winnings, undated dividends with later payments (blocked), and self-assessment tax paid before filing reducing the 234B base.',
     ),
   ),
 };

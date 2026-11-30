@@ -93,17 +93,32 @@ describe('challan kit', () => {
     );
   });
 
-  it('refuses a late return because the s.234F fee is not in the total', () => {
+  it('applies the s.234F fee first, then interest, then tax, and shows the fee apart', () => {
+    // interest.total 1,500.00 includes a 1,000.00 fee, so interest proper is 500.00.
     const late = output({
       interest: {
         status: 'COMPUTED',
-        total: '500.00',
-        components: [{ code: 'S234A', status: 'COMPUTED', months: 2, amount: '100.00' }],
+        total: '1500.00',
+        components: [
+          { code: 'S234A', status: 'COMPUTED', months: 2, amount: '500.00' },
+          { code: 'S234F', status: 'COMPUTED', months: 0, amount: '1000.00' },
+        ],
       },
+      grossTaxLiability: '12900.00',
+      netPayableOrRefund: '12900.00',
     });
     const kit = buildChallanKit(late, OPTIONS);
-    expect(kit.ok).toBe(false);
-    expect(kit.ok ? '' : kit.reason).toContain('234F');
+    expect(field(kit, 'fee234F')).toBe('1000.00');
+    expect(field(kit, 'interest')).toBe('500.00');
+    expect(field(kit, 'total')).toBe('12900.00');
+    // A small payment goes to the fee before anything else.
+    const small = buildChallanKit(
+      output({ ...late.output, netPayableOrRefund: '800.00' }),
+      OPTIONS,
+    );
+    expect(field(small, 'fee234F')).toBe('800.00');
+    expect(field(small, 'interest')).toBe('0.00');
+    expect(field(small, 'incomeTax')).toBe('0.00');
   });
 
   it('carries the owner-unverified note', () => {

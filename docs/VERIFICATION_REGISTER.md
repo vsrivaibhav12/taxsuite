@@ -40,8 +40,10 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Canvas workspace and design system | | UNVERIFIED | | |
 
 | Official portal acquisition (prefill, AIS, 26AS) | A-103 to A-107 | UNVERIFIED | | Built 2026-11-29; synthetic artifact tests and PostgreSQL/API acquisition, lineage, duplicate and source-set reconciliation coverage; authenticated portal selectors and real layouts still need owner verification |
-| Dividend surcharge-cap guardrail (blocks above the 25%/37% band start when dividends exist) | A-257 | UNVERIFIED | | Built 2026-11-30; blocks a final run, warns on a preview; the 15% dividend cap itself is not modelled |
-| s.234C proviso guardrail (late gains or dividends plus tax paid after them) | A-258 | UNVERIFIED | | Built 2026-11-30; the five-date-bucket exclusion is not modelled, the run is blocked instead; tests in `phase1-guardrails.spec.ts` |
+| Surcharge cap on tax attributable to dividends (15%) | A-257 | UNVERIFIED | | Built 2026-11-30 from the department surcharge FAQ; tax on dividends taken as marginal slab tax; hand-worked cases in `phase1-rebate-characterization.spec.ts` |
+| s.234C provisos for late capital gains and dated dividends | A-258 | UNVERIFIED | | Built 2026-11-30 from the text of s.234C; exclusion applies only when the tax on the late income is paid later; hand-worked cases in `phase1-guardrails.spec.ts`; lottery winnings not modelled; undated dividend with later payments blocks |
+| s.234F fee for a late return | A-020 | UNVERIFIED | | Built 2026-11-30; released instruction S234F, in the interest total, mapped by the ITR-1/2/3/4 adapters; tests in `late-fee.spec.ts` |
+| Interest base rounded down to Rs 100 (rule 119A(c)) | A-018 | UNVERIFIED | | Added 2026-11-30 as an INTEREST_BASE policy in the AY 2026-27 release (lock re-recorded, release still owner-unverified) |
 | s.87A boundary tests and characterization snapshots | A-074, A-075 | UNVERIFIED | | Built 2026-11-30; expected amounts are hand-worked, not owner-verified; snapshots in `computation/__snapshots__/` are the differential baseline |
 | Stage-graph kernel (normal-rate tax chain) | | UNVERIFIED | | Built 2026-11-30; not used by `computeTaxCase`; differential test against the engine in `kernel/tax-chain.spec.ts` |
 | Amount expressions (`=42000*12+15000`) in sheet cells | | UNVERIFIED | | Built 2026-11-30; exact rationals, no eval; the raw expression is not yet stored as a working note |
@@ -54,7 +56,7 @@ Statuses: `UNVERIFIED` (built, not tested by the owner) · `IN_TEST` · `VERIFIE
 | Next-in-review-queue link in the case switcher | | UNVERIFIED | | Built 2026-11-30; skips cases the user prepared; no browser test yet |
 | Item 9 indexed versus unindexed property tests | A-065, A-081 | UNVERIFIED | | Added 2026-11-30 (`phase1-indexation.spec.ts`); relief never goes below zero special-rate tax and creates no loss |
 | Item 7 business plus house-property loss guardrail test | A-092 | UNVERIFIED | | Added 2026-11-30 in `business-losses.spec.ts` |
-| Item 2 rounding boundaries and item 6 surcharge monotonicity sweep | | UNVERIFIED | | Added 2026-11-30; no INTEREST_BASE rounding policy is released (s.288B interest bases are not rounded); needs a new release, not an edit of R1 |
+| Item 2 rounding boundaries and item 6 surcharge monotonicity sweep | | UNVERIFIED | | Added 2026-11-30; all four stages now have a released policy, tested at every boundary |
 | Expression working note, cell undo/redo | | UNVERIFIED | | Built 2026-11-30; the raw expression is saved in the record's `details.amountExpression` (the server replaces details whole, so the cell sends it back whole); undo and redo are ordinary version-checked saves, session-local |
 | Sticky tax delta bar | | UNVERIFIED | | Built 2026-11-30; stored-run figures only, no browser-side computation; the other regime is a difference, never a saving |
 | Copy-only client request list | | UNVERIFIED | | Built 2026-11-30; prior-year comparison only, not yet cross-checked with AIS or 26AS |

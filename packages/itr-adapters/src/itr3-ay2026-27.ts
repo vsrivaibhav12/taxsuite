@@ -629,7 +629,17 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
         `interest component citing ${provision}`,
       );
     }
-    if (isDate(dueDate) && isDate(filingDate) && filingDate <= dueDate) {
+    // The engine computes the s.234F fee from the released instruction; use it when present.
+    const feeComponent = computation.interest.components.find((item) =>
+      item.legalProvision?.includes('234F'),
+    );
+    if (feeComponent?.amount !== undefined) {
+      b.amount(
+        `${comp}/IntrstPay/LateFilingFee234F`,
+        feeComponent.amount,
+        'interest component citing 234F',
+      );
+    } else if (isDate(dueDate) && isDate(filingDate) && filingDate <= dueDate) {
       b.set(
         `${comp}/IntrstPay/LateFilingFee234F`,
         0,

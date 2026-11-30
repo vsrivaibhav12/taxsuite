@@ -66,3 +66,45 @@ describe('round-trip invariant on a real ITR-1 draft', () => {
     ]);
   });
 });
+
+describe('s.234F fee reaches the return from the engine (A-020)', () => {
+  const withFee = (amount: string) =>
+    buildItr1Ay2026_27Draft({
+      input,
+      computation: {
+        ...computation,
+        interest: {
+          status: 'COMPUTED',
+          total: amount,
+          components: [
+            {
+              code: 'S234F',
+              label: 'Fee',
+              status: 'COMPUTED',
+              amount,
+              legalProvision: 'Income-tax Act, 1961 s.234F',
+              sourceId: 'ITA1961',
+              explanation: 'late',
+            },
+          ],
+        },
+      },
+      engineeringRelease: true,
+    });
+  const feeAt = (payload: Record<string, unknown>) =>
+    (
+      payload as {
+        ITR: { ITR1: { ITR1_TaxComputation: { IntrstPay?: { LateFilingFee234F?: number } } } };
+      }
+    ).ITR.ITR1.ITR1_TaxComputation.IntrstPay?.LateFilingFee234F;
+
+  it('writes the computed fee instead of reporting a gap', () => {
+    const draft = withFee('5000.00');
+    expect(feeAt(draft.payload)).toBe(5000);
+    expect(
+      draft.mapping.some(
+        (entry) => entry.path.endsWith('LateFilingFee234F') && entry.status === 'NO_SOURCE',
+      ),
+    ).toBe(false);
+  });
+});

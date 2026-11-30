@@ -41,6 +41,7 @@ function defaultsFor(item: IncomeItem | null): OtherSourceFormValues {
     sourceName: item?.sourceName ?? '',
     grossAmount: item?.grossAmount ?? '',
     accountReference: detail(item?.details?.accountReference),
+    accrualDate: detail(item?.details?.accrualDate),
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
     description: item?.description ?? '',
@@ -53,6 +54,7 @@ function normalized(values: OtherSourceFormValues): OtherSourceFormValues {
     sourceName: values.sourceName.trim(),
     grossAmount: values.grossAmount.trim(),
     accountReference: values.accountReference.trim(),
+    accrualDate: (values.accrualDate ?? '').trim(),
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
     description: values.description.trim(),
@@ -227,6 +229,15 @@ function OtherSourceForm({
             {...register('grossAmount')}
           />
         </Field>
+        {watch('category') === 'DIVIDEND' ? (
+          <Field
+            id="other-accrual"
+            label="Date the dividend arose (for the s.234C proviso)"
+            error={errors.accrualDate?.message}
+          >
+            <input id="other-accrual" type="date" {...register('accrualDate')} />
+          </Field>
+        ) : null}
         <Field
           id="other-account"
           label="Account reference (masked, optional)"
