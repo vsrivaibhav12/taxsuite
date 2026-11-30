@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { suggestForLedgers } from '@taxsuite/tax-engine';
 import { apiFetch } from '../../../../lib/api';
 import {
   BOOKS_LINE_GROUPS,
@@ -17,6 +18,7 @@ import {
   type TallyHandshake,
 } from '../../../../lib/books';
 import type { CanvasData } from '../../../../lib/canvas-data';
+import { CanvasBooksScheduleIii } from './canvas-books-schedule-iii';
 import { CanvasBusinessFacts } from './canvas-business-facts';
 import { problemText } from '../../../../lib/workbench';
 
@@ -183,6 +185,31 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
     return unmappedLedgers(detail.ledgers, live);
   }, [detail, draft, unmappedOnly]);
 
+  // Proposals from group and ledger name for ledgers the client has not mapped. Nothing is applied
+  // until the preparer uses a suggestion and saves, and last year's saved mapping is never overridden.
+  const suggestions = useMemo(
+    () => (detail ? suggestForLedgers(detail.ledgers, detail.mappings) : []),
+    [detail],
+  );
+  const suggestionFor = useMemo(
+    () => new Map(suggestions.map((row) => [row.ledgerName, row])),
+    [suggestions],
+  );
+  const openSuggestions = suggestions.filter((row) => draft[row.ledgerName] === undefined);
+  const confident = openSuggestions.filter((row) => row.confidence === 'HIGH');
+
+  function applySuggestions(rows: typeof suggestions) {
+    setDraft((current) => {
+      const next = { ...current };
+      for (const row of rows)
+        if (next[row.ledgerName] === undefined) next[row.ledgerName] = row.line as BooksLine;
+      return next;
+    });
+    setMessage(
+      `${rows.length} suggested classification(s) filled in. Review them, then save; nothing is saved yet.`,
+    );
+  }
+
   const connectorUsable = handshake?.status === 'AVAILABLE' && Boolean(handshake.companyName);
 
   return (
@@ -272,6 +299,27 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
             </p>
           ) : null}
 
+          {openSuggestions.length > 0 ? (
+            <p className="canvas-small" role="status">
+              {openSuggestions.length} ledger(s) have a suggested line.{' '}
+              <button
+                type="button"
+                className="canvas-drawer-btn"
+                disabled={!editable || busy || confident.length === 0}
+                onClick={() => applySuggestions(confident)}
+              >
+                Use the {confident.length} confident suggestion(s)
+              </button>{' '}
+              <button
+                type="button"
+                className="canvas-drawer-btn"
+                disabled={!editable || busy}
+                onClick={() => applySuggestions(openSuggestions)}
+              >
+                Use all {openSuggestions.length}
+              </button>
+            </p>
+          ) : null}
           <label className="canvas-small">
             <input
               type="checkbox"
@@ -287,6 +335,7 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
                 <th>Tally group</th>
                 <th>Closing</th>
                 <th>Classification</th>
+                <th>Suggestion</th>
               </tr>
             </thead>
             <tbody>
@@ -324,6 +373,25 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
                       ))}
                     </select>
                   </td>
+                  <td className="canvas-small">
+                    {draft[ledger.ledgerName] === undefined &&
+                    suggestionFor.has(ledger.ledgerName) ? (
+                      <>
+                        {BOOKS_LINE_LABELS[suggestionFor.get(ledger.ledgerName)!.line as BooksLine]}{' '}
+                        <span className="canvas-faint">
+                          ({suggestionFor.get(ledger.ledgerName)!.confidence.toLowerCase()})
+                        </span>{' '}
+                        <button
+                          type="button"
+                          className="canvas-drawer-btn"
+                          disabled={!editable || busy}
+                          onClick={() => applySuggestions([suggestionFor.get(ledger.ledgerName)!])}
+                        >
+                          Use
+                        </button>
+                      </>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -333,6 +401,12 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
               Showing the first 500 of {visibleLedgers.length} ledgers.
             </p>
           ) : null}
+
+          <CanvasBooksScheduleIii
+            ledgers={detail.ledgers}
+            mapping={draft}
+            facts={data.facts as unknown as Parameters<typeof CanvasBooksScheduleIii>[0]['facts']}
+          />
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
