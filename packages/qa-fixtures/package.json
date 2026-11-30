@@ -11,7 +11,9 @@
     "pin:itr-wala": "tsx scripts/pin-itr-wala.ts",
     "diff:itr-wala": "tsx scripts/diff-itr-wala.ts",
     "generate:golden-candidates": "tsx scripts/generate-golden-candidates.ts",
-    "generate:types": "json2ts -i src/fixture-manifest.schema.json -o src/fixture-manifest.generated.ts && prettier --write src/fixture-manifest.generated.ts"
+    "generate:types": "json2ts -i src/fixture-manifest.schema.json -o src/fixture-manifest.generated.ts && prettier --write src/fixture-manifest.generated.ts",
+    "itd:export": "tsx scripts/itd-corpus.ts export",
+    "itd:diff": "tsx scripts/itd-corpus.ts diff"
   },
   "dependencies": {
     "ajv": "^8.17.1",
