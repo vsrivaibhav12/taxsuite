@@ -327,6 +327,7 @@ export function CanvasSheet({
             documents={data.documents}
             locked={locked}
             onChanged={onChanged}
+            yearStart={Number(/^FY(\d{4})/.exec(taxCase.periodCode)?.[1] ?? 2025)}
           />
           <Gated>
             Gains are computed for FY 2025-26 transfers from an owner-unverified release (A-060 to

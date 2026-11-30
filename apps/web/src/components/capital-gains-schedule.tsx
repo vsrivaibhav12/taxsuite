@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../lib/api';
 import { useItemAutosave } from '../lib/use-item-autosave';
+import { BrokerImportPanel } from './broker-import-panel';
 import { RevisionHistory } from './revision-history';
 import { problemText } from '../lib/workbench';
 import {
@@ -865,12 +866,15 @@ export function CapitalGainsSchedule({
   documents,
   locked,
   onChanged,
+  yearStart = 2025,
 }: {
   caseId: string;
   items: CapitalTransaction[];
   documents: SourceDocument[];
   locked: boolean;
   onChanged: () => void;
+  /** Calendar year the financial year starts in; the broker import keeps only sales inside it. */
+  yearStart?: number;
 }) {
   const [editor, setEditor] = useState<{ item: CapitalTransaction | null } | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
@@ -938,7 +942,14 @@ export function CapitalGainsSchedule({
 
       {locked ? (
         <p className="notice">This case is locked; capital transactions are read-only.</p>
-      ) : null}
+      ) : (
+        <BrokerImportPanel
+          caseId={caseId}
+          items={items}
+          yearStart={yearStart}
+          onChanged={onChanged}
+        />
+      )}
 
       {items.length === 0 ? (
         <p className="muted">

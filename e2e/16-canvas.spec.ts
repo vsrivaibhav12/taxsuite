@@ -601,6 +601,58 @@ test.describe('single-canvas workspace', () => {
     await expect(page.locator('#sheet-house-property').getByText('Flat 402')).toBeVisible();
   });
 
+  test('imports a broker statement onto the capital gains schedule, skipping duplicates and other years', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, {
+      label: 'Canvas Broker Client',
+      heads: ['SALARY', 'CAPITAL_GAINS'],
+    });
+    await page.goto(`/cases/${caseId}/canvas`);
+
+    const gains = page.locator('#sheet-capital-gains');
+    const statement = [
+      'Symbol,ISIN,Entry Date,Exit Date,Quantity,Buy Value,Sell Value,Profit,Period of Holding',
+      'INFY,INE009A01021,2024-05-10,2025-09-01,10,15000,17250.50,2250.50,479',
+      'TCS,INE467B01029,2025-06-01,2025-12-01,2,7000,6500,-500,183',
+      'OLDSALE,INE000000011,2023-01-01,2025-03-31,1,100,200,100,800',
+      'NIFTY25JUNFUT,,2025-06-01,2025-06-20,50,100,200,100,19',
+    ].join('\n');
+    const file = {
+      name: 'tax-pnl.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(statement),
+    };
+    await gains.getByLabel('Broker statement (.csv)').setInputFiles(file);
+    await expect(
+      gains.getByRole('status').filter({ hasText: '2 trade(s) ready to record' }),
+    ).toBeVisible();
+    await expect(gains.getByText(/outside FY 2025-26/)).toBeVisible();
+    await expect(gains.getByText(/1 F&O row\(s\) not imported/)).toBeVisible();
+    await gains.getByRole('button', { name: 'Record 2 trade(s)' }).click();
+    await expect(gains.getByText('Recorded 2 trade(s) from tax-pnl.csv.')).toBeVisible();
+
+    const listed = await page.request.get(`/api/v1/tax-cases/${caseId}/capital-transactions`);
+    const items = (
+      (await listed.json()) as {
+        items: Array<{ assetIdentifier: string; grossConsideration: string }>;
+      }
+    ).items;
+    expect(items.map((item) => item.assetIdentifier).sort()).toEqual([
+      'INE009A01021',
+      'INE467B01029',
+    ]);
+
+    // The same file again records nothing: both trades are already on the schedule.
+    await page.reload();
+    await gains.getByLabel('Broker statement (.csv)').setInputFiles(file);
+    await expect(
+      gains.getByText(/0 trade\(s\) ready to record, 2 already on the schedule/),
+    ).toBeVisible();
+  });
+
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
     page,
   }) => {
