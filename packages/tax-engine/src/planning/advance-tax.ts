@@ -164,7 +164,10 @@ export function projectAdvanceTax(input: AdvanceTaxProjectionInput): AdvanceTaxP
       .filter((payment) => payment.paidOn <= instalment.dueDate)
       .reduce((sum, payment) => sum.plus(payment.amount), ZERO);
     const shortfallRaw = required.minus(paidByDue);
-    const shortfall = shortfallRaw.isNegative() ? ZERO : shortfallRaw;
+    // Rule 119A: interest runs on the shortfall rounded down to a multiple of Rs 100.
+    const shortfall = shortfallRaw.isNegative()
+      ? ZERO
+      : shortfallRaw.dividedBy(HUNDRED).floor().times(HUNDRED);
     const tolerance = instalment.tolerancePercent
       ? net.times(instalment.tolerancePercent).dividedBy(HUNDRED)
       : undefined;

@@ -5,14 +5,21 @@ import type { DraftBuilder } from './itr1-ay2026-27';
 /**
  * Schedule VIA of ITR-3 (assumption A-113, owner-unverified): the Chapter VI-A deductions the
  * engine claimed and allowed, section by section, with the part totals the form states and
- * Part B-TI repeats. The engine models 80C, 80CCD(2), 80D and 80TTA; every other section is zero.
+ * Part B-TI repeats. The engine models 80C, 80CCC, 80CCD(1), 80CCD(1B), 80CCD(2), 80D, 80E, 80G,
+ * 80TTA and 80TTB; every other section is zero.
  * The sub-schedules behind a claim (Schedules 80C, 80D, 80G and the others) are not built.
  */
 const SECTIONS: Array<[string, string]> = [
   ['80C', 'Section80C'],
+  ['80CCC', 'Section80CCC'],
+  ['80CCD1', 'Section80CCDEmployeeOrSE'],
+  ['80CCD1B', 'Section80CCD1B'],
   ['80CCD2', 'Section80CCDEmployer'],
   ['80D', 'Section80D'],
+  ['80E', 'Section80E'],
+  ['80G', 'Section80G'],
   ['80TTA', 'Section80TTA'],
+  ['80TTB', 'Section80TTB'],
 ];
 
 const PART_B = [

@@ -9,8 +9,10 @@ import type {
 import { formatDecimal, parseMoney, type Decimal } from '../money';
 import { isEffectiveOn, parseIsoDate } from '../routing';
 import type { CalculationTraceBuilder } from '../trace';
+import { resolveAgeCategory } from './age-category';
 import type { IssueCollector } from './blockers';
 import type { RuleParameterReader } from './parameters';
+import { isNonResident } from './residency';
 
 const ZERO = parseMoney('0');
 const HUNDRED = parseMoney('100');
@@ -91,6 +93,10 @@ const BASES: ReadonlySet<BaseMethodology> = new Set([
 const START_FROM: ReadonlySet<StartFrom> = new Set(['DUE_DATE', 'DAY_AFTER_PERIOD_END']);
 const MONTH_COUNTING: ReadonlySet<MonthCounting> = new Set(['PART_MONTH_AS_FULL', 'WHOLE_MONTHS']);
 const ADVANCE_TYPES = new Set(['ADVANCE_TAX', 'SELF_ASSESSMENT_TAX']);
+/** Section 234C counts advance tax only; self-assessment tax is not an instalment. */
+const INSTALMENT_TYPES = new Set(['ADVANCE_TAX']);
+const SELF_ASSESSMENT_TYPE = 'SELF_ASSESSMENT_TAX';
+const PRESUMPTIVE_SCHEMES = new Set(['S44AD', 'S44ADA']);
 const SOURCE_CREDIT_TYPES = new Set(['TDS', 'TCS']);
 
 /**
@@ -550,7 +556,85 @@ function computeComponent(args: {
   }
   const baseAmount = roundBase ? roundBase(base.amount, instruction.code) : base.amount;
   const months = monthsBetween(start, filing, instruction.monthCounting);
+  // s.234B(2): self-assessment tax paid after the year end, before filing, stops interest on the
+  // part it covers from the month of payment.
+  if (
+    instruction.trigger === 'TAX_SHORTFALL' &&
+    instruction.baseMethodology === 'TAX_LESS_PREPAID_BY_DUE_DATE'
+  ) {
+    const split = splitSelfAssessment({
+      instruction,
+      input,
+      baseAmount,
+      start,
+      filing,
+      months,
+      report,
+      roundBase,
+    });
+    if (split) return split;
+  }
   return amountFor(instruction, baseAmount, months, `Interest from ${start} to ${filing}.`);
+}
+
+function splitSelfAssessment(args: {
+  instruction: InterestInstruction;
+  input: TaxCaseInput;
+  baseAmount: Decimal;
+  start: ISODate;
+  filing: ISODate;
+  months: number;
+  report: Reporter;
+  roundBase?: (amount: Decimal, context: string) => Decimal;
+}): InterestComponentResult | undefined {
+  const { instruction, input, start, filing, months, report, roundBase } = args;
+  const payments: Array<{ date: ISODate; amount: Decimal }> = [];
+  for (const credit of input.credits) {
+    if (credit.creditType !== SELF_ASSESSMENT_TYPE) continue;
+    const date = validDate(credit.paymentDate);
+    if (!date) continue;
+    if (dateValue(date) > dateValue(start) && dateValue(date) <= dateValue(filing)) {
+      payments.push({ date, amount: creditAmount(credit, report) });
+    }
+  }
+  if (payments.length === 0) return undefined;
+  payments.sort((a, b) => dateValue(a.date) - dateValue(b.date));
+
+  let remaining = args.baseAmount;
+  let monthsUsed = 0;
+  let amount = ZERO;
+  const parts: string[] = [];
+  const charge = (base: Decimal, segmentMonths: number, label: string): void => {
+    if (segmentMonths <= 0) return;
+    let effective = base.lessThan(ZERO) ? ZERO : base;
+    if (roundBase) effective = roundBase(effective, `${instruction.code}.${label}`);
+    if (effective.lessThan(instruction.minimumBase)) effective = ZERO;
+    const part = effective.times(instruction.ratePerMonth).times(segmentMonths);
+    amount = amount.plus(part);
+    parts.push(
+      `${label}: ${formatDecimal(effective)} x ${segmentMonths} month(s) = ${formatDecimal(part)}`,
+    );
+  };
+  for (const payment of payments) {
+    const upTo = Math.min(monthsBetween(start, payment.date, instruction.monthCounting), months);
+    charge(remaining, upTo - monthsUsed, `to ${payment.date}`);
+    monthsUsed = Math.max(monthsUsed, upTo);
+    remaining = remaining.minus(payment.amount);
+  }
+  charge(remaining, months - monthsUsed, `to ${filing}`);
+  if (amount.lessThan(instruction.minimumInterest)) amount = ZERO;
+  return {
+    code: instruction.code,
+    label: instruction.label,
+    status: amount.isZero() ? 'COMPUTED_ZERO' : 'COMPUTED',
+    amount: formatDecimal(amount),
+    baseAmount: formatDecimal(args.baseAmount),
+    months,
+    ratePerMonth: formatDecimal(instruction.ratePerMonth),
+    legalProvision: instruction.legalProvision,
+    sourceId: instruction.sourceId,
+    explanation: `Interest from ${start} to ${filing}, reduced as self-assessment tax was paid (s.234B(2)): ${parts.join('; ')}.`,
+  };
 }
 
 function computeInstalments(
@@ -562,7 +646,7 @@ function computeInstalments(
   roundBase?: (amount: Decimal, context: string) => Decimal,
   lateTaxAfter?: (date: ISODate) => Decimal,
 ): InterestComponentResult {
-  const advance = advancePayments(input, report);
+  const advance = advancePayments(input, report, INSTALMENT_TYPES);
   const periodEnd = input.case.taxPeriod.periodEnd;
   if (advance.missingCreditIds.length > 0) {
     report(
@@ -584,7 +668,18 @@ function computeInstalments(
   let amountTotal = ZERO;
   let longestPeriod = 0;
   const parts: string[] = [];
-  for (const instalment of instruction.instalments) {
+  // s.211(1)(b): presumptive (44AD / 44ADA) business pays the whole advance tax by the last date.
+  const presumptive = isPresumptiveBusiness(input);
+  const lastInstalment = instruction.instalments[instruction.instalments.length - 1];
+  const schedule =
+    presumptive && lastInstalment
+      ? [{ ...lastInstalment, cumulativePercent: HUNDRED, tolerancePercent: undefined }]
+      : instruction.instalments;
+  if (presumptive) {
+    parts.push('presumptive business income: single instalment on the last date (s.211(1)(b))');
+  }
+  const lastDueDate = lastInstalment?.dueDate ?? periodEnd;
+  for (const instalment of schedule) {
     if (dateValue(instalment.dueDate) > dateValue(filing)) continue;
     const fullBase =
       instruction.baseMethodology === 'GROSS_TAX'
@@ -594,7 +689,10 @@ function computeInstalments(
     // instalment date is not charged when the whole tax on that income is paid in the remaining
     // instalments, or by the end of the year when none is due.
     const lateTax = lateTaxAfter ? lateTaxAfter(instalment.dueDate) : ZERO;
-    const paidAfterDate = advance.paidBy(periodEnd).minus(advance.paidBy(instalment.dueDate));
+    // Paid in the remaining instalments, or by year end when none remains.
+    const windowEnd =
+      dateValue(instalment.dueDate) < dateValue(lastDueDate) ? lastDueDate : periodEnd;
+    const paidAfterDate = advance.paidBy(windowEnd).minus(advance.paidBy(instalment.dueDate));
     const excluded =
       lateTax.greaterThan(ZERO) && paidAfterDate.greaterThanOrEqualTo(lateTax) ? lateTax : ZERO;
     const taxBase = fullBase.minus(excluded);
@@ -762,11 +860,12 @@ function deriveBase(
 function advancePayments(
   input: TaxCaseInput,
   report: Reporter,
+  types: ReadonlySet<string> = ADVANCE_TYPES,
 ): { paidBy: (date: ISODate) => Decimal; missingCreditIds: string[] } {
   const payments: Array<{ date: ISODate; amount: Decimal }> = [];
   const missingCreditIds: string[] = [];
   for (const credit of input.credits) {
-    if (!ADVANCE_TYPES.has(credit.creditType)) continue;
+    if (!types.has(credit.creditType)) continue;
     const amount = creditAmount(credit, report);
     const date = validDate(credit.paymentDate);
     if (!date) {
@@ -824,6 +923,14 @@ function advanceTaxExemption(
       return `${instruction.exemptionFactCode} is confirmed, so no advance tax was payable; interest is zero.`;
     }
   }
+  // s.207(2): a resident senior citizen with no business or professional income pays no advance tax.
+  if (
+    resolveAgeCategory(input) !== 'GENERAL' &&
+    !input.incomeItems.some((item) => item.headCode === 'BUSINESS_PROFESSION') &&
+    !isNonResident(input)
+  ) {
+    return 'Resident senior citizen with no business income pays no advance tax (s.207(2)); interest is zero.';
+  }
   if (instruction.advanceTaxThreshold.greaterThan(ZERO)) {
     const net = tax.minus(sourceCredits(input, report));
     if (net.lessThan(instruction.advanceTaxThreshold)) {
@@ -831,6 +938,14 @@ function advanceTaxExemption(
     }
   }
   return undefined;
+}
+
+function isPresumptiveBusiness(input: TaxCaseInput): boolean {
+  const business = input.incomeItems.filter((item) => item.headCode === 'BUSINESS_PROFESSION');
+  return (
+    business.length > 0 &&
+    business.every((item) => PRESUMPTIVE_SCHEMES.has(String(item.details['scheme'] ?? '')))
+  );
 }
 
 function creditAmount(credit: TaxCredit, report: Reporter): Decimal {

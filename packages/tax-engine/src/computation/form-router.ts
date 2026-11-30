@@ -65,10 +65,24 @@ function hasNonPresumptiveBusiness(
   input: TaxCaseInput,
   detail: TaxComputationOutput['selectedRegimeDetail'],
 ): boolean {
-  const hasPresumptive = hasPresumptiveIncome(detail);
-  return (
-    input.incomeItems.some((item) => item.headCode === 'BUSINESS_PROFESSION') && !hasPresumptive
-  );
+  const business = input.incomeItems.filter((item) => item.headCode === 'BUSINESS_PROFESSION');
+  if (business.length === 0) return false;
+  // Any business on regular books needs ITR-3, even beside presumptive income.
+  if (business.some((item) => item.details['scheme'] === 'BOOKS')) return true;
+  return !hasPresumptiveIncome(detail);
+}
+
+/**
+ * ITR-1 and ITR-4 are for residents ordinarily resident; a confirmed non-resident or resident-but-
+ * not-ordinarily-resident status takes both out. Unknown status is reported as missing evidence.
+ */
+function isNotOrdinarilyResident(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const code = value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '');
+  return ['NR', 'NRI', 'NONRESIDENT', 'NOR', 'RNOR', 'NONORDINARILYRESIDENT'].includes(code);
 }
 
 function parseTotalIncome(computation: TaxComputationOutput): ReturnType<typeof parseMoney> {
@@ -180,7 +194,14 @@ export function routeItrForm(
   if (presumptive) {
     state.itr1 = false;
     state.itr2 = false;
-    state.reasons.push('Presumptive income makes ITR-4 the relevant candidate');
+    if (state.itr4) {
+      state.reasons.push('Presumptive income makes ITR-4 the relevant candidate');
+    } else {
+      // Presumptive income that ITR-4 cannot carry (capital gains, several properties, income
+      // above Rs 50 lakh) is reported in ITR-3.
+      state.itr3 = true;
+      state.reasons.push('Presumptive income with items ITR-4 cannot carry is reported in ITR-3');
+    }
   } else {
     state.itr4 = false;
     state.reasons.push('No presumptive income; ITR-4 is not eligible');
@@ -194,6 +215,14 @@ export function routeItrForm(
   );
   if (!residentialStatus || residentialStatus.status !== 'CONFIRMED') {
     state.missingEvidence.push('Confirmed residential status (resident/non-resident)');
+  } else if (isNotOrdinarilyResident(residentialStatus.value)) {
+    state.itr1 = false;
+    state.itr4 = false;
+    state.reasons.push('Non-resident or not-ordinarily-resident status rules out ITR-1 and ITR-4');
+    if (presumptive && !state.itr3) {
+      state.itr3 = true;
+      state.reasons.push('Presumptive income without ITR-4 eligibility is reported in ITR-3');
+    }
   }
 
   return finalize(state);

@@ -88,8 +88,13 @@ function depreciationRow(slot: Slot): DepreciationRow | undefined {
   if (slot.sales - realisationFull - realisationHalf > 0) return undefined;
   const fullBase = fullPool - realisationFull;
   const halfBase = slot.additionsHalf - realisationHalf;
-  const atFull = Math.round(fullBase * slot.rate);
-  const atHalf = Math.round(halfBase * (slot.rate / 2));
+  // Decimal, half-up to the rupee, so the figure cannot drift by a rupee from the books mapper.
+  const rate = parseMoney(String(slot.rate));
+  const atFull = parseMoney(String(fullBase)).times(rate).toDecimalPlaces(0, 4).toNumber();
+  const atHalf = parseMoney(String(halfBase))
+    .times(rate.dividedBy(2))
+    .toDecimalPlaces(0, 4)
+    .toNumber();
   const total = atFull + atHalf;
   return {
     rate: slot.rate,

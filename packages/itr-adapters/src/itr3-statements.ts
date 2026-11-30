@@ -393,17 +393,16 @@ export function mapStatements(
     bs.currentLiabilities.accruedInterest,
   );
   const otherLiabilities = round(bs.currentLiabilities.other);
-  if (otherLiabilities !== 0) {
-    b.gap(
-      `${base}/PARTA_BS/${liabilities}/CurrLiabilities`,
-      'NO_SOURCE',
-      'other current liabilities',
-      'The form has no row for other current liabilities (duties and taxes, advances from customers); they are added to sundry creditors',
-    );
-  }
+  // The form's balance sheet has no row for other current liabilities (duties and taxes such as
+  // output GST, advances from customers), so they join sundry creditors. The totals still tie to
+  // the books, so this is a derived mapping and not a reason to block the return (assumption,
+  // owner-unverified).
   const creditors = s.put(
     `${liabilities}/CurrLiabilities/SundryCred`,
     creditorsOnly + otherLiabilities,
+    otherLiabilities !== 0
+      ? 'sundry creditors plus other current liabilities (duties and taxes, customer advances)'
+      : undefined,
   );
   const currentLiabilities = s.put(
     `${liabilities}/CurrLiabilities/TotCurrLiabilities`,

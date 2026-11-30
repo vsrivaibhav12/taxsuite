@@ -272,14 +272,25 @@ function computeCommutedPension(
   let exempt: Decimal;
 
   if (govt) {
+    // Fully exempt, with no cap.
     exempt = commuted;
   } else {
-    const fraction = gratuityReceived ? parseMoney('0.3333333333') : parseMoney('0.5');
-    exempt = commuted.times(fraction);
+    // One-third (gratuity received) or one-half of the full value of the pension, which is what
+    // the commuted part would be if all of it were commuted; never more than what was received.
+    const fullValue = detailMoney(item, 'fullCommutableValue', issues);
+    const basis = fullValue.greaterThan(0) ? fullValue : commuted;
+    if (!fullValue.greaterThan(0)) {
+      issues.warning(
+        'COMMUTED_PENSION_FULL_VALUE_MISSING',
+        'The full commutable value of the pension was not supplied; the commuted amount received was used instead, which understates the exemption when only part of the pension was commuted',
+        `incomeItems[${item.id}].details.fullCommutableValue`,
+      );
+    }
+    const fraction = gratuityReceived ? parseMoney('1').dividedBy(3) : parseMoney('0.5');
+    exempt = decimalMin(basis.times(fraction), commuted);
+    const cap = parseMoney(reader.decimal('SALARY.COMMUTED_PENSION.CAP'));
+    exempt = decimalMin(exempt, cap);
   }
-
-  const cap = parseMoney(reader.decimal('SALARY.COMMUTED_PENSION.CAP'));
-  exempt = decimalMin(exempt, cap);
 
   return {
     exemptAmount: exempt.isNegative() ? parseMoney('0') : exempt,
@@ -314,12 +325,14 @@ function computeLeaveEncashment(
   const earnedLeaveDays = detailInteger(item, 'earnedLeaveDays');
   const statutory = avgSalary.times(earnedLeaveDays).dividedBy(30);
   const cap = parseMoney(reader.decimal('SALARY.LEAVE_ENCASHMENT.CAP'));
-  const exempt = decimalMin(decimalMin(received, statutory), cap);
+  // s.10(10AA)(ii): also no more than ten months' average salary.
+  const tenMonths = avgSalary.times(10);
+  const exempt = decimalMin(decimalMin(decimalMin(received, statutory), tenMonths), cap);
 
   return {
     exemptAmount: exempt.isNegative() ? parseMoney('0') : exempt,
     taxableAmount: gross.minus(exempt).isNegative() ? parseMoney('0') : gross.minus(exempt),
-    method: 'min(received, average salary x earned leave days / 30, cap)',
+    method: 'min(received, average salary x earned leave days / 30, 10 x average salary, cap)',
     legalProvision: 'Section 10(10AA)',
     explanation: `Leave encashment ${formatDecimal(received)}, ${earnedLeaveDays} day(s), average salary ${formatDecimal(avgSalary)}; exempt ${formatDecimal(exempt)}.`,
   };

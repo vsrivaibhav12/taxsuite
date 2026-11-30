@@ -310,4 +310,50 @@ describe('salary income with exemptions', () => {
     const newRegime = output.regimeComparison?.find((entry) => entry.regimeCode === 'NEW');
     expect(newRegime!.totalIncome).toBe('1125000.00'); // 1.2M - 75k standard
   });
+  it('limits leave encashment to ten months of average salary (s.10(10AA))', () => {
+    const result = computeSalaryExemption({
+      item: item({
+        exemptionType: 'LEAVE_ENCASHMENT',
+        leaveEncashmentReceived: '900000.00',
+        averageSalary: '50000.00',
+        earnedLeaveDays: 600,
+      }),
+      regime: 'OLD',
+      reader: reader(),
+      trace: new CalculationTraceBuilder(),
+      issues: new IssueCollector(),
+    });
+    // 50,000 x 600 / 30 = 10,00,000 would not bind, but 10 x 50,000 = 5,00,000 does.
+    expect(result.exemptAmount.toFixed(2)).toBe('500000.00');
+  });
+
+  it('exempts government commuted pension in full and others on the full commutable value', () => {
+    const govt = computeSalaryExemption({
+      item: item({
+        exemptionType: 'COMMUTED_PENSION',
+        commutedPensionReceived: '3000000.00',
+        governmentEmployee: true,
+      }),
+      regime: 'OLD',
+      reader: reader(),
+      trace: new CalculationTraceBuilder(),
+      issues: new IssueCollector(),
+    });
+    expect(govt.exemptAmount.toFixed(2)).toBe('3000000.00');
+
+    const other = computeSalaryExemption({
+      item: item({
+        exemptionType: 'COMMUTED_PENSION',
+        commutedPensionReceived: '200000.00',
+        fullCommutableValue: '800000.00',
+        gratuityReceived: false,
+      }),
+      regime: 'OLD',
+      reader: reader(),
+      trace: new CalculationTraceBuilder(),
+      issues: new IssueCollector(),
+    });
+    // Half of the full value (4,00,000) exceeds what was received, so the received amount is exempt.
+    expect(other.exemptAmount.toFixed(2)).toBe('200000.00');
+  });
 });

@@ -33,6 +33,30 @@ describe('other-source income', () => {
     expect(formatDecimal(result.bankInterest)).toBe('30000.00');
   });
 
+  it('counts savings and fixed-deposit interest, but not dividends, toward the s.80TTB base', () => {
+    const item = (id: string, subheadCode: string, grossAmount: string) => ({
+      id,
+      headCode: 'OTHER_SOURCES' as const,
+      subheadCode,
+      grossAmount,
+      exemptAmount: '0.00',
+      currencyCode: 'INR' as const,
+      details: {},
+    });
+    const input = syntheticInput({
+      incomeItems: [
+        item('00000000-0000-4000-8000-0000000000p1', 'BANK_INTEREST', '30000.00'),
+        item('00000000-0000-4000-8000-0000000000p2', 'FIXED_DEPOSIT_INTEREST', '25000.00'),
+        item('00000000-0000-4000-8000-0000000000p3', 'DIVIDEND', '20000.00'),
+      ],
+    });
+    const { trace, issues, reader } = testContext();
+    const result = computeOtherSourcesIncome({ input, trace, issues, reader });
+    expect(formatDecimal(result.seniorDepositInterest)).toBe('55000.00');
+    // 80TTA keeps its narrower savings-only base.
+    expect(formatDecimal(result.bankInterest)).toBe('30000.00');
+  });
+
   it('nets an exempt amount from taxable income and keeps it visible', () => {
     const input = syntheticInput({
       incomeItems: [

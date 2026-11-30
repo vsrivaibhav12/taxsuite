@@ -45,6 +45,11 @@ export async function createApp(
     '/api/v1/document-uploads',
     createRateLimit({ name: 'upload', windowMs: 60_000, max: 20 * multiplier }),
   );
+  // Captured portal files can be 26 MB each, so they get the same tight limit as uploads.
+  app.use(
+    '/api/v1/tax-cases/:caseId/portal-captures',
+    createRateLimit({ name: 'portal-captures', windowMs: 60_000, max: 20 * multiplier }),
+  );
   app.use(
     '/api/v1/documents',
     createRateLimit({ name: 'documents', windowMs: 60_000, max: 120 * multiplier }),

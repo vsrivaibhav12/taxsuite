@@ -147,10 +147,18 @@ export function mapOtherSourcesSchedule(
   );
   const os = `${base}/ScheduleOS`;
   const otherItems = input.incomeItems.filter((item) => item.headCode === 'OTHER_SOURCES');
+  // The web form stores savings interest as subhead BANK_INTEREST with the category in details.
+  const categoryOf = (item: (typeof otherItems)[number]): string => {
+    const declared = item.details?.['sourceCategory'];
+    if (typeof declared === 'string' && declared !== '') return declared;
+    return item.subheadCode === 'BANK_INTEREST'
+      ? 'SAVINGS_ACCOUNT_INTEREST'
+      : (item.subheadCode ?? '');
+  };
   const sumOf = (codes: string[]): string =>
     s(
       otherItems
-        .filter((item) => codes.includes(item.subheadCode ?? ''))
+        .filter((item) => codes.includes(categoryOf(item)))
         .reduce((total, item) => total.plus(parseMoney(item.grossAmount)), parseMoney('0')),
     );
   const savings = sumOf(['SAVINGS_ACCOUNT_INTEREST']);
@@ -159,7 +167,7 @@ export function mapOtherSourcesSchedule(
   const known = ['SAVINGS_ACCOUNT_INTEREST', 'FIXED_DEPOSIT_INTEREST', 'DIVIDEND'];
   const unclassified = s(
     otherItems
-      .filter((item) => !known.includes(item.subheadCode ?? ''))
+      .filter((item) => !known.includes(categoryOf(item)))
       .reduce((total, item) => total.plus(parseMoney(item.grossAmount)), parseMoney('0')),
   );
   const interestTotal = s(parseMoney(savings).plus(parseMoney(deposits)));

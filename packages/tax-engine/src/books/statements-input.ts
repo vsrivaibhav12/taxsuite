@@ -67,6 +67,44 @@ export function statementsFromInput(
 }
 
 /**
+ * Fills `netProfitPerBooks` and `bookDepreciation` on the single regular-books business item from
+ * the confirmed trial balance when the preparer has not stated them, so nothing is typed twice. A
+ * figure the preparer did state is left alone and is checked by `reconcileBooksWithStatements`.
+ * Returns the input unchanged when there is no trial balance or no single BOOKS item.
+ */
+export function withDerivedBooksFigures(input: TaxCaseInput): TaxCaseInput {
+  const built = statementsFromInput(input);
+  if (!built || !input.books) return input;
+  const isBooks = (item: TaxCaseInput['incomeItems'][number]): boolean =>
+    item.headCode === 'BUSINESS_PROFESSION' && item.details['scheme'] === 'BOOKS';
+  const books = input.incomeItems.filter(isBooks);
+  if (books.length !== 1 || books[0]?.details['speculative'] === true) return input;
+  const target = books[0]!;
+  if (
+    target.details['netProfitPerBooks'] !== undefined &&
+    target.details['bookDepreciation'] !== undefined
+  ) {
+    return input;
+  }
+  const depreciation = built.statements.profitAndLoss.depreciation.plus(
+    built.statements.manufacturing.depreciation,
+  );
+  const details = {
+    ...target.details,
+    ...(target.details['netProfitPerBooks'] === undefined
+      ? { netProfitPerBooks: formatDecimal(built.statements.profitAndLoss.pbt) }
+      : {}),
+    ...(target.details['bookDepreciation'] === undefined
+      ? { bookDepreciation: formatDecimal(depreciation) }
+      : {}),
+  };
+  return {
+    ...input,
+    incomeItems: input.incomeItems.map((item) => (item === target ? { ...item, details } : item)),
+  };
+}
+
+/**
  * One source of profit: when the case holds a confirmed trial balance, the book profit and the
  * book depreciation of the business item must be the statements' own, never a second figure typed
  * beside them. Differences, unplaced ledgers and missing stock block the run.
@@ -104,7 +142,10 @@ export function reconcileBooksWithStatements(args: {
     }
   }
   const item = items[0]!;
-  const statedProfit = parseMoney(String(item.details['netProfitPerBooks'] ?? '0'));
+  // A figure the preparer left out is derived from the statements, so only a typed one can differ.
+  const statedProfit = parseMoney(
+    String(item.details['netProfitPerBooks'] ?? formatDecimal(built.statements.profitAndLoss.pbt)),
+  );
   const statementProfit = built.statements.profitAndLoss.pbt;
   if (!statedProfit.minus(statementProfit).isZero()) {
     issues.blocker(
@@ -113,9 +154,11 @@ export function reconcileBooksWithStatements(args: {
       `incomeItems[${item.id}].details.netProfitPerBooks`,
     );
   }
-  const statedDepreciation = parseMoney(String(item.details['bookDepreciation'] ?? '0'));
   const statementDepreciation = built.statements.profitAndLoss.depreciation.plus(
     built.statements.manufacturing.depreciation,
+  );
+  const statedDepreciation = parseMoney(
+    String(item.details['bookDepreciation'] ?? formatDecimal(statementDepreciation)),
   );
   if (!statedDepreciation.minus(statementDepreciation).isZero()) {
     issues.blocker(

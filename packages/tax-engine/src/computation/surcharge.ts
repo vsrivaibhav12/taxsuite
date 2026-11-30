@@ -105,7 +105,8 @@ function totalAtThreshold(
 function activeBand(bands: readonly SlabBand[], income: Decimal): SlabBand {
   let active = bands[0] as SlabBand;
   for (const band of bands) {
-    if (income.greaterThanOrEqualTo(band.from)) active = band;
+    // Surcharge applies only where income exceeds the threshold, not at it.
+    if (income.greaterThan(band.from)) active = band;
   }
   return active;
 }
@@ -176,7 +177,7 @@ export function computeMixedSurcharge(args: {
 
   let band = bands[0] as SlabBand;
   for (const candidate of bands) {
-    if (measureOf(candidate).greaterThanOrEqualTo(candidate.from)) band = candidate;
+    if (measureOf(candidate).greaterThan(candidate.from)) band = candidate;
   }
   const partRate = (rate: Decimal, capped: boolean): Decimal =>
     capped && rate.greaterThan(specialCapRate) ? specialCapRate : rate;

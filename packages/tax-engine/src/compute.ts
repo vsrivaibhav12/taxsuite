@@ -29,7 +29,7 @@ import { computeInterest } from './computation/interest';
 import { computeSection89Relief } from './computation/relief';
 import { readRoundingPolicies, roundAtStage } from './computation/rounding';
 import { computeHouseProperty, type HousePropertyComputation } from './computation/house-property';
-import { reconcileBooksWithStatements } from './books/statements-input';
+import { reconcileBooksWithStatements, withDerivedBooksFigures } from './books/statements-input';
 import { computeBooksIncome, type BooksComputation } from './computation/business-books';
 import {
   isBusinessLossHead,
@@ -40,6 +40,7 @@ import {
 } from './computation/business-losses';
 import { computePresumptiveIncome, type PresumptiveComputation } from './computation/presumptive';
 import { resolveAgeCategory } from './computation/age-category';
+import { isNonResident } from './computation/residency';
 import { buildLateIncome } from './computation/late-income';
 
 const ZERO = parseMoney('0');
@@ -177,7 +178,13 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
 
   const otherSources = computeOtherSourcesIncome({ input, trace, issues, reader });
   const presumptive = computePresumptiveIncome({ input, reader, trace, issues });
-  const books = computeBooksIncome({ input, reader, trace, issues });
+  // With a confirmed trial balance, profit and depreciation come from it rather than being typed.
+  const books = computeBooksIncome({
+    input: withDerivedBooksFigures(input),
+    reader,
+    trace,
+    issues,
+  });
   reconcileBooksWithStatements({ input, issues });
   const businessBalances = readBusinessLossBalances(input, reader, issues);
   const ordinaryBooks = books.lines.filter((line) => !line.speculative);
@@ -369,6 +376,7 @@ export function computeTaxCase(request: TaxEngineRequest): TaxComputationOutput 
       reader,
       trace,
       issues,
+      eligible: !isNonResident(input),
     });
     const taxAfterRebate = slabTax.minus(rebate);
     let surcharge: Decimal;

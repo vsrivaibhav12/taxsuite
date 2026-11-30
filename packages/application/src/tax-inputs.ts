@@ -1010,7 +1010,23 @@ export class TaxInputService {
       sourceDocumentId: record.sourceDocumentId,
       sourceReference: record.sourceReference,
     });
+    await this.startCollecting(actor, caseId);
     return record;
+  }
+
+  /**
+   * The first income item on a draft case means information is now being collected, so the case
+   * moves from DRAFT to COLLECTING without a separate click. Best effort: a concurrent edit or a
+   * refusal never fails the entry that triggered it, and only DRAFT is ever advanced.
+   */
+  private async startCollecting(actor: ActorContext, caseId: UUID): Promise<void> {
+    try {
+      const current = await this.cases.findById(actor.firmId, caseId);
+      if (!current || current.status !== 'DRAFT') return;
+      await this.cases.update(actor.firmId, caseId, { status: 'COLLECTING' }, current.version);
+    } catch {
+      // The preparer can still start collecting from the case header.
+    }
   }
 
   async updateIncomeItem(

@@ -628,7 +628,7 @@ export class PgTaxInputRepository implements TaxInputRepository {
         utilisedAmount: row.utilised_amount,
         closingAmount: row.closing_amount,
         verifiedStatus: row.verified_status,
-        ...(row.prior_filing_date && /^d{4}-d{2}-d{2}$/.test(row.prior_filing_date)
+        ...(row.prior_filing_date && /^\d{4}-\d{2}-\d{2}$/.test(row.prior_filing_date)
           ? { priorReturnFilingDate: row.prior_filing_date }
           : {}),
       }));

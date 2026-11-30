@@ -568,6 +568,19 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
     });
   }
 
+  // Each item names the documents behind its imported facts, so a value posted to a schedule can
+  // be linked to its source.
+  const documentOf = new Map(imports.map((fact) => [fact.id, fact.documentId]));
+  for (const entry of items) {
+    entry.itemData.documentIds = [
+      ...new Set(
+        entry.itemData.factIds
+          .map((factId) => documentOf.get(factId))
+          .filter((id): id is UUID => id !== undefined),
+      ),
+    ].sort();
+  }
+
   const open = items.filter((entry) => entry.matchStatus !== 'MATCHED').length;
   const categories = ['SALARY', 'SAVINGS_INTEREST', 'FD_INTEREST', 'TDS', 'PREFILL'] as const;
   return {

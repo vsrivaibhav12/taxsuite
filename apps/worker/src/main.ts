@@ -25,7 +25,7 @@ async function main(): Promise<void> {
     (queue: QueueName) =>
       new Worker(queue, dispatch, {
         connection,
-        concurrency: 1,
+        concurrency: env.WORKER_CONCURRENCY,
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 1000 },
       }),

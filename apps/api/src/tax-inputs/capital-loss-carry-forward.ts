@@ -10,6 +10,7 @@ import {
   type WorkflowRepository,
 } from '@taxsuite/application';
 import type { UUID } from '@taxsuite/domain';
+import { parseMoney } from '@taxsuite/tax-engine';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentSession, RequirePermission, actorOf } from '../auth/decorators.js';
@@ -82,7 +83,7 @@ export class CapitalLossCarryForwardService {
     const detail = run.output.selectedRegimeDetail?.capitalGains;
     const items: CarryForwardItem[] = [];
     if (detail) {
-      if (Number(detail.carryForward.shortTerm) > 0) {
+      if (parseMoney(detail.carryForward.shortTerm).greaterThan(0)) {
         items.push({
           lossTypeCode: 'SHORT_TERM',
           originPeriodCode: taxCase.periodCode,
@@ -90,7 +91,7 @@ export class CapitalLossCarryForwardService {
           source: 'CURRENT_YEAR',
         });
       }
-      if (Number(detail.carryForward.longTerm) > 0) {
+      if (parseMoney(detail.carryForward.longTerm).greaterThan(0)) {
         items.push({
           lossTypeCode: 'LONG_TERM',
           originPeriodCode: taxCase.periodCode,
@@ -99,7 +100,7 @@ export class CapitalLossCarryForwardService {
         });
       }
       for (const loss of detail.broughtForward) {
-        if (loss.lapsed || Number(loss.remaining) <= 0) continue;
+        if (loss.lapsed || parseMoney(loss.remaining).lessThanOrEqualTo(0)) continue;
         items.push({
           lossTypeCode: loss.type,
           originPeriodCode: loss.originPeriodCode,

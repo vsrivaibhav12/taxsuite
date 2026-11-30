@@ -101,7 +101,9 @@ function handle80D(
   const selfFamilyPremium = sumDetails(claims, ['selfFamilyPremium'], issues);
   const parentsPremium = sumDetails(claims, ['parentsPremium'], issues);
   const preventiveCheckup = sumDetails(claims, ['preventiveCheckup'], issues);
-  const anySelfFamilySenior = claims.some((claim) => booleanDetail(claim, 'selfFamilySenior'));
+  const anySelfFamilySenior =
+    ctx.ageCategory !== 'GENERAL' ||
+    claims.some((claim) => booleanDetail(claim, 'selfFamilySenior'));
   const parentsSenior = claims.some((claim) => booleanDetail(claim, 'parentsSenior'));
 
   const selfCap = parseMoney(
@@ -127,11 +129,16 @@ function handle80D(
       claim.details.preventiveCheckup !== undefined,
   );
   const effectiveSelfFamily = hasDetails ? selfFamilyPremium : totalClaimed;
-  const effectivePreventive = hasDetails ? preventiveCheckup : parseMoney('0');
+  const effectivePreventive = hasDetails
+    ? minPositive(preventiveCheckup, preventiveCap)
+    : parseMoney('0');
 
   const selfFamilyPlusPreventive = effectiveSelfFamily.plus(effectivePreventive);
   const allowedSelf = minPositive(selfFamilyPlusPreventive, selfCap);
-  const preventiveUsedForSelf = minPositive(effectivePreventive, allowedSelf);
+  // Preventive check-up uses only the room the premium leaves under the self/family cap; the
+  // rest flows to the parents' limit.
+  const selfRoom = minPositive(selfCap.minus(minPositive(effectiveSelfFamily, selfCap)), selfCap);
+  const preventiveUsedForSelf = minPositive(effectivePreventive, selfRoom);
   const remainingPreventive = effectivePreventive.minus(preventiveUsedForSelf);
   const allowedParents = minPositive(parentsPremium.plus(remainingPreventive), parentCap);
   const allowed = minPositive(
@@ -184,10 +191,18 @@ function handle80CCD2(
   }
 
   const normalizedType = (employerType ?? 'OTHER').toUpperCase();
+  // Under the new regime every employer's contribution is limited to the 14% rate; the 10% rate
+  // for non-government employers applies to the old regime only (Finance (No. 2) Act, 2024).
   const percentParam =
-    normalizedType === 'GOVT'
+    normalizedType === 'GOVT' || ctx.regime === 'NEW'
       ? 'DEDUCTION.80CCD2.GOVT_LIMIT_PERCENT'
       : 'DEDUCTION.80CCD2.OTHER_LIMIT_PERCENT';
+  if (basicAndDa.isZero() && totalClaimed.greaterThan(0)) {
+    issues.warning(
+      '80CCD2_BASIC_DA_MISSING',
+      '80CCD(2) needs the Basic + DA amount to apply the percentage limit; none was supplied, so no deduction is allowed',
+    );
+  }
   const percent = parseMoney(reader.decimal(percentParam));
   const salaryLimit = basicAndDa.times(percent);
   const overallCap = parseMoney(reader.decimal('DEDUCTION.80CCD2.CAP'));
@@ -376,11 +391,12 @@ function handle80G(
     if (cashAmount.greaterThan(category.cashLimit)) {
       issues.warning(
         '80G_CASH_LIMIT',
-        `80G claim ${claim.id} has cash of ${formatDecimal(cashAmount)} above the ${formatDecimal(category.cashLimit)} limit; the cash portion is excluded`,
+        `80G claim ${claim.id} has cash of ${formatDecimal(cashAmount)} above the ${formatDecimal(category.cashLimit)} limit; s.80G(5D) disallows the whole cash donation`,
         `deductions[${claim.id}].details.cashAmount`,
       );
     }
-    const eligibleCash = minPositive(cashAmount, category.cashLimit);
+    // s.80G(5D): a cash donation above the limit is disallowed in full, not trimmed to the limit.
+    const eligibleCash = cashAmount.greaterThan(category.cashLimit) ? parseMoney('0') : cashAmount;
     const nonCashAmount = claimAmount.minus(cashAmount).isNegative()
       ? parseMoney('0')
       : claimAmount.minus(cashAmount);

@@ -27,6 +27,44 @@ import { toResponse as toTaxCase } from '../tax-cases/tax-cases.controller.js';
 
 const Uuid = z.string().uuid();
 const RUN_LIMIT = 25;
+/** Sections read at once. Each read checks out its own database connection, so this keeps one page load well below the pool size. */
+const MAX_PARALLEL_READS = 3;
+/** Pages followed for a paged list, so a busy trader's ledger is not cut off after the first page. */
+const MAX_LIST_PAGES = 40;
+
+/** Runs tasks with at most `limit` in flight at a time. */
+function createGate(limit: number): <T>(task: () => Promise<T>) => Promise<T> {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const release = (): void => {
+    active -= 1;
+    waiting.shift()?.();
+  };
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    active += 1;
+    try {
+      return await task();
+    } finally {
+      release();
+    }
+  };
+}
+
+/** Reads every page of a cursor-paged list. */
+async function readAllPages<T>(
+  page: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | undefined;
+  for (let index = 0; index < MAX_LIST_PAGES; index += 1) {
+    const result = await page(cursor);
+    all.push(...result.items);
+    if (!result.nextCursor) return all;
+    cursor = result.nextCursor;
+  }
+  throw new Error('list has more pages than the canvas reads');
+}
 
 /**
  * One request for everything a case canvas shows. Each section is read through the same service,
@@ -63,6 +101,7 @@ export class CanvasController {
     const taxCaseView = await this.cases.get(actor, caseId);
 
     const failed: string[] = [];
+    const gate = createGate(MAX_PARALLEL_READS);
     const section = async <T>(
       label: string,
       allowed: boolean,
@@ -74,7 +113,7 @@ export class CanvasController {
         return fallback;
       }
       try {
-        return await read();
+        return await gate(read);
       } catch {
         failed.push(label);
         return fallback;
@@ -119,12 +158,22 @@ export class CanvasController {
       list(
         'Capital transactions',
         caseRead,
-        async () => (await this.capitalLosses.listCapitalTransactions(actor, caseId, {})).items,
+        () =>
+          readAllPages((cursor) =>
+            this.capitalLosses.listCapitalTransactions(actor, caseId, {
+              ...(cursor !== undefined ? { cursor } : {}),
+            }),
+          ),
       ),
       list(
         'Loss balances',
         caseRead,
-        async () => (await this.capitalLosses.listLossBalances(actor, caseId, {})).items,
+        () =>
+          readAllPages((cursor) =>
+            this.capitalLosses.listLossBalances(actor, caseId, {
+              ...(cursor !== undefined ? { cursor } : {}),
+            }),
+          ),
       ),
       list('Calculation runs', caseRead, () =>
         this.computations.listRuns(actor, caseId, RUN_LIMIT),

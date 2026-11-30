@@ -13,6 +13,9 @@ export type BusinessLossKind = 'BUSINESS' | 'SPECULATIVE' | 'DEPRECIATION';
 export const BUSINESS_LOSS_HEADS: Record<string, BusinessLossKind> = {
   BUSINESS_LOSS: 'BUSINESS',
   SPECULATIVE_LOSS: 'SPECULATIVE',
+  // Head codes the web loss form writes.
+  BUSINESS_NON_SPECULATIVE: 'BUSINESS',
+  BUSINESS_SPECULATIVE: 'SPECULATIVE',
   UNABSORBED_DEPRECIATION: 'DEPRECIATION',
 };
 
