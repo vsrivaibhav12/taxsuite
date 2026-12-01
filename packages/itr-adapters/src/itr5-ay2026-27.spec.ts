@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildBooksStatements, computeFirm, type FirmPartnerInput } from '@taxsuite/tax-engine';
+import {
+  buildBooksStatements,
+  computeFirm,
+  computeFirmInterest,
+  type FirmPartnerInput,
+} from '@taxsuite/tax-engine';
 import { CANDIDATE_ITR5_SCHEMA_V1_1, Draft04StructuralValidator } from '@taxsuite/validation';
 import { describe, expect, it } from 'vitest';
 import { classifyDraftIssues } from './draft-validation';
-import { buildItr5Ay2026_27Draft, type Itr5Partner } from './itr5-ay2026-27';
+import { buildItr5Ay2026_27Draft, type Itr5DraftInput, type Itr5Partner } from './itr5-ay2026-27';
 
 /**
  * Firm books and partners to the ITR-5 adapter to the official ITR-5 V1.1 schema. A pass proves
@@ -77,6 +82,7 @@ function build(
   b: string,
   salaries: string,
   bs: { capital: string; bank: string; debtors: string },
+  extra: Partial<Itr5DraftInput> = {},
 ) {
   const statements = books(salaries, bs);
   const p = partners(a, b);
@@ -131,6 +137,7 @@ function build(
       intermediaryCity: 'Bengaluru',
       jsonCreationDate: '2026-12-01',
     },
+    ...extra,
   });
   return { draft, firmComputation, statements };
 }
@@ -239,5 +246,181 @@ describe('ITR-5 AY 2026-27: a firm on regular books to the official schema', () 
     expect(CANDIDATE_ITR5_SCHEMA_V1_1.schemaSha256).toBe(
       '3bb5f158f63556c3b91706de2901dba7e4c71039e12ec7a181c4dfc96fead6a9',
     );
+  });
+});
+
+describe('ITR-5 interest, bank, verification and audit details', () => {
+  const issuesOf = (draft: ReturnType<typeof build>['draft']) =>
+    classifyDraftIssues(validator().validate(draft.payload).issues, draft.mapping);
+  const schemaDefects = (draft: ReturnType<typeof build>['draft']) =>
+    issuesOf(draft)
+      .filter((i) => i.category === 'SCHEMA_DEFECT')
+      .map((i) => `${i.pointer}: ${i.message}`);
+  const gapPaths = (draft: ReturnType<typeof build>['draft']) =>
+    draft.mapping.filter((e) => !e.status.startsWith('MAPPED')).map((e) => e.path);
+
+  const interestFor = (
+    tax: string,
+    payments: Parameters<typeof computeFirmInterest>[0]['payments'],
+  ) =>
+    computeFirmInterest({
+      periodCode: 'FY2025-26',
+      periodStart: '2025-04-01',
+      periodEnd: '2026-03-31',
+      dueDate: '2026-10-31',
+      filingDate: '2026-10-20',
+      taxBeforeInterest: tax,
+      totalIncome: '600000.00',
+      payments,
+    });
+
+  it('writes interest and fee and lets them move the balance payable', () => {
+    const base = build('250000', '150000', '600000.00', within).draft;
+    const gross = at(
+      base.payload,
+      '/ITR/ITR5/PartB_TTI/ComputationOfTaxLiability/GrossTaxPayable',
+    ) as number;
+    const interest = interestFor(String(gross), []);
+    expect(interest.status).toBe('COMPUTED');
+    const { draft } = build('250000', '150000', '600000.00', within, { interest });
+    const tti = '/ITR/ITR5/PartB_TTI';
+    const total = at(
+      draft.payload,
+      `${tti}/ComputationOfTaxLiability/IntrstPay/TotalIntrstPay`,
+    ) as number;
+    expect(total).toBeGreaterThan(0);
+    expect(
+      at(draft.payload, `${tti}/ComputationOfTaxLiability/AggregateTaxInterestLiability`),
+    ).toBe(gross + total);
+    expect(at(draft.payload, `${tti}/TaxPaid/BalTaxPayable`)).toBe(gross + total);
+    expect(schemaDefects(draft)).toEqual([]);
+    expect(gapPaths(draft)).not.toContain(`${tti}/ComputationOfTaxLiability/IntrstPay`);
+  });
+
+  it('keeps interest as a gap when a payment has no date, and says why', () => {
+    const interest = interestFor('100000.00', [{ type: 'ADVANCE_TAX', amount: '50000.00' }]);
+    expect(interest.status).toBe('NOT_COMPUTED');
+    const { draft } = build('250000', '150000', '600000.00', within, { interest });
+    const gap = draft.mapping.find((e) => e.path.endsWith('/IntrstPay'));
+    expect(gap?.status).not.toMatch(/^MAPPED/);
+    expect(JSON.stringify(gap)).toMatch(/could not be computed/);
+  });
+
+  it('writes valid bank accounts, the declaration and the auditor details without schema defects', () => {
+    const { draft } = build('250000', '150000', '600000.00', within, {
+      facts: {
+        RESIDENTIAL_STATUS: 'RES',
+        ITR_DUE_DATE: '2026-10-31',
+        ITR_FILING_DATE: '2026-10-20',
+        AUDIT_LIABLE_44AB: 'Y',
+      },
+      refundBanks: [
+        {
+          ifsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          accountNumber: '50100123456789',
+          accountType: 'CA',
+          useForRefund: true,
+        },
+      ],
+      verification: {
+        name: 'A Sharma',
+        fatherName: 'R Sharma',
+        pan: 'ABCPS1234D',
+        capacity: 'PA',
+        place: 'Bengaluru',
+        date: '2026-10-20',
+      },
+      audit: {
+        auditorName: 'K Rao and Co',
+        auditorPan: 'AAAFK1234P',
+        reportFurnishDate: '2026-09-25',
+        acknowledgementNumber: '123456789012345',
+      },
+    });
+    const p = draft.payload;
+    expect(at(p, '/ITR/ITR5/PartB_TTI/Refund/BankAccountDtls/BankDtlsFlag')).toBe('Y');
+    expect(at(p, '/ITR/ITR5/Verification/Declaration/Capacity')).toBe('PA');
+    expect(at(p, '/ITR/ITR5/PartA_GEN2/AuditInfo/AudFrmPAN')).toBe('AAAFK1234P');
+    expect(schemaDefects(draft)).toEqual([]);
+    const gaps = gapPaths(draft);
+    expect(gaps.some((g) => g.includes('/Verification'))).toBe(false);
+    expect(gaps.some((g) => g.includes('/BankAccountDtls'))).toBe(false);
+    expect(gaps.some((g) => g.includes('/AuditInfo'))).toBe(false);
+  });
+
+  it('leaves out an invalid bank account and a malformed declaration field, as gaps', () => {
+    const { draft } = build('250000', '150000', '600000.00', within, {
+      refundBanks: [
+        {
+          ifsc: 'bad',
+          bankName: 'HDFC Bank',
+          accountNumber: '50100123456789',
+          accountType: 'CA',
+          useForRefund: true,
+        },
+      ],
+      verification: {
+        name: 'A Sharma',
+        fatherName: 'R Sharma',
+        pan: 'AAAFS1234K',
+        capacity: 'PA',
+        place: 'Bengaluru',
+        date: '20-10-2026',
+      },
+    });
+    const gaps = gapPaths(draft);
+    expect(gaps.some((g) => g.includes('/AddtnlBankDetails/0'))).toBe(true);
+    expect(gaps.some((g) => g.endsWith('/Declaration/AssesseeVerPAN'))).toBe(true);
+    expect(gaps.some((g) => g.endsWith('/Declaration/Date'))).toBe(true);
+    expect(
+      at(draft.payload, '/ITR/ITR5/PartB_TTI/Refund/BankAccountDtls/BankDtlsFlag'),
+    ).toBeUndefined();
+  });
+});
+
+describe('ITR-5 business loss carry-forward', () => {
+  const FACTS = {
+    RESIDENTIAL_STATUS: 'RES',
+    ITR_DUE_DATE: '2026-10-31',
+    ITR_FILING_DATE: '2026-10-20',
+  };
+  // Salaries of 20 lakh against sales of 10 lakh leave the firm with a loss.
+  const lossy = (facts: Record<string, string>) =>
+    build('0', '0', '2000000.00', within, { facts }).draft;
+  const at2 = (draft: ReturnType<typeof lossy>, pointer: string) => at(draft.payload, pointer);
+
+  it('carries the whole loss forward when no brought-forward loss is confirmed', () => {
+    const draft = lossy({ ...FACTS, BROUGHT_FORWARD_LOSSES: 'N' });
+    const loss = at2(
+      draft,
+      '/ITR/ITR5/ScheduleCFL/CurrentAYloss/LossSummaryDetail/BusLossOthThanSpecLossCF',
+    ) as number;
+    expect(loss).toBeGreaterThan(0);
+    expect(
+      at2(
+        draft,
+        '/ITR/ITR5/ScheduleCFL/TotalLossCFSummary/LossSummaryDetail/BusLossOthThanSpecLossCF',
+      ),
+    ).toBe(loss);
+    // Total income stays at zero: a loss never reduces it below nil.
+    expect(at2(draft, '/ITR/ITR5/PartB-TI/TotalIncome')).toBe(0);
+    expect(
+      draft.mapping.filter(
+        (e) => e.path === '/ITR/ITR5/ScheduleCFL' && !e.status.startsWith('MAPPED'),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('leaves the carry-forward as a gap until the brought-forward fact is confirmed', () => {
+    const cflGaps = (draft: ReturnType<typeof lossy>) =>
+      draft.mapping.filter(
+        (e) => e.path === '/ITR/ITR5/ScheduleCFL' && !e.status.startsWith('MAPPED'),
+      );
+    const unconfirmed = lossy(FACTS);
+    expect(cflGaps(unconfirmed)).toHaveLength(1);
+    expect(JSON.stringify(cflGaps(unconfirmed))).toMatch(/BROUGHT_FORWARD_LOSSES/);
+    const existing = lossy({ ...FACTS, BROUGHT_FORWARD_LOSSES: 'Y' });
+    expect(JSON.stringify(cflGaps(existing))).toMatch(/Brought-forward losses exist/);
   });
 });

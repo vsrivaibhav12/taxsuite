@@ -2,6 +2,7 @@ import {
   parseMoney,
   type BooksFinancialStatements,
   type FirmComputation,
+  type FirmInterestResult,
 } from '@taxsuite/tax-engine';
 import {
   DraftBuilder,
@@ -68,6 +69,33 @@ export interface Itr5Partner {
   };
 }
 
+export interface Itr5BankAccount {
+  ifsc: string;
+  bankName: string;
+  accountNumber: string;
+  accountType: 'CA' | 'SB' | 'CC' | 'OD' | 'NRO' | 'CGAS' | 'OTH';
+  useForRefund: boolean;
+}
+
+export interface Itr5Verification {
+  name: string;
+  fatherName: string;
+  /** The signatory's own PAN (an individual's), not the firm's. */
+  pan: string;
+  capacity: 'MP' | 'DP' | 'PA' | 'PO' | 'ME' | 'LQ' | 'RP' | 'TR' | 'EX' | 'RA' | 'AS' | 'OA';
+  place: string;
+  /** Date of signing, YYYY-MM-DD. */
+  date: string;
+}
+
+export interface Itr5AuditInfo {
+  auditorName: string;
+  auditorPan: string;
+  reportFurnishDate?: string;
+  /** 15-digit acknowledgement number of the s.44AB report filed on the portal. */
+  acknowledgementNumber?: string;
+}
+
 export interface Itr5DraftInput {
   firm: Itr5FirmIdentity;
   statements: BooksFinancialStatements;
@@ -80,6 +108,18 @@ export interface Itr5DraftInput {
   facts: Record<string, string | undefined>;
   filingPurpose: 'ORIGINAL' | 'REVISED';
   taxesPaid: { advanceTax: string; tds: string; tcs: string; selfAssessment: string };
+  /**
+   * Interest under ss.234A, 234B and 234C and the s.234F fee, from `computeFirmInterest`. Without it
+   * (or when it could not be computed, for example a payment has no date) the interest fields stay
+   * zero and the draft says so as a gap.
+   */
+  interest?: FirmInterestResult;
+  /** The firm's bank accounts; at least one must be marked for refund when a refund is due. */
+  refundBanks?: Itr5BankAccount[];
+  /** The signatory's declaration. Every field is the signatory's to give; none is defaulted. */
+  verification?: Itr5Verification;
+  /** The tax auditor's details, when the firm is audited under s.44AB. */
+  audit?: Itr5AuditInfo;
   softwareIdentity?: {
     swVersionNo: string;
     swCreatedBy: string;
@@ -234,12 +274,7 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
   choice(`${gen2}/LiableSec92Eflg`, 'AUDIT_LIABLE_92E', ['Y', 'N']);
   choice(`${gen2}/PrevYrMemPartChange`, 'PARTNER_CHANGE_DURING_YEAR', ['Y', 'N']);
   if (facts['AUDIT_LIABLE_44AB'] === 'Y') {
-    b.gap(
-      `${gen2}/AuditInfo`,
-      'NO_SOURCE',
-      'tax audit',
-      'The s.44AB audit report details are not captured here; they belong to the Form 3CD work',
-    );
+    mapAuditInfo(b, `${gen2}/AuditInfo`, request.audit);
   }
   b.set(
     `${gen2}/PartnerOrMemberInfo`,
@@ -381,14 +416,6 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
       'Rent, interest, dividend or capital items credited to the profit and loss account belong to other heads, which are not built for ITR-5; do not file from this draft',
     );
   }
-  if (incomeChargeable < 0) {
-    b.gap(
-      `${base}/ScheduleCFL`,
-      'NO_SOURCE',
-      'business loss',
-      'A loss and its carry-forward are not built for ITR-5; do not file from this draft',
-    );
-  }
   for (const section of ['ScheduleCYLA', 'ScheduleBFLA', 'ScheduleCFL']) {
     b.set(
       `${base}/${section}`,
@@ -396,6 +423,31 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
       'MAPPED_DERIVED',
       'schema-required amounts default to zero',
     );
+  }
+  if (incomeChargeable < 0) {
+    // A firm whose only income is business income has nothing to set the loss against, so the whole
+    // loss is carried forward under s.72 (A-132). That holds only when there is no brought-forward
+    // loss, which is a fact the preparer confirms; otherwise the carry-forward is a gap.
+    const broughtForward = facts['BROUGHT_FORWARD_LOSSES'];
+    if (broughtForward === 'N') {
+      for (const rel of ['CurrentAYloss', 'CurrentYearLossCF', 'TotalLossCFSummary']) {
+        b.set(
+          `${base}/ScheduleCFL/${rel}/LossSummaryDetail/BusLossOthThanSpecLossCF`,
+          -incomeChargeable,
+          'MAPPED_DERIVED',
+          'current-year business loss carried forward; no brought-forward loss confirmed (A-132)',
+        );
+      }
+    } else {
+      b.gap(
+        `${base}/ScheduleCFL`,
+        'NO_SOURCE',
+        'business loss',
+        broughtForward === 'Y'
+          ? 'Brought-forward losses exist; their set-off and carry-forward are not built for ITR-5'
+          : 'Confirm BROUGHT_FORWARD_LOSSES (Y or N); the loss to carry forward depends on it',
+      );
+    }
   }
 
   // ---- Part B-TI and Part B-TTI.
@@ -452,13 +504,36 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
   taxSet('TaxPayableOnTI/GrossTaxLiability', gross);
   taxSet('GrossTaxPayable', gross);
   taxSet('NetTaxLiability', gross);
-  taxSet('AggregateTaxInterestLiability', gross);
-  b.gap(
-    `${tti}/IntrstPay`,
-    'NO_SOURCE',
-    'interest and fee',
-    'Interest under ss.234A, 234B, 234C and the s.234F fee are not computed for firms; amounts are zero in this draft',
-  );
+  const interest = request.interest;
+  const interestComputed = interest !== undefined && interest.status === 'COMPUTED';
+  const interestRupees = (value: string | undefined): number => (value ? rupees(value) : 0);
+  const interestTotal = interestComputed
+    ? interestRupees(interest.s234A) +
+      interestRupees(interest.s234B) +
+      interestRupees(interest.s234C) +
+      interestRupees(interest.fee234F)
+    : 0;
+  if (interestComputed) {
+    const setInterest = (rel: string, value: number): void => {
+      b.set(`${tti}/${rel}`, value, 'MAPPED_DERIVED', 'engine firm interest (A-131)');
+    };
+    setInterest('IntrstPay/IntrstPayUs234A', interestRupees(interest.s234A));
+    setInterest('IntrstPay/IntrstPayUs234B', interestRupees(interest.s234B));
+    setInterest('IntrstPay/IntrstPayUs234C', interestRupees(interest.s234C));
+    setInterest('IntrstPay/LateFilingFee234F', interestRupees(interest.fee234F));
+    setInterest('IntrstPay/TotalIntrstPay', interestTotal);
+  } else {
+    b.gap(
+      `${tti}/IntrstPay`,
+      'NO_SOURCE',
+      'interest and fee',
+      interest === undefined
+        ? 'Interest under ss.234A, 234B, 234C and the s.234F fee were not computed; amounts are zero in this draft'
+        : `Interest could not be computed (${interest.notes[0] ?? 'a payment date is missing'}); amounts are zero in this draft`,
+    );
+  }
+  taxSet('AggregateTaxInterestLiability', gross + interestTotal);
+  const liability = gross + interestTotal;
   const paid = request.taxesPaid;
   const paidTotal =
     rupees(paid.advanceTax) + rupees(paid.tds) + rupees(paid.tcs) + rupees(paid.selfAssessment);
@@ -471,25 +546,15 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
   paidSet('TaxesPaid/TCS', rupees(paid.tcs));
   paidSet('TaxesPaid/SelfAssessmentTax', rupees(paid.selfAssessment));
   paidSet('TaxesPaid/TotalTaxesPaid', paidTotal);
-  paidSet('BalTaxPayable', Math.max(gross - paidTotal, 0));
+  paidSet('BalTaxPayable', Math.max(liability - paidTotal, 0));
   b.set(
     `${base}/PartB_TTI/Refund/RefundDue`,
-    Math.max(paidTotal - gross, 0),
+    Math.max(paidTotal - liability, 0),
     'MAPPED_DERIVED',
-    'taxes paid less liability',
+    'taxes paid less tax and interest',
   );
-  b.gap(
-    `${base}/PartB_TTI/Refund/BankAccountDtls`,
-    'NO_SOURCE',
-    'client record',
-    'Firm bank accounts are not captured',
-  );
-  b.gap(
-    `${base}/Verification`,
-    'NO_SOURCE',
-    'verification',
-    'The declaration, capacity and place are the signatory’s to supply',
-  );
+  mapRefundBanks(b, `${base}/PartB_TTI/Refund/BankAccountDtls`, request.refundBanks);
+  mapVerification(b, `${base}/Verification/Declaration`, request.verification);
 
   return {
     adapterVersion: ITR5_AY2026_27_ADAPTER_VERSION,
@@ -499,4 +564,171 @@ export function buildItr5Ay2026_27Draft(request: Itr5DraftInput): Itr5DraftResul
     mapping: b.mapping,
     engineeringOnly: true,
   };
+}
+
+const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const ACCOUNT_TYPES = ['CA', 'SB', 'CC', 'OD', 'NRO', 'CGAS', 'OTH'];
+const ISO_DATE = /^[12]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const SIGNATORY_PAN = /^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$/;
+const ANY_PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const CAPACITIES = ['MP', 'DP', 'PA', 'PO', 'ME', 'LQ', 'RP', 'TR', 'EX', 'RA', 'AS', 'OA'];
+
+/** Writes the bank accounts the firm has given; an invalid account is a gap, never a guess. */
+function mapRefundBanks(b: DraftBuilder, path: string, banks: Itr5BankAccount[] | undefined): void {
+  const valid: Itr5BankAccount[] = [];
+  (banks ?? []).forEach((bank, index) => {
+    const problems: string[] = [];
+    if (!IFSC.test(bank.ifsc)) problems.push('the IFSC is not in the official format');
+    if (!bank.bankName || bank.bankName.length > 125)
+      problems.push('the bank name is missing or too long');
+    if (!/^[A-Za-z0-9][A-Za-z0-9/-]{0,19}$/.test(bank.accountNumber)) {
+      problems.push('the account number is not valid');
+    }
+    if (!ACCOUNT_TYPES.includes(bank.accountType))
+      problems.push('the account type is not recognised');
+    if (problems.length > 0) {
+      b.gap(
+        `${path}/AddtnlBankDetails/${index}`,
+        'NO_SOURCE',
+        'client record',
+        `Bank account ${index + 1} was left out because ${problems.join(' and ')}`,
+      );
+    } else {
+      valid.push(bank);
+    }
+  });
+  if (valid.length === 0) {
+    b.gap(
+      path,
+      'NO_SOURCE',
+      'client record',
+      'No valid bank account was given; a refund needs one marked for refund',
+    );
+    return;
+  }
+  b.set(`${path}/BankDtlsFlag`, 'Y', 'MAPPED_DERIVED', 'the firm gave bank accounts');
+  b.set(
+    `${path}/AddtnlBankDetails`,
+    valid.map((bank) => ({
+      IFSCCode: bank.ifsc,
+      BankName: bank.bankName,
+      BankAccountNo: bank.accountNumber,
+      AccountType: bank.accountType,
+      UseForRefund: bank.useForRefund ? 'true' : 'false',
+    })),
+    'MAPPED_DIRECT',
+    'bank accounts given for the firm',
+  );
+  if (!valid.some((bank) => bank.useForRefund)) {
+    b.gap(path, 'NO_SOURCE', 'client record', 'No account is marked for refund');
+  }
+}
+
+/** The signatory's declaration; every field must come from them and fit the schema. */
+function mapVerification(b: DraftBuilder, path: string, v: Itr5Verification | undefined): void {
+  if (!v) {
+    // The schema requires the whole Declaration, so the gap sits on its parent.
+    b.gap(
+      path.replace(/\/Declaration$/, ''),
+      'NO_SOURCE',
+      'verification',
+      'The declaration, capacity and place are the signatory’s to supply',
+    );
+    return;
+  }
+  const field = (rel: string, value: string, ok: boolean, why: string): void => {
+    if (ok) b.set(`${path}/${rel}`, value, 'MAPPED_DIRECT', 'signatory declaration');
+    else b.gap(`${path}/${rel}`, 'NO_SOURCE', 'verification', why);
+  };
+  field(
+    'AssesseeVerName',
+    v.name,
+    v.name.trim() !== '' && v.name.length <= 125,
+    'The signatory name is missing or too long',
+  );
+  field(
+    'FatherName',
+    v.fatherName,
+    v.fatherName.trim() !== '' && v.fatherName.length <= 125,
+    "The signatory's father's name is missing or too long",
+  );
+  field(
+    'AssesseeVerPAN',
+    v.pan,
+    SIGNATORY_PAN.test(v.pan),
+    'The signatory PAN must be an individual PAN',
+  );
+  field(
+    'Capacity',
+    v.capacity,
+    CAPACITIES.includes(v.capacity),
+    'The capacity is not one the schema allows',
+  );
+  field(
+    'Place',
+    v.place,
+    v.place.trim() !== '' && v.place.length <= 50,
+    'The place is missing or too long',
+  );
+  field('Date', v.date, ISO_DATE.test(v.date), 'The date must be YYYY-MM-DD');
+}
+
+/** The tax auditor's details under s.44AB; only what the auditor gave is written. */
+function mapAuditInfo(b: DraftBuilder, path: string, audit: Itr5AuditInfo | undefined): void {
+  if (!audit) {
+    b.gap(
+      path,
+      'NO_SOURCE',
+      'tax audit',
+      "The auditor's PAN and the report details were not given; the report itself belongs to the Form 3CD work",
+    );
+    return;
+  }
+  if (ANY_PAN.test(audit.auditorPan)) {
+    b.set(`${path}/AudFrmPAN`, audit.auditorPan, 'MAPPED_DIRECT', 'auditor details given');
+  } else {
+    b.gap(
+      `${path}/AudFrmPAN`,
+      'NO_SOURCE',
+      'tax audit',
+      'The auditor PAN is not in the official format',
+    );
+  }
+  if (audit.auditorName.trim() !== '' && audit.auditorName.length <= 125) {
+    b.set(`${path}/AudFrmName`, audit.auditorName, 'MAPPED_DIRECT', 'auditor details given');
+  }
+  if (audit.reportFurnishDate) {
+    if (ISO_DATE.test(audit.reportFurnishDate)) {
+      b.set(
+        `${path}/AuditReportFurnishDate`,
+        audit.reportFurnishDate,
+        'MAPPED_DIRECT',
+        'auditor details given',
+      );
+    } else {
+      b.gap(
+        `${path}/AuditReportFurnishDate`,
+        'NO_SOURCE',
+        'tax audit',
+        'The report date must be YYYY-MM-DD',
+      );
+    }
+  }
+  if (audit.acknowledgementNumber) {
+    if (/^\d{15}$/.test(audit.acknowledgementNumber)) {
+      b.set(
+        `${path}/AckNum44AB`,
+        Number(audit.acknowledgementNumber),
+        'MAPPED_DIRECT',
+        'auditor details given',
+      );
+    } else {
+      b.gap(
+        `${path}/AckNum44AB`,
+        'NO_SOURCE',
+        'tax audit',
+        'The acknowledgement number must be 15 digits',
+      );
+    }
+  }
 }
