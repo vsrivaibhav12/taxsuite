@@ -11,14 +11,14 @@ import { ITR3_ZERO_SKELETON } from './itr3-skeleton.generated';
  * difference that rounding can leave between the two sides of the balance sheet is absorbed in the
  * proprietor's capital and reported in the mapping note (A-098).
  */
-const round = (value: Decimal): number => value.toDecimalPlaces(0, 4).toNumber();
+export const round = (value: Decimal): number => value.toDecimalPlaces(0, 4).toNumber();
 
 interface Leaf {
   path: string;
   value: number;
 }
 
-class Statement {
+export class Statement {
   readonly leaves: Leaf[] = [];
   constructor(
     private readonly b: DraftBuilder,
@@ -47,7 +47,7 @@ class Statement {
   }
 }
 
-const total = (...values: number[]): number => values.reduce((sum, value) => sum + value, 0);
+export const total = (...values: number[]): number => values.reduce((sum, value) => sum + value, 0);
 
 export interface StatementMappingResult {
   /** Profit before tax as the form states it, from rounded leaves; Schedule BP starts from it. */
@@ -57,30 +57,35 @@ export interface StatementMappingResult {
   roundingAbsorbed: number;
 }
 
-export function mapStatements(
+export interface TradingMappingResult {
+  grossProfit: number;
+  factoryDepreciation: number;
+}
+
+export interface TradingSkeleton {
+  ManufacturingAccount: unknown;
+}
+
+/**
+ * The manufacturing and trading accounts: identical in ITR-3 and ITR-5 except for the name of the
+ * "other direct expenses" array, so both adapters share this mapping.
+ */
+export function mapTradingAndManufacturing(
   b: DraftBuilder,
   base: string,
   statements: BooksFinancialStatements,
-): StatementMappingResult {
+  skeleton: TradingSkeleton,
+  otherDirectName: { key: string; natureKey: string },
+): TradingMappingResult {
   const source = 'confirmed trial balance (statements builder)';
-  // The schema's required amounts start at zero; what the books hold is written over them below.
-  for (const section of ['TradingAccount', 'PARTA_PL', 'PARTA_BS']) {
-    b.set(
-      `${base}/${section}`,
-      structuredClone(ITR3_ZERO_SKELETON[section]),
-      'MAPPED_DERIVED',
-      'schema-required amounts default to zero',
-    );
-  }
-  const { trading, manufacturing, profitAndLoss: pl, balanceSheet: bs } = statements;
-
+  const { trading, manufacturing } = statements;
   // ---- Part A manufacturing account (A-115), written only when the books have one.
   let goodsProduced = 0;
   let factoryDepreciation = 0;
   if (manufacturing.present) {
     b.set(
       `${base}/ManufacturingAccount`,
-      structuredClone(ITR3_ZERO_SKELETON['ManufacturingAccount']),
+      structuredClone(skeleton.ManufacturingAccount),
       'MAPPED_DERIVED',
       'schema-required amounts default to zero',
     );
@@ -150,8 +155,8 @@ export function mapStatements(
   const otherDirect = round(trading.otherDirect);
   if (otherDirect !== 0) {
     b.set(
-      `${base}/TradingAccount/OtherIncDtls`,
-      [{ NatureOfIncome: 'Other direct expenses', Amount: otherDirect }],
+      `${base}/TradingAccount/${otherDirectName.key}`,
+      [{ [otherDirectName.natureKey]: 'Other direct expenses', Amount: otherDirect }],
       'MAPPED_DERIVED',
       source,
       'one row for every direct expense ledger not carriage inward or power and fuel',
@@ -164,6 +169,34 @@ export function mapStatements(
   const grossProfit = t.put(
     'GrossProfitFrmBusProf',
     tradingCredits - openingStock - purchases - directExpenses - goodsProduced,
+  );
+
+  return { grossProfit, factoryDepreciation };
+}
+
+export function mapStatements(
+  b: DraftBuilder,
+  base: string,
+  statements: BooksFinancialStatements,
+): StatementMappingResult {
+  const source = 'confirmed trial balance (statements builder)';
+  // The schema's required amounts start at zero; what the books hold is written over them below.
+  for (const section of ['TradingAccount', 'PARTA_PL', 'PARTA_BS']) {
+    b.set(
+      `${base}/${section}`,
+      structuredClone(ITR3_ZERO_SKELETON[section]),
+      'MAPPED_DERIVED',
+      'schema-required amounts default to zero',
+    );
+  }
+  const { profitAndLoss: pl, balanceSheet: bs } = statements;
+
+  const { grossProfit, factoryDepreciation } = mapTradingAndManufacturing(
+    b,
+    base,
+    statements,
+    ITR3_ZERO_SKELETON as unknown as TradingSkeleton,
+    { key: 'OtherIncDtls', natureKey: 'NatureOfIncome' },
   );
 
   // ---- Part A profit and loss account.

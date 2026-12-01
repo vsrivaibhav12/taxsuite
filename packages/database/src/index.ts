@@ -13,6 +13,7 @@ export {
 export { PgIdentityRepository } from './identity-repository';
 export { PgNoticeRepository } from './notice-repository';
 export { PgTdsCrossYearRepository } from './tds-cross-year-repository';
+export { PgFirmPartnerRepository } from './firm-partner-repository';
 export { PgPortalFetchRepository } from './portal-fetch-repository';
 export { PgBooksRepository } from './books-repository';
 export { PgReturnPackageRepository } from './return-package-repository';

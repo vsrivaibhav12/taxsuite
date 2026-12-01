@@ -40,3 +40,4 @@ export * from './upload-intent';
 export * from './case-readiness';
 export * from './bulk-prepare';
 export * from './intimation';
+export * from './firm-partners';

@@ -150,6 +150,7 @@ suite('database schema and tenant isolation', () => {
       '028_runtime_role_grants',
       '029_tds_cross_year_ledger',
       '030_firm_express_policy',
+      '031_firm_partner_proposals',
     ]);
   });
 
