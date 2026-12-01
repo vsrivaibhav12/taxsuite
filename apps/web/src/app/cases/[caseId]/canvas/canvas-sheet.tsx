@@ -271,6 +271,13 @@ export function CanvasSheet({
           <a href={`/clients/${taxCase.clientId}/taxpayer-identity`}>taxpayer identity</a> page,
           where the full PAN is never shown here.
         </p>
+        {data.client && ['FIRM', 'LLP', 'AOP_BOI'].includes(data.client.clientKind) ? (
+          <p className="canvas-small">
+            <a href={`/cases/${taxCase.id}/partners`}>Firm partners</a>: propose each partner's
+            remuneration, interest and exempt profit share to their own case. Nothing is written to
+            a partner's case until a preparer accepts it.
+          </p>
+        ) : null}
       </Card>
 
       <Card
