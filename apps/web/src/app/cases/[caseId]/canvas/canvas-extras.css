@@ -74,3 +74,28 @@
   text-align: left;
   font-weight: 500;
 }
+
+/* Form 3CD draft: the printed page carries only the sheet, always headed as a draft. */
+.canvas-form3cd-notice {
+  border: 1px solid currentColor;
+  padding: 8px;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .canvas-form3cd-sheet,
+  .canvas-form3cd-sheet * {
+    visibility: visible;
+  }
+  .canvas-form3cd-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  .canvas-form3cd-sheet table {
+    break-inside: avoid;
+    margin-bottom: 12px;
+  }
+}

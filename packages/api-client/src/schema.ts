@@ -1296,6 +1296,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/calculations/{runId}/form-3cd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Form 3CD particulars drafted from the run's books and business income
+         * @description Read-only draft for a chartered accountant, built from the same confirmed trial balance and business-income computation as the ITR-3, so nothing is entered twice. It is not a tax audit report: it is not signed or certified, and there is no signing, export or filing. A clause the data cannot support is NOT_AVAILABLE with its reason, never zero-filled. Clause numbering is ASSUMPTION_OWNER_UNVERIFIED.
+         */
+        get: operations["getForm3cdDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/calculations/{runId}/capital-loss-carry-forward": {
         parameters: {
             query?: never;
@@ -3781,6 +3804,60 @@ export interface components {
                 vehicleCount: number;
             }[];
             markdown: string;
+        };
+        Form3cdSource: {
+            /** @enum {string} */
+            kind: "ADJUSTMENT" | "RULE_PARAMETER" | "LEDGER" | "COMPUTATION";
+            ref: string;
+            detail?: string;
+        };
+        Form3cdRow: {
+            code: string;
+            label: string;
+            /** @enum {string} */
+            status: "ENTERED" | "REFERENCE" | "NOT_AVAILABLE";
+            amount?: string;
+            columns?: {
+                [key: string]: string;
+            };
+            sources: components["schemas"]["Form3cdSource"][];
+            note?: string;
+        };
+        Form3cdClause: {
+            number: number;
+            title: string;
+            provision: string;
+            /** @enum {string} */
+            status: "AVAILABLE" | "PARTIAL" | "NOT_AVAILABLE";
+            reason?: string;
+            rows: components["schemas"]["Form3cdRow"][];
+        };
+        Form3cdDraft: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            notice: string;
+            /** @enum {string} */
+            numberingAssumption: "ASSUMPTION_OWNER_UNVERIFIED";
+            numberingNote: string;
+            /** @enum {string} */
+            state: "DRAFT" | "NO_BOOKS_BUSINESS";
+            books: {
+                companyName: string;
+                periodStart: string;
+                periodEnd: string;
+                snapshotSha256: string;
+            } | null;
+            clauses: components["schemas"]["Form3cdClause"][];
+            unplaced: {
+                section: string;
+                label: string;
+                /** @enum {string} */
+                direction: "ADDITION" | "DEDUCTION";
+                amount: string;
+                reason: string;
+            }[];
         };
         AdvanceTaxProjection: {
             /** Format: uuid */
@@ -7005,6 +7082,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdvanceTaxProjection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getForm3cdDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Form 3CD draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Form3cdDraft"];
                 };
             };
             401: components["responses"]["Unauthorized"];

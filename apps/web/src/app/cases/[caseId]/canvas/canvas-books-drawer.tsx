@@ -18,6 +18,7 @@ import {
   type TallyHandshake,
 } from '../../../../lib/books';
 import type { CanvasData } from '../../../../lib/canvas-data';
+import { CanvasBooksForm3cd } from './canvas-books-form-3cd';
 import { CanvasBooksScheduleIii } from './canvas-books-schedule-iii';
 import { CanvasBusinessFacts } from './canvas-business-facts';
 import { problemText } from '../../../../lib/workbench';
@@ -434,11 +435,12 @@ export function CanvasBooksDrawer({ data }: { data: CanvasData }) {
           <p className="canvas-faint canvas-small">
             Each ledger is placed on a trading, profit and loss or balance sheet line. The ITR-3
             draft is built from these placements once the books are confirmed and the closing stock
-            is entered; the manufacturing account and Form 3CD are not built yet.
+            is entered. The Form 3CD draft below uses the latest computation.
           </p>
         </section>
       ) : null}
       <CanvasBusinessFacts data={data} />
+      <CanvasBooksForm3cd data={data} />
     </div>
   );
 }

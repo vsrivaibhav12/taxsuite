@@ -2095,6 +2095,30 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdvanceTaxProjection' }
+  /tax-cases/{caseId}/calculations/{runId}/form-3cd:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Returns]
+      operationId: getForm3cdDraft
+      summary: Form 3CD particulars drafted from the run's books and business income
+      description: >
+        Read-only draft for a chartered accountant, built from the same confirmed trial balance and
+        business-income computation as the ITR-3, so nothing is entered twice. It is not a tax audit
+        report: it is not signed or certified, and there is no signing, export or filing. A clause the
+        data cannot support is NOT_AVAILABLE with its reason, never zero-filled. Clause numbering is
+        ASSUMPTION_OWNER_UNVERIFIED.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Form 3CD draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form3cdDraft' }
   /tax-cases/{caseId}/calculations/{runId}/capital-loss-carry-forward:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -5325,6 +5349,64 @@ components:
               aboveMinimum: { type: string }
               vehicleCount: { type: integer }
         markdown: { type: string }
+    Form3cdSource:
+      type: object
+      required: [kind, ref]
+      properties:
+        kind: { type: string, enum: [ADJUSTMENT, RULE_PARAMETER, LEDGER, COMPUTATION] }
+        ref: { type: string }
+        detail: { type: string }
+    Form3cdRow:
+      type: object
+      required: [code, label, status, sources]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        status: { type: string, enum: [ENTERED, REFERENCE, NOT_AVAILABLE] }
+        amount: { type: string }
+        columns: { type: object, additionalProperties: { type: string } }
+        sources: { type: array, items: { $ref: '#/components/schemas/Form3cdSource' } }
+        note: { type: string }
+    Form3cdClause:
+      type: object
+      required: [number, title, provision, status, rows]
+      properties:
+        number: { type: integer }
+        title: { type: string }
+        provision: { type: string }
+        status: { type: string, enum: [AVAILABLE, PARTIAL, NOT_AVAILABLE] }
+        reason: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/Form3cdRow' } }
+    Form3cdDraft:
+      type: object
+      required: [caseId, runId, notice, numberingAssumption, numberingNote, state, books, clauses, unplaced]
+      properties:
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        notice: { type: string }
+        numberingAssumption: { type: string, enum: [ASSUMPTION_OWNER_UNVERIFIED] }
+        numberingNote: { type: string }
+        state: { type: string, enum: [DRAFT, NO_BOOKS_BUSINESS] }
+        books:
+          type: [object, 'null']
+          required: [companyName, periodStart, periodEnd, snapshotSha256]
+          properties:
+            companyName: { type: string }
+            periodStart: { type: string }
+            periodEnd: { type: string }
+            snapshotSha256: { type: string }
+        clauses: { type: array, items: { $ref: '#/components/schemas/Form3cdClause' } }
+        unplaced:
+          type: array
+          items:
+            type: object
+            required: [section, label, direction, amount, reason]
+            properties:
+              section: { type: string }
+              label: { type: string }
+              direction: { type: string, enum: [ADDITION, DEDUCTION] }
+              amount: { type: string }
+              reason: { type: string }
     AdvanceTaxProjection:
       type: object
       required: [caseId, runId, status, netTaxPayable, threshold, instalments, totalPaid, totalShortfallAtYearEnd, estimatedInterest234C, caveats]
