@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Res } from '@nestjs/common';
+// Nest injects these through constructor metadata, which requires the value import.
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { FirmExpressPolicyService, ServiceError } from '@taxsuite/application';
 import type { UUID } from '@taxsuite/domain';
 import type { Response } from 'express';

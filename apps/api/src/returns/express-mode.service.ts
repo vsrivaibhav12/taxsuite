@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+// Nest injects these through constructor metadata, which requires the value import.
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import {
   CaseReadinessService,
   FirmExpressPolicyService,
