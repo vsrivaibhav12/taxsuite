@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
-import { canvasUrl, csrfToken, fullSchedule, sheetCard, state, storageState } from './helpers';
+import { canvasUrl, csrfToken, sheetCard, state, storageState } from './helpers';
 
 test.use({ storageState: storageState('dev-preparer') });
 
@@ -32,7 +32,7 @@ async function seed(page: Page): Promise<Seeded> {
       clientId: client.id,
       periodCode: 'FY2025-26',
       purpose: 'ORIGINAL',
-      caseSetup: { schemaVersion: 1, incomeSourceCategories: ['SALARY'] },
+      caseSetup: { schemaVersion: 1, incomeSourceCategories: ['SALARY', 'OTHER_SOURCES'] },
     },
   });
   expect(created.status()).toBe(201);
@@ -99,7 +99,8 @@ async function seed(page: Page): Promise<Seeded> {
     const made = await request.post(`/api/v1/tax-cases/${caseId}/income-items`, {
       headers,
       data: {
-        headCode: 'SALARY',
+        headCode: 'OTHER_SOURCES',
+        subheadCode: 'BANK_INTEREST',
         sourceName: row.name,
         grossAmount: '1500000.00',
         exemptAmount: '0.00',
@@ -114,8 +115,7 @@ async function seed(page: Page): Promise<Seeded> {
 }
 
 async function openRowTag(page: Page, employer: string) {
-  const income = sheetCard(page, 'Income from salary and HRA');
-  await fullSchedule(income);
+  const income = sheetCard(page, 'Income from other sources');
   const row = income.getByRole('row').filter({ hasText: employer });
   const tag = row.locator('.canvas-prov').first();
   await tag.locator('summary').click();
