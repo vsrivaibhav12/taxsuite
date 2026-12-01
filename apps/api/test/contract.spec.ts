@@ -53,6 +53,7 @@ const DOCUMENT_WORKFLOW_ROUTES: Array<
   ['post', `/api/v1/tax-cases/${ID}/calculations`],
   ['get', `/api/v1/tax-cases/${ID}/calculations/${ID}`],
   ['post', `/api/v1/tax-cases/${ID}/calculations/${ID}/approvals`],
+  ['post', '/api/v1/intimations/ingest'],
   ['get', `/api/v1/tax-cases/${ID}/notices`],
   ['post', `/api/v1/tax-cases/${ID}/notices`],
   ['get', `/api/v1/tax-cases/${ID}/notices/${ID}`],

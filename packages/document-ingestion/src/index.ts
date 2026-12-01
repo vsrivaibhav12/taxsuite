@@ -61,6 +61,7 @@ export interface DocumentExtractor {
 export * from './executor';
 export * from './factory';
 export * from './form16-pdf';
+export * from './pdf-text';
 export * from './form16-synthetic';
 export * from './imports/ais-json';
 export * from './imports/common';

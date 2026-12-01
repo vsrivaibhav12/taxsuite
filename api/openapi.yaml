@@ -3373,6 +3373,34 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CaseNotice' }
+  /intimations/ingest:
+    post:
+      tags: [Notices]
+      operationId: ingestIntimation
+      summary: Read a forwarded income-tax notice file into an unconfirmed proposal
+      description: >-
+        Parses an uploaded .eml, PDF (text layer) or pasted text of a section 143(1)
+        intimation, a 139(9) notice or a 148A notice. Nothing is stored, sent or fetched; no
+        mailbox or portal is contacted. Every field is a proposal with a source snippet and
+        confidence, unreadable fields stay null and are listed, and the PAN is returned masked
+        only. The notice is linked to a case by PAN fingerprint and assessment year, or stays
+        unlinked. For a linked 143(1) the figures are diffed with the newest frozen return
+        package and a draft section 154 working note is returned as plain text. The note is
+        never sent anywhere. Layouts are unverified against real notices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntimationIngestRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Unconfirmed proposal, link outcome and comparison
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntimationIngestResult' }
   /tax-cases/{caseId}/notices/{noticeId}:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -5686,6 +5714,168 @@ components:
           type: array
           uniqueItems: true
           items: { type: string, format: uuid }
+    IntimationIngestRequest:
+      type: object
+      additionalProperties: false
+      required: [format, content]
+      properties:
+        format: { type: string, enum: [EML_BASE64, PDF_BASE64, TEXT] }
+        content:
+          type: string
+          minLength: 1
+          maxLength: 7000000
+          description: Base64 file bytes for EML_BASE64 and PDF_BASE64; plain text for TEXT.
+        filename: { type: [string, 'null'], maxLength: 255 }
+        caseId:
+          type: string
+          format: uuid
+          description: A person-chosen link; rejected if it contradicts the PAN or year in the file.
+    IntimationStringField:
+      type: object
+      required: [value, snippet, confidence]
+      properties:
+        value: { type: [string, 'null'] }
+        snippet: { type: [string, 'null'] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+    IntimationLine:
+      type: object
+      required: [code, label, filed, computed, snippet, confidence]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        filed: { type: [string, 'null'], description: Decimal string as per return of income. }
+        computed: { type: [string, 'null'], description: Decimal string department figure. }
+        snippet: { type: string }
+        confidence: { type: number }
+    IntimationProposal:
+      type: object
+      required:
+        [
+          parserVersion,
+          status,
+          source,
+          noticeKind,
+          section,
+          assessmentYear,
+          noticeDate,
+          responseDueDate,
+          din,
+          referenceNumber,
+          panMasked,
+          outcome,
+          lines,
+          unreadable,
+          warnings,
+        ]
+      properties:
+        parserVersion: { type: string }
+        status: { type: string, enum: [PROPOSAL_UNCONFIRMED] }
+        source:
+          type: object
+          required: [kind, filename, emailDate, emailSubject, emailFrom]
+          properties:
+            kind: { type: string, enum: [EML, TEXT, PDF] }
+            filename: { type: [string, 'null'] }
+            emailDate: { type: [string, 'null'] }
+            emailSubject: { type: [string, 'null'] }
+            emailFrom: { type: [string, 'null'] }
+        noticeKind: { $ref: '#/components/schemas/IntimationStringField' }
+        section: { $ref: '#/components/schemas/IntimationStringField' }
+        assessmentYear: { $ref: '#/components/schemas/IntimationStringField' }
+        noticeDate: { $ref: '#/components/schemas/IntimationStringField' }
+        responseDueDate: { $ref: '#/components/schemas/IntimationStringField' }
+        din: { $ref: '#/components/schemas/IntimationStringField' }
+        referenceNumber: { $ref: '#/components/schemas/IntimationStringField' }
+        panMasked: { $ref: '#/components/schemas/IntimationStringField' }
+        outcome:
+          type: [object, 'null']
+          required: [kind, amount, snippet, confidence]
+          properties:
+            kind: { type: string, enum: [DEMAND, REFUND, NIL] }
+            amount: { type: string }
+            snippet: { type: string }
+            confidence: { type: number }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/IntimationLine' }
+        unreadable:
+          type: array
+          items: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+    IntimationDiffLine:
+      type: object
+      required:
+        [
+          code,
+          label,
+          intimationFiled,
+          intimationComputed,
+          frozen,
+          status,
+          delta,
+          returnFigureDiffers,
+          snippet,
+          note,
+        ]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        intimationFiled: { type: [string, 'null'] }
+        intimationComputed: { type: [string, 'null'] }
+        frozen: { type: [string, 'null'] }
+        status: { type: string, enum: [MATCH, MISMATCH, NOT_COMPARABLE] }
+        delta: { type: [string, 'null'] }
+        returnFigureDiffers: { type: boolean }
+        snippet: { type: string }
+        note: { type: [string, 'null'] }
+    IntimationIngestResult:
+      type: object
+      required: [proposal, link, frozen, diff, rectificationNote, registerDraft]
+      properties:
+        proposal: { $ref: '#/components/schemas/IntimationProposal' }
+        link:
+          type: object
+          required: [status, caseId, clientId, method, reason, message]
+          properties:
+            status: { type: string, enum: [LINKED, UNLINKED] }
+            caseId: { type: [string, 'null'], format: uuid }
+            clientId: { type: [string, 'null'], format: uuid }
+            method: { type: [string, 'null'], enum: [PAN_FINGERPRINT_AND_AY, MANUAL, null] }
+            reason: { type: [string, 'null'] }
+            message: { type: string }
+        frozen:
+          type: [object, 'null']
+          required: [packageId, packageVersion, payloadSha256, runId]
+          properties:
+            packageId: { type: string, format: uuid }
+            packageVersion: { type: integer }
+            payloadSha256: { type: string }
+            runId: { type: string, format: uuid }
+        diff:
+          type: object
+          required: [comparable, reason, lines, cleanMatch, mismatchCount, notComparableCount]
+          properties:
+            comparable: { type: boolean }
+            reason: { type: [string, 'null'] }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/IntimationDiffLine' }
+            cleanMatch: { type: boolean }
+            mismatchCount: { type: integer }
+            notComparableCount: { type: integer }
+        rectificationNote:
+          type: [string, 'null']
+          description: Draft section 154 working note for a preparer to edit. Never sent or submitted.
+        registerDraft:
+          type: [object, 'null']
+          required: [noticeTypeLabel, referenceNumber, receivedDate, notes]
+          properties:
+            noticeTypeLabel: { type: string }
+            referenceNumber: { type: [string, 'null'] }
+            receivedDate: { type: [string, 'null'] }
+            notes: { type: string }
     CaseNotice:
       type: object
       required:
