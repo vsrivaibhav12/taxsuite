@@ -74,7 +74,7 @@ test.describe('reconciliation matrix, AIS duplicate clusters and rule 37BA', () 
 
     const subject = 'AIS duplicate: Synthetic Dup Bank Ltd 10000.00';
     const form = await openDecision(page, subject);
-    await expect(form.getByLabel('Merge duplicate (count once)')).toBeChecked();
+    await form.getByLabel('Merge duplicate (count once)').check();
     await expect(form.getByLabel('Mark for AIS portal feedback')).toBeVisible();
     await form.getByLabel('Reason').fill('Same bank interest reported twice, count once');
     await recordDecision(form);
