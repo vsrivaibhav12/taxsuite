@@ -40,8 +40,10 @@ compared with an official figure. The Redis and worker readiness check has never
 
 ## Not built
 
-- ITR-5: ss.234A/B/C interest and s.234F fee, loss carry-forward, non-business income, audit-report,
-  verification and bank sections; distribution is not triggered automatically when a firm case is finalised.
+- ITR-5: non-business income (rent, interest, dividend, capital gains) is still not built, and brought-forward losses,
+  the Schedule CYLA and BFLA arithmetic and the department's validation rules are not. Interest and fee, current-year
+  loss carry-forward, refund banks, the declaration and the auditor details are built (A-131 to A-133) but the audit
+  report itself belongs to the Form 3CD work; distribution is not triggered automatically when a firm case is finalised.
 - Section cross-walk between the Income-tax Act, 1961 and the Income-tax Act, 2025: needs the official
   correspondence table as a source; none was written from memory.
 - Broker, CAS, Excel and PDF coverage beyond CSV; mutual funds import as listed equity; US stocks and RSUs.

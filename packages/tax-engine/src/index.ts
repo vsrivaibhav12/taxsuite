@@ -49,3 +49,4 @@ export * from './books/schedule-iii';
 export * from './books/form-3cd';
 export * from './firm/firm-return';
 export * from './firm/clubbing';
+export * from './firm/firm-interest';
