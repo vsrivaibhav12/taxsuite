@@ -473,6 +473,17 @@ export function assessCaseReadiness(input: ReadinessInput, generatedAt: string):
     }
   }
 
+  if (input.reconciliations === null) {
+    add({
+      id: 'RECONCILIATION_STATUS_UNAVAILABLE',
+      classification: 'WARNING',
+      dimension: 'taxData',
+      title: 'Reconciliation status unavailable',
+      detail: 'The reconciliation runs could not be read, so open differences cannot be ruled out.',
+      section: 'reconciliations',
+    });
+  }
+
   /* ------------------------------------------------------------------- snapshot */
 
   const currency = input.currency;

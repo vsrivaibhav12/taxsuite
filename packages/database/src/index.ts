@@ -5,6 +5,11 @@ export { PgClientRepository } from './client-repository';
 export { PgComputationRepository } from './pg-computation-repository';
 export { PgControlPlaneRepository } from './pg-control-plane-repository';
 export { PgFirmMemberRepository } from './firm-member-repository';
+export {
+  PgCaseAutoAdvanceStore,
+  PgFirmExpressPolicyRepository,
+  createCaseAutoAdvanceHook,
+} from './case-auto-advance-store';
 export { PgIdentityRepository } from './identity-repository';
 export { PgNoticeRepository } from './notice-repository';
 export { PgPortalFetchRepository } from './portal-fetch-repository';

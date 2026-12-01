@@ -1,0 +1,140 @@
+/* Schema-valid ITR-1 payload shared by the filing and Express integration tests. */
+export function buildSchemaValidItr1Payload(pan: string): Record<string, unknown> {
+  const zeroChapVia = {
+    Section80C: 0,
+    Section80CCC: 0,
+    Section80CCDEmployeeOrSE: 0,
+    Section80CCD1B: 0,
+    Section80CCDEmployer: 0,
+    Section80D: 0,
+    Section80DD: 0,
+    Section80DDB: 0,
+    Section80E: 0,
+    Section80EE: 0,
+    Section80G: 0,
+    Section80GG: 0,
+    Section80GGA: 0,
+    Section80GGC: 0,
+    Section80U: 0,
+    Section80TTA: 0,
+    Section80TTB: 0,
+    AnyOthSec80CCH: 0,
+    TotalChapVIADeductions: 0,
+  };
+  return {
+    ITR: {
+      ITR1: {
+        CreationInfo: {
+          SWVersionNo: '1.0',
+          SWCreatedBy: 'SW12345678',
+          JSONCreatedBy: 'SW12345678',
+          JSONCreationDate: '2026-07-15',
+          IntermediaryCity: 'Bengaluru',
+          Digest: '-',
+        },
+        Form_ITR1: {
+          FormName: 'ITR-1',
+          Description: 'For Individuals having Income from Salaries',
+          AssessmentYear: '2026',
+          SchemaVer: 'Ver1.0',
+          FormVer: 'Ver1.0',
+        },
+        PersonalInfo: {
+          AssesseeName: {
+            FirstName: 'Asha',
+            SurNameOrOrgName: 'Sharma',
+          },
+          PAN: pan,
+          Address: {
+            ResidenceNo: '12',
+            LocalityOrArea: 'MG Road',
+            CityOrTownOrDistrict: 'Bengaluru',
+            StateCode: '15',
+            CountryCode: '91',
+            PinCode: 560001,
+            CountryCodeMobile: 91,
+            MobileNo: 9876543210,
+            EmailAddress: 'asha@example.test',
+          },
+          SecondaryAdd: 'N',
+          DOB: '1985-04-12',
+          EmployerCategory: 'OTH',
+        },
+        FilingStatus: {
+          ReturnFileSec: 11,
+          OptOutNewTaxRegime: 'N',
+          AsseseeRepFlg: 'N',
+          ItrFilingDueDate: '2026-07-31',
+        },
+        ITR1_IncomeDeductions: {
+          GrossSalary: 1500000,
+          Salary: 1500000,
+          NetSalary: 1500000,
+          DeductionUs16: 75000,
+          DeductionUs16ia: 75000,
+          IncomeFromSal: 1425000,
+          IncomeOthSrc: 0,
+          GrossTotIncome: 1425000,
+          GrossTotIncomeIncLTCG112A: 1425000,
+          UsrDeductUndChapVIA: zeroChapVia,
+          DeductUndChapVIA: {
+            ...zeroChapVia,
+            Section80EEA: 0,
+            Section80EEB: 0,
+          },
+          TotalIncome: 1425000,
+        },
+        ITR1_TaxComputation: {
+          TotalTaxPayable: 100000,
+          Rebate87A: 0,
+          TaxPayableOnRebate: 100000,
+          EducationCess: 4000,
+          GrossTaxLiability: 104000,
+          Section89: 0,
+          NetTaxLiability: 104000,
+          TotalIntrstPay: 0,
+          IntrstPay: {
+            IntrstPayUs234A: 0,
+            IntrstPayUs234B: 0,
+            IntrstPayUs234C: 0,
+            LateFilingFee234F: 0,
+          },
+          TotTaxPlusIntrstPay: 104000,
+        },
+        TaxPaid: {
+          TaxesPaid: {
+            AdvanceTax: 0,
+            TDS: 100000,
+            TCS: 0,
+            SelfAssessmentTax: 4000,
+            TotalTaxesPaid: 104000,
+          },
+          BalTaxPayable: 0,
+        },
+        Refund: {
+          RefundDue: 0,
+          BankAccountDtls: {
+            AddtnlBankDetails: [
+              {
+                IFSCCode: 'HDFC0001234',
+                BankName: 'Example Bank',
+                BankAccountNo: '123456789012',
+                AccountType: 'SB',
+                UseForRefund: 'true',
+              },
+            ],
+          },
+        },
+        Verification: {
+          Declaration: {
+            AssesseeVerName: 'Asha Sharma',
+            FatherName: 'Ravi Sharma',
+            AssesseeVerPAN: pan,
+          },
+          Capacity: 'S',
+          Place: 'Bengaluru',
+        },
+      },
+    },
+  };
+}

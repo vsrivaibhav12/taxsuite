@@ -1561,6 +1561,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/firm-settings/express-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Firm Express Mode policy (off until an administrator or partner enables it) */
+        get: operations["getFirmExpressPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the Express Mode policy (ADMIN or PARTNER only, audited)
+         * @description Express Mode only removes redundant clicks. It never removes maker-checker, the payload-hash binding or the server-side release gates. Enabling it needs an income limit.
+         */
+        patch: operations["updateFirmExpressPolicy"];
+        trace?: never;
+    };
+    "/return-packages/{packageId}/express-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /** Whether Express sign-off is available for this package and caller, with the reasons if not */
+        get: operations["getReturnPackageExpressEligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/return-packages/{packageId}/express-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate if needed and sign off an eligible package in one call
+         * @description Re-checks eligibility on the server, then signs off through the normal approval path, so the preparer cannot approve their own package, MFA is required and the payload hash must match. The download stays a separate gated call.
+         */
+        post: operations["expressApproveReturnPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/return-packages/{packageId}/download": {
         parameters: {
             query?: never;
@@ -4048,6 +4110,42 @@ export interface components {
             superseded?: boolean;
             /** @description True when no release gate is open, so the payload may be downloaded */
             exportable?: boolean;
+        };
+        FirmExpressPolicy: {
+            /** Format: uuid */
+            firmId?: string;
+            expressModeEnabled: boolean;
+            /** @description Total-income limit in INR as a decimal string; null means no return is eligible */
+            expressIncomeLimit: string | null;
+            version: number;
+            persisted: boolean;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        FirmExpressPolicyPatch: {
+            expressModeEnabled?: boolean;
+            expressIncomeLimit?: string | null;
+        };
+        ExpressReason: {
+            /** @enum {string} */
+            code: "POLICY_DISABLED" | "LIMIT_NOT_SET" | "FORM_NOT_ELIGIBLE" | "PACKAGE_SUPERSEDED" | "CAPITAL_GAINS" | "CAPITAL_GAINS_UNKNOWN" | "RECONCILIATION_OPEN" | "RECONCILIATION_UNKNOWN" | "READINESS_BLOCKING" | "READINESS_UNKNOWN" | "VALIDATION_NOT_PASSED" | "INCOME_UNKNOWN" | "INCOME_OVER_LIMIT" | "ACTOR_NOT_SENIOR" | "ACTOR_IS_PREPARER";
+            message: string;
+        };
+        ExpressEligibility: {
+            /** Format: uuid */
+            packageId: string;
+            formCode: string;
+            policy: {
+                enabled: boolean;
+                incomeLimit: string | null;
+            };
+            /** @description Express sign-off would succeed right now for this caller */
+            eligible: boolean;
+            /** @description Express would succeed once validation has run (Express runs it) */
+            available: boolean;
+            /** @enum {string} */
+            validationStatus: "NOT_RUN" | "PASSED" | "PASSED_WITH_WARNINGS" | "FAILED";
+            reasons: components["schemas"]["ExpressReason"][];
         };
         ValidationReport: {
             /** @enum {string} */
@@ -7636,6 +7734,116 @@ export interface operations {
         };
         responses: {
             /** @description Approval decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFirmExpressPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy; a firm that never saved one gets the defaults (disabled, no limit, version 0) */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExpressPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateFirmExpressPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmExpressPolicyPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated policy */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExpressPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getReturnPackageExpressEligibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eligibility */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpressEligibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    expressApproveReturnPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payloadSha256: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed off */
             200: {
                 headers: {
                     [name: string]: unknown;

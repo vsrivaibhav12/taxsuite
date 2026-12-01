@@ -9,6 +9,7 @@ import type {
 } from '@taxsuite/domain';
 import { isCapitalGainsLossHead, isCatalogueDeductionCode } from '@taxsuite/domain';
 import { canonicalJson } from './canonical';
+import type { CaseChangeHook } from './case-auto-advance';
 import type { RuleReleaseSummary } from './computations';
 import type {
   DeductionClaimRecord,
@@ -848,6 +849,7 @@ export class TaxInputService {
     private readonly workflow: WorkflowRepository,
     private readonly cases: TaxCaseRepository,
     private readonly releases: ElectionDefinitionSource,
+    private readonly onCaseChanged?: CaseChangeHook,
   ) {}
 
   /**
@@ -1551,6 +1553,7 @@ export class TaxInputService {
       sourceDocumentId: record.sourceDocumentId,
       sourceReference: record.sourceReference,
     });
+    await this.onCaseChanged?.(actor.firmId, caseId, actor.userId, 'TAX_FACT_CONFIRMED');
     return record;
   }
 

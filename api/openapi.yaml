@@ -2454,6 +2454,92 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ReturnPackage' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /firm-settings/express-mode:
+    get:
+      tags: [Returns]
+      operationId: getFirmExpressPolicy
+      summary: Firm Express Mode policy (off until an administrator or partner enables it)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: Policy; a firm that never saved one gets the defaults (disabled, no limit, version 0)
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExpressPolicy' }
+    patch:
+      tags: [Returns]
+      operationId: updateFirmExpressPolicy
+      summary: Edit the Express Mode policy (ADMIN or PARTNER only, audited)
+      description: >
+        Express Mode only removes redundant clicks. It never removes maker-checker, the payload-hash
+        binding or the server-side release gates. Enabling it needs an income limit.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmExpressPolicyPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated policy
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExpressPolicy' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /return-packages/{packageId}/express-eligibility:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Returns]
+      operationId: getReturnPackageExpressEligibility
+      summary: Whether Express sign-off is available for this package and caller, with the reasons if not
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Eligibility
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpressEligibility' }
+  /return-packages/{packageId}/express-approve:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: expressApproveReturnPackage
+      summary: Validate if needed and sign off an eligible package in one call
+      description: >
+        Re-checks eligibility on the server, then signs off through the normal approval path, so the
+        preparer cannot approve their own package, MFA is required and the payload hash must match.
+        The download stays a separate gated call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payloadSha256]
+              additionalProperties: false
+              properties:
+                payloadSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+                note: { type: string, minLength: 5, maxLength: 2000 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Signed off
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPackage' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /return-packages/{packageId}/download:
     parameters:
       - $ref: '#/components/parameters/PackageId'
@@ -5602,6 +5688,61 @@ components:
         current: { type: boolean, description: 'Whether this is the newest package for its run' }
         superseded: { type: boolean }
         exportable: { type: boolean, description: 'True when no release gate is open, so the payload may be downloaded' }
+    FirmExpressPolicy:
+      type: object
+      required: [expressModeEnabled, expressIncomeLimit, version, persisted]
+      properties:
+        firmId: { type: string, format: uuid }
+        expressModeEnabled: { type: boolean }
+        expressIncomeLimit: { type: [string, 'null'], description: 'Total-income limit in INR as a decimal string; null means no return is eligible' }
+        version: { type: integer }
+        persisted: { type: boolean }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    FirmExpressPolicyPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        expressModeEnabled: { type: boolean }
+        expressIncomeLimit: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$' }
+    ExpressReason:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - POLICY_DISABLED
+            - LIMIT_NOT_SET
+            - FORM_NOT_ELIGIBLE
+            - PACKAGE_SUPERSEDED
+            - CAPITAL_GAINS
+            - CAPITAL_GAINS_UNKNOWN
+            - RECONCILIATION_OPEN
+            - RECONCILIATION_UNKNOWN
+            - READINESS_BLOCKING
+            - READINESS_UNKNOWN
+            - VALIDATION_NOT_PASSED
+            - INCOME_UNKNOWN
+            - INCOME_OVER_LIMIT
+            - ACTOR_NOT_SENIOR
+            - ACTOR_IS_PREPARER
+        message: { type: string }
+    ExpressEligibility:
+      type: object
+      required: [packageId, formCode, policy, eligible, available, validationStatus, reasons]
+      properties:
+        packageId: { type: string, format: uuid }
+        formCode: { type: string }
+        policy:
+          type: object
+          required: [enabled, incomeLimit]
+          properties:
+            enabled: { type: boolean }
+            incomeLimit: { type: [string, 'null'] }
+        eligible: { type: boolean, description: 'Express sign-off would succeed right now for this caller' }
+        available: { type: boolean, description: 'Express would succeed once validation has run (Express runs it)' }
+        validationStatus: { type: string, enum: [NOT_RUN, PASSED, PASSED_WITH_WARNINGS, FAILED] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/ExpressReason' } }
     ValidationReport:
       type: object
       required: [status, errors, warnings]

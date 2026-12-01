@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { UUID } from '@taxsuite/domain';
+import type { CaseChangeHook } from './case-auto-advance';
 import type { ContentScanner, ScanResult } from '@taxsuite/security';
 import type {
   ExtractionBundle,
@@ -188,7 +189,11 @@ export class DocumentService {
     private readonly storage: ObjectStorage,
     private readonly queue: JobQueue,
     private readonly scanner: ContentScanner,
-    private readonly options: { publicBaseUrl: string; now?: () => Date } = { publicBaseUrl: '' },
+    private readonly options: {
+      publicBaseUrl: string;
+      now?: () => Date;
+      onCaseChanged?: CaseChangeHook;
+    } = { publicBaseUrl: '' },
   ) {}
 
   private now(): Date {
@@ -823,7 +828,7 @@ export class DocumentService {
         'correctedValue is required when the decision is CORRECT',
       );
     }
-    return this.repository.reviewExtractedFact({
+    const reviewed = await this.repository.reviewExtractedFact({
       firmId: actor.firmId,
       caseId: document.caseId,
       documentId,
@@ -835,5 +840,12 @@ export class DocumentService {
       actorId: actor.userId,
       ...(actor.correlationId !== undefined ? { correlationId: actor.correlationId } : {}),
     });
+    await this.options.onCaseChanged?.(
+      actor.firmId,
+      document.caseId,
+      actor.userId,
+      'EXTRACTED_FACT_REVIEWED',
+    );
+    return reviewed;
   }
 }
