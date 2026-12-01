@@ -148,6 +148,7 @@ suite('database schema and tenant isolation', () => {
       '026_portal_fetch_runs',
       '027_manufacturing_statement_lines',
       '028_runtime_role_grants',
+      '029_tds_cross_year_ledger',
     ]);
   });
 

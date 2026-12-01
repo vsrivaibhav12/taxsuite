@@ -17,6 +17,7 @@ import {
   CanvasReviewDecision,
 } from './canvas-case-record';
 import { PortalIssues } from './canvas-portal-issues';
+import { TdsCrossYearList } from '../../../../components/tds-cross-year-list';
 import { PriorYearMissingItems } from '../../../../components/prior-year-missing-items';
 import { canvasSectionHref } from '../../../../lib/readiness';
 import { DRAWER_LABELS, type DrawerId } from '../../../../lib/canvas';
@@ -149,6 +150,9 @@ export function CanvasDrawer({
             locked={locked}
             onChanged={onChanged}
           />
+        </Region>
+        <Region title="Rule 37BA cross-year TDS">
+          <TdsCrossYearList caseId={taxCase.id} locked={locked} />
         </Region>
         <Region title="Documents">
           <CanvasDocumentList documents={data.documents} />
