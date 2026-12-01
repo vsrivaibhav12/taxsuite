@@ -12,6 +12,7 @@ export {
 } from './case-auto-advance-store';
 export { PgIdentityRepository } from './identity-repository';
 export { PgNoticeRepository } from './notice-repository';
+export { PgTdsCrossYearRepository } from './tds-cross-year-repository';
 export { PgPortalFetchRepository } from './portal-fetch-repository';
 export { PgBooksRepository } from './books-repository';
 export { PgReturnPackageRepository } from './return-package-repository';

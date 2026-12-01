@@ -31,6 +31,19 @@ export function postKind(item: ReconciliationItem): PostKind | null {
   if (typeof category !== 'string' || !POSTABLE.has(category)) return null;
   if (item.amountB === null || item.amountB === undefined) return null;
   const entered = strings(item, 'enteredIds');
+  // An AIS duplicate cluster posts the interest counted once (amountB). It is offered only for the
+  // interest categories, and only when at most one entered row would be replaced.
+  const cluster = item.itemData?.['cluster'];
+  if (
+    item.matchStatus === 'POSSIBLE_DUPLICATE' &&
+    cluster !== null &&
+    typeof cluster === 'object' &&
+    category !== 'TDS'
+  ) {
+    if (entered.length === 0) return category as PostKind;
+    if (entered.length === 1 && item.amountA !== item.amountB) return category as PostKind;
+    return null;
+  }
   if (item.matchStatus === 'MISSING_A' && entered.length === 0) return category as PostKind;
   if (item.matchStatus === 'MISMATCHED' && entered.length === 1) return category as PostKind;
   return null;

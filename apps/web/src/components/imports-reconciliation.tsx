@@ -5,7 +5,10 @@ import type { components } from '@taxsuite/api-client';
 import { postKind, postToSchedule } from '../lib/accept-and-post';
 import { apiFetch } from '../lib/api';
 import {
+  AIS_FEEDBACK_TAG,
   DECISION_HELP,
+  clusterOf,
+  isAisFeedbackMarked,
   IMPORT_KINDS,
   RESOLUTION_LABELS,
   STATUS_LABELS,
@@ -25,6 +28,7 @@ import {
 } from '../lib/imports';
 import { problemText, utcTimestamp } from '../lib/workbench';
 import { PortalFetch } from './portal-fetch';
+import { ReconciliationMatrixView } from './reconciliation-matrix-view';
 
 type SourceDocument = components['schemas']['SourceDocument'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
@@ -313,8 +317,9 @@ function DecisionForm({
 }) {
   const correctable = correctableField(item);
   const postable = postKind(item) !== null;
+  const cluster = clusterOf(item);
   const [decision, setDecision] = useState<
-    'ACCEPT' | 'ACCEPT_POST' | 'CORRECT' | 'REJECT' | 'ESCALATE'
+    'ACCEPT' | 'ACCEPT_POST' | 'CORRECT' | 'REJECT' | 'ESCALATE' | 'MARK_AIS_FEEDBACK'
   >(postable ? 'ACCEPT_POST' : 'ACCEPT');
   const [note, setNote] = useState('');
   const [corrected, setCorrected] = useState('');
@@ -377,12 +382,19 @@ function DecisionForm({
 
   const choices: Array<[typeof decision, string]> = [
     ...(postable
-      ? ([['ACCEPT_POST', 'Accept & post to schedule']] as Array<[typeof decision, string]>)
+      ? ([
+          ['ACCEPT_POST', cluster ? 'Merge & post to schedule' : 'Accept & post to schedule'],
+        ] as Array<[typeof decision, string]>)
       : []),
-    ['ACCEPT', 'Accept'],
+    ['ACCEPT', cluster ? 'Merge duplicate (count once)' : 'Accept'],
     ...(correctable ? ([['CORRECT', 'Correct']] as Array<[typeof decision, string]>) : []),
     ['REJECT', 'Reject'],
     ['ESCALATE', 'Escalate'],
+    ...(cluster
+      ? ([['MARK_AIS_FEEDBACK', 'Mark for AIS portal feedback']] as Array<
+          [typeof decision, string]
+        >)
+      : []),
   ];
 
   return (
@@ -409,7 +421,17 @@ function DecisionForm({
           </label>
         ))}
       </fieldset>
-      <p className="small muted">{DECISION_HELP[decision]}</p>
+      <p className="small muted">
+        {
+          DECISION_HELP[
+            cluster && decision === 'ACCEPT'
+              ? 'MERGE'
+              : cluster && decision === 'ACCEPT_POST'
+                ? 'MERGE_POST'
+                : decision
+          ]
+        }
+      </p>
       {decision === 'CORRECT' ? (
         <label className="field" htmlFor={`corrected-${item.id}`}>
           Corrected amount ({correctable?.field})
@@ -519,6 +541,7 @@ function DiscrepancyQueue({
         {totals.total === 1 ? '' : 's'}: {totals.matched} matched, {totals.open} open,{' '}
         {totals.decided} decided.
       </p>
+      <ReconciliationMatrixView summary={run.summary} />
       <label className="inline-choice">
         <input
           type="checkbox"
@@ -571,13 +594,15 @@ function DiscrepancyQueue({
                       <td className="numeric">{item.amountB ?? '—'}</td>
                       <td className="numeric">{item.differenceAmount ?? '—'}</td>
                       <td>
-                        {item.resolutionCode
-                          ? `${RESOLUTION_LABELS[item.resolutionCode] ?? item.resolutionCode}${
-                              item.resolutionNote ? ` — ${item.resolutionNote}` : ''
-                            }`
-                          : item.matchStatus === 'MATCHED'
-                            ? 'No decision needed'
-                            : 'Open'}
+                        {isAisFeedbackMarked(item)
+                          ? `Marked for AIS portal feedback (not sent) — ${(item.resolutionNote ?? '').replace(AIS_FEEDBACK_TAG, '')}`
+                          : item.resolutionCode
+                            ? `${RESOLUTION_LABELS[item.resolutionCode] ?? item.resolutionCode}${
+                                item.resolutionNote ? ` — ${item.resolutionNote}` : ''
+                              }`
+                            : item.matchStatus === 'MATCHED'
+                              ? 'No decision needed'
+                              : 'Open'}
                       </td>
                       <td>
                         {isDecidable(item) ? (

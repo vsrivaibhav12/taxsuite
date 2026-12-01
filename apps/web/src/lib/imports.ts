@@ -133,6 +133,42 @@ export function isDecidable(item: ReconciliationItem): boolean {
   );
 }
 
+export const AIS_FEEDBACK_TAG = '[AIS_FEEDBACK] ';
+
+export interface DuplicateClusterInfo {
+  kind: 'TDS_194A_SFT_OVERLAP' | 'JOINT_HOLDER_SFT';
+  payerName: string;
+  amount: string;
+  countedWithoutMerge: string;
+  sftCount: number;
+  tdsCount: number;
+}
+
+/** The AIS duplicate cluster behind an item, or null for an ordinary item. */
+export function clusterOf(item: ReconciliationItem): DuplicateClusterInfo | null {
+  const raw = item.itemData?.['cluster'];
+  if (raw === null || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const kind = value['kind'];
+  if (kind !== 'TDS_194A_SFT_OVERLAP' && kind !== 'JOINT_HOLDER_SFT') return null;
+  const count = (key: string) => (Array.isArray(value[key]) ? (value[key] as unknown[]).length : 0);
+  return {
+    kind,
+    payerName: String(value['payerName'] ?? ''),
+    amount: String(value['amount'] ?? ''),
+    countedWithoutMerge: String(value['countedWithoutMerge'] ?? ''),
+    sftCount: count('sftFactIds'),
+    tdsCount: count('tdsFactIds'),
+  };
+}
+
+/** True when the preparer marked the item for AIS feedback. A record only: nothing is sent to the portal. */
+export function isAisFeedbackMarked(item: ReconciliationItem): boolean {
+  return (
+    item.resolutionCode === 'ESCALATED' && (item.resolutionNote ?? '').startsWith(AIS_FEEDBACK_TAG)
+  );
+}
+
 export function correctableField(
   item: ReconciliationItem,
 ): { factId: string; field: string } | null {
@@ -220,4 +256,10 @@ export const DECISION_HELP: Readonly<Record<string, string>> = Object.freeze({
   REJECT:
     'Refuses the imported record(s); nothing is confirmed. The entered schedule is not changed.',
   ESCALATE: 'Leaves the imported record(s) as proposals and flags the item for follow-up.',
+  MERGE:
+    'Merges the duplicate so the interest is counted once: the first interest record is confirmed and its repeats are rejected. The tax-deducted (TDS) records are not touched and keep their own credit. The entered schedule is not changed.',
+  MERGE_POST:
+    'Merges the duplicate (interest counted once) and enters that amount in the schedule, linked to its source document. Anything already entered is replaced by it.',
+  MARK_AIS_FEEDBACK:
+    'Records that this AIS line should be raised as feedback on the income-tax portal. Nothing is sent to the portal; submit the feedback there yourself. The imported records stay proposals.',
 });

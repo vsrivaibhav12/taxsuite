@@ -13,6 +13,7 @@ import {
   BooksService,
   NoticeService,
   IntimationService,
+  TdsCrossYearService,
   PortalArtifactIntakeService,
   PortalFetchService,
   tallySourceFromEnv,
@@ -55,6 +56,7 @@ import {
   createCaseAutoAdvanceHook,
   PgBooksRepository,
   PgNoticeRepository,
+  PgTdsCrossYearRepository,
   PgPortalFetchRepository,
   PgAuditLog,
   PgReturnPackageRepository,
@@ -94,6 +96,7 @@ export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
 export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
 export const NOTICE_REPOSITORY = 'NOTICE_REPOSITORY';
+export const TDS_CROSS_YEAR_REPOSITORY = 'TDS_CROSS_YEAR_REPOSITORY';
 export const BOOKS_REPOSITORY = 'BOOKS_REPOSITORY';
 export const PORTAL_FETCH_REPOSITORY = 'PORTAL_FETCH_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
@@ -236,6 +239,11 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       inject: [PG_POOL],
     },
     {
+      provide: TDS_CROSS_YEAR_REPOSITORY,
+      useFactory: (pg: Pool) => new PgTdsCrossYearRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: BOOKS_REPOSITORY,
       useFactory: (pg: Pool): BooksRepository => new PgBooksRepository(pg),
       inject: [PG_POOL],
@@ -288,6 +296,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
         PORTAL_ACQUISITION,
         PORTAL_FETCH_ENABLED,
       ],
+    },
+    {
+      provide: TdsCrossYearService,
+      useFactory: (repository: PgTdsCrossYearRepository, cases: TaxCaseRepository) =>
+        new TdsCrossYearService(repository, cases),
+      inject: [TDS_CROSS_YEAR_REPOSITORY, 'TAX_CASE_REPOSITORY'],
     },
     {
       provide: NoticeService,
@@ -570,6 +584,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     BooksService,
     NoticeService,
     IntimationService,
+    TdsCrossYearService,
     PortalFetchService,
     PortalArtifactIntakeService,
     PortalFetchCoordinator,

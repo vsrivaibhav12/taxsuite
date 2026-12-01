@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module.js';
 import { BooksModule } from './books/books.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { IntimationsModule } from './intimations/intimations.module.js';
+import { TdsCrossYearModule } from './tds-cross-year/tds-cross-year.module.js';
 import { PersistenceModule } from './persistence/persistence.module.js';
 import { PracticeOpsModule } from './practice-ops/practice-ops.module.js';
 import { PortalFetchModule } from './portal-fetch/portal-fetch.module.js';
@@ -36,6 +37,7 @@ import { TaxPeriodsModule } from './tax-periods/tax-periods.module.js';
     BooksModule,
     NoticesModule,
     IntimationsModule,
+    TdsCrossYearModule,
   ],
 })
 export class AppModule {}
