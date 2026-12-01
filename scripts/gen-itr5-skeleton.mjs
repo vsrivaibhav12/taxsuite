@@ -9,21 +9,21 @@ const bytes = readFileSync(schemaPath);
 const schema = JSON.parse(bytes.toString('utf8'));
 const defs = schema.definitions;
 const SECTIONS = [
-  "PARTA_BS",
-  "PARTA_PL",
-  "ManufacturingAccount",
-  "TradingAccount",
-  "PARTA_OI",
-  "CorpScheduleBP",
-  "ScheduleDPM",
-  "ScheduleDOA",
-  "ScheduleDEP",
-  "ScheduleCYLA",
-  "ScheduleBFLA",
-  "ScheduleCFL",
-  "ScheduleVIA",
-  "PartB-TI",
-  "PartB_TTI",
+  'PARTA_BS',
+  'PARTA_PL',
+  'ManufacturingAccount',
+  'TradingAccount',
+  'PARTA_OI',
+  'CorpScheduleBP',
+  'ScheduleDPM',
+  'ScheduleDOA',
+  'ScheduleDEP',
+  'ScheduleCYLA',
+  'ScheduleBFLA',
+  'ScheduleCFL',
+  'ScheduleVIA',
+  'PartB-TI',
+  'PartB_TTI',
 ];
 
 function resolve(node) {

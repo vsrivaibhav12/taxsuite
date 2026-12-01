@@ -41,4 +41,9 @@ export type {
 export { buildItr3Ay2026_27Draft } from './itr3-ay2026-27';
 export * from './round-trip';
 export { buildItr5Ay2026_27Draft } from './itr5-ay2026-27';
-export type { Itr5DraftInput, Itr5DraftResult, Itr5FirmIdentity, Itr5Partner } from './itr5-ay2026-27';
+export type {
+  Itr5DraftInput,
+  Itr5DraftResult,
+  Itr5FirmIdentity,
+  Itr5Partner,
+} from './itr5-ay2026-27';

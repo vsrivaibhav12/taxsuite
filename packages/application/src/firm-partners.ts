@@ -114,7 +114,10 @@ export interface CaseSummaryRow {
 
 export interface FirmPartnerRepository {
   /** The case with its client's kind, or null when it is not in the firm. */
-  findCaseWithKind(firmId: UUID, caseId: UUID): Promise<(CaseSummaryRow & { clientKind: string }) | null>;
+  findCaseWithKind(
+    firmId: UUID,
+    caseId: UUID,
+  ): Promise<(CaseSummaryRow & { clientKind: string }) | null>;
   clientKind(firmId: UUID, clientId: UUID): Promise<string | null>;
   listPartners(
     firmId: UUID,
@@ -130,17 +133,32 @@ export interface FirmPartnerRepository {
   /** Supersedes pending proposals of another payload, inserts the new ones (idempotent on the hash). */
   storeProposals(
     firmId: UUID,
-    input: { firmClientId: UUID; firmCaseId: UUID; payloadHash: string; items: NewProposal[]; actorId: UUID },
+    input: {
+      firmClientId: UUID;
+      firmCaseId: UUID;
+      payloadHash: string;
+      items: NewProposal[];
+      actorId: UUID;
+    },
   ): Promise<ProposalRecord[]>;
   listForFirmCase(firmId: UUID, firmCaseId: UUID): Promise<ProposalRecord[]>;
-  listForPartnerClient(firmId: UUID, partnerClientId: UUID, status?: ProposalStatus): Promise<ProposalRecord[]>;
+  listForPartnerClient(
+    firmId: UUID,
+    partnerClientId: UUID,
+    status?: ProposalStatus,
+  ): Promise<ProposalRecord[]>;
   findProposal(firmId: UUID, proposalId: UUID): Promise<ProposalRecord | null>;
   /** Moves a PENDING proposal to ACCEPTED or REJECTED; null when the version or status no longer matches. */
   decide(
     firmId: UUID,
     proposalId: UUID,
     expectedVersion: number,
-    decision: { status: 'ACCEPTED' | 'REJECTED'; actorId: UUID; note: string | null; caseId: UUID | null },
+    decision: {
+      status: 'ACCEPTED' | 'REJECTED';
+      actorId: UUID;
+      note: string | null;
+      caseId: UUID | null;
+    },
   ): Promise<ProposalRecord | null>;
   recordAcceptedItems(firmId: UUID, proposalId: UUID, itemIds: UUID[]): Promise<void>;
   reopen(firmId: UUID, proposalId: UUID): Promise<void>;
@@ -148,12 +166,23 @@ export interface FirmPartnerRepository {
   findPartnerCaseForPeriod(firmId: UUID, clientId: UUID, taxPeriodId: UUID): Promise<UUID | null>;
   audit(
     firmId: UUID,
-    event: { actorId: UUID; caseId: UUID | null; entityId: UUID; actionCode: string; after: unknown; correlationId?: string },
+    event: {
+      actorId: UUID;
+      caseId: UUID | null;
+      entityId: UUID;
+      actionCode: string;
+      after: unknown;
+      correlationId?: string;
+    },
   ): Promise<void>;
 }
 
 export interface IncomeItemWriter {
-  createIncomeItem(actor: ActorContext, caseId: UUID, input: IncomeItemInput): Promise<{ id: UUID }>;
+  createIncomeItem(
+    actor: ActorContext,
+    caseId: UUID,
+    input: IncomeItemInput,
+  ): Promise<{ id: UUID }>;
 }
 
 export interface DistributionResult {
@@ -175,7 +204,8 @@ function bad(path: string, message: string): never {
 }
 
 function money(value: string, path: string, allowNegative = false): string {
-  if (typeof value !== 'string' || !MONEY.test(value.trim())) bad(path, `${path} must be a decimal string`);
+  if (typeof value !== 'string' || !MONEY.test(value.trim()))
+    bad(path, `${path} must be a decimal string`);
   if (!allowNegative && value.trim().startsWith('-')) bad(path, `${path} cannot be negative`);
   return value.trim();
 }
@@ -208,10 +238,12 @@ export class FirmPartnerService {
     await this.requireFirmClient(actor, clientId);
     const keys = new Set<string>();
     const clean = rows.map((row, i) => {
-      if (!row.key || keys.has(row.key)) bad(`/partners/${i}/key`, 'each partner needs a unique key');
+      if (!row.key || keys.has(row.key))
+        bad(`/partners/${i}/key`, 'each partner needs a unique key');
       keys.add(row.key);
       if (!row.partnerName?.trim()) bad(`/partners/${i}/partnerName`, 'partnerName is required');
-      if (!PERCENT.test(row.profitSharePercent)) bad(`/partners/${i}/profitSharePercent`, 'profitSharePercent must be 0 to 100');
+      if (!PERCENT.test(row.profitSharePercent))
+        bad(`/partners/${i}/profitSharePercent`, 'profitSharePercent must be 0 to 100');
       return {
         ...row,
         partnerName: row.partnerName.trim(),
@@ -221,16 +253,22 @@ export class FirmPartnerService {
       };
     });
     for (const [i, link] of links.entries()) {
-      if (!keys.has(link.partnerKey)) bad(`/links/${i}/partnerKey`, 'partnerKey is not one of the partners');
+      if (!keys.has(link.partnerKey))
+        bad(`/links/${i}/partnerKey`, 'partnerKey is not one of the partners');
       if (link.linkedPartnerKey && !keys.has(link.linkedPartnerKey)) {
         bad(`/links/${i}/linkedPartnerKey`, 'linkedPartnerKey is not one of the partners');
       }
-      if (!link.linkedPartnerKey && !link.linkedClientId) bad(`/links/${i}`, 'a link needs a linked partner or a linked client');
+      if (!link.linkedPartnerKey && !link.linkedClientId)
+        bad(`/links/${i}`, 'a link needs a linked partner or a linked client');
     }
     return this.repository.replacePartners(actor.firmId, clientId, clean, links, actor.userId);
   }
 
-  async distribute(actor: ActorContext, firmCaseId: UUID, figures: FirmFigures): Promise<DistributionResult> {
+  async distribute(
+    actor: ActorContext,
+    firmCaseId: UUID,
+    figures: FirmFigures,
+  ): Promise<DistributionResult> {
     const taxCase = await this.repository.findCaseWithKind(actor.firmId, firmCaseId);
     if (!taxCase) throw new ServiceError('NOT_FOUND', 'Tax case not found in this firm');
     if (!(FIRM_CLIENT_KINDS as readonly string[]).includes(taxCase.clientKind)) {
@@ -269,14 +307,28 @@ export class FirmPartnerService {
     const clubbing = clubbingCandidates(computation.partners, partnerLinks);
     const unlinked = partners.filter((p) => p.partnerClientId === null).map((p) => p.partnerName);
     if (blockers.length > 0) {
-      return { status: 'BLOCKED', computation, issues: computation.issues, proposals: [], unlinkedPartners: unlinked, clubbing };
+      return {
+        status: 'BLOCKED',
+        computation,
+        issues: computation.issues,
+        proposals: [],
+        unlinkedPartners: unlinked,
+        clubbing,
+      };
     }
-    const payloadHash = sha256Canonical({ firmCaseId, figures: clean, computation, links: partnerLinks });
+    const payloadHash = sha256Canonical({
+      firmCaseId,
+      figures: clean,
+      computation,
+      links: partnerLinks,
+    });
     const items: NewProposal[] = [];
     for (const allocation of computation.partners) {
       const partner = partners.find((p) => p.id === allocation.partnerKey);
       if (!partner || partner.partnerClientId === null) continue;
-      const stake = (Number(allocation.remunerationAllowed) + Number(allocation.interestAllowed)).toFixed(2);
+      const stake = (
+        Number(allocation.remunerationAllowed) + Number(allocation.interestAllowed)
+      ).toFixed(2);
       const basis = {
         firmCaseId,
         payloadHash,
@@ -331,7 +383,14 @@ export class FirmPartnerService {
       after: { payloadHash, proposals: proposals.length },
       ...(actor.correlationId !== undefined ? { correlationId: actor.correlationId } : {}),
     });
-    return { status: 'PROPOSED', computation, issues: computation.issues, proposals, unlinkedPartners: unlinked, clubbing };
+    return {
+      status: 'PROPOSED',
+      computation,
+      issues: computation.issues,
+      proposals,
+      unlinkedPartners: unlinked,
+      clubbing,
+    };
   }
 
   async listForFirmCase(actor: ActorContext, firmCaseId: UUID) {
@@ -361,22 +420,32 @@ export class FirmPartnerService {
     const proposal = await this.repository.findProposal(actor.firmId, proposalId);
     if (!proposal) throw new ServiceError('NOT_FOUND', 'Proposal not found in this firm');
     if (proposal.status !== 'PENDING') {
-      throw new ServiceError('CONFLICT', `The proposal is ${proposal.status} and can no longer be decided`);
+      throw new ServiceError(
+        'CONFLICT',
+        `The proposal is ${proposal.status} and can no longer be decided`,
+      );
     }
     if (input.note && input.note.length > 2000) bad('/note', 'note is too long');
     if (input.decision === 'REJECT') {
-      const rejected = await this.repository.decide(actor.firmId, proposalId, input.expectedVersion, {
-        status: 'REJECTED',
-        actorId: actor.userId,
-        note: input.note ?? null,
-        caseId: null,
-      });
-      if (!rejected) throw new ServiceError('PRECONDITION_FAILED', 'The proposal changed; reload it');
+      const rejected = await this.repository.decide(
+        actor.firmId,
+        proposalId,
+        input.expectedVersion,
+        {
+          status: 'REJECTED',
+          actorId: actor.userId,
+          note: input.note ?? null,
+          caseId: null,
+        },
+      );
+      if (!rejected)
+        throw new ServiceError('PRECONDITION_FAILED', 'The proposal changed; reload it');
       await this.record(actor, rejected, 'FIRM_PROPOSAL_REJECTED');
       return rejected;
     }
 
-    if (proposal.partnerClientId === null) bad('/proposal', 'The proposal has no partner client to receive it');
+    if (proposal.partnerClientId === null)
+      bad('/proposal', 'The proposal has no partner client to receive it');
     // The target case: the one named, or the partner's case for the firm case's period.
     let targetCaseId = input.partnerCaseId ?? null;
     if (targetCaseId === null) {
@@ -389,13 +458,20 @@ export class FirmPartnerService {
         );
       }
     }
-    if (targetCaseId === null) bad('/partnerCaseId', 'Choose the partner’s case that should receive this item');
+    if (targetCaseId === null)
+      bad('/partnerCaseId', 'Choose the partner’s case that should receive this item');
     const target = await this.repository.findCase(actor.firmId, targetCaseId);
     if (!target || target.clientId !== proposal.partnerClientId) {
       throw new ServiceError('NOT_FOUND', 'That case does not belong to the partner');
     }
-    if (proposal.kind === 'REMUNERATION_AND_INTEREST' && !NATURE_CODE.test(input.natureOfBusiness ?? '')) {
-      bad('/natureOfBusiness', 'natureOfBusiness (the five-digit business code) is required to accept remuneration and interest');
+    if (
+      proposal.kind === 'REMUNERATION_AND_INTEREST' &&
+      !NATURE_CODE.test(input.natureOfBusiness ?? '')
+    ) {
+      bad(
+        '/natureOfBusiness',
+        'natureOfBusiness (the five-digit business code) is required to accept remuneration and interest',
+      );
     }
 
     // Claim the decision first (optimistic version), then write; a failed write reopens it.
@@ -419,7 +495,11 @@ export class FirmPartnerService {
               taxableAmount: '0.00',
               description: 'Partner’s share in the firm’s total income, exempt under s.10(2A)',
               sourceReference: reference,
-              details: { origin: 'FIRM_PROPOSAL', proposalId: proposal.id, payloadHash: proposal.payloadHash },
+              details: {
+                origin: 'FIRM_PROPOSAL',
+                proposalId: proposal.id,
+                payloadHash: proposal.payloadHash,
+              },
             })
           : await this.incomeItems.createIncomeItem(actor, targetCaseId, {
               headCode: 'BUSINESS_PROFESSION',
@@ -428,7 +508,8 @@ export class FirmPartnerService {
               grossAmount: proposal.amount,
               exemptAmount: '0.00',
               taxableAmount: proposal.amount,
-              description: 'Remuneration and interest allowed to the firm under s.40(b), income under s.28(v)',
+              description:
+                'Remuneration and interest allowed to the firm under s.40(b), income under s.28(v)',
               sourceReference: reference,
               details: {
                 scheme: 'BOOKS',
@@ -450,7 +531,11 @@ export class FirmPartnerService {
     return done;
   }
 
-  private async record(actor: ActorContext, proposal: ProposalRecord, actionCode: string): Promise<void> {
+  private async record(
+    actor: ActorContext,
+    proposal: ProposalRecord,
+    actionCode: string,
+  ): Promise<void> {
     await this.repository.audit(actor.firmId, {
       actorId: actor.userId,
       caseId: proposal.acceptedCaseId,

@@ -171,7 +171,6 @@ export function mapTradingAndManufacturing(
     tradingCredits - openingStock - purchases - directExpenses - goodsProduced,
   );
 
-
   return { grossProfit, factoryDepreciation };
 }
 
