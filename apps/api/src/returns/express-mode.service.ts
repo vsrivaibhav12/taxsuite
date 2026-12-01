@@ -68,8 +68,8 @@ export class ExpressModeService {
       }>(
         `SELECT p.tax_case_id, p.form_code, p.created_by,
                 c.client_id, c.tax_period_id,
-                r.output_snapshot ->> 'totalIncome' AS total_income,
-                r.output_snapshot -> 'incomeByHead' ->> 'CAPITAL_GAINS' AS gains_head
+                r.output_snapshot -> 'output' ->> 'totalIncome' AS total_income,
+                r.output_snapshot -> 'output' -> 'incomeByHead' ->> 'CAPITAL_GAINS' AS gains_head
            FROM return_packages p
            JOIN tax_cases c ON c.id = p.tax_case_id
            LEFT JOIN calculation_runs r ON r.id = p.calculation_run_id

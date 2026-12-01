@@ -110,13 +110,17 @@ export class FirmExpressPolicyService {
     const enabled = input.expressModeEnabled ?? before.expressModeEnabled;
     // Enabling without a limit would silently make every return ineligible; say so up front.
     if (enabled && limit === null) {
-      throw new ServiceError('VALIDATION_FAILED', 'Set an income limit before enabling Express Mode', [
-        {
-          path: '/expressIncomeLimit',
-          code: 'REQUIRED',
-          message: 'Express Mode needs a total-income limit; without one no return is eligible',
-        },
-      ]);
+      throw new ServiceError(
+        'VALIDATION_FAILED',
+        'Set an income limit before enabling Express Mode',
+        [
+          {
+            path: '/expressIncomeLimit',
+            code: 'REQUIRED',
+            message: 'Express Mode needs a total-income limit; without one no return is eligible',
+          },
+        ],
+      );
     }
     const saved = await this.repository.save({
       firmId: actor.firmId,

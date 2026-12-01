@@ -82,10 +82,7 @@ export function evaluateCollectingAdvance(facts: AutoAdvanceFacts): AutoAdvanceD
   if (live.length === 0) return stay('NO_DOCUMENTS');
   if (inFlight > 0) return stay('DOCUMENTS_IN_FLIGHT');
   if (failed > 0) return stay('DOCUMENT_FAILED');
-  if (
-    !Number.isInteger(facts.pendingExtractedFactCount) ||
-    facts.pendingExtractedFactCount !== 0
-  ) {
+  if (!Number.isInteger(facts.pendingExtractedFactCount) || facts.pendingExtractedFactCount !== 0) {
     return stay('EXTRACTED_FACTS_PENDING');
   }
   if (!Number.isInteger(facts.proposedTaxFactCount) || facts.proposedTaxFactCount !== 0) {

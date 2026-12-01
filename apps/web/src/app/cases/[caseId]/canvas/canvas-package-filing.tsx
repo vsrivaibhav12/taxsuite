@@ -10,6 +10,7 @@ type PackageView = components['schemas']['ReturnPackage'];
 type ValidationReport = components['schemas']['ValidationReport'];
 type FilingRecord = components['schemas']['FilingRecord'];
 type FilingStatus = components['schemas']['FilingRecordInput']['filingStatus'];
+type ExpressEligibility = components['schemas']['ExpressEligibility'];
 
 const API = '/api/v1';
 
@@ -48,6 +49,7 @@ export function CanvasPackageFiling({
   const [view, setView] = useState<PackageView | null>(null);
   const [records, setRecords] = useState<FilingRecord[]>([]);
   const [report, setReport] = useState<ValidationReport | null>(null);
+  const [express, setExpress] = useState<ExpressEligibility | null>(null);
   const [note, setNote] = useState('');
   const [ackNumber, setAckNumber] = useState('');
   const [ackStatus, setAckStatus] = useState<FilingStatus>('SUBMITTED');
@@ -60,9 +62,10 @@ export function CanvasPackageFiling({
   const load = useCallback(async () => {
     const seq = ++seqRef.current;
     try {
-      const [packageResponse, recordsResponse] = await Promise.all([
+      const [packageResponse, recordsResponse, expressResponse] = await Promise.all([
         apiFetch(`${API}/return-packages/${packageId}`),
         apiFetch(`${API}/return-packages/${packageId}/filing-records`),
+        apiFetch(`${API}/return-packages/${packageId}/express-eligibility`),
       ]);
       if (seq !== seqRef.current) return;
       if (!packageResponse.ok) {
@@ -70,6 +73,10 @@ export function CanvasPackageFiling({
         return;
       }
       setView((await packageResponse.json()) as PackageView);
+      // Express is optional: when the check cannot be read the strict flow is all that shows.
+      setExpress(
+        expressResponse.ok ? ((await expressResponse.json()) as ExpressEligibility) : null,
+      );
       if (recordsResponse.ok) {
         const body = (await recordsResponse.json()) as { items: FilingRecord[] };
         if (seq === seqRef.current) setRecords(body.items);
@@ -147,25 +154,47 @@ export function CanvasPackageFiling({
       },
     );
 
+  async function saveDownload(response: Response) {
+    const blob = await response.blob();
+    const name = filenameFrom(
+      response.headers.get('content-disposition'),
+      `return-package-${view?.formCode ?? 'itr'}-v${view?.packageVersion ?? 1}.json`,
+    );
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`Downloaded ${name}. Upload it on the income-tax portal yourself.`);
+  }
+
   const download = () =>
+    call('download', () => apiFetch(`${API}/return-packages/${packageId}/download`), saveDownload);
+
+  /**
+   * One click instead of validate, note, sign off and download. The server re-checks eligibility,
+   * keeps the preparer out, binds the sign-off to this payload hash and gates the download, so
+   * this only saves clicks.
+   */
+  const expressSignOff = () =>
     call(
-      'download',
-      () => apiFetch(`${API}/return-packages/${packageId}/download`),
-      async (response) => {
-        const blob = await response.blob();
-        const name = filenameFrom(
-          response.headers.get('content-disposition'),
-          `return-package-${view?.formCode ?? 'itr'}-v${view?.packageVersion ?? 1}.json`,
-        );
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = name;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        URL.revokeObjectURL(url);
-        setNotice(`Downloaded ${name}. Upload it on the income-tax portal yourself.`);
+      'express',
+      () =>
+        apiFetch(`${API}/return-packages/${packageId}/express-approve`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ payloadSha256 }),
+        }),
+      async () => {
+        const file = await apiFetch(`${API}/return-packages/${packageId}/download`);
+        if (!file.ok) {
+          setError(await problemText(file));
+          return;
+        }
+        await saveDownload(file);
       },
     );
 
@@ -252,12 +281,48 @@ export function CanvasPackageFiling({
             <li key={`${issue.code}-${issue.path ?? ''}-${index}`}>
               <span>{issue.message}</span>
               <span className="canvas-faint canvas-small">
-                {issue.severity.toLowerCase()} · {issue.code}
-                {issue.path ? ` · ${issue.path}` : ''}
+                {issue.severity.toLowerCase()} Â· {issue.code}
+                {issue.path ? ` Â· ${issue.path}` : ''}
               </span>
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {express && !approved && !locked && !view.superseded ? (
+        <div className="canvas-express" data-available={express.available ? 'yes' : 'no'}>
+          <h4>Express sign-off</h4>
+          {express.available ? (
+            <>
+              <p className="canvas-faint canvas-small">
+                Validates if needed, signs off against this exact payload and downloads it. A person
+                other than the preparer still signs, and the server re-checks everything.
+              </p>
+              <button
+                type="button"
+                className="canvas-drawer-btn canvas-primary"
+                disabled={!idle}
+                onClick={() => void expressSignOff()}
+              >
+                {busy === 'express' ? 'Signing off…' : 'Express: sign off and download'}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="canvas-faint canvas-small">
+                Express is not available for this return. Use the full steps below.
+              </p>
+              <ul className="canvas-list" aria-label="Why Express is not available">
+                {express.reasons.map((reason) => (
+                  <li key={reason.code}>
+                    <span>{reason.message}</span>
+                    <span className="canvas-faint canvas-small">{reason.code}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       ) : null}
 
       {canDecide ? (
@@ -312,11 +377,11 @@ export function CanvasPackageFiling({
                 <li key={record.id}>
                   <span>
                     {record.filingStatus.replace(/_/g, ' ').toLowerCase()}
-                    {record.acknowledgementNumber ? ` · Ack ${record.acknowledgementNumber}` : ''}
+                    {record.acknowledgementNumber ? ` Â· Ack ${record.acknowledgementNumber}` : ''}
                   </span>
                   <span className="canvas-faint canvas-small">
                     {formatDateTime(record.createdAt)}
-                    {record.note ? ` · ${record.note}` : ''}
+                    {record.note ? ` Â· ${record.note}` : ''}
                   </span>
                 </li>
               ))}
