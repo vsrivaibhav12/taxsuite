@@ -4,7 +4,13 @@ export type ReturnDraft = components['schemas']['ReturnDraft'];
 type MappingEntry = ReturnDraft['mapping'][number];
 type Issue = ReturnDraft['validation']['issues'][number];
 
-const ROOT = '/ITR/ITR1/';
+/** `/ITR/ITR1/` through `/ITR/ITR4/`: the form root every draft pointer starts with. */
+const ROOT_PATTERN = /^\/ITR\/ITR[1-4]\//;
+
+/** A draft pointer without its form root, for compact display. */
+export function stripFormRoot(pointer: string): string {
+  return pointer.replace(ROOT_PATTERN, '');
+}
 
 /** Plain-language meaning of each mapping status, shown beside the coverage table. */
 export const MAPPING_STATUS_LABEL: Record<MappingEntry['status'], string> = {
@@ -19,10 +25,10 @@ export function isFilled(entry: MappingEntry): boolean {
   return entry.status === 'MAPPED_DIRECT' || entry.status === 'MAPPED_DERIVED';
 }
 
-/** The ITR-1 section a JSON pointer belongs to, for example `ITR1_IncomeDeductions`. */
+/** The form section a JSON pointer belongs to, for example `ITR1_IncomeDeductions` or `ScheduleS`. */
 export function sectionOf(pointer: string): string {
-  if (!pointer.startsWith(ROOT)) return 'Document';
-  const [section] = pointer.slice(ROOT.length).split('/');
+  if (!ROOT_PATTERN.test(pointer)) return 'Document';
+  const [section] = stripFormRoot(pointer).split('/');
   return section || 'Document';
 }
 
@@ -34,7 +40,7 @@ export interface SectionSummary {
   schemaIssues: number;
 }
 
-/** One row per ITR-1 section so a reviewer sees where the draft is thin. */
+/** One row per form section so a reviewer sees where the draft is thin. */
 export function summariseSections(draft: ReturnDraft): SectionSummary[] {
   const rows = new Map<string, SectionSummary>();
   const row = (section: string): SectionSummary => {

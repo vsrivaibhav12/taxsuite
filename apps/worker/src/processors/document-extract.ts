@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ExtractionService } from '@taxsuite/application';
-import { PgWorkflowRepository, assertRestrictedDatabaseRole, createPool } from '@taxsuite/database';
+import {
+  PgWorkflowRepository,
+  assertRestrictedDatabaseRole,
+  createCaseAutoAdvanceHook,
+  createPool,
+} from '@taxsuite/database';
 import { createProductionExtractionExecutor } from '@taxsuite/document-ingestion';
 import {
   UnconfiguredFieldProtector,
@@ -59,6 +64,7 @@ function extractionService(): Promise<ExtractionService> {
       objectStorageFromEnv(),
       createProductionExtractionExecutor(),
       { provider: repository, protector: protectorFromEnv() },
+      createCaseAutoAdvanceHook(pool),
     );
   })();
   return service;

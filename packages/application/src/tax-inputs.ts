@@ -9,6 +9,7 @@ import type {
 } from '@taxsuite/domain';
 import { isCapitalGainsLossHead, isCatalogueDeductionCode } from '@taxsuite/domain';
 import { canonicalJson } from './canonical';
+import type { CaseChangeHook } from './case-auto-advance';
 import type { RuleReleaseSummary } from './computations';
 import type {
   DeductionClaimRecord,
@@ -848,6 +849,7 @@ export class TaxInputService {
     private readonly workflow: WorkflowRepository,
     private readonly cases: TaxCaseRepository,
     private readonly releases: ElectionDefinitionSource,
+    private readonly onCaseChanged?: CaseChangeHook,
   ) {}
 
   /**
@@ -1010,7 +1012,23 @@ export class TaxInputService {
       sourceDocumentId: record.sourceDocumentId,
       sourceReference: record.sourceReference,
     });
+    await this.startCollecting(actor, caseId);
     return record;
+  }
+
+  /**
+   * The first income item on a draft case means information is now being collected, so the case
+   * moves from DRAFT to COLLECTING without a separate click. Best effort: a concurrent edit or a
+   * refusal never fails the entry that triggered it, and only DRAFT is ever advanced.
+   */
+  private async startCollecting(actor: ActorContext, caseId: UUID): Promise<void> {
+    try {
+      const current = await this.cases.findById(actor.firmId, caseId);
+      if (!current || current.status !== 'DRAFT') return;
+      await this.cases.update(actor.firmId, caseId, { status: 'COLLECTING' }, current.version);
+    } catch {
+      // The preparer can still start collecting from the case header.
+    }
   }
 
   async updateIncomeItem(
@@ -1535,6 +1553,7 @@ export class TaxInputService {
       sourceDocumentId: record.sourceDocumentId,
       sourceReference: record.sourceReference,
     });
+    await this.onCaseChanged?.(actor.firmId, caseId, actor.userId, 'TAX_FACT_CONFIRMED');
     return record;
   }
 
@@ -2023,6 +2042,8 @@ function stripDeduction(item: DeductionClaimRecord) {
     sourceDocumentId: item.sourceDocumentId,
     sourceReference: item.sourceReference,
     reviewerNote: item.reviewerNote,
+    // The engine's 80D split, 80G category and 80CCD(2) Basic+DA limits are read from here.
+    details: item.details,
     version: item.version,
   };
 }

@@ -2,7 +2,11 @@ import type { IncomeItem, TaxCaseInput, TaxFact } from '@taxsuite/domain';
 import { describe, expect, it } from 'vitest';
 import { IssueCollector } from '../computation/blockers';
 import { syntheticInput, withFyPeriodCode } from '../computation/test-support';
-import { reconcileBooksWithStatements, statementsFromInput } from './statements-input';
+import {
+  reconcileBooksWithStatements,
+  statementsFromInput,
+  withDerivedBooksFigures,
+} from './statements-input';
 
 /**
  * One source of profit (assumption A-097, owner-unverified): with a confirmed trial balance in the
@@ -89,6 +93,29 @@ function codes(overrides: Partial<TaxCaseInput>): string[] {
   reconcileBooksWithStatements({ input: input(overrides), issues });
   return issues.list().map((entry) => entry.code);
 }
+
+describe('derived book figures', () => {
+  it('fills profit and depreciation from the trial balance when none were typed', () => {
+    const bare = input({ incomeItems: [item(2, {})] });
+    const derived = withDerivedBooksFigures(bare);
+    expect(derived.incomeItems[0]?.details['netProfitPerBooks']).toBe('100000.00');
+    expect(derived.incomeItems[0]?.details['bookDepreciation']).toBe('0.00');
+    // Nothing typed twice, so nothing can differ.
+    const issues = new IssueCollector();
+    reconcileBooksWithStatements({ input: bare, issues });
+    expect(issues.list().map((entry) => entry.code)).toEqual([]);
+  });
+
+  it('leaves a typed figure alone so a difference still blocks', () => {
+    const typed = input({ incomeItems: [item(2, { netProfitPerBooks: '120000.00' })] });
+    expect(withDerivedBooksFigures(typed).incomeItems[0]?.details['netProfitPerBooks']).toBe(
+      '120000.00',
+    );
+    expect(codes({ incomeItems: [item(2, { netProfitPerBooks: '120000.00' })] })).toContain(
+      'BOOKS_PROFIT_MISMATCH',
+    );
+  });
+});
 
 describe('one source of profit', () => {
   it('accepts a profit and depreciation that equal the statements', () => {

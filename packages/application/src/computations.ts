@@ -866,7 +866,8 @@ function toDeduction(raw: Record<string, unknown>): DeductionClaim {
       raw['evidenceStatus'],
       'deduction.evidenceStatus',
     ) as DeductionClaim['evidenceStatus'],
-    details: {},
+    // Snapshots frozen before details were included hold none; the engine then sees an empty object.
+    details: objectOf(raw['details']),
   };
 }
 

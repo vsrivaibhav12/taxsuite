@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MANUAL_ENTRY_REFERENCE,
   buildDeductionSchedulePayload,
+  cleanDetails,
+  detailsProblem,
   deductionSchedulePatchForChanges,
   deductionScheduleSchema,
   isCatalogueCode,
@@ -73,5 +75,53 @@ describe('deduction schedule payload', () => {
         evidenceStatus: 'SUPPORTED',
       }),
     ).toEqual({ evidenceStatus: 'SUPPORTED' });
+  });
+});
+
+describe('deduction details', () => {
+  it('keeps only the fields a provision defines and drops empty ones', () => {
+    expect(
+      cleanDetails('SEC_80D', {
+        selfFamilyPremium: ' 20000.00 ',
+        parentsPremium: '',
+        parentsSenior: true,
+        selfFamilySenior: false,
+        notAField: 'x',
+      }),
+    ).toEqual({ selfFamilyPremium: '20000.00', parentsSenior: true });
+    expect(cleanDetails('SEC_80C', { selfFamilyPremium: '1.00' })).toEqual({});
+    expect(cleanDetails('SEC_80E', { loanPeriodYears: '3' })).toEqual({ loanPeriodYears: 3 });
+  });
+
+  it('rejects a detail amount that is not exact paise', () => {
+    expect(detailsProblem('SEC_80CCD_2', { basicAndDaAmount: '12.345' })).toMatchObject({
+      key: 'basicAndDaAmount',
+    });
+    expect(detailsProblem('SEC_80CCD_2', { basicAndDaAmount: '600000.00' })).toBeNull();
+    expect(
+      deductionScheduleSchema.safeParse({
+        ...form,
+        provisionCode: 'SEC_80G',
+        details: { cashAmount: 'abc' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('sends details with a new claim and only when they changed', () => {
+    const withDetails = {
+      ...form,
+      provisionCode: 'SEC_80D' as const,
+      details: { parentsPremium: '25000.00' },
+    };
+    expect(buildDeductionSchedulePayload(withDetails).details).toEqual({
+      parentsPremium: '25000.00',
+    });
+    expect(deductionSchedulePatchForChanges(withDetails, withDetails)).toBeNull();
+    expect(
+      deductionSchedulePatchForChanges(withDetails, {
+        ...withDetails,
+        details: { parentsPremium: '30000.00' },
+      }),
+    ).toEqual({ details: { parentsPremium: '30000.00' } });
   });
 });

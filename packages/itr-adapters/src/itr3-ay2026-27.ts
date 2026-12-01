@@ -240,13 +240,13 @@ export function buildItr3Ay2026_27Draft(request: ItrDraftInput): ItrDraftResult 
   } else {
     const statements = mapStatements(b, base, built.statements);
     const credited = built.statements.profitAndLoss.otherIncome;
-    const otherCredited = Math.round(
-      credited.rent
-        .plus(credited.dividend)
-        .plus(credited.interest)
-        .plus(credited.fixedAssetProfit)
-        .toNumber(),
-    );
+    // Whole rupees, half-up, rounded as a Decimal so no float ever carries the figure.
+    const otherCredited = credited.rent
+      .plus(credited.dividend)
+      .plus(credited.interest)
+      .plus(credited.fixedAssetProfit)
+      .toDecimalPlaces(0, 4)
+      .toNumber();
     const business = mapBusiness(b, base, {
       input,
       computation,

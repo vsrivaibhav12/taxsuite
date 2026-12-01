@@ -341,7 +341,7 @@ describe('Chapter VI-A deductions', () => {
     expect(formatDecimal(result.totalAllowed)).toBe('25000.00');
   });
 
-  it('excludes cash donations above the 80G cash limit', () => {
+  it('disallows a cash donation above the 80G cash limit in full (s.80G(5D))', () => {
     const input = syntheticInput({
       deductions: [
         {
@@ -367,8 +367,8 @@ describe('Chapter VI-A deductions', () => {
       issues,
       context: defaultContext,
     });
-    // Eligible cash is Rs 2,000; the excess Rs 3,000 is excluded.
-    expect(formatDecimal(result.totalAllowed)).toBe('2000.00');
+    // Cash above the Rs 2,000 limit is not trimmed to the limit; the whole sum is disallowed.
+    expect(formatDecimal(result.totalAllowed)).toBe('0.00');
   });
 
   it('enforces the 80CCE aggregate cap across 80C, 80CCC and 80CCD(1)', () => {

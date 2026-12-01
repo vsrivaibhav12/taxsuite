@@ -7,6 +7,7 @@ import {
   MAPPING_STATUS_LABEL,
   groupIssuesBySection,
   isFilled,
+  stripFormRoot,
   summariseSections,
   type ReturnDraft,
 } from '../../../../../../lib/return-draft';
@@ -63,7 +64,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
   if (!draft) {
     return (
       <main id="main-content" className="review-shell">
-        <p>Building the ITR-1 review draft…</p>
+        <p>Building the return review draft…</p>
       </main>
     );
   }
@@ -79,7 +80,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
           <p className="eyebrow">
             Return draft · {draft.formCode} · AY {draft.assessmentYear}
           </p>
-          <h1>ITR-1 review draft</h1>
+          <h1>{draft.formCode} review draft</h1>
           <p className="lede">
             Adapter {draft.adapterVersion} · schema {draft.schemaRelease.schemaVersion} (
             {draft.schemaRelease.approvalStatus.toLowerCase()})
@@ -125,7 +126,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
       </section>
 
       <section className="panel" aria-label="Coverage by section">
-        <h2>Coverage by ITR-1 section</h2>
+        <h2>Coverage by {draft.formCode} section</h2>
         <p className="lede">
           “Filled” values come from the saved computation. “Empty” fields have no source yet, and
           the official schema reports each missing required item.
@@ -178,7 +179,7 @@ export function ReturnDraftReview({ caseId, runId }: { caseId: string; runId: st
               {mapping.map((entry) => (
                 <tr key={`${entry.path}-${entry.status}`}>
                   <th scope="row" className="small">
-                    {entry.path.replace('/ITR/ITR1/', '')}
+                    {stripFormRoot(entry.path)}
                   </th>
                   <td>{MAPPING_STATUS_LABEL[entry.status]}</td>
                   <td className="small">{entry.source}</td>

@@ -241,14 +241,17 @@ test.describe('single-canvas workspace', () => {
     await page.goto(`/cases/${state.computation.caseId}/canvas`);
     const rail = page.getByLabel('Live consequence and governance');
     await expect(rail.getByText('Engineering preview, not a tax result')).toBeVisible();
-    await expect(
-      rail.getByText('manual JSON export only; ERI disabled', { exact: false }),
-    ).toBeVisible();
-    await expect(rail.getByText('Payload hash (R13)')).toBeVisible();
     // Both evaluated regimes come from one run's structured comparison; one is marked applied.
     await expect(rail.getByText(/Old regime/).first()).toBeVisible();
     await expect(rail.getByText(/New regime/).first()).toBeVisible();
     await expect(rail.getByText(/· applied/)).toHaveCount(1);
+    // Provenance sits on the Review tab, collapsed until opened.
+    await rail.getByRole('tab', { name: /^Review/ }).click();
+    await rail.getByText('Audit & provenance').click();
+    await expect(
+      rail.getByText('manual JSON export only; ERI disabled', { exact: false }),
+    ).toBeVisible();
+    await expect(rail.getByText('Payload hash')).toBeVisible();
     // Notices and Ops are backed by their APIs and are no longer gated.
     await expect(page.getByRole('button', { name: 'Notices' })).not.toHaveAttribute(
       'aria-disabled',
@@ -307,7 +310,7 @@ test.describe('single-canvas workspace', () => {
     await page.reload();
     const reloaded = page.getByLabel('80D claimed amount').first();
     await expect(reloaded).toHaveValue('25000.00');
-    await expect(page.getByText('=2000*12+1000')).toBeVisible();
+    await expect(page.locator('small.sheet-state', { hasText: '=2000*12+1000' })).toBeVisible();
 
     // An invalid expression is refused in the cell and nothing is saved.
     await reloaded.fill('=1/3');
@@ -539,6 +542,7 @@ test.describe('single-canvas workspace', () => {
   }) => {
     await page.goto(`/cases/${state.computation.caseId}/canvas`);
     const rail = page.getByLabel('Live consequence and governance');
+    await rail.getByRole('tab', { name: /^Review/ }).click();
     const links = rail.locator('.canvas-check-link');
     await expect(links.first()).toBeVisible();
     const before = await page.locator('.canvas-sheet').evaluate((el) => el.scrollTop);
@@ -597,6 +601,86 @@ test.describe('single-canvas workspace', () => {
     await expect(page.locator('#sheet-house-property').getByText('Flat 402')).toBeVisible();
   });
 
+  test('imports a broker statement onto the capital gains schedule, skipping duplicates and other years', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const csrf = await csrfToken(page);
+    const caseId = await createDraftCase(page.request, csrf, {
+      label: 'Canvas Broker Client',
+      heads: ['SALARY', 'CAPITAL_GAINS'],
+    });
+    await page.goto(`/cases/${caseId}/canvas`);
+
+    const gains = page.locator('#sheet-capital-gains');
+    const statement = [
+      'Symbol,ISIN,Entry Date,Exit Date,Quantity,Buy Value,Sell Value,Profit,Period of Holding',
+      'INFY,INE009A01021,2024-05-10,2025-09-01,10,15000,17250.50,2250.50,479',
+      'TCS,INE467B01029,2025-06-01,2025-12-01,2,7000,6500,-500,183',
+      'OLDSALE,INE000000011,2023-01-01,2025-03-31,1,100,200,100,800',
+      'NIFTY25JUNFUT,,2025-06-01,2025-06-20,50,100,200,100,19',
+    ].join('\n');
+    const file = {
+      name: 'tax-pnl.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(statement),
+    };
+    await gains.getByLabel('Broker statement (.csv)').setInputFiles(file);
+    await expect(
+      gains.getByRole('status').filter({ hasText: '2 trade(s) ready to record' }),
+    ).toBeVisible();
+    await expect(gains.getByText(/outside FY 2025-26/)).toBeVisible();
+    await expect(gains.getByText(/1 F&O row\(s\) not imported/)).toBeVisible();
+    await gains.getByRole('button', { name: 'Record 2 trade(s)' }).click();
+    await expect(gains.getByText('Recorded 2 trade(s) from tax-pnl.csv.')).toBeVisible();
+
+    const listed = await page.request.get(`/api/v1/tax-cases/${caseId}/capital-transactions`);
+    const items = (
+      (await listed.json()) as {
+        items: Array<{ assetIdentifier: string; grossConsideration: string }>;
+      }
+    ).items;
+    expect(items.map((item) => item.assetIdentifier).sort()).toEqual([
+      'INE009A01021',
+      'INE467B01029',
+    ]);
+
+    // The same file again records nothing: both trades are already on the schedule.
+    await page.reload();
+    await gains.getByLabel('Broker statement (.csv)').setInputFiles(file);
+    await expect(
+      gains.getByText(/0 trade\(s\) ready to record, 2 already on the schedule/),
+    ).toBeVisible();
+  });
+
+  test('offers a what-if sandbox, a client summary and a source tag on figures', async ({
+    page,
+  }) => {
+    await page.goto(`/cases/${state.computation.caseId}/canvas`);
+    const rail = page.getByLabel('Live consequence and governance');
+
+    // The sandbox changes a copy only and shows both regimes.
+    await rail.getByText('What if…').click();
+    await rail.getByLabel('Extra salary (₹, negative to reduce)').fill('100000');
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toBeVisible();
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toContainText('OLD');
+    await expect(rail.getByRole('table', { name: 'What-if result' })).toContainText('NEW');
+    await expect(rail.getByText('Nothing here is saved or sent anywhere.')).toBeVisible();
+
+    // The client summary restates the run and says when it is only a draft.
+    await rail.getByRole('tab', { name: /^Review/ }).click();
+    await rail.getByText('Client summary').click();
+    await expect(rail.getByText('Total income').first()).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Copy as message' })).toBeVisible();
+
+    // A figure entered by hand says so; the tag only reports what the record holds.
+    const tag = page.locator('.canvas-prov summary').first();
+    await tag.click();
+    await expect(page.locator('.canvas-prov-body').first()).toContainText(
+      /Entered by hand|Form 16|Linked document|Statement|Prefill/,
+    );
+  });
+
   test('supports spreadsheet keyboard traversal and "+ Add head" in left anchor strip', async ({
     page,
   }) => {
@@ -650,7 +734,7 @@ test.describe('single-canvas workspace', () => {
     await page.getByRole('button', { name: /^Portal JSON/ }).click();
     const portal = page.getByRole('dialog', { name: 'Portal JSON' });
     await expect(portal).toBeVisible();
-    await expect(portal.getByText('ERI submission is disabled (R11/R14)')).toBeVisible();
+    await expect(portal.getByText('ERI submission is disabled')).toBeVisible();
 
     await portal.getByRole('button', { name: /Freeze draft from run #1/ }).click();
     await expect(portal.getByText('Frozen as version 1.')).toBeVisible();
@@ -659,7 +743,7 @@ test.describe('single-canvas workspace', () => {
     await expect(portal.locator('dt', { hasText: 'Payload SHA-256' })).toBeVisible();
 
     // Preparer cannot review their own frozen package (R13).
-    await portal.getByLabel('Note').fill('Self review should be refused');
+    await portal.getByLabel('Note', { exact: true }).fill('Self review should be refused');
     await portal.getByRole('button', { name: 'Record review' }).click();
     await expect(portal.getByRole('alert')).toContainText(/cannot perform package:approve/i);
 
@@ -674,7 +758,9 @@ test.describe('single-canvas workspace', () => {
       const reviewDialog = reviewerPage.getByRole('dialog', { name: 'Review & Sign' });
       await expect(reviewDialog).toBeVisible();
       await expect(reviewDialog.getByText('Payload SHA-256')).toBeVisible();
-      await reviewDialog.getByLabel('Note').fill('Verified frozen payload hash on canvas');
+      await reviewDialog
+        .getByLabel('Note', { exact: true })
+        .fill('Verified frozen payload hash on canvas');
       await reviewDialog.getByRole('button', { name: 'Record review' }).click();
       await expect(
         reviewDialog.getByText('Review recorded against the payload hash.'),

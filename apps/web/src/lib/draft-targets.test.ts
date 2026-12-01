@@ -26,4 +26,14 @@ describe('sheetSectionForPath', () => {
   it('builds a section focus key', () => {
     expect(sectionFocusKey('deductions')).toBe('section:deductions');
   });
+  it('maps ITR-2, ITR-3 and ITR-4 pointers, not only ITR-1', () => {
+    expect(sheetSectionForPath('/ITR/ITR2/ScheduleS/Salaries')).toBe('salary');
+    expect(sheetSectionForPath('/ITR/ITR2/ScheduleCGFor23/CurrYrLosses')).toBe('capital-gains');
+    expect(sheetSectionForPath('/ITR/ITR3/ScheduleOS/IncOthThanOwnRaceHorse')).toBe(
+      'other-sources',
+    );
+    expect(sheetSectionForPath('/ITR/ITR3/ScheduleCFL/TotalOfBFLossesEarlierYrs')).toBe('losses');
+    expect(sheetSectionForPath('/ITR/ITR4/IncomeDeductions/GrossSalary')).toBe('salary');
+    expect(sheetSectionForPath('/ITR/ITR4/PersonalInfo/AssesseeName')).toBe('assessee');
+  });
 });

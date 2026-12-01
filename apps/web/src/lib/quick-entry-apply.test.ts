@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyQuickEntry } from './quick-entry-apply';
 
-const base = { caseId: 'c1', locked: false, deductions: [], credits: [] };
+const base = { caseId: 'c1', locked: false, deductions: [], credits: [], income: [] };
 
 afterEach(() => vi.restoreAllMocks());
 

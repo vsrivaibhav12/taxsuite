@@ -66,8 +66,10 @@ export function computeOtherSourcesIncome(args: {
       if (isBankInterest(item.subheadCode) || item.details['isBankInterest'] === true) {
         bankInterest = bankInterest.plus(itemTaxable);
       }
+      // s.80TTB covers interest on savings and fixed deposits alike; the handler gates on age.
       if (
         isSeniorDepositInterest(item.subheadCode) ||
+        isDepositInterest(item) ||
         item.details['isSeniorCitizenDepositInterest'] === true
       ) {
         seniorDepositInterest = seniorDepositInterest.plus(itemTaxable);
@@ -130,6 +132,22 @@ function normalizeSubhead(subheadCode: string | undefined): string {
 
 function isBankInterest(subheadCode: string | undefined): boolean {
   return normalizeSubhead(subheadCode) === 'BANKINTEREST';
+}
+
+/** Savings-account or fixed-deposit interest, by subhead or by the declared source category. */
+function isDepositInterest(item: {
+  subheadCode?: string | null;
+  details?: Record<string, unknown> | null;
+}): boolean {
+  const category = item.details?.['sourceCategory'];
+  const subhead = normalizeSubhead(item.subheadCode ?? undefined);
+  const declared = normalizeSubhead(typeof category === 'string' ? category : undefined);
+  return (
+    subhead === 'BANKINTEREST' ||
+    subhead === 'FIXEDDEPOSITINTEREST' ||
+    declared === 'SAVINGSACCOUNTINTEREST' ||
+    declared === 'FIXEDDEPOSITINTEREST'
+  );
 }
 
 function isSeniorDepositInterest(subheadCode: string | undefined): boolean {

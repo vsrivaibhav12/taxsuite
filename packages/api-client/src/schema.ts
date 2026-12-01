@@ -1296,6 +1296,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/calculations/{runId}/form-3cd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Form 3CD particulars drafted from the run's books and business income
+         * @description Read-only draft for a chartered accountant, built from the same confirmed trial balance and business-income computation as the ITR-3, so nothing is entered twice. It is not a tax audit report: it is not signed or certified, and there is no signing, export or filing. A clause the data cannot support is NOT_AVAILABLE with its reason, never zero-filled. Clause numbering is ASSUMPTION_OWNER_UNVERIFIED.
+         */
+        get: operations["getForm3cdDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tax-cases/{caseId}/calculations/{runId}/capital-loss-carry-forward": {
         parameters: {
             query?: never;
@@ -1532,6 +1555,68 @@ export interface paths {
         put?: never;
         /** Reviewer approval binds approval to the exact payload hash */
         post: operations["approveReturnPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firm-settings/express-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Firm Express Mode policy (off until an administrator or partner enables it) */
+        get: operations["getFirmExpressPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the Express Mode policy (ADMIN or PARTNER only, audited)
+         * @description Express Mode only removes redundant clicks. It never removes maker-checker, the payload-hash binding or the server-side release gates. Enabling it needs an income limit.
+         */
+        patch: operations["updateFirmExpressPolicy"];
+        trace?: never;
+    };
+    "/return-packages/{packageId}/express-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /** Whether Express sign-off is available for this package and caller, with the reasons if not */
+        get: operations["getReturnPackageExpressEligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/return-packages/{packageId}/express-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate if needed and sign off an eligible package in one call
+         * @description Re-checks eligibility on the server, then signs off through the normal approval path, so the preparer cannot approve their own package, MFA is required and the payload hash must match. The download stays a separate gated call.
+         */
+        post: operations["expressApproveReturnPackage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2140,6 +2225,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-cases/{caseId}/tds-cross-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Cross-year TDS ledger of a case (rule 37BA)
+         * @description `deferred` lists tax deducted in this case's year that is claimable in another year; `incoming` lists open entries of the same client from other years that are claimable in this case's period, so an unclaimed credit surfaces here. Listing creates no tax credit. Legal basis: Income-tax Rules, 1962, rule 37BA; the rule text is not collected in the knowledge base, so the ledger follows the ITR Schedule TDS2 columns only (ASSUMPTION_OWNER_UNVERIFIED).
+         */
+        get: operations["listTdsCrossYear"];
+        put?: never;
+        /** Record TDS deducted in this case's year but claimable in another year */
+        post: operations["createTdsCrossYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/tds-cross-year/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark an open ledger entry claimed or withdrawn
+         * @description CLAIMED is recorded in the case of the claimable period after the preparer posted the credit to the tax-credit schedule; this call never creates the credit. A claimed or withdrawn entry cannot be reopened.
+         */
+        patch: operations["updateTdsCrossYear"];
+        trace?: never;
+    };
     "/tax-cases/{caseId}/notices": {
         parameters: {
             query?: never;
@@ -2157,6 +2288,26 @@ export interface paths {
          * @description Records operational notice tracking metadata only. Encodes no statutory rule, adjustment interpretation, demand computation, reply draft, or portal transmission.
          */
         post: operations["createCaseNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intimations/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a forwarded income-tax notice file into an unconfirmed proposal
+         * @description Parses an uploaded .eml, PDF (text layer) or pasted text of a section 143(1) intimation, a 139(9) notice or a 148A notice. Nothing is stored, sent or fetched; no mailbox or portal is contacted. Every field is a proposal with a source snippet and confidence, unreadable fields stay null and are listed, and the PAN is returned masked only. The notice is linked to a case by PAN fingerprint and assessment year, or stays unlinked. For a linked 143(1) the figures are diffed with the newest frozen return package and a draft section 154 working note is returned as plain text. The note is never sent anywhere. Layouts are unverified against real notices.
+         */
+        post: operations["ingestIntimation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2183,6 +2334,111 @@ export interface paths {
         head?: never;
         /** Update a workflow notice for a tax case */
         patch: operations["updateCaseNotice"];
+        trace?: never;
+    };
+    "/clients/{clientId}/firm-partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        /** List the partners of a FIRM or LLP client with their s.64 links */
+        get: operations["listFirmPartners"];
+        /**
+         * Replace the partner set of a FIRM or LLP client
+         * @description Keeps rows whose key is an existing partner id, creates the others and removes the rest. A partner with firm proposals cannot be removed.
+         */
+        put: operations["replaceFirmPartners"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/firm-distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute the s.40(b) result of the firm and propose each partner share
+         * @description Computes book profit, the s.40(b) limits and the s.10(2A) shares for the firm case and stores PENDING proposals for partners that have a client record. A pending proposal of an earlier distribution is superseded; repeating the same figures is idempotent. Nothing is written to a partner case until a preparer accepts a proposal.
+         */
+        post: operations["distributeFirmCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/firm-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List the proposals a firm case has made */
+        get: operations["listFirmCaseProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/partner-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List the firm proposals waiting for the partner whose case this is */
+        get: operations["listPartnerCaseProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firm-proposals/{proposalId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject a proposal (a preparer decision, R12)
+         * @description Rejecting records the decision only. Accepting creates an income item in the partner case through the ordinary income-item path (an EXEMPT item for the s.10(2A) share, a regular-books business item for remuneration and interest, which needs the five-digit natureOfBusiness code). The source reference of the item names the proposal and the payload hash.
+         */
+        post: operations["decideFirmProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -3365,7 +3621,7 @@ export interface components {
         };
         ImportReconciliationDecisionInput: {
             /** @enum {string} */
-            decision: "ACCEPT" | "CORRECT" | "REJECT" | "ESCALATE";
+            decision: "ACCEPT" | "CORRECT" | "REJECT" | "ESCALATE" | "MARK_AIS_FEEDBACK";
             note: string;
             /** @description Required for CORRECT; replaces the single imported amount named by itemData.correctable. */
             correctedValue?: components["schemas"]["DecimalString"];
@@ -3782,6 +4038,60 @@ export interface components {
             }[];
             markdown: string;
         };
+        Form3cdSource: {
+            /** @enum {string} */
+            kind: "ADJUSTMENT" | "RULE_PARAMETER" | "LEDGER" | "COMPUTATION";
+            ref: string;
+            detail?: string;
+        };
+        Form3cdRow: {
+            code: string;
+            label: string;
+            /** @enum {string} */
+            status: "ENTERED" | "REFERENCE" | "NOT_AVAILABLE";
+            amount?: string;
+            columns?: {
+                [key: string]: string;
+            };
+            sources: components["schemas"]["Form3cdSource"][];
+            note?: string;
+        };
+        Form3cdClause: {
+            number: number;
+            title: string;
+            provision: string;
+            /** @enum {string} */
+            status: "AVAILABLE" | "PARTIAL" | "NOT_AVAILABLE";
+            reason?: string;
+            rows: components["schemas"]["Form3cdRow"][];
+        };
+        Form3cdDraft: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            runId: string;
+            notice: string;
+            /** @enum {string} */
+            numberingAssumption: "ASSUMPTION_OWNER_UNVERIFIED";
+            numberingNote: string;
+            /** @enum {string} */
+            state: "DRAFT" | "NO_BOOKS_BUSINESS";
+            books: {
+                companyName: string;
+                periodStart: string;
+                periodEnd: string;
+                snapshotSha256: string;
+            } | null;
+            clauses: components["schemas"]["Form3cdClause"][];
+            unplaced: {
+                section: string;
+                label: string;
+                /** @enum {string} */
+                direction: "ADDITION" | "DEDUCTION";
+                amount: string;
+                reason: string;
+            }[];
+        };
         AdvanceTaxProjection: {
             /** Format: uuid */
             caseId: string;
@@ -3952,6 +4262,42 @@ export interface components {
             /** @description True when no release gate is open, so the payload may be downloaded */
             exportable?: boolean;
         };
+        FirmExpressPolicy: {
+            /** Format: uuid */
+            firmId?: string;
+            expressModeEnabled: boolean;
+            /** @description Total-income limit in INR as a decimal string; null means no return is eligible */
+            expressIncomeLimit: string | null;
+            version: number;
+            persisted: boolean;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        FirmExpressPolicyPatch: {
+            expressModeEnabled?: boolean;
+            expressIncomeLimit?: string | null;
+        };
+        ExpressReason: {
+            /** @enum {string} */
+            code: "POLICY_DISABLED" | "LIMIT_NOT_SET" | "FORM_NOT_ELIGIBLE" | "PACKAGE_SUPERSEDED" | "CAPITAL_GAINS" | "CAPITAL_GAINS_UNKNOWN" | "RECONCILIATION_OPEN" | "RECONCILIATION_UNKNOWN" | "READINESS_BLOCKING" | "READINESS_UNKNOWN" | "VALIDATION_NOT_PASSED" | "INCOME_UNKNOWN" | "INCOME_OVER_LIMIT" | "ACTOR_NOT_SENIOR" | "ACTOR_IS_PREPARER";
+            message: string;
+        };
+        ExpressEligibility: {
+            /** Format: uuid */
+            packageId: string;
+            formCode: string;
+            policy: {
+                enabled: boolean;
+                incomeLimit: string | null;
+            };
+            /** @description Express sign-off would succeed right now for this caller */
+            eligible: boolean;
+            /** @description Express would succeed once validation has run (Express runs it) */
+            available: boolean;
+            /** @enum {string} */
+            validationStatus: "NOT_RUN" | "PASSED" | "PASSED_WITH_WARNINGS" | "FAILED";
+            reasons: components["schemas"]["ExpressReason"][];
+        };
         ValidationReport: {
             /** @enum {string} */
             status: "PASSED" | "PASSED_WITH_WARNINGS" | "FAILED";
@@ -4061,6 +4407,162 @@ export interface components {
             assigneeUserId?: string | null;
             notes?: string;
             documentIds?: string[];
+        };
+        IntimationIngestRequest: {
+            /** @enum {string} */
+            format: "EML_BASE64" | "PDF_BASE64" | "TEXT";
+            /** @description Base64 file bytes for EML_BASE64 and PDF_BASE64; plain text for TEXT. */
+            content: string;
+            filename?: string | null;
+            /**
+             * Format: uuid
+             * @description A person-chosen link; rejected if it contradicts the PAN or year in the file.
+             */
+            caseId?: string;
+        };
+        IntimationStringField: {
+            value: string | null;
+            snippet: string | null;
+            confidence: number;
+        };
+        IntimationLine: {
+            code: string;
+            label: string;
+            /** @description Decimal string as per return of income. */
+            filed: string | null;
+            /** @description Decimal string department figure. */
+            computed: string | null;
+            snippet: string;
+            confidence: number;
+        };
+        IntimationProposal: {
+            parserVersion: string;
+            /** @enum {string} */
+            status: "PROPOSAL_UNCONFIRMED";
+            source: {
+                /** @enum {string} */
+                kind: "EML" | "TEXT" | "PDF";
+                filename: string | null;
+                emailDate: string | null;
+                emailSubject: string | null;
+                emailFrom: string | null;
+            };
+            noticeKind: components["schemas"]["IntimationStringField"];
+            section: components["schemas"]["IntimationStringField"];
+            assessmentYear: components["schemas"]["IntimationStringField"];
+            noticeDate: components["schemas"]["IntimationStringField"];
+            responseDueDate: components["schemas"]["IntimationStringField"];
+            din: components["schemas"]["IntimationStringField"];
+            referenceNumber: components["schemas"]["IntimationStringField"];
+            panMasked: components["schemas"]["IntimationStringField"];
+            outcome: {
+                /** @enum {string} */
+                kind: "DEMAND" | "REFUND" | "NIL";
+                amount: string;
+                snippet: string;
+                confidence: number;
+            } | null;
+            lines: components["schemas"]["IntimationLine"][];
+            unreadable: string[];
+            warnings: string[];
+        };
+        IntimationDiffLine: {
+            code: string;
+            label: string;
+            intimationFiled: string | null;
+            intimationComputed: string | null;
+            frozen: string | null;
+            /** @enum {string} */
+            status: "MATCH" | "MISMATCH" | "NOT_COMPARABLE";
+            delta: string | null;
+            returnFigureDiffers: boolean;
+            snippet: string;
+            note: string | null;
+        };
+        IntimationIngestResult: {
+            proposal: components["schemas"]["IntimationProposal"];
+            link: {
+                /** @enum {string} */
+                status: "LINKED" | "UNLINKED";
+                /** Format: uuid */
+                caseId: string | null;
+                /** Format: uuid */
+                clientId: string | null;
+                /** @enum {string|null} */
+                method: "PAN_FINGERPRINT_AND_AY" | "MANUAL" | null;
+                reason: string | null;
+                message: string;
+            };
+            frozen: {
+                /** Format: uuid */
+                packageId: string;
+                packageVersion: number;
+                payloadSha256: string;
+                /** Format: uuid */
+                runId: string;
+            } | null;
+            diff: {
+                comparable: boolean;
+                reason: string | null;
+                lines: components["schemas"]["IntimationDiffLine"][];
+                cleanMatch: boolean;
+                mismatchCount: number;
+                notComparableCount: number;
+            };
+            /** @description Draft section 154 working note for a preparer to edit. Never sent or submitted. */
+            rectificationNote: string | null;
+            registerDraft: {
+                noticeTypeLabel: string;
+                referenceNumber: string | null;
+                receivedDate: string | null;
+                notes: string;
+            } | null;
+        };
+        TdsCrossYearCreate: {
+            /** @description Must differ from the case period. */
+            claimablePeriodCode: string;
+            deductorTan: string;
+            deductorName: string;
+            sectionCode: string;
+            amountDeducted: components["schemas"]["DecimalString"];
+            reason: string;
+        };
+        TdsCrossYearUpdate: {
+            /** @enum {string} */
+            status: "CLAIMED" | "WITHDRAWN";
+            /** Format: uuid */
+            claimedTaxCreditId?: string | null;
+        };
+        TdsCrossYearEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            originCaseId: string;
+            deductedPeriodCode: string;
+            claimablePeriodCode: string;
+            deductorTan: string;
+            deductorName: string;
+            sectionCode: string;
+            amountDeducted: components["schemas"]["DecimalString"];
+            reason: string;
+            ruleBasis: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLAIMED" | "WITHDRAWN";
+            /** Format: uuid */
+            claimedCaseId: string | null;
+            /** Format: uuid */
+            claimedTaxCreditId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TdsCrossYearView: {
+            deferred: components["schemas"]["TdsCrossYearEntry"][];
+            incoming: components["schemas"]["TdsCrossYearEntry"][];
         };
         CaseNotice: {
             /** Format: uuid */
@@ -4316,6 +4818,176 @@ export interface components {
             periodStart?: string;
             /** Format: date */
             periodEnd?: string;
+        };
+        /** @enum {string} */
+        FirmProposalStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "SUPERSEDED";
+        FirmPartner: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmClientId: string;
+            /** Format: uuid */
+            partnerClientId: string | null;
+            partnerName: string;
+            profitSharePercent: string;
+            isWorkingPartner: boolean | null;
+            deedAuthorisesRemuneration: boolean | null;
+            deedAuthorisesInterest: boolean | null;
+            remunerationPaid: string;
+            interestPaid: string;
+            interestRatePercent: string;
+            version: number;
+        };
+        FirmPartnerLink: {
+            /** Format: uuid */
+            partnerId: string;
+            /** @enum {string} */
+            relation: "SPOUSE" | "PARENT_OF_MINOR";
+            /** Format: uuid */
+            linkedPartnerId: string | null;
+            /** Format: uuid */
+            linkedClientId: string | null;
+        };
+        FirmPartnerSet: {
+            partners: components["schemas"]["FirmPartner"][];
+            links: components["schemas"]["FirmPartnerLink"][];
+        };
+        FirmPartnerReplace: {
+            partners: {
+                /** @description An existing partner id or a new key that the links below refer to. */
+                key: string;
+                /** Format: uuid */
+                partnerClientId?: string | null;
+                partnerName: string;
+                profitSharePercent: string;
+                isWorkingPartner: boolean | null;
+                deedAuthorisesRemuneration: boolean | null;
+                deedAuthorisesInterest: boolean | null;
+                remunerationPaid: string;
+                interestPaid: string;
+                interestRatePercent: string;
+            }[];
+            links: {
+                partnerKey: string;
+                /** @enum {string} */
+                relation: "SPOUSE" | "PARENT_OF_MINOR";
+                linkedPartnerKey?: string | null;
+                /** Format: uuid */
+                linkedClientId?: string | null;
+            }[];
+        };
+        FirmFigures: {
+            /** @description Net profit after partner remuneration and interest; negative for a loss. */
+            netProfitPerBooks: string;
+            bookDepreciation: string;
+            taxDepreciation: string;
+            otherAdditions: string;
+            otherDeductions: string;
+        };
+        FirmIssue: {
+            /** @enum {string} */
+            severity: "BLOCKER" | "WARNING";
+            code: string;
+            message: string;
+            partnerKey?: string;
+        };
+        ClubbingCandidate: {
+            /** @enum {string} */
+            section: "s.64(1)(ii)" | "s.64(1A)";
+            incomeOfPartnerKey: string;
+            clubInWithKey: string | null;
+            clubInWithLabel: string | null;
+            amountAtStake: string;
+            note: string;
+        };
+        FirmComputation: {
+            bookProfit: string;
+            remunerationLimit: string;
+            totalRemunerationPaid?: string;
+            totalRemunerationAllowed: string;
+            totalInterestPaid?: string;
+            totalInterestAllowed: string;
+            s40bDisallowed: string;
+            businessIncome: string;
+            totalIncome: string;
+            tax: {
+                taxOnTotalIncome?: string;
+                surcharge?: string;
+                marginalRelief?: string;
+                cess?: string;
+                totalTax?: string;
+            };
+            partners: {
+                partnerKey?: string;
+                name?: string;
+                profitSharePercent?: string;
+                remunerationPaid?: string;
+                remunerationAllowed?: string;
+                remunerationDisallowed?: string;
+                interestPaid?: string;
+                interestAllowed?: string;
+                interestDisallowed?: string;
+                exemptShare?: string;
+            }[];
+            issues: components["schemas"]["FirmIssue"][];
+            trace: {
+                code?: string;
+                label?: string;
+                amount?: string;
+                provision?: string;
+                explanation?: string;
+            }[];
+        };
+        FirmProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmCaseId: string;
+            /** Format: uuid */
+            firmClientId: string;
+            /** Format: uuid */
+            partnerId: string;
+            partnerName: string;
+            /** Format: uuid */
+            partnerClientId: string | null;
+            /** @description Last four characters of the PAN only. */
+            partnerPanLast4: string | null;
+            /** @enum {string} */
+            kind: "REMUNERATION_AND_INTEREST" | "EXEMPT_SHARE";
+            amount: string;
+            status: components["schemas"]["FirmProposalStatus"];
+            payloadHash: string;
+            basis: {
+                [key: string]: unknown;
+            };
+            clubbing: components["schemas"]["ClubbingCandidate"][];
+            /** Format: uuid */
+            acceptedCaseId: string | null;
+            acceptedIncomeItemIds: string[];
+            decisionNote: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FirmDistribution: {
+            /** @enum {string} */
+            status: "PROPOSED" | "BLOCKED";
+            computation: components["schemas"]["FirmComputation"];
+            issues: components["schemas"]["FirmIssue"][];
+            proposals: components["schemas"]["FirmProposal"][];
+            unlinkedPartners: string[];
+            clubbing: components["schemas"]["ClubbingCandidate"][];
+        };
+        FirmProposalDecision: {
+            /** @enum {string} */
+            decision: "ACCEPT" | "REJECT";
+            /**
+             * Format: uuid
+             * @description The partner case to receive the item; defaults to the partner case for the same period.
+             */
+            partnerCaseId?: string | null;
+            natureOfBusiness?: string | null;
+            note?: string | null;
         };
     };
     responses: {
@@ -7013,6 +7685,33 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getForm3cdDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Form 3CD draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Form3cdDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     getCapitalLossCarryForward: {
         parameters: {
             query?: never;
@@ -7402,6 +8101,116 @@ export interface operations {
         };
         responses: {
             /** @description Approval decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFirmExpressPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy; a firm that never saved one gets the defaults (disabled, no limit, version 0) */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExpressPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateFirmExpressPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmExpressPolicyPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated policy */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExpressPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    getReturnPackageExpressEligibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eligibility */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpressEligibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    expressApproveReturnPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageId: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payloadSha256: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed off */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8546,6 +9355,101 @@ export interface operations {
             422: components["responses"]["ValidationFailure"];
         };
     };
+    listTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsCrossYearCreate"];
+            };
+        };
+        responses: {
+            /** @description Entry recorded */
+            201: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    updateTdsCrossYear: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                caseId: components["parameters"]["CaseId"];
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsCrossYearUpdate"];
+            };
+        };
+        responses: {
+            /** @description Entry updated */
+            200: {
+                headers: {
+                    /** @description Quoted version concurrency token. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsCrossYearEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
     listCaseNotices: {
         parameters: {
             query?: {
@@ -8608,6 +9512,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    ingestIntimation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntimationIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Unconfirmed proposal, link outcome and comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntimationIngestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailure"];
         };
     };
@@ -8697,6 +9628,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFirmPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Partners and links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPartnerSet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    replaceFirmPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmPartnerReplace"];
+            };
+        };
+        responses: {
+            /** @description Partners and links after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPartnerSet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    distributeFirmCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmFigures"];
+            };
+        };
+        responses: {
+            /** @description The computation and the proposals (none when blocked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmDistribution"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFirmCaseProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPartnerCaseProposals: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FirmProposalStatus"];
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals, with the partner PAN masked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    decideFirmProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description The decided proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"];
                 };
             };
             401: components["responses"]["Unauthorized"];

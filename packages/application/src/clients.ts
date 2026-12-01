@@ -50,6 +50,8 @@ export interface ClientPatchRecord {
 
 export interface ClientListQuery {
   search?: string;
+  /** Exact match on the keyed PAN fingerprint; used to link an imported notice to its client. */
+  panFingerprint?: string;
   cursor?: string;
   limit: number;
 }

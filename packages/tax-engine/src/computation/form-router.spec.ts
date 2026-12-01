@@ -331,6 +331,97 @@ describe('routeItrForm', () => {
     assertRoute(result, 'ITR-3', ['ITR-3']);
   });
 
+  describe('presumptive income combined with other items', () => {
+    const presumptiveComputation = (totalIncome: string) =>
+      baseComputation({
+        totalIncome,
+        selectedRegimeDetail: {
+          salaryGross: '0.00',
+          standardDeduction: '0.00',
+          professionalTax: '0.00',
+          deductionsAllowedByCode: {},
+          deductionsClaimedByCode: {},
+          presumptive: {
+            lines: [
+              {
+                itemId: '00000000-0000-4000-8000-0000000000pgbp2',
+                scheme: 'S44AD',
+                natureOfBusiness: 'Retail',
+                receiptsDigital: '0.00',
+                receiptsOther: '1000000.00',
+                totalReceipts: '1000000.00',
+                presumptiveIncome: '60000.00',
+                incomeAtDigitalRate: '0.00',
+                incomeAtOtherRate: '60000.00',
+                declaredIncome: '60000.00',
+                vehicles: [],
+              },
+            ],
+            income: '60000.00',
+          },
+          houseProperty: hpDetail(0),
+        },
+      });
+
+    it('routes presumptive income with capital gains to ITR-3, not UNSUPPORTED', () => {
+      const input = baseInput({
+        capitalTransactions: [
+          {
+            id: '00000000-0000-4000-8000-0000000000cg2',
+            assetClass: 'EQUITY_SHARE',
+            transactionType: 'TRANSFER',
+            transferExpenses: '0.00',
+            improvementCost: '0.00',
+            sttAmount: '0.00',
+            details: {},
+          },
+        ],
+      });
+      assertRoute(routeItrForm(input, presumptiveComputation('400000.00')), 'ITR-3', ['ITR-3']);
+    });
+
+    it('routes presumptive income above Rs 50 lakh to ITR-3', () => {
+      assertRoute(routeItrForm(baseInput(), presumptiveComputation('5200000.00')), 'ITR-3', [
+        'ITR-3',
+      ]);
+    });
+
+    it('routes presumptive income beside regular-books business to ITR-3', () => {
+      const input = baseInput({
+        incomeItems: [
+          {
+            id: '00000000-0000-4000-8000-0000000000b3',
+            headCode: 'BUSINESS_PROFESSION',
+            grossAmount: '0.00',
+            exemptAmount: '0.00',
+            currencyCode: 'INR',
+            details: { scheme: 'BOOKS', netProfitPerBooks: '300000.00' },
+          },
+        ],
+      });
+      assertRoute(routeItrForm(input, presumptiveComputation('400000.00')), 'ITR-3', ['ITR-3']);
+    });
+  });
+
+  it.each(['NR', 'RNOR', 'NON_RESIDENT'])('rules ITR-1 out for a confirmed %s status', (status) => {
+    const input = baseInput({
+      facts: [
+        {
+          id: '00000000-0000-4000-8000-0000000000rs2',
+          caseId: '00000000-0000-4000-8000-0000000000c1',
+          factCode: 'RESIDENTIAL_STATUS',
+          value: status,
+          status: 'CONFIRMED',
+          provenance: {},
+          version: 1,
+        },
+      ],
+    });
+    assertRoute(routeItrForm(input, baseComputation({ totalIncome: '500000.00' })), 'ITR-2', [
+      'ITR-2',
+    ]);
+  });
+
   it('flags missing residential status as evidence gap', () => {
     const input = baseInput();
     const computation = baseComputation({ totalIncome: '0.00' });

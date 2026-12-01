@@ -140,4 +140,14 @@ describe('AY 2026-27 interest (ss.234A, 234B, 234C)', () => {
     expect(amounts['S234B']).toBe('0.00');
     expect(amounts['S234C']).toBe('0.00');
   });
+  it('stops 234B on the part covered by self-assessment tax from the month it is paid (s.234B(2))', () => {
+    const { amounts } = run({
+      credits: [
+        credit(2, 'TDS', '100000.00'),
+        credit(3, 'SELF_ASSESSMENT_TAX', '92400.00', '2026-06-15'),
+      ],
+    });
+    // 92,400 x 1% for the three months to 15 June, then nothing is left to charge.
+    expect(amounts['S234B']).toBe('2772.00');
+  });
 });

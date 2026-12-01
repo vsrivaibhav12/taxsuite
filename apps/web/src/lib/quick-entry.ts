@@ -6,7 +6,13 @@
  */
 export type EntryTarget =
   | { kind: 'deduction'; provisionCode: string; label: string }
-  | { kind: 'credit'; creditType: 'TDS' | 'ADVANCE_TAX'; label: string };
+  | { kind: 'credit'; creditType: 'TDS' | 'ADVANCE_TAX'; label: string }
+  | {
+      kind: 'income';
+      /** SALARY writes a salary item; the others write an Other Sources item of that category. */
+      source: 'SALARY' | 'SAVINGS_ACCOUNT_INTEREST' | 'FIXED_DEPOSIT_INTEREST' | 'DIVIDEND';
+      label: string;
+    };
 
 export type EntryParse =
   { ok: true; target: EntryTarget; amount: string } | { ok: false; reason: string };
@@ -27,8 +33,15 @@ const CREDITS: Readonly<Record<string, EntryTarget>> = Object.freeze({
   adv: { kind: 'credit', creditType: 'ADVANCE_TAX', label: 'Advance tax' },
 });
 
+const INCOME: Readonly<Record<string, EntryTarget>> = Object.freeze({
+  sal: { kind: 'income', source: 'SALARY', label: 'Gross salary' },
+  sb: { kind: 'income', source: 'SAVINGS_ACCOUNT_INTEREST', label: 'Savings interest' },
+  fd: { kind: 'income', source: 'FIXED_DEPOSIT_INTEREST', label: 'Fixed deposit interest' },
+  div: { kind: 'income', source: 'DIVIDEND', label: 'Dividends' },
+});
+
 /** Recognised grammar that has no safe write path yet. */
-const UNSUPPORTED = new Set(['basic', 'da', 'hra', 'special', 'spec', 'rent', 'fd', 'sb']);
+const UNSUPPORTED = new Set(['basic', 'da', 'hra', 'special', 'spec', 'rent']);
 
 const MULTIPLIER: Readonly<Record<string, bigint>> = Object.freeze({
   '': 1n,
@@ -57,24 +70,39 @@ export function parseAmount(raw: string): string | null {
   return `${whole}.${paise}`;
 }
 
-export function parseEntry(raw: string): EntryParse {
+/**
+ * `resolve` turns the amount text into a two-decimal string; the default understands shorthand
+ * only. The canvas passes a resolver that also evaluates `=` expressions.
+ */
+export function parseEntry(
+  raw: string,
+  resolve: (text: string) => string | null = parseAmount,
+): EntryParse {
   const text = raw.trim();
   const space = text.search(/\s/);
   if (space < 0) return { ok: false, reason: 'Enter a value after the command.' };
   const word = text.slice(0, space).toLowerCase();
-  const amount = parseAmount(text.slice(space + 1));
+  const amount = resolve(text.slice(space + 1));
   if (UNSUPPORTED.has(word)) {
     return {
       ok: false,
-      reason: `"${word}" has no safe write path yet (salary components are not stored separately and the salary specification is awaiting CA review). Nothing was changed.`,
+      reason: `"${word}" has no safe write path yet: salary components are not stored separately. Enter gross salary with "sal" or edit the salary section. Nothing was changed.`,
     };
   }
-  const target = DEDUCTIONS[word] ?? CREDITS[word];
+  if (word === 'hp') {
+    return {
+      ok: false,
+      reason:
+        '"hp" has no safe write path yet: house property needs rent, municipal tax and interest, so enter it in the House property section. Nothing was changed.',
+    };
+  }
+  const target = DEDUCTIONS[word] ?? CREDITS[word] ?? INCOME[word];
   if (!target) return { ok: false, reason: 'Command not recognised. Nothing was changed.' };
   if (amount === null) {
     return {
       ok: false,
-      reason: 'Amount not understood. Use 25000, 25k, 1.5l, 1.2cr or 40k/mo. Nothing was changed.',
+      reason:
+        'Amount not understood. Use 25000, 25k, 1.5l, 1.2cr, 40k/mo or =12000*12. Nothing was changed.',
     };
   }
   return { ok: true, target, amount };

@@ -31,10 +31,14 @@ test.describe('practice ops drawer (partner: can write)', () => {
     await page.getByRole('button', { name: 'Ops' }).click();
     const drawer = page.getByRole('dialog', { name: 'Ops' });
 
-    // Statutory advance-tax calendar and the client link are disabled with reasons, never mocked.
-    // The tabs are aria-disabled (the click shows the reason), so the clicks are forced.
-    await drawer.getByRole('tab', { name: /Advance Tax/ }).click({ force: true });
-    await expect(drawer.getByText(/LEGAL_SOURCE_REQUIRED/)).toBeVisible();
+    // The advance-tax tab shows the instalment schedule; the client link stays disabled with a
+    // reason, never mocked. The disabled tab is aria-disabled, so its click is forced.
+    await drawer.getByRole('tab', { name: /Advance Tax/ }).click();
+    await expect(
+      drawer
+        .getByText(/Estimated interest under s\.234C|Advance tax for run|Run a calculation first/)
+        .first(),
+    ).toBeVisible();
     await drawer.getByRole('tab', { name: /Client doc-request link/ }).click({ force: true });
     await expect(drawer.getByText(/approved integration/)).toBeVisible();
   });
@@ -81,7 +85,7 @@ test.describe('practice ops drawer (partner: can write)', () => {
       drawer.getByText(/Read-only mirror of manually recorded filing records/),
     ).toBeVisible();
     await drawer.getByRole('tab', { name: /UDIN & tax audit/ }).click();
-    await expect(drawer.getByText(/LEGAL_SOURCE_REQUIRED/)).toBeVisible();
+    await expect(drawer.getByText(/professional-standards source/)).toBeVisible();
 
     await drawer.getByRole('tab', { name: 'Governance' }).click();
     await expect(drawer.getByText('Stage 0B', { exact: true })).toBeVisible();

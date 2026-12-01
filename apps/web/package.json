@@ -13,6 +13,7 @@
     "@hookform/resolvers": "^7.0.8",
     "@taxsuite/api-client": "workspace:*",
     "@taxsuite/domain": "workspace:*",
+    "@taxsuite/tax-engine": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -16,17 +16,12 @@ export const OPS_TABS: readonly OpsTab[] = Object.freeze([
   { id: 'billing', label: 'Billing & Fees', disabledReason: null },
   { id: 'registers', label: 'Registers', disabledReason: null },
   { id: 'governance', label: 'Governance', disabledReason: null },
-  {
-    id: 'advtax',
-    label: 'Advance Tax Q1–Q4',
-    disabledReason:
-      'Installment percentages and shortfall are statutory (ss.208–211, 234C) and need a cited legal source and CA review (R1/R2). LEGAL_SOURCE_REQUIRED.',
-  },
+  { id: 'advtax', label: 'Advance Tax Q1–Q4', disabledReason: null },
   {
     id: 'client-link',
     label: 'Client doc-request link',
     disabledReason:
-      'A zero-login outward-facing upload link needs an approved integration and owner authorisation (R14/R15). Not built.',
+      'A zero-login outward-facing upload link needs an approved integration and owner authorisation. Not built.',
   },
 ]);
 

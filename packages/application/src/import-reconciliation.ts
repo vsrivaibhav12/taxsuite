@@ -1,4 +1,6 @@
 import type { UUID } from '@taxsuite/domain';
+import { clusterAisDuplicates } from './ais-duplicate-clusters';
+import { buildReconciliationMatrix } from './reconciliation-matrix';
 
 /**
  * Deterministic comparison of imported taxpayer data (AIS, Form 26AS, prefill)
@@ -500,6 +502,44 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
     );
   }
 
+  // ---- AIS interest reported twice (194A TDS line + SFT line, or repeated SFT lines) ----
+  // A cluster is a proposal to count the interest once. Merging it (ACCEPT) confirms the first SFT
+  // fact and rejects its repeats; the 194A TDS facts are never touched, so the credit survives.
+  for (const cluster of clusterAisDuplicates(imports)) {
+    const rows = input.otherSources
+      .filter((row) =>
+        cluster.category === 'SAVINGS_INTEREST'
+          ? row.sourceCategory === 'SAVINGS_ACCOUNT_INTEREST' || row.subheadCode === 'BANK_INTEREST'
+          : row.sourceCategory === 'FIXED_DEPOSIT_INTEREST' ||
+            row.subheadCode === 'FIXED_DEPOSIT_INTEREST',
+      )
+      .sort(byId);
+    const entered =
+      rows.length === 0 ? null : rows.reduce((t, r) => t + (toPaise(r.gross) ?? 0n), 0n);
+    const counted = toPaise(cluster.amount) as bigint;
+    const joint = cluster.kind === 'JOINT_HOLDER_SFT';
+    items.push({
+      matchStatus: 'POSSIBLE_DUPLICATE',
+      sourceAReference: `ENTERED.${cluster.category}`,
+      sourceBReference: joint ? 'AIS.SFT (repeated)' : 'AIS.194A+AIS.SFT',
+      amountA: entered === null ? null : fromPaise(entered),
+      amountB: fromPaise(counted),
+      differenceAmount: entered === null ? null : fromPaise(entered - counted),
+      explanation: joint
+        ? `${cluster.payerName}: ${cluster.sftFactIds.length} AIS interest lines of ${cluster.amount} look like one account reported more than once (possible joint holders). Counted once the interest is ${cluster.amount}; the client's share of a joint account is for the preparer to decide.`
+        : `${cluster.payerName}: the section 194A TDS line and the SFT interest line both report ${cluster.amount}. Counted once the interest is ${cluster.amount}.`,
+      itemData: {
+        category: cluster.category,
+        subject: `AIS duplicate: ${cluster.payerName} ${cluster.amount}`,
+        factIds: cluster.sftFactIds,
+        enteredIds: rows.map((row) => row.id),
+        correctable: null,
+        countedOnce: true,
+        cluster,
+      },
+    });
+  }
+
   // ---- taxpayer prefill vs client and case ----
   const prefillFacts = imports
     .filter(
@@ -568,6 +608,19 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
     });
   }
 
+  // Each item names the documents behind its imported facts, so a value posted to a schedule can
+  // be linked to its source.
+  const documentOf = new Map(imports.map((fact) => [fact.id, fact.documentId]));
+  for (const entry of items) {
+    entry.itemData.documentIds = [
+      ...new Set(
+        entry.itemData.factIds
+          .map((factId) => documentOf.get(factId))
+          .filter((id): id is UUID => id !== undefined),
+      ),
+    ].sort();
+  }
+
   const open = items.filter((entry) => entry.matchStatus !== 'MATCHED').length;
   const categories = ['SALARY', 'SAVINGS_INTEREST', 'FD_INTEREST', 'TDS', 'PREFILL'] as const;
   return {
@@ -594,6 +647,7 @@ export function reconcileImports(input: ImportReconciliationInput): ImportReconc
           ];
         }),
       ),
+      matrix: buildReconciliationMatrix(input),
       tds: {
         entriesImported: entries.length,
         importedSumBeforeOverlap: fromPaise(rawSum),

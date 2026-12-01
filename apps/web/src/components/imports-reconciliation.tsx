@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
+import { postKind, postToSchedule } from '../lib/accept-and-post';
 import { apiFetch } from '../lib/api';
 import {
+  AIS_FEEDBACK_TAG,
   DECISION_HELP,
+  clusterOf,
+  isAisFeedbackMarked,
   IMPORT_KINDS,
   RESOLUTION_LABELS,
   STATUS_LABELS,
@@ -24,6 +28,7 @@ import {
 } from '../lib/imports';
 import { problemText, utcTimestamp } from '../lib/workbench';
 import { PortalFetch } from './portal-fetch';
+import { ReconciliationMatrixView } from './reconciliation-matrix-view';
 
 type SourceDocument = components['schemas']['SourceDocument'];
 type ReconciliationItem = components['schemas']['ReconciliationItem'];
@@ -311,7 +316,11 @@ function DecisionForm({
   onCancel: () => void;
 }) {
   const correctable = correctableField(item);
-  const [decision, setDecision] = useState<'ACCEPT' | 'CORRECT' | 'REJECT' | 'ESCALATE'>('ACCEPT');
+  const postable = postKind(item) !== null;
+  const cluster = clusterOf(item);
+  const [decision, setDecision] = useState<
+    'ACCEPT' | 'ACCEPT_POST' | 'CORRECT' | 'REJECT' | 'ESCALATE' | 'MARK_AIS_FEEDBACK'
+  >(postable ? 'ACCEPT_POST' : 'ACCEPT');
   const [note, setNote] = useState('');
   const [corrected, setCorrected] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -333,7 +342,7 @@ function DecisionForm({
           method: 'POST',
           headers: { 'content-type': 'application/json', 'if-match': `"${item.version}"` },
           body: JSON.stringify({
-            decision,
+            decision: decision === 'ACCEPT_POST' ? 'ACCEPT' : decision,
             note: note.trim(),
             ...(decision === 'CORRECT' ? { correctedValue: corrected.trim() } : {}),
           }),
@@ -352,6 +361,17 @@ function DecisionForm({
         }
         return;
       }
+      if (decision === 'ACCEPT_POST') {
+        // The facts are confirmed above through the audited decision; now the schedule row.
+        const posting = await postToSchedule(caseId, item);
+        if (posting) {
+          setError(
+            `The record was accepted, but it was not posted to the schedule: ${posting} Enter it in the schedule yourself.`,
+          );
+          onDone();
+          return;
+        }
+      }
       onDone();
     } catch (failure) {
       setError(textOf(failure));
@@ -361,10 +381,20 @@ function DecisionForm({
   }
 
   const choices: Array<[typeof decision, string]> = [
-    ['ACCEPT', 'Accept'],
+    ...(postable
+      ? ([
+          ['ACCEPT_POST', cluster ? 'Merge & post to schedule' : 'Accept & post to schedule'],
+        ] as Array<[typeof decision, string]>)
+      : []),
+    ['ACCEPT', cluster ? 'Merge duplicate (count once)' : 'Accept'],
     ...(correctable ? ([['CORRECT', 'Correct']] as Array<[typeof decision, string]>) : []),
     ['REJECT', 'Reject'],
     ['ESCALATE', 'Escalate'],
+    ...(cluster
+      ? ([['MARK_AIS_FEEDBACK', 'Mark for AIS portal feedback']] as Array<
+          [typeof decision, string]
+        >)
+      : []),
   ];
 
   return (
@@ -391,7 +421,17 @@ function DecisionForm({
           </label>
         ))}
       </fieldset>
-      <p className="small muted">{DECISION_HELP[decision]}</p>
+      <p className="small muted">
+        {
+          DECISION_HELP[
+            cluster && decision === 'ACCEPT'
+              ? 'MERGE'
+              : cluster && decision === 'ACCEPT_POST'
+                ? 'MERGE_POST'
+                : decision
+          ]
+        }
+      </p>
       {decision === 'CORRECT' ? (
         <label className="field" htmlFor={`corrected-${item.id}`}>
           Corrected amount ({correctable?.field})
@@ -501,6 +541,7 @@ function DiscrepancyQueue({
         {totals.total === 1 ? '' : 's'}: {totals.matched} matched, {totals.open} open,{' '}
         {totals.decided} decided.
       </p>
+      <ReconciliationMatrixView summary={run.summary} />
       <label className="inline-choice">
         <input
           type="checkbox"
@@ -553,13 +594,15 @@ function DiscrepancyQueue({
                       <td className="numeric">{item.amountB ?? '—'}</td>
                       <td className="numeric">{item.differenceAmount ?? '—'}</td>
                       <td>
-                        {item.resolutionCode
-                          ? `${RESOLUTION_LABELS[item.resolutionCode] ?? item.resolutionCode}${
-                              item.resolutionNote ? ` — ${item.resolutionNote}` : ''
-                            }`
-                          : item.matchStatus === 'MATCHED'
-                            ? 'No decision needed'
-                            : 'Open'}
+                        {isAisFeedbackMarked(item)
+                          ? `Marked for AIS portal feedback (not sent) — ${(item.resolutionNote ?? '').replace(AIS_FEEDBACK_TAG, '')}`
+                          : item.resolutionCode
+                            ? `${RESOLUTION_LABELS[item.resolutionCode] ?? item.resolutionCode}${
+                                item.resolutionNote ? ` — ${item.resolutionNote}` : ''
+                              }`
+                            : item.matchStatus === 'MATCHED'
+                              ? 'No decision needed'
+                              : 'Open'}
                       </td>
                       <td>
                         {isDecidable(item) ? (

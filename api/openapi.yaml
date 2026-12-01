@@ -22,6 +22,8 @@ tags:
     description: Client master data for the authenticated firm. PAN, email and mobile are returned masked.
   - name: Tax Cases
     description: Case registration, assignment and lifecycle within an open tax period.
+  - name: Firm Partners
+    description: Partners of a firm or LLP, the s.40(b) distribution and pending proposals into partner cases.
   - name: Books
     description: Accounting books imported from Tally as a trial balance; proposals until confirmed.
   - name: Notices
@@ -2095,6 +2097,30 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdvanceTaxProjection' }
+  /tax-cases/{caseId}/calculations/{runId}/form-3cd:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [Returns]
+      operationId: getForm3cdDraft
+      summary: Form 3CD particulars drafted from the run's books and business income
+      description: >
+        Read-only draft for a chartered accountant, built from the same confirmed trial balance and
+        business-income computation as the ITR-3, so nothing is entered twice. It is not a tax audit
+        report: it is not signed or certified, and there is no signing, export or filing. A clause the
+        data cannot support is NOT_AVAILABLE with its reason, never zero-filled. Clause numbering is
+        ASSUMPTION_OWNER_UNVERIFIED.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Form 3CD draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form3cdDraft' }
   /tax-cases/{caseId}/calculations/{runId}/capital-loss-carry-forward:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -2426,6 +2452,92 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Approval decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPackage' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /firm-settings/express-mode:
+    get:
+      tags: [Returns]
+      operationId: getFirmExpressPolicy
+      summary: Firm Express Mode policy (off until an administrator or partner enables it)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: Policy; a firm that never saved one gets the defaults (disabled, no limit, version 0)
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExpressPolicy' }
+    patch:
+      tags: [Returns]
+      operationId: updateFirmExpressPolicy
+      summary: Edit the Express Mode policy (ADMIN or PARTNER only, audited)
+      description: >
+        Express Mode only removes redundant clicks. It never removes maker-checker, the payload-hash
+        binding or the server-side release gates. Enabling it needs an income limit.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmExpressPolicyPatch' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Updated policy
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExpressPolicy' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+  /return-packages/{packageId}/express-eligibility:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Returns]
+      operationId: getReturnPackageExpressEligibility
+      summary: Whether Express sign-off is available for this package and caller, with the reasons if not
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Eligibility
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpressEligibility' }
+  /return-packages/{packageId}/express-approve:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    post:
+      tags: [Returns]
+      operationId: expressApproveReturnPackage
+      summary: Validate if needed and sign off an eligible package in one call
+      description: >
+        Re-checks eligibility on the server, then signs off through the normal approval path, so the
+        preparer cannot approve their own package, MFA is required and the payload hash must match.
+        The download stays a separate gated call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payloadSha256]
+              additionalProperties: false
+              properties:
+                payloadSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+                note: { type: string, minLength: 5, maxLength: 2000 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Signed off
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReturnPackage' }
@@ -3292,6 +3404,94 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LedgerMappingsInput' }
+  /tax-cases/{caseId}/tds-cross-year:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Tax Inputs]
+      operationId: listTdsCrossYear
+      summary: Cross-year TDS ledger of a case (rule 37BA)
+      description: >-
+        `deferred` lists tax deducted in this case's year that is claimable in another year;
+        `incoming` lists open entries of the same client from other years that are claimable in
+        this case's period, so an unclaimed credit surfaces here. Listing creates no tax credit.
+        Legal basis: Income-tax Rules, 1962, rule 37BA; the rule text is not collected in the
+        knowledge base, so the ledger follows the ITR Schedule TDS2 columns only
+        (ASSUMPTION_OWNER_UNVERIFIED).
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Ledger entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearView' }
+    post:
+      tags: [Tax Inputs]
+      operationId: createTdsCrossYear
+      summary: Record TDS deducted in this case's year but claimable in another year
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TdsCrossYearCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '201':
+          description: Entry recorded
+          headers:
+            ETag:
+              description: Quoted version concurrency token.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearEntry' }
+  /tax-cases/{caseId}/tds-cross-year/{entryId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - in: path
+        name: entryId
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Tax Inputs]
+      operationId: updateTdsCrossYear
+      summary: Mark an open ledger entry claimed or withdrawn
+      description: >-
+        CLAIMED is recorded in the case of the claimable period after the preparer posted the
+        credit to the tax-credit schedule; this call never creates the credit. A claimed or
+        withdrawn entry cannot be reopened.
+      parameters:
+        - in: header
+          name: If-Match
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TdsCrossYearUpdate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Entry updated
+          headers:
+            ETag:
+              description: Quoted version concurrency token.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TdsCrossYearEntry' }
   /tax-cases/{caseId}/notices:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -3349,6 +3549,34 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CaseNotice' }
+  /intimations/ingest:
+    post:
+      tags: [Notices]
+      operationId: ingestIntimation
+      summary: Read a forwarded income-tax notice file into an unconfirmed proposal
+      description: >-
+        Parses an uploaded .eml, PDF (text layer) or pasted text of a section 143(1)
+        intimation, a 139(9) notice or a 148A notice. Nothing is stored, sent or fetched; no
+        mailbox or portal is contacted. Every field is a proposal with a source snippet and
+        confidence, unreadable fields stay null and are listed, and the PAN is returned masked
+        only. The notice is linked to a case by PAN fingerprint and assessment year, or stays
+        unlinked. For a linked 143(1) the figures are diffed with the newest frozen return
+        package and a draft section 154 working note is returned as plain text. The note is
+        never sent anywhere. Layouts are unverified against real notices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntimationIngestRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Unconfirmed proposal, link outcome and comparison
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntimationIngestResult' }
   /tax-cases/{caseId}/notices/{noticeId}:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -3412,6 +3640,151 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailure' }
         '204':
           description: Notice removed
+  # ---- Firm partners and firm-to-partner proposals (A-120 to A-130; proposals only, R12).
+  /clients/{clientId}/firm-partners:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Firm Partners]
+      operationId: listFirmPartners
+      summary: List the partners of a FIRM or LLP client with their s.64 links
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Partners and links
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPartnerSet' }
+    put:
+      tags: [Firm Partners]
+      operationId: replaceFirmPartners
+      summary: Replace the partner set of a FIRM or LLP client
+      description: >-
+        Keeps rows whose key is an existing partner id, creates the others and removes the rest.
+        A partner with firm proposals cannot be removed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmPartnerReplace' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Partners and links after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPartnerSet' }
+  /tax-cases/{caseId}/firm-distribution:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Firm Partners]
+      operationId: distributeFirmCase
+      summary: Compute the s.40(b) result of the firm and propose each partner share
+      description: >-
+        Computes book profit, the s.40(b) limits and the s.10(2A) shares for the firm case and
+        stores PENDING proposals for partners that have a client record. A pending proposal of an
+        earlier distribution is superseded; repeating the same figures is idempotent. Nothing is
+        written to a partner case until a preparer accepts a proposal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmFigures' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: The computation and the proposals (none when blocked)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmDistribution' }
+  /tax-cases/{caseId}/firm-proposals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Firm Partners]
+      operationId: listFirmCaseProposals
+      summary: List the proposals a firm case has made
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FirmProposal' }
+  /tax-cases/{caseId}/partner-proposals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Firm Partners]
+      operationId: listPartnerCaseProposals
+      summary: List the firm proposals waiting for the partner whose case this is
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/FirmProposalStatus' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Proposals, with the partner PAN masked
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FirmProposal' }
+  /firm-proposals/{proposalId}/decision:
+    parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Firm Partners]
+      operationId: decideFirmProposal
+      summary: Accept or reject a proposal (a preparer decision, R12)
+      description: >-
+        Rejecting records the decision only. Accepting creates an income item in the partner case
+        through the ordinary income-item path (an EXEMPT item for the s.10(2A) share, a
+        regular-books business item for remuneration and interest, which needs the five-digit
+        natureOfBusiness code). The source reference of the item names the proposal and the
+        payload hash.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmProposalDecision' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: The decided proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmProposal' }
 components:
   securitySchemes:
     bearerAuth:
@@ -4818,7 +5191,7 @@ components:
       additionalProperties: false
       required: [decision, note]
       properties:
-        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT, ESCALATE] }
+        decision: { type: string, enum: [ACCEPT, CORRECT, REJECT, ESCALATE, MARK_AIS_FEEDBACK] }
         note: { type: string, minLength: 5, maxLength: 2000 }
         correctedValue:
           description: Required for CORRECT; replaces the single imported amount named by itemData.correctable.
@@ -5325,6 +5698,64 @@ components:
               aboveMinimum: { type: string }
               vehicleCount: { type: integer }
         markdown: { type: string }
+    Form3cdSource:
+      type: object
+      required: [kind, ref]
+      properties:
+        kind: { type: string, enum: [ADJUSTMENT, RULE_PARAMETER, LEDGER, COMPUTATION] }
+        ref: { type: string }
+        detail: { type: string }
+    Form3cdRow:
+      type: object
+      required: [code, label, status, sources]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        status: { type: string, enum: [ENTERED, REFERENCE, NOT_AVAILABLE] }
+        amount: { type: string }
+        columns: { type: object, additionalProperties: { type: string } }
+        sources: { type: array, items: { $ref: '#/components/schemas/Form3cdSource' } }
+        note: { type: string }
+    Form3cdClause:
+      type: object
+      required: [number, title, provision, status, rows]
+      properties:
+        number: { type: integer }
+        title: { type: string }
+        provision: { type: string }
+        status: { type: string, enum: [AVAILABLE, PARTIAL, NOT_AVAILABLE] }
+        reason: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/Form3cdRow' } }
+    Form3cdDraft:
+      type: object
+      required: [caseId, runId, notice, numberingAssumption, numberingNote, state, books, clauses, unplaced]
+      properties:
+        caseId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        notice: { type: string }
+        numberingAssumption: { type: string, enum: [ASSUMPTION_OWNER_UNVERIFIED] }
+        numberingNote: { type: string }
+        state: { type: string, enum: [DRAFT, NO_BOOKS_BUSINESS] }
+        books:
+          type: [object, 'null']
+          required: [companyName, periodStart, periodEnd, snapshotSha256]
+          properties:
+            companyName: { type: string }
+            periodStart: { type: string }
+            periodEnd: { type: string }
+            snapshotSha256: { type: string }
+        clauses: { type: array, items: { $ref: '#/components/schemas/Form3cdClause' } }
+        unplaced:
+          type: array
+          items:
+            type: object
+            required: [section, label, direction, amount, reason]
+            properties:
+              section: { type: string }
+              label: { type: string }
+              direction: { type: string, enum: [ADDITION, DEDUCTION] }
+              amount: { type: string }
+              reason: { type: string }
     AdvanceTaxProjection:
       type: object
       required: [caseId, runId, status, netTaxPayable, threshold, instalments, totalPaid, totalShortfallAtYearEnd, estimatedInterest234C, caveats]
@@ -5492,6 +5923,61 @@ components:
         current: { type: boolean, description: 'Whether this is the newest package for its run' }
         superseded: { type: boolean }
         exportable: { type: boolean, description: 'True when no release gate is open, so the payload may be downloaded' }
+    FirmExpressPolicy:
+      type: object
+      required: [expressModeEnabled, expressIncomeLimit, version, persisted]
+      properties:
+        firmId: { type: string, format: uuid }
+        expressModeEnabled: { type: boolean }
+        expressIncomeLimit: { type: [string, 'null'], description: 'Total-income limit in INR as a decimal string; null means no return is eligible' }
+        version: { type: integer }
+        persisted: { type: boolean }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    FirmExpressPolicyPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        expressModeEnabled: { type: boolean }
+        expressIncomeLimit: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$' }
+    ExpressReason:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - POLICY_DISABLED
+            - LIMIT_NOT_SET
+            - FORM_NOT_ELIGIBLE
+            - PACKAGE_SUPERSEDED
+            - CAPITAL_GAINS
+            - CAPITAL_GAINS_UNKNOWN
+            - RECONCILIATION_OPEN
+            - RECONCILIATION_UNKNOWN
+            - READINESS_BLOCKING
+            - READINESS_UNKNOWN
+            - VALIDATION_NOT_PASSED
+            - INCOME_UNKNOWN
+            - INCOME_OVER_LIMIT
+            - ACTOR_NOT_SENIOR
+            - ACTOR_IS_PREPARER
+        message: { type: string }
+    ExpressEligibility:
+      type: object
+      required: [packageId, formCode, policy, eligible, available, validationStatus, reasons]
+      properties:
+        packageId: { type: string, format: uuid }
+        formCode: { type: string }
+        policy:
+          type: object
+          required: [enabled, incomeLimit]
+          properties:
+            enabled: { type: boolean }
+            incomeLimit: { type: [string, 'null'] }
+        eligible: { type: boolean, description: 'Express sign-off would succeed right now for this caller' }
+        available: { type: boolean, description: 'Express would succeed once validation has run (Express runs it)' }
+        validationStatus: { type: string, enum: [NOT_RUN, PASSED, PASSED_WITH_WARNINGS, FAILED] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/ExpressReason' } }
     ValidationReport:
       type: object
       required: [status, errors, warnings]
@@ -5604,6 +6090,217 @@ components:
           type: array
           uniqueItems: true
           items: { type: string, format: uuid }
+    IntimationIngestRequest:
+      type: object
+      additionalProperties: false
+      required: [format, content]
+      properties:
+        format: { type: string, enum: [EML_BASE64, PDF_BASE64, TEXT] }
+        content:
+          type: string
+          minLength: 1
+          maxLength: 7000000
+          description: Base64 file bytes for EML_BASE64 and PDF_BASE64; plain text for TEXT.
+        filename: { type: [string, 'null'], maxLength: 255 }
+        caseId:
+          type: string
+          format: uuid
+          description: A person-chosen link; rejected if it contradicts the PAN or year in the file.
+    IntimationStringField:
+      type: object
+      required: [value, snippet, confidence]
+      properties:
+        value: { type: [string, 'null'] }
+        snippet: { type: [string, 'null'] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+    IntimationLine:
+      type: object
+      required: [code, label, filed, computed, snippet, confidence]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        filed: { type: [string, 'null'], description: Decimal string as per return of income. }
+        computed: { type: [string, 'null'], description: Decimal string department figure. }
+        snippet: { type: string }
+        confidence: { type: number }
+    IntimationProposal:
+      type: object
+      required:
+        [
+          parserVersion,
+          status,
+          source,
+          noticeKind,
+          section,
+          assessmentYear,
+          noticeDate,
+          responseDueDate,
+          din,
+          referenceNumber,
+          panMasked,
+          outcome,
+          lines,
+          unreadable,
+          warnings,
+        ]
+      properties:
+        parserVersion: { type: string }
+        status: { type: string, enum: [PROPOSAL_UNCONFIRMED] }
+        source:
+          type: object
+          required: [kind, filename, emailDate, emailSubject, emailFrom]
+          properties:
+            kind: { type: string, enum: [EML, TEXT, PDF] }
+            filename: { type: [string, 'null'] }
+            emailDate: { type: [string, 'null'] }
+            emailSubject: { type: [string, 'null'] }
+            emailFrom: { type: [string, 'null'] }
+        noticeKind: { $ref: '#/components/schemas/IntimationStringField' }
+        section: { $ref: '#/components/schemas/IntimationStringField' }
+        assessmentYear: { $ref: '#/components/schemas/IntimationStringField' }
+        noticeDate: { $ref: '#/components/schemas/IntimationStringField' }
+        responseDueDate: { $ref: '#/components/schemas/IntimationStringField' }
+        din: { $ref: '#/components/schemas/IntimationStringField' }
+        referenceNumber: { $ref: '#/components/schemas/IntimationStringField' }
+        panMasked: { $ref: '#/components/schemas/IntimationStringField' }
+        outcome:
+          type: [object, 'null']
+          required: [kind, amount, snippet, confidence]
+          properties:
+            kind: { type: string, enum: [DEMAND, REFUND, NIL] }
+            amount: { type: string }
+            snippet: { type: string }
+            confidence: { type: number }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/IntimationLine' }
+        unreadable:
+          type: array
+          items: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+    IntimationDiffLine:
+      type: object
+      required:
+        [
+          code,
+          label,
+          intimationFiled,
+          intimationComputed,
+          frozen,
+          status,
+          delta,
+          returnFigureDiffers,
+          snippet,
+          note,
+        ]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        intimationFiled: { type: [string, 'null'] }
+        intimationComputed: { type: [string, 'null'] }
+        frozen: { type: [string, 'null'] }
+        status: { type: string, enum: [MATCH, MISMATCH, NOT_COMPARABLE] }
+        delta: { type: [string, 'null'] }
+        returnFigureDiffers: { type: boolean }
+        snippet: { type: string }
+        note: { type: [string, 'null'] }
+    IntimationIngestResult:
+      type: object
+      required: [proposal, link, frozen, diff, rectificationNote, registerDraft]
+      properties:
+        proposal: { $ref: '#/components/schemas/IntimationProposal' }
+        link:
+          type: object
+          required: [status, caseId, clientId, method, reason, message]
+          properties:
+            status: { type: string, enum: [LINKED, UNLINKED] }
+            caseId: { type: [string, 'null'], format: uuid }
+            clientId: { type: [string, 'null'], format: uuid }
+            method: { type: [string, 'null'], enum: [PAN_FINGERPRINT_AND_AY, MANUAL, null] }
+            reason: { type: [string, 'null'] }
+            message: { type: string }
+        frozen:
+          type: [object, 'null']
+          required: [packageId, packageVersion, payloadSha256, runId]
+          properties:
+            packageId: { type: string, format: uuid }
+            packageVersion: { type: integer }
+            payloadSha256: { type: string }
+            runId: { type: string, format: uuid }
+        diff:
+          type: object
+          required: [comparable, reason, lines, cleanMatch, mismatchCount, notComparableCount]
+          properties:
+            comparable: { type: boolean }
+            reason: { type: [string, 'null'] }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/IntimationDiffLine' }
+            cleanMatch: { type: boolean }
+            mismatchCount: { type: integer }
+            notComparableCount: { type: integer }
+        rectificationNote:
+          type: [string, 'null']
+          description: Draft section 154 working note for a preparer to edit. Never sent or submitted.
+        registerDraft:
+          type: [object, 'null']
+          required: [noticeTypeLabel, referenceNumber, receivedDate, notes]
+          properties:
+            noticeTypeLabel: { type: string }
+            referenceNumber: { type: [string, 'null'] }
+            receivedDate: { type: [string, 'null'] }
+            notes: { type: string }
+    TdsCrossYearCreate:
+      type: object
+      additionalProperties: false
+      required: [claimablePeriodCode, deductorTan, deductorName, sectionCode, amountDeducted, reason]
+      properties:
+        claimablePeriodCode:
+          { type: string, minLength: 3, maxLength: 24, description: Must differ from the case period. }
+        deductorTan: { type: string, minLength: 10, maxLength: 10 }
+        deductorName: { type: string, minLength: 1, maxLength: 200 }
+        sectionCode: { type: string, minLength: 1, maxLength: 12 }
+        amountDeducted: { $ref: '#/components/schemas/DecimalString' }
+        reason: { type: string, minLength: 5, maxLength: 1000 }
+    TdsCrossYearUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [CLAIMED, WITHDRAWN] }
+        claimedTaxCreditId: { type: [string, 'null'], format: uuid }
+    TdsCrossYearEntry:
+      type: object
+      required:
+        [id, clientId, originCaseId, deductedPeriodCode, claimablePeriodCode, deductorTan,
+         deductorName, sectionCode, amountDeducted, reason, ruleBasis, status, claimedCaseId,
+         claimedTaxCreditId, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        originCaseId: { type: string, format: uuid }
+        deductedPeriodCode: { type: string }
+        claimablePeriodCode: { type: string }
+        deductorTan: { type: string }
+        deductorName: { type: string }
+        sectionCode: { type: string }
+        amountDeducted: { $ref: '#/components/schemas/DecimalString' }
+        reason: { type: string }
+        ruleBasis: { type: string }
+        status: { type: string, enum: [OPEN, CLAIMED, WITHDRAWN] }
+        claimedCaseId: { type: [string, 'null'], format: uuid }
+        claimedTaxCreditId: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TdsCrossYearView:
+      type: object
+      required: [deferred, incoming]
+      properties:
+        deferred: { type: array, items: { $ref: '#/components/schemas/TdsCrossYearEntry' } }
+        incoming: { type: array, items: { $ref: '#/components/schemas/TdsCrossYearEntry' } }
     CaseNotice:
       type: object
       required:
@@ -6025,3 +6722,200 @@ components:
         companyName: { type: string }
         periodStart: { type: string, format: date }
         periodEnd: { type: string, format: date }
+    FirmProposalStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REJECTED, SUPERSEDED]
+    FirmPartner:
+      type: object
+      required: [id, firmClientId, partnerClientId, partnerName, profitSharePercent, isWorkingPartner, deedAuthorisesRemuneration, deedAuthorisesInterest, remunerationPaid, interestPaid, interestRatePercent, version]
+      properties:
+        id: { type: string, format: uuid }
+        firmClientId: { type: string, format: uuid }
+        partnerClientId: { type: [string, 'null'], format: uuid }
+        partnerName: { type: string }
+        profitSharePercent: { type: string }
+        isWorkingPartner: { type: [boolean, 'null'] }
+        deedAuthorisesRemuneration: { type: [boolean, 'null'] }
+        deedAuthorisesInterest: { type: [boolean, 'null'] }
+        remunerationPaid: { type: string }
+        interestPaid: { type: string }
+        interestRatePercent: { type: string }
+        version: { type: integer }
+    FirmPartnerLink:
+      type: object
+      required: [partnerId, relation, linkedPartnerId, linkedClientId]
+      properties:
+        partnerId: { type: string, format: uuid }
+        relation: { type: string, enum: [SPOUSE, PARENT_OF_MINOR] }
+        linkedPartnerId: { type: [string, 'null'], format: uuid }
+        linkedClientId: { type: [string, 'null'], format: uuid }
+    FirmPartnerSet:
+      type: object
+      required: [partners, links]
+      properties:
+        partners:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPartner' }
+        links:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPartnerLink' }
+    FirmPartnerReplace:
+      type: object
+      required: [partners, links]
+      properties:
+        partners:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [key, partnerName, profitSharePercent, isWorkingPartner, deedAuthorisesRemuneration, deedAuthorisesInterest, remunerationPaid, interestPaid, interestRatePercent]
+            properties:
+              key: { type: string, maxLength: 64, description: "An existing partner id or a new key that the links below refer to." }
+              partnerClientId: { type: [string, 'null'], format: uuid }
+              partnerName: { type: string, maxLength: 125 }
+              profitSharePercent: { type: string }
+              isWorkingPartner: { type: [boolean, 'null'] }
+              deedAuthorisesRemuneration: { type: [boolean, 'null'] }
+              deedAuthorisesInterest: { type: [boolean, 'null'] }
+              remunerationPaid: { type: string }
+              interestPaid: { type: string }
+              interestRatePercent: { type: string }
+        links:
+          type: array
+          maxItems: 400
+          items:
+            type: object
+            required: [partnerKey, relation]
+            properties:
+              partnerKey: { type: string }
+              relation: { type: string, enum: [SPOUSE, PARENT_OF_MINOR] }
+              linkedPartnerKey: { type: [string, 'null'] }
+              linkedClientId: { type: [string, 'null'], format: uuid }
+    FirmFigures:
+      type: object
+      required: [netProfitPerBooks, bookDepreciation, taxDepreciation, otherAdditions, otherDeductions]
+      properties:
+        netProfitPerBooks: { type: string, description: Net profit after partner remuneration and interest; negative for a loss. }
+        bookDepreciation: { type: string }
+        taxDepreciation: { type: string }
+        otherAdditions: { type: string }
+        otherDeductions: { type: string }
+    FirmIssue:
+      type: object
+      required: [severity, code, message]
+      properties:
+        severity: { type: string, enum: [BLOCKER, WARNING] }
+        code: { type: string }
+        message: { type: string }
+        partnerKey: { type: string }
+    ClubbingCandidate:
+      type: object
+      required: [section, incomeOfPartnerKey, clubInWithKey, clubInWithLabel, amountAtStake, note]
+      properties:
+        section: { type: string, enum: ['s.64(1)(ii)', 's.64(1A)'] }
+        incomeOfPartnerKey: { type: string }
+        clubInWithKey: { type: [string, 'null'] }
+        clubInWithLabel: { type: [string, 'null'] }
+        amountAtStake: { type: string }
+        note: { type: string }
+    FirmComputation:
+      type: object
+      required: [bookProfit, remunerationLimit, totalRemunerationAllowed, totalInterestAllowed, s40bDisallowed, businessIncome, totalIncome, tax, partners, issues, trace]
+      properties:
+        bookProfit: { type: string }
+        remunerationLimit: { type: string }
+        totalRemunerationPaid: { type: string }
+        totalRemunerationAllowed: { type: string }
+        totalInterestPaid: { type: string }
+        totalInterestAllowed: { type: string }
+        s40bDisallowed: { type: string }
+        businessIncome: { type: string }
+        totalIncome: { type: string }
+        tax:
+          type: object
+          properties:
+            taxOnTotalIncome: { type: string }
+            surcharge: { type: string }
+            marginalRelief: { type: string }
+            cess: { type: string }
+            totalTax: { type: string }
+        partners:
+          type: array
+          items:
+            type: object
+            properties:
+              partnerKey: { type: string }
+              name: { type: string }
+              profitSharePercent: { type: string }
+              remunerationPaid: { type: string }
+              remunerationAllowed: { type: string }
+              remunerationDisallowed: { type: string }
+              interestPaid: { type: string }
+              interestAllowed: { type: string }
+              interestDisallowed: { type: string }
+              exemptShare: { type: string }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/FirmIssue' }
+        trace:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              label: { type: string }
+              amount: { type: string }
+              provision: { type: string }
+              explanation: { type: string }
+    FirmProposal:
+      type: object
+      required: [id, firmCaseId, firmClientId, partnerId, partnerName, partnerClientId, partnerPanLast4, kind, amount, status, payloadHash, basis, clubbing, acceptedCaseId, acceptedIncomeItemIds, decisionNote, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        firmCaseId: { type: string, format: uuid }
+        firmClientId: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        partnerClientId: { type: [string, 'null'], format: uuid }
+        partnerPanLast4: { type: [string, 'null'], description: Last four characters of the PAN only. }
+        kind: { type: string, enum: [REMUNERATION_AND_INTEREST, EXEMPT_SHARE] }
+        amount: { type: string }
+        status: { $ref: '#/components/schemas/FirmProposalStatus' }
+        payloadHash: { type: string }
+        basis: { type: object, additionalProperties: true }
+        clubbing:
+          type: array
+          items: { $ref: '#/components/schemas/ClubbingCandidate' }
+        acceptedCaseId: { type: [string, 'null'], format: uuid }
+        acceptedIncomeItemIds:
+          type: array
+          items: { type: string, format: uuid }
+        decisionNote: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    FirmDistribution:
+      type: object
+      required: [status, computation, issues, proposals, unlinkedPartners, clubbing]
+      properties:
+        status: { type: string, enum: [PROPOSED, BLOCKED] }
+        computation: { $ref: '#/components/schemas/FirmComputation' }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/FirmIssue' }
+        proposals:
+          type: array
+          items: { $ref: '#/components/schemas/FirmProposal' }
+        unlinkedPartners:
+          type: array
+          items: { type: string }
+        clubbing:
+          type: array
+          items: { $ref: '#/components/schemas/ClubbingCandidate' }
+    FirmProposalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [ACCEPT, REJECT] }
+        partnerCaseId: { type: [string, 'null'], format: uuid, description: The partner case to receive the item; defaults to the partner case for the same period. }
+        natureOfBusiness: { type: [string, 'null'], pattern: '^[0-9]{5}$' }
+        note: { type: [string, 'null'], maxLength: 2000 }

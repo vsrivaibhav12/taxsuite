@@ -140,7 +140,7 @@ test.describe('import-to-preview pipeline', () => {
       const area = section(page);
 
       let form = await openDecision(page, 'Fixed deposit interest: entered vs AIS');
-      await form.getByLabel('Accept').check();
+      await form.getByLabel('Accept', { exact: true }).check();
       await form.getByLabel('Reason (recorded with the decision)').fill('FD certificate checked');
       await recordDecision(form);
 

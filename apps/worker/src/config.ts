@@ -14,6 +14,8 @@ export type QueueName = (typeof QUEUE_NAMES)[number];
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   REDIS_URL: z.string().url(),
+  /** Jobs each queue processes at once. */
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
   WORKER_QUEUES: z
     .string()
     .optional()

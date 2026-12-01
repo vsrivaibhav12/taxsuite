@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@taxsuite/api-client';
 import { apiFetch } from '../../../../lib/api';
+import { loadSession } from '../../../../lib/session-cache';
 import { formatInr } from '../../../../lib/format-inr';
 import {
   OPS_TABS,
@@ -12,7 +13,7 @@ import {
   type OpsTabId,
 } from '../../../../lib/ops-format';
 import { problemText, utcTimestamp } from '../../../../lib/workbench';
-import type { CanvasData } from '../../../../lib/canvas-data';
+import { latestRunWithOutput, type CanvasData } from '../../../../lib/canvas-data';
 
 type BillingEngagement = components['schemas']['BillingEngagement'];
 type BillingStatus = components['schemas']['BillingEngagementStatus'];
@@ -52,7 +53,7 @@ function messageOf(error: unknown): string {
  * the recorded UDIN list and a read-only mirror of the Stage 0B control plane.
  * Writes need ADMIN/PARTNER (the server enforces it; the form is only hidden
  * as a courtesy). Status fields record human actions; nothing is sent, filed
- * or collected through this drawer (R11/R14). PANs stay masked (R15).
+ * or collected through this drawer. PANs stay masked.
  */
 export function CanvasOpsDrawer({ data }: { data: CanvasData }) {
   const [tab, setTab] = useState<OpsTabId>('billing');
@@ -60,13 +61,9 @@ export function CanvasOpsDrawer({ data }: { data: CanvasData }) {
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch(`${API}/auth/me`, { redirectOnUnauthorized: false })
-      .then(async (response) => {
-        if (!cancelled && response.ok) {
-          setRoles(((await response.json()) as { roles: string[] }).roles);
-        }
-      })
-      .catch(() => undefined);
+    void loadSession().then((value) => {
+      if (!cancelled && value) setRoles(value.roles);
+    });
     return () => {
       cancelled = true;
     };
@@ -104,6 +101,99 @@ export function CanvasOpsDrawer({ data }: { data: CanvasData }) {
       {tab === 'billing' ? <BillingTab data={data} canWrite={canWrite} /> : null}
       {tab === 'registers' ? <RegistersTab data={data} canWrite={canWrite} /> : null}
       {tab === 'governance' ? <GovernanceTab data={data} /> : null}
+      {tab === 'advtax' ? <AdvanceTaxTab data={data} /> : null}
+    </div>
+  );
+}
+
+function AdvanceTaxTab({ data }: { data: CanvasData }) {
+  const run = latestRunWithOutput(data.runs);
+  const caseId = data.taxCase.id;
+  const [projection, setProjection] = useState<
+    components['schemas']['AdvanceTaxProjection'] | null
+  >(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!run) return;
+    let cancelled = false;
+    setError(null);
+    void apiFetch(`${API}/tax-cases/${caseId}/calculations/${run.id}/advance-tax-projection`)
+      .then(async (response) => {
+        if (cancelled) return;
+        if (!response.ok) {
+          setError(await problemText(response));
+          return;
+        }
+        setProjection((await response.json()) as components['schemas']['AdvanceTaxProjection']);
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled) setError(failure instanceof Error ? failure.message : String(failure));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, run?.id]);
+
+  if (!run) {
+    return (
+      <p className="canvas-faint">Run a calculation first; the schedule is built from its tax.</p>
+    );
+  }
+  if (error)
+    return (
+      <p className="canvas-hint" role="alert">
+        {error}
+      </p>
+    );
+  if (!projection) return <p className="canvas-faint">Loading the advance-tax schedule…</p>;
+  return (
+    <div className="canvas-ops-section">
+      <p className="canvas-small">
+        Advance tax for run #{run.runSequence}: tax after TDS and TCS{' '}
+        {formatInr(projection.netTaxPayable, true)}.
+        {projection.status === 'NOT_REQUIRED'
+          ? ` ${projection.reason ?? 'Advance tax is not payable.'}`
+          : ''}
+      </p>
+      {projection.instalments.length > 0 ? (
+        <table className="sheet-table">
+          <thead>
+            <tr>
+              <th>Due by</th>
+              <th className="r">Cumulative %</th>
+              <th className="r">Required (₹)</th>
+              <th className="r">Paid (₹)</th>
+              <th className="r">Shortfall (₹)</th>
+              <th className="r">Interest (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {projection.instalments.map((row) => (
+              <tr key={row.dueDate}>
+                <td>{row.dueDate}</td>
+                <td className="r">{row.cumulativePercent}</td>
+                <td className="r">{formatInr(row.cumulativeRequired, true)}</td>
+                <td className="r">{formatInr(row.cumulativePaid, true)}</td>
+                <td className="r">{formatInr(row.shortfall, true)}</td>
+                <td className="r">
+                  {row.withinTolerance
+                    ? 'within tolerance'
+                    : formatInr(row.estimatedInterest, true)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <p className="canvas-small">
+        Estimated interest under s.234C: {formatInr(projection.estimatedInterest234C, true)}.
+      </p>
+      {projection.caveats.map((caveat) => (
+        <p key={caveat} className="canvas-faint canvas-small">
+          {caveat}
+        </p>
+      ))}
     </div>
   );
 }
@@ -540,8 +630,8 @@ function FilingRegisterTable() {
   return (
     <div className="canvas-ops-section">
       <p className="canvas-faint canvas-small">
-        Read-only mirror of manually recorded filing records (R11/R14). Acknowledgements are
-        recorded on the return package, never here.
+        Read-only mirror of manually recorded filing records. Acknowledgements are recorded on the
+        return package, never here.
       </p>
       {error ? (
         <p className="canvas-hint" role="alert">
@@ -624,7 +714,7 @@ function UdinRegister({ data, canWrite }: { data: CanvasData; canWrite: boolean 
     <div className="canvas-ops-section">
       <p className="canvas-faint canvas-small">
         Recorded UDINs exactly as signed. No ICAI audit-limit meter is shown: that limit needs a
-        cited professional-standards source (LEGAL_SOURCE_REQUIRED).
+        cited professional-standards source.
       </p>
       {error ? (
         <p className="canvas-hint" role="alert">
@@ -863,7 +953,7 @@ function GovernanceTab({ data }: { data: CanvasData }) {
     <div className="canvas-ops-section">
       <p className="canvas-faint canvas-small">
         Read-only mirror of the Stage 0B control plane. Engineering rule packs stay PREVIEW until
-        the R9 golden-case and CA sign-off gates pass (R7/R9).
+        the golden-case and sign-off checks pass.
       </p>
       {error ? (
         <p className="canvas-hint" role="alert">
@@ -893,7 +983,7 @@ function GovernanceTab({ data }: { data: CanvasData }) {
             </dd>
           </dl>
 
-          <h4>Tracks (R3)</h4>
+          <h4>Tracks</h4>
           <ul className="canvas-list">
             <li>
               <span>Track A · AY 2026-27 · Income-tax Act, 1961</span>

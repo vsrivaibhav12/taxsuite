@@ -5,11 +5,20 @@ import {
   deductionScheduleSchema,
   buildDeductionSchedulePayload,
 } from './deduction-schedule-schemas';
-import { parseEntry } from './quick-entry';
+import { resolveAmountInput } from './amount-expression';
+import {
+  buildOtherSourcePayload,
+  categoryForItem,
+  otherSourceFormSchema,
+  type OtherSourceCategoryCode,
+} from './other-sources-schemas';
+import { parseEntry, type EntryTarget } from './quick-entry';
+import { buildSalaryPayload, salaryItemFormSchema } from './salary-schemas';
 import { problemText } from './workbench';
 
 type DeductionClaim = components['schemas']['DeductionClaim'];
 type TaxCredit = components['schemas']['TaxCredit'];
+type IncomeItem = components['schemas']['IncomeItem'];
 
 export interface EntryContext {
   caseId: string;
@@ -18,6 +27,7 @@ export interface EntryContext {
   locked: boolean;
   deductions: DeductionClaim[];
   credits: TaxCredit[];
+  income: IncomeItem[];
 }
 
 export type EntryResult =
@@ -65,12 +75,14 @@ function invalid(error: { issues: Array<{ message: string }> }): EntryResult {
  * preparer states it, with evidence NOT_REVIEWED; recording it is not a confirmation.
  */
 export async function applyQuickEntry(raw: string, context: EntryContext): Promise<EntryResult> {
-  const parsed = parseEntry(raw);
+  const parsed = parseEntry(raw, (text) => resolveAmountInput(text)?.amount ?? null);
   if (!parsed.ok) return { ok: false, message: parsed.reason };
   if (context.locked) {
     return { ok: false, message: 'This case is locked; the entry was not saved.' };
   }
   const { target, amount } = parsed;
+
+  if (target.kind === 'income') return applyIncome(target, amount, context);
 
   if (target.kind === 'deduction') {
     if (context.framework === 'ACT_2025') {
@@ -162,4 +174,66 @@ export async function applyQuickEntry(raw: string, context: EntryContext): Promi
   return failure
     ? { ok: false, message: failure }
     : { ok: true, message: `${target.label} credit claimed set to ${amount}.` };
+}
+
+async function applyIncome(
+  target: Extract<EntryTarget, { kind: 'income' }>,
+  amount: string,
+  context: EntryContext,
+): Promise<EntryResult> {
+  const url = `${API}/tax-cases/${context.caseId}/income-items`;
+  const isSalary = target.source === 'SALARY';
+  const existing = context.income.filter((item) =>
+    isSalary
+      ? item.headCode === 'SALARY'
+      : item.headCode === 'OTHER_SOURCES' && categoryForItem(item) === target.source,
+  );
+  if (existing.length > 1) {
+    return {
+      ok: false,
+      message: `More than one ${target.label.toLowerCase()} entry exists; edit it in the sheet. Nothing was changed.`,
+    };
+  }
+  const [current] = existing;
+  let failure: string | null;
+  if (current) {
+    failure = await send(`${url}/${current.id}`, 'PATCH', { grossAmount: amount }, current.version);
+  } else if (isSalary) {
+    const checked = salaryItemFormSchema.safeParse({
+      employerName: 'Entered by Quick Entry',
+      grossAmount: amount,
+      professionalTax: '',
+      employerTan: '',
+      employerAddress: '',
+      employerCity: '',
+      employerStateCode: '',
+      employerPinCode: '',
+      sourceDocumentId: '',
+      sourceReference: '',
+      description: '',
+      exemptionClaims: [],
+    });
+    if (!checked.success) return invalid(checked.error);
+    failure = await send(url, 'POST', buildSalaryPayload(checked.data));
+  } else {
+    const checked = otherSourceFormSchema.safeParse({
+      category: target.source as OtherSourceCategoryCode,
+      sourceName: 'Entered by Quick Entry',
+      grossAmount: amount,
+      accountReference: '',
+      accrualDate: '',
+      sourceDocumentId: '',
+      sourceReference: '',
+      description: '',
+    });
+    if (!checked.success) return invalid(checked.error);
+    failure = await send(url, 'POST', buildOtherSourcePayload(checked.data));
+  }
+  return failure
+    ? { ok: false, message: failure }
+    : {
+        ok: true,
+        message: `${target.label} set to ${amount}. Rename the source in the sheet if needed.`,
+        ...(current ? { fieldKey: `income.${current.id}.grossAmount` } : {}),
+      };
 }

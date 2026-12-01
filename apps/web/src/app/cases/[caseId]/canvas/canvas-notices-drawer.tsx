@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../../../lib/api';
+import { loadFirmMembers, loadSession, type SessionSummary } from '../../../../lib/session-cache';
+import { CanvasIntimationImport } from './canvas-intimation-import';
 import { DRAWER_LABELS } from '../../../../lib/canvas';
 import type { CanvasData } from '../../../../lib/canvas-data';
 import {
@@ -140,24 +142,12 @@ export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClo
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch(`${API}/firm-members`, { redirectOnUnauthorized: false })
-      .then(async (response) => {
-        if (cancelled || !response.ok) return;
-        const body = (await response.json()) as { items?: FirmMember[] };
-        if (!cancelled && Array.isArray(body.items)) {
-          setMembers(body.items);
-        }
-      })
-      .catch(() => undefined);
-    void apiFetch(`${API}/auth/me`, { redirectOnUnauthorized: false })
-      .then(async (response) => {
-        if (cancelled || !response.ok) return;
-        const body = (await response.json()) as AuthMeSession;
-        if (!cancelled && Array.isArray(body.roles)) {
-          setRoles(body.roles);
-        }
-      })
-      .catch(() => undefined);
+    void loadFirmMembers<FirmMember>().then((body) => {
+      if (!cancelled && body && Array.isArray(body.items)) setMembers(body.items);
+    });
+    void loadSession<AuthMeSession & SessionSummary>().then((body) => {
+      if (!cancelled && body && Array.isArray(body.roles)) setRoles(body.roles);
+    });
     return () => {
       cancelled = true;
     };
@@ -323,7 +313,7 @@ export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClo
       <header>
         <div>
           <h2>{DRAWER_LABELS.notices}</h2>
-          <p className="canvas-faint canvas-small">Active-case workflow register only (R11/R14).</p>
+          <p className="canvas-faint canvas-small">Active-case workflow register only.</p>
         </div>
         <button type="button" className="canvas-drawer-btn" onClick={onClose}>
           Close <kbd>Esc</kbd>
@@ -331,9 +321,9 @@ export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClo
       </header>
 
       <p className="canvas-banner">
-        Workflow-only register (R11/R14). Records notice details, due dates, status, assignee,
-        notes, and linked case documents. No demand calculation, adjustment interpretation, reply
-        drafting, or client/portal send occurs here.
+        Workflow-only register. Records notice details, due dates, status, assignee, notes, and
+        linked case documents. No demand calculation, adjustment interpretation, reply drafting, or
+        client/portal send occurs here.
       </p>
 
       {!caseEditable ? (
@@ -358,6 +348,16 @@ export function CanvasNoticesDrawer({ data, onClose }: { data: CanvasData; onClo
         <div className="canvas-banner canvas-banner-bad" role="alert">
           {loadError}
         </div>
+      ) : null}
+
+      {caseEditable ? (
+        <CanvasIntimationImport
+          caseId={caseId}
+          canWrite={canWrite}
+          onRecorded={(created) =>
+            setNotices((current) => [created, ...current.filter((item) => item.id !== created.id)])
+          }
+        />
       ) : null}
 
       <div className="canvas-factreview">

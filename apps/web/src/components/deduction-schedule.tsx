@@ -13,8 +13,11 @@ import {
   ALLOWED_AMOUNT_NOTE,
   MANUAL_ENTRY_REFERENCE,
   buildDeductionSchedulePayload,
+  cleanDetails,
   deductionSchedulePatchForChanges,
   deductionScheduleSchema,
+  detailFieldsFor,
+  detailsToForm,
   isCatalogueCode,
   provisionLabel,
   type DeductionScheduleValues,
@@ -37,6 +40,10 @@ function defaultsFor(item: DeductionClaim | null): DeductionScheduleValues {
     evidenceStatus: item?.evidenceStatus ?? 'NOT_REVIEWED',
     sourceDocumentId: item?.sourceDocumentId ?? '',
     sourceReference: item?.sourceReference ?? MANUAL_ENTRY_REFERENCE,
+    details: detailsToForm(
+      item?.provisionCode ?? 'SEC_80C',
+      item?.details as Record<string, unknown> | undefined,
+    ),
   };
 }
 
@@ -47,6 +54,10 @@ function normalized(values: DeductionScheduleValues): DeductionScheduleValues {
     evidenceStatus: values.evidenceStatus,
     sourceDocumentId: values.sourceDocumentId.trim(),
     sourceReference: values.sourceReference.trim(),
+    details: detailsToForm(
+      values.provisionCode,
+      cleanDetails(values.provisionCode, values.details),
+    ),
   };
 }
 
@@ -90,6 +101,7 @@ function DeductionForm({
   });
   const itemId = item?.id ?? null;
   const selectedDocumentId = watch('sourceDocumentId');
+  const provisionCode = watch('provisionCode');
   // A legacy code outside the catalogue cannot be re-validated; it stays visible but fixed.
   const legacyCode = item && !isCatalogueCode(item.provisionCode);
 
@@ -230,6 +242,37 @@ function DeductionForm({
           </span>
           {fieldError(errors.sourceDocumentId?.message)}
         </label>
+        {detailFieldsFor(provisionCode).map((field) => (
+          <label key={field.key} className="field" htmlFor={`deduction-detail-${field.key}`}>
+            {field.label}
+            {field.kind === 'select' ? (
+              <select id={`deduction-detail-${field.key}`} {...register(`details.${field.key}`)}>
+                {field.options?.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            ) : field.kind === 'check' ? (
+              <input
+                id={`deduction-detail-${field.key}`}
+                type="checkbox"
+                {...register(`details.${field.key}`)}
+              />
+            ) : (
+              <input
+                id={`deduction-detail-${field.key}`}
+                inputMode={field.kind === 'text' ? 'text' : 'decimal'}
+                {...register(`details.${field.key}`)}
+              />
+            )}
+            {field.help ? <span className="small muted">{field.help}</span> : null}
+            {fieldError(
+              (errors.details as Record<string, { message?: string }> | undefined)?.[field.key]
+                ?.message,
+            )}
+          </label>
+        ))}
         <label className="field" htmlFor="deduction-reference">
           Source reference
           <input

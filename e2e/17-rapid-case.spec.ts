@@ -82,9 +82,7 @@ test.describe('rapid case creation (/cases/new)', () => {
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(SAMPLE_PRIOR_ITR), 'utf8'),
       });
-      await expect(
-        page.getByRole('status').filter({ hasText: 'proposal only (R12)' }),
-      ).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'proposal only' })).toBeVisible();
       await expect(page.getByText('Asha Rao')).toBeVisible();
       await expect(page.getByText('ABCDE1234F')).toBeVisible();
       await expect(page.getByText(/State Bank of India.*…8901/)).toBeVisible();

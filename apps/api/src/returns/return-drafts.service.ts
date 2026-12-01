@@ -15,8 +15,10 @@ import {
 import { ROLE_PERMISSIONS, type RoleCode } from '@taxsuite/security';
 import type { TaxComputationOutput, UUID } from '@taxsuite/domain';
 import {
+  buildForm3cdDraft,
   createAy202627Bundle,
   formatDecimal,
+  type Form3cdDraft,
   parseMoney,
   projectAdvanceTax,
   type AdvanceTaxProjection,
@@ -599,5 +601,38 @@ export class ReturnDraftService {
       presumptiveBusiness: presumptive,
     });
     return { caseId, runId, ...projection };
+  }
+  /**
+   * Form 3CD particulars drafted from the run's business-books computation and its frozen trial
+   * balance. Read-only; nothing is persisted, signed or exportable (R11, R14).
+   */
+  async form3cd(
+    actor: DraftActor,
+    caseId: UUID,
+    runId: UUID,
+  ): Promise<Form3cdDraft & { caseId: UUID; runId: UUID }> {
+    const run = await this.computations.getRun(actor, caseId, runId);
+    if (run.status !== 'SUCCEEDED' || !run.output) {
+      throw new ServiceError(
+        'CONFLICT',
+        'This run produced no computation output, so no Form 3CD draft can be built',
+      );
+    }
+    const input = await this.computations.getRunInput(actor, caseId, runId);
+    const blocks = createAy202627Bundle().parameters['BP.DEPRECIATION.BLOCKS'];
+    const blockLabels: Record<string, string> = {};
+    if (Array.isArray(blocks)) {
+      for (const entry of blocks as Array<{ code?: unknown; label?: unknown }>) {
+        if (typeof entry.code === 'string' && typeof entry.label === 'string') {
+          blockLabels[entry.code] = entry.label;
+        }
+      }
+    }
+    const draft = buildForm3cdDraft({
+      businessBooks: run.output.selectedRegimeDetail?.businessBooks,
+      input,
+      blockLabels,
+    });
+    return { caseId, runId, ...draft };
   }
 }

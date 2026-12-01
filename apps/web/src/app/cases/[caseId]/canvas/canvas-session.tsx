@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../../lib/api';
+import { loadSession } from '../../../../lib/session-cache';
 import { sessionViewState, type SessionDescriptor } from '../../../../lib/session-state';
 
 interface SessionInfo extends SessionDescriptor {
@@ -22,11 +23,9 @@ export function CanvasSession() {
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch('/api/v1/auth/me', { redirectOnUnauthorized: false })
-      .then(async (response) => {
-        if (!cancelled && response.ok) setSession((await response.json()) as SessionInfo);
-      })
-      .catch(() => undefined);
+    void loadSession<SessionInfo>().then((value) => {
+      if (!cancelled && value) setSession(value);
+    });
     return () => {
       cancelled = true;
     };

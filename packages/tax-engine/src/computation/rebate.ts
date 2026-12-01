@@ -23,8 +23,21 @@ export function computeRebate(args: {
   reader: RuleParameterReader;
   trace: CalculationTraceBuilder;
   issues: IssueCollector;
+  /** Section 87A is for resident individuals; false when the taxpayer is a non-resident. */
+  eligible?: boolean;
 }): Decimal {
   const { taxBeforeRebate, totalIncome, regime, reader, trace, issues } = args;
+  if (args.eligible === false) {
+    trace.add({
+      lineCode: `REBATE.${regime}`,
+      label: `${regime} regime rebate`,
+      amount: formatDecimal(ZERO),
+      method: 'not a resident individual',
+      legalProvision: 'Section 87A',
+      explanation: 'The rebate under section 87A is allowed only to a resident individual.',
+    });
+    return ZERO;
+  }
   const specialRateTax = args.specialRateTax ?? ZERO;
   const thresholdCode = `REBATE.${regime}.THRESHOLD`;
 

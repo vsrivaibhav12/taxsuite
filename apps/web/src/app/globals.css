@@ -1999,3 +1999,52 @@ fieldset > .notice,
     grid-row: auto;
   }
 }
+
+/* Right rail: Tax / Review tabs and the collapsed audit section. */
+.canvas-rail-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.canvas-rail-tabs [aria-selected='true'] {
+  font-weight: 600;
+}
+.canvas-rail-card > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Source tags beside amounts and the what-if / client summary panels. */
+.canvas-prov {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  vertical-align: middle;
+}
+.canvas-prov > summary {
+  cursor: pointer;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink-faint, inherit);
+  list-style: none;
+}
+.canvas-prov[data-tag='MAN'] > summary {
+  opacity: 0.7;
+}
+.canvas-prov-body {
+  position: absolute;
+  z-index: 5;
+  margin-top: 4px;
+  padding: 8px 10px;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper, #fff);
+  text-align: left;
+}
+.canvas-whatif .canvas-field,
+.canvas-client-brief .canvas-kv {
+  margin-bottom: 6px;
+}
