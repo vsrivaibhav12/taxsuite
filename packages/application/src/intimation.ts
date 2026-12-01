@@ -3,11 +3,7 @@ import type { SensitiveFieldProtector } from '@taxsuite/security';
 import type { ClientRepository } from './clients';
 import { ServiceError, type ActorContext } from './errors';
 import { maskPan, normaliseAssessmentYear } from './import-identity';
-import {
-  diffIntimation,
-  draftRectificationNote,
-  type IntimationDiff,
-} from './intimation-diff';
+import { diffIntimation, draftRectificationNote, type IntimationDiff } from './intimation-diff';
 import { parseEml } from './intimation-mime';
 import {
   parseIntimationText,
@@ -91,7 +87,11 @@ export interface IntimationIngestInput {
 
 export interface IntimationRunReader {
   /** Output of the calculation run a package was frozen from, or null when unavailable. */
-  loadRunOutput(actor: ActorContext, caseId: UUID, runId: UUID): Promise<TaxComputationOutput | null>;
+  loadRunOutput(
+    actor: ActorContext,
+    caseId: UUID,
+    runId: UUID,
+  ): Promise<TaxComputationOutput | null>;
 }
 
 export interface IntimationServiceDeps {
@@ -114,7 +114,9 @@ function unlinked(reason: IntimationLinkReason, message: string): IntimationLink
 
 export function noticeLabelOf(proposal: IntimationProposal): string {
   const kind = proposal.noticeKind.value;
-  const base = kind ? (KIND_LABEL[kind] ?? 'Income tax notice') : 'Income tax notice (type not read)';
+  const base = kind
+    ? (KIND_LABEL[kind] ?? 'Income tax notice')
+    : 'Income tax notice (type not read)';
   const ay = proposal.assessmentYear.value;
   const label = ay ? `${base} AY ${ay}` : base;
   return label.length > 120 ? label.slice(0, 120) : label;
@@ -128,7 +130,11 @@ export class IntimationService {
     const provided = [input.text, input.eml, input.pdfText].filter((value) => value !== undefined);
     if (provided.length !== 1) {
       throw new ServiceError('VALIDATION_FAILED', 'Provide exactly one of text, eml or pdfText', [
-        { path: '/', code: 'INVALID_VALUE', message: 'Provide exactly one of text, eml or pdfText' },
+        {
+          path: '/',
+          code: 'INVALID_VALUE',
+          message: 'Provide exactly one of text, eml or pdfText',
+        },
       ]);
     }
     const size = input.eml?.length ?? input.text?.length ?? input.pdfText?.length ?? 0;
@@ -166,7 +172,8 @@ export class IntimationService {
     if (link.caseId) {
       const packages = await this.deps.packages.list(actor.firmId, link.caseId);
       const latest = packages.reduce<(typeof packages)[number] | null>(
-        (best, candidate) => (best === null || candidate.packageVersion > best.packageVersion ? candidate : best),
+        (best, candidate) =>
+          best === null || candidate.packageVersion > best.packageVersion ? candidate : best,
         null,
       );
       if (latest) {
@@ -243,7 +250,8 @@ export class IntimationService {
 
     if (requestedCaseId) {
       const taxCase = await this.deps.cases.findById(actor.firmId, requestedCaseId);
-      if (!taxCase) return unlinked('CASE_NOT_FOUND', 'The chosen case was not found in this firm.');
+      if (!taxCase)
+        return unlinked('CASE_NOT_FOUND', 'The chosen case was not found in this firm.');
       const client = await this.deps.clients.findById(actor.firmId, taxCase.clientId);
       // A declared PAN or AY that contradicts the chosen case blocks the link; absent ones do not.
       if (fingerprint !== null && client?.panFingerprint !== fingerprint) {
@@ -268,16 +276,29 @@ export class IntimationService {
       };
     }
 
-    if (fingerprint === null) return unlinked('NO_PAN', 'No single PAN could be read, so the notice is not linked.');
+    if (fingerprint === null)
+      return unlinked('NO_PAN', 'No single PAN could be read, so the notice is not linked.');
     if (normaliseAssessmentYear(ay) === null || ay === null) {
-      return unlinked('NO_ASSESSMENT_YEAR', 'No single assessment year could be read, so the notice is not linked.');
+      return unlinked(
+        'NO_ASSESSMENT_YEAR',
+        'No single assessment year could be read, so the notice is not linked.',
+      );
     }
-    const clients = await this.deps.clients.list(actor.firmId, { panFingerprint: fingerprint, limit: 2 });
+    const clients = await this.deps.clients.list(actor.firmId, {
+      panFingerprint: fingerprint,
+      limit: 2,
+    });
     if (clients.rows.length === 0) {
-      return unlinked('NO_MATCHING_CLIENT', `No client in this firm has PAN ${maskPan(pan as string)}.`);
+      return unlinked(
+        'NO_MATCHING_CLIENT',
+        `No client in this firm has PAN ${maskPan(pan as string)}.`,
+      );
     }
     if (clients.rows.length > 1) {
-      return unlinked('AMBIGUOUS_CLIENT', 'More than one client matched; link the notice manually.');
+      return unlinked(
+        'AMBIGUOUS_CLIENT',
+        'More than one client matched; link the notice manually.',
+      );
     }
     const client = clients.rows[0] as (typeof clients.rows)[number];
     const cases = await this.deps.cases.list(actor.firmId, {
@@ -287,10 +308,16 @@ export class IntimationService {
     });
     const live = cases.rows.filter((entry) => entry.status !== 'CANCELLED');
     if (live.length === 0) {
-      return unlinked('NO_MATCHING_CASE', `The client has no case for AY ${ay}; link the notice manually.`);
+      return unlinked(
+        'NO_MATCHING_CASE',
+        `The client has no case for AY ${ay}; link the notice manually.`,
+      );
     }
     if (live.length > 1) {
-      return unlinked('AMBIGUOUS_CASE', `The client has several cases for AY ${ay}; choose one to link.`);
+      return unlinked(
+        'AMBIGUOUS_CASE',
+        `The client has several cases for AY ${ay}; choose one to link.`,
+      );
     }
     const match = live[0] as (typeof live)[number];
     return {

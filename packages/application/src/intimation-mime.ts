@@ -86,13 +86,16 @@ function decodeTransfer(body: string, encoding: string | undefined): Buffer {
 
 /** RFC 2047 encoded words in a header value. */
 export function decodeEncodedWords(value: string): string {
-  return value.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_whole, charset: string, enc: string, text: string) => {
-    const bytes =
-      enc.toLowerCase() === 'b'
-        ? Buffer.from(text, 'base64')
-        : decodeTransfer(text.replace(/_/g, ' '), 'quoted-printable');
-    return decodeBytes(bytes, charset);
-  });
+  return value.replace(
+    /=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g,
+    (_whole, charset: string, enc: string, text: string) => {
+      const bytes =
+        enc.toLowerCase() === 'b'
+          ? Buffer.from(text, 'base64')
+          : decodeTransfer(text.replace(/_/g, ' '), 'quoted-printable');
+      return decodeBytes(bytes, charset);
+    },
+  );
 }
 
 export function parseEml(source: string | Buffer): ParsedEmail {
@@ -120,17 +123,29 @@ export function parseEml(source: string | Buffer): ParsedEmail {
     }
     const disposition = entity.headers.get('content-disposition');
     const filename =
-      headerParam(disposition, 'filename') ?? headerParam(entity.headers.get('content-type'), 'name');
+      headerParam(disposition, 'filename') ??
+      headerParam(entity.headers.get('content-type'), 'name');
     const bytes = decodeTransfer(entity.body, entity.headers.get('content-transfer-encoding'));
-    const isAttachment = /^\s*attachment/i.test(disposition ?? '') || (filename !== null && !type.startsWith('text/'));
+    const isAttachment =
+      /^\s*attachment/i.test(disposition ?? '') || (filename !== null && !type.startsWith('text/'));
     if (isAttachment || (filename !== null && type !== 'text/plain' && type !== 'text/html')) {
-      attachments.push({ filename: filename ? decodeEncodedWords(filename) : null, contentType: type, content: bytes });
+      attachments.push({
+        filename: filename ? decodeEncodedWords(filename) : null,
+        contentType: type,
+        content: bytes,
+      });
       return;
     }
-    if (type === 'text/plain') texts.push(decodeBytes(bytes, headerParam(entity.headers.get('content-type'), 'charset')));
-    else if (type === 'text/html') htmls.push(decodeBytes(bytes, headerParam(entity.headers.get('content-type'), 'charset')));
+    if (type === 'text/plain')
+      texts.push(decodeBytes(bytes, headerParam(entity.headers.get('content-type'), 'charset')));
+    else if (type === 'text/html')
+      htmls.push(decodeBytes(bytes, headerParam(entity.headers.get('content-type'), 'charset')));
     else if (filename !== null) {
-      attachments.push({ filename: decodeEncodedWords(filename), contentType: type, content: bytes });
+      attachments.push({
+        filename: decodeEncodedWords(filename),
+        contentType: type,
+        content: bytes,
+      });
     }
   };
   walk(root, 0);

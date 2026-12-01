@@ -110,19 +110,20 @@ export function CanvasIntimationImport({ caseId, canWrite, onRecorded }: Props) 
   const linkedHere = result?.link.status === 'LINKED' && result.link.caseId === caseId;
   const linkedElsewhere = result?.link.status === 'LINKED' && result.link.caseId !== caseId;
   const proposal = result?.proposal;
-  const fields: Array<[string, { value: string | null; snippet: string | null; confidence: number }]> =
-    proposal
-      ? [
-          ['Notice type', proposal.noticeKind],
-          ['Section', proposal.section],
-          ['Assessment year', proposal.assessmentYear],
-          ['Notice date', proposal.noticeDate],
-          ['Response due', proposal.responseDueDate],
-          ['DIN', proposal.din],
-          ['Reference', proposal.referenceNumber],
-          ['PAN (masked)', proposal.panMasked],
-        ]
-      : [];
+  const fields: Array<
+    [string, { value: string | null; snippet: string | null; confidence: number }]
+  > = proposal
+    ? [
+        ['Notice type', proposal.noticeKind],
+        ['Section', proposal.section],
+        ['Assessment year', proposal.assessmentYear],
+        ['Notice date', proposal.noticeDate],
+        ['Response due', proposal.responseDueDate],
+        ['DIN', proposal.din],
+        ['Reference', proposal.referenceNumber],
+        ['PAN (masked)', proposal.panMasked],
+      ]
+    : [];
 
   return (
     <div className="canvas-factreview">
@@ -136,8 +137,8 @@ export function CanvasIntimationImport({ caseId, canWrite, onRecorded }: Props) 
         <>
           <p className="canvas-banner">
             Reads an uploaded .eml, PDF or pasted text. No mailbox or portal is contacted and
-            nothing is stored or sent. Everything below is an unconfirmed proposal; compare it
-            with the original before relying on it.
+            nothing is stored or sent. Everything below is an unconfirmed proposal; compare it with
+            the original before relying on it.
           </p>
           {canWrite ? (
             <>
@@ -153,7 +154,11 @@ export function CanvasIntimationImport({ caseId, canWrite, onRecorded }: Props) 
               </label>
               <label className="canvas-field">
                 <span>Or paste the notice text</span>
-                <textarea rows={4} value={pasted} onChange={(event) => setPasted(event.target.value)} />
+                <textarea
+                  rows={4}
+                  value={pasted}
+                  onChange={(event) => setPasted(event.target.value)}
+                />
               </label>
               <button
                 type="button"
@@ -255,7 +260,11 @@ export function CanvasIntimationImport({ caseId, canWrite, onRecorded }: Props) 
                   ) : (
                     <>
                       <p
-                        className={result.diff.cleanMatch ? 'canvas-banner' : 'canvas-banner canvas-banner-bad'}
+                        className={
+                          result.diff.cleanMatch
+                            ? 'canvas-banner'
+                            : 'canvas-banner canvas-banner-bad'
+                        }
                         role="status"
                       >
                         {result.diff.cleanMatch
@@ -294,7 +303,11 @@ export function CanvasIntimationImport({ caseId, canWrite, onRecorded }: Props) 
                   {result.rectificationNote ? (
                     <label className="canvas-field">
                       <span>Draft section 154 working note (edit; never sent from here)</span>
-                      <textarea rows={14} value={note} onChange={(event) => setNote(event.target.value)} />
+                      <textarea
+                        rows={14}
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
                     </label>
                   ) : null}
                   {canWrite && result.registerDraft ? (

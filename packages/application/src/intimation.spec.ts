@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TaxComputationOutput } from '@taxsuite/domain';
-import { IntimationService, noticeLabelOf, parseEml, parseIndianAmount, parseIntimationText } from './intimation';
+import {
+  IntimationService,
+  noticeLabelOf,
+  parseEml,
+  parseIndianAmount,
+  parseIntimationText,
+} from './intimation';
 
 /**
  * ALL SAMPLES BELOW ARE SYNTHETIC. The PAN is a made-up, shape-valid value; the names, DINs
@@ -72,20 +78,32 @@ describe('parseIntimationText', () => {
     expect(proposal.outcome).toMatchObject({ kind: 'DEMAND', amount: '15600.00' });
     const total = proposal.lines.find((line) => line.code === 'TOTAL_INCOME');
     expect(total).toMatchObject({ filed: '1050000.00', computed: '1100000.00' });
-    expect(proposal.lines.find((line) => line.code === 'GROSS_TOTAL_INCOME')?.computed).toBe('1250000.00');
+    expect(proposal.lines.find((line) => line.code === 'GROSS_TOTAL_INCOME')?.computed).toBe(
+      '1250000.00',
+    );
     // The PAN must not appear in the serialised proposal.
     expect(JSON.stringify(proposal)).not.toContain(PAN);
   });
 
   it('leaves unreadable fields empty and lists them', () => {
-    const { proposal, pan } = parseIntimationText('Notice under section 143(1). Please see portal.', { kind: 'TEXT' });
+    const { proposal, pan } = parseIntimationText(
+      'Notice under section 143(1). Please see portal.',
+      { kind: 'TEXT' },
+    );
     expect(pan).toBeNull();
     expect(proposal.assessmentYear.value).toBeNull();
     expect(proposal.din.value).toBeNull();
     expect(proposal.noticeDate.value).toBeNull();
     expect(proposal.outcome).toBeNull();
     expect(proposal.unreadable).toEqual(
-      expect.arrayContaining(['assessmentYear', 'pan', 'din', 'referenceNumber', 'noticeDate', 'demand or refund amount']),
+      expect.arrayContaining([
+        'assessmentYear',
+        'pan',
+        'din',
+        'referenceNumber',
+        'noticeDate',
+        'demand or refund amount',
+      ]),
     );
   });
 
@@ -128,7 +146,10 @@ Information suggests that income of Rs. 8,50,000 has escaped assessment.
 Reply on or before 30 April 2026.`;
     const { proposal } = parseIntimationText(text, { kind: 'TEXT' });
     expect(proposal.section.value).toBe('148A(b)');
-    expect(proposal.lines[0]).toMatchObject({ code: 'ESCAPED_INCOME_ALLEGED', computed: '850000.00' });
+    expect(proposal.lines[0]).toMatchObject({
+      code: 'ESCAPED_INCOME_ALLEGED',
+      computed: '850000.00',
+    });
     expect(proposal.responseDueDate.value).toBe('2026-04-30');
   });
 
@@ -174,7 +195,12 @@ describe('parseEml', () => {
   });
 
   it('falls back to HTML text when there is no plain part', () => {
-    const eml = ['Subject: x', 'Content-Type: text/html', '', '<p>Assessment Year: 2025-26</p><p>DIN: ITBA/X/1234567</p>'].join('\n');
+    const eml = [
+      'Subject: x',
+      'Content-Type: text/html',
+      '',
+      '<p>Assessment Year: 2025-26</p><p>DIN: ITBA/X/1234567</p>',
+    ].join('\n');
     expect(parseEml(eml).bodyText).toContain('Assessment Year: 2025-26');
   });
 });
@@ -186,7 +212,9 @@ function makeService(opts: {
   withPackage?: boolean;
 }) {
   const clients = opts.clients ?? [{ id: 'c1', panFingerprint: `fp:${PAN}` }];
-  const cases = opts.cases ?? [{ id: 'k1', clientId: 'c1', periodCode: 'AY2025-26', status: 'IN_PREPARATION' }];
+  const cases = opts.cases ?? [
+    { id: 'k1', clientId: 'c1', periodCode: 'AY2025-26', status: 'IN_PREPARATION' },
+  ];
   return new IntimationService({
     protector: { protect: (value: string) => ({ fingerprint: `fp:${value}` }) } as never,
     clients: {
@@ -194,22 +222,36 @@ function makeService(opts: {
         rows: clients.filter((c) => c.panFingerprint === q.panFingerprint) as never,
         nextCursor: null,
       }),
-      findById: async (_firm: string, id: string) => (clients.find((c) => c.id === id) ?? null) as never,
+      findById: async (_firm: string, id: string) =>
+        (clients.find((c) => c.id === id) ?? null) as never,
     },
     cases: {
       list: async (_firm: string, q: { clientId?: string; periodCode?: string }) => ({
-        rows: cases.filter((c) => c.clientId === q.clientId && c.periodCode === q.periodCode) as never,
+        rows: cases.filter(
+          (c) => c.clientId === q.clientId && c.periodCode === q.periodCode,
+        ) as never,
         nextCursor: null,
       }),
-      findById: async (_firm: string, id: string) => (cases.find((c) => c.id === id) ?? null) as never,
+      findById: async (_firm: string, id: string) =>
+        (cases.find((c) => c.id === id) ?? null) as never,
     },
     packages: {
       list: async () =>
         opts.withPackage === false
           ? []
           : ([
-              { id: 'p1', packageVersion: 1, payloadSha256: 'a'.repeat(64), calculationRunId: 'r1' },
-              { id: 'p2', packageVersion: 2, payloadSha256: 'b'.repeat(64), calculationRunId: 'r2' },
+              {
+                id: 'p1',
+                packageVersion: 1,
+                payloadSha256: 'a'.repeat(64),
+                calculationRunId: 'r1',
+              },
+              {
+                id: 'p2',
+                packageVersion: 2,
+                payloadSha256: 'b'.repeat(64),
+                calculationRunId: 'r2',
+              },
             ] as never),
     },
     runs: { loadRunOutput: async () => (opts.out === undefined ? output() : opts.out) },
@@ -221,11 +263,19 @@ const ACTOR = { firmId: 'f1' as never, userId: 'u1' as never };
 describe('IntimationService', () => {
   it('links by PAN fingerprint and AY and flags mismatches against the newest frozen package', async () => {
     const result = await makeService({}).ingest(ACTOR, { text: INTIMATION_143_1 });
-    expect(result.link).toMatchObject({ status: 'LINKED', caseId: 'k1', method: 'PAN_FINGERPRINT_AND_AY' });
+    expect(result.link).toMatchObject({
+      status: 'LINKED',
+      caseId: 'k1',
+      method: 'PAN_FINGERPRINT_AND_AY',
+    });
     expect(result.frozen).toMatchObject({ packageVersion: 2, runId: 'r2' });
     expect(result.diff.cleanMatch).toBe(false);
     const total = result.diff.lines.find((line) => line.code === 'TOTAL_INCOME');
-    expect(total).toMatchObject({ status: 'MISMATCH', delta: '50000.00', returnFigureDiffers: false });
+    expect(total).toMatchObject({
+      status: 'MISMATCH',
+      delta: '50000.00',
+      returnFigureDiffers: false,
+    });
     expect(result.diff.lines.find((line) => line.code === 'DEDUCTIONS_VI_A')?.status).toBe('MATCH');
     expect(result.diff.lines.find((line) => line.code === 'NET_PAYABLE_OR_REFUND')).toMatchObject({
       status: 'MISMATCH',
@@ -240,8 +290,7 @@ describe('IntimationService', () => {
   });
 
   it('reports a clean match and drafts no note when every figure agrees', async () => {
-    const agreeing = INTIMATION_143_1
-      .replace('12,50,000.00', '12,00,000.00')
+    const agreeing = INTIMATION_143_1.replace('12,50,000.00', '12,00,000.00')
       .replace('11,00,000.00', '10,50,000.00')
       .replace('1,27,500.00', '1,12,500.00')
       .replace('5,100.00', '4,500.00')
@@ -263,9 +312,17 @@ describe('IntimationService', () => {
   });
 
   it('treats a refund as a negative net figure', async () => {
-    const refund = INTIMATION_143_1.replace('Net amount payable: Rs. 15,600.00', 'Net refund determined: Rs. 3,000.00');
-    const result = await makeService({ out: output({ netPayableOrRefund: '-3000.00' }) }).ingest(ACTOR, { text: refund });
-    expect(result.diff.lines.find((line) => line.code === 'NET_PAYABLE_OR_REFUND')?.status).toBe('MATCH');
+    const refund = INTIMATION_143_1.replace(
+      'Net amount payable: Rs. 15,600.00',
+      'Net refund determined: Rs. 3,000.00',
+    );
+    const result = await makeService({ out: output({ netPayableOrRefund: '-3000.00' }) }).ingest(
+      ACTOR,
+      { text: refund },
+    );
+    expect(result.diff.lines.find((line) => line.code === 'NET_PAYABLE_OR_REFUND')?.status).toBe(
+      'MATCH',
+    );
   });
 
   it('stays unlinked when no client, no case, or several cases match', async () => {
@@ -285,7 +342,9 @@ describe('IntimationService', () => {
     expect(two.link.reason).toBe('AMBIGUOUS_CASE');
     expect(two.link.caseId).toBeNull();
 
-    const noPan = await makeService({}).ingest(ACTOR, { text: 'Intimation u/s 143(1) A.Y. 2025-26' });
+    const noPan = await makeService({}).ingest(ACTOR, {
+      text: 'Intimation u/s 143(1) A.Y. 2025-26',
+    });
     expect(noPan.link.reason).toBe('NO_PAN');
   });
 
@@ -310,18 +369,29 @@ describe('IntimationService', () => {
     });
     const ok = await service.ingest(ACTOR, { text: INTIMATION_143_1, caseId: 'k1' as never });
     expect(ok.link).toMatchObject({ status: 'LINKED', method: 'MANUAL' });
-    const wrongClient = await service.ingest(ACTOR, { text: INTIMATION_143_1, caseId: 'k2' as never });
+    const wrongClient = await service.ingest(ACTOR, {
+      text: INTIMATION_143_1,
+      caseId: 'k2' as never,
+    });
     expect(wrongClient.link.reason).toBe('PAN_MISMATCH');
     expect(wrongClient.link.message).not.toContain(PAN);
-    const wrongYear = await service.ingest(ACTOR, { text: INTIMATION_143_1, caseId: 'k3' as never });
+    const wrongYear = await service.ingest(ACTOR, {
+      text: INTIMATION_143_1,
+      caseId: 'k3' as never,
+    });
     expect(wrongYear.link.reason).toBe('ASSESSMENT_YEAR_MISMATCH');
     // Nothing declared in the file: a person may still link it.
-    const bare = await service.ingest(ACTOR, { text: 'Notice u/s 139(9) received.', caseId: 'k2' as never });
+    const bare = await service.ingest(ACTOR, {
+      text: 'Notice u/s 139(9) received.',
+      caseId: 'k2' as never,
+    });
     expect(bare.link.status).toBe('LINKED');
   });
 
   it('reports no comparison when the case has no frozen package, and for non-143(1) notices', async () => {
-    const none = await makeService({ withPackage: false }).ingest(ACTOR, { text: INTIMATION_143_1 });
+    const none = await makeService({ withPackage: false }).ingest(ACTOR, {
+      text: INTIMATION_143_1,
+    });
     expect(none.link.status).toBe('LINKED');
     expect(none.frozen).toBeNull();
     expect(none.diff.reason).toContain('frozen return package');

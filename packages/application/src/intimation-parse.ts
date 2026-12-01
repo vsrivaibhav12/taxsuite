@@ -18,10 +18,7 @@ import { maskPan, normaliseAssessmentYear } from './import-identity';
 export const INTIMATION_PARSER_VERSION = '1.0.0';
 
 export type IntimationKind =
-  | 'INTIMATION_143_1'
-  | 'DEFECTIVE_RETURN_139_9'
-  | 'NOTICE_148A'
-  | 'UNKNOWN';
+  'INTIMATION_143_1' | 'DEFECTIVE_RETURN_139_9' | 'NOTICE_148A' | 'UNKNOWN';
 
 export type IntimationSourceKind = 'EML' | 'TEXT' | 'PDF';
 
@@ -111,14 +108,28 @@ export function parseIndianAmount(raw: string): string | null {
 }
 
 const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
 };
 
 function isoOrNull(year: number, month: number, day: number): string | null {
   if (year < 1990 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
   const probe = new Date(Date.UTC(year, month - 1, day));
-  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
     return null;
   }
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -126,9 +137,11 @@ function isoOrNull(year: number, month: number, day: number): string | null {
 
 /** dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy, "12 March 2026", "12-Mar-2026". Day-first, never month-first. */
 export function parseDateText(text: string): string | null {
-  const numeric = /\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b/.exec(text);
+  const numeric = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/.exec(text);
   if (numeric) return isoOrNull(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]));
-  const named = /\b(\d{1,2})(?:st|nd|rd|th)?[\s\-/]+([A-Za-z]{3,9})\.?,?[\s\-/]+(\d{4})\b/.exec(text);
+  const named = /\b(\d{1,2})(?:st|nd|rd|th)?[\s\-/]+([A-Za-z]{3,9})\.?,?[\s\-/]+(\d{4})\b/.exec(
+    text,
+  );
   if (named) {
     const month = MONTHS[(named[2] as string).slice(0, 3).toLowerCase()];
     if (month) return isoOrNull(Number(named[3]), month, Number(named[1]));
@@ -168,7 +181,7 @@ export function htmlToText(html: string): string {
 function normaliseText(text: string): string[] {
   return text
     .replace(/\r\n?/g, '\n')
-    .replace(/[   ]/g, ' ')
+    .replace(new RegExp('[\u00a0\u2007\u202f]', 'g'), ' ')
     .split('\n')
     .map((line) => line.replace(/[ \t]+$/g, ''));
 }
@@ -212,7 +225,9 @@ function detectKind(
   if (!chosen) {
     return { kind: emptyField(), section: emptyField(), ambiguous: all.length > 1 };
   }
-  const entry = KIND_PATTERNS.find((candidate) => candidate.kind === chosen) as (typeof KIND_PATTERNS)[number];
+  const entry = KIND_PATTERNS.find(
+    (candidate) => candidate.kind === chosen,
+  ) as (typeof KIND_PATTERNS)[number];
   if (!sourceLine) sourceLine = lines.find((line) => entry.pattern.test(line)) ?? '';
   let section: string;
   if (chosen === 'INTIMATION_143_1') section = '143(1)';
@@ -232,12 +247,12 @@ function detectKind(
 
 const ID_TOKEN = String.raw`([A-Za-z0-9][A-Za-z0-9/\-()._]{5,59})`;
 
-function readIdentifier(
-  lines: string[],
-  labels: RegExp,
-): IntimationField<string> {
+function readIdentifier(lines: string[], labels: RegExp): IntimationField<string> {
   for (const line of lines) {
-    const match = new RegExp(`${labels.source}\\s*(?:no\\.?|number)?\\s*[:\\-]?\\s*${ID_TOKEN}`, 'i').exec(line);
+    const match = new RegExp(
+      `${labels.source}\\s*(?:no\\.?|number)?\\s*[:\\-]?\\s*${ID_TOKEN}`,
+      'i',
+    ).exec(line);
     if (!match) continue;
     const token = (match[1] as string).replace(/[.,;]+$/, '');
     if ((token.match(/\d/g) ?? []).length >= 6) return field(token, line, 0.9);
@@ -245,9 +260,12 @@ function readIdentifier(
   return emptyField();
 }
 
-function readAssessmentYear(lines: string[]): { value: IntimationField<string>; ambiguous: boolean } {
+function readAssessmentYear(lines: string[]): {
+  value: IntimationField<string>;
+  ambiguous: boolean;
+} {
   const found = new Map<string, string>();
-  const pattern = /(?:\bA\.?\s?Y\.?|assessment\s+year)\s*[:\-]?\s*(\d{4}\s*[-–/]\s*\d{2,4})/gi;
+  const pattern = /(?:\bA\.?\s?Y\.?|assessment\s+year)\s*[:-]?\s*(\d{4}\s*[-–/]\s*\d{2,4})/gi;
   for (const line of lines) {
     for (const match of line.matchAll(pattern)) {
       const ay = normaliseAssessmentYear(match[1]);
@@ -271,7 +289,11 @@ function readLabelledDate(lines: string[], label: RegExp): IntimationField<strin
   return emptyField();
 }
 
-function readPan(lines: string[]): { pan: string | null; field: IntimationField<string>; ambiguous: boolean } {
+function readPan(lines: string[]): {
+  pan: string | null;
+  field: IntimationField<string>;
+  ambiguous: boolean;
+} {
   const found = new Map<string, string>();
   for (const line of lines) {
     for (const match of line.matchAll(PAN_PATTERN)) {
@@ -295,7 +317,11 @@ interface RowDefinition {
 
 /** Codes are the engine figures the diff compares against (see intimation-diff.ts). */
 const ROWS_143_1: RowDefinition[] = [
-  { code: 'GROSS_TOTAL_INCOME', label: 'Gross total income', matches: (l) => /gross\s+total\s+income/.test(l) },
+  {
+    code: 'GROSS_TOTAL_INCOME',
+    label: 'Gross total income',
+    matches: (l) => /gross\s+total\s+income/.test(l),
+  },
   {
     code: 'DEDUCTIONS_VI_A',
     label: 'Deductions under Chapter VI-A',
@@ -306,7 +332,11 @@ const ROWS_143_1: RowDefinition[] = [
     label: 'Total income',
     matches: (l) => /total\s+income/.test(l) && !/gross\s+total|tax\s+on|rounded/.test(l),
   },
-  { code: 'TAX_ON_TOTAL_INCOME', label: 'Tax on total income', matches: (l) => /tax\s+on\s+total\s+income/.test(l) },
+  {
+    code: 'TAX_ON_TOTAL_INCOME',
+    label: 'Tax on total income',
+    matches: (l) => /tax\s+on\s+total\s+income/.test(l),
+  },
   { code: 'REBATE', label: 'Rebate', matches: (l) => /rebate/.test(l) },
   { code: 'SURCHARGE', label: 'Surcharge', matches: (l) => /surcharge/.test(l) },
   { code: 'CESS', label: 'Health and education cess', matches: (l) => /\bcess\b/.test(l) },
@@ -337,7 +367,11 @@ function amountsOnLine(line: string): string[] {
   return out;
 }
 
-function readComparisonRows(lines: string[], unreadable: string[], warnings: string[]): IntimationLine[] {
+function readComparisonRows(
+  lines: string[],
+  unreadable: string[],
+  warnings: string[],
+): IntimationLine[] {
   // Column order comes from a header naming both columns; without one it is not assumed.
   let filedFirst: boolean | null = null;
   let headerLine = '';
@@ -352,7 +386,9 @@ function readComparisonRows(lines: string[], unreadable: string[], warnings: str
     }
   }
   if (filedFirst === null) {
-    warnings.push('No header naming the "as per return" and "as per intimation" columns was found; two-figure rows were not assigned to columns.');
+    warnings.push(
+      'No header naming the "as per return" and "as per intimation" columns was found; two-figure rows were not assigned to columns.',
+    );
   }
   const rows: IntimationLine[] = [];
   const seen = new Set<string>();
@@ -374,7 +410,9 @@ function readComparisonRows(lines: string[], unreadable: string[], warnings: str
       });
       seen.add(def.code);
     } else if (amounts.length > 0) {
-      unreadable.push(`${def.label}: row has ${amounts.length} figure(s) but the columns could not be identified`);
+      unreadable.push(
+        `${def.label}: row has ${amounts.length} figure(s) but the columns could not be identified`,
+      );
       seen.add(def.code);
     }
   }
@@ -397,7 +435,12 @@ function readOutcome(lines: string[]): IntimationOutcome | null {
     const amounts = amountsOnLine(line);
     if (amounts.length !== 1) continue;
     const amount = (amounts[0] as string).replace(/^-/, '');
-    return { kind: isRefund ? 'REFUND' : 'DEMAND', amount, snippet: snippetOf(line), confidence: 0.8 };
+    return {
+      kind: isRefund ? 'REFUND' : 'DEMAND',
+      amount,
+      snippet: snippetOf(line),
+      confidence: 0.8,
+    };
   }
   return null;
 }
@@ -405,7 +448,9 @@ function readOutcome(lines: string[]): IntimationOutcome | null {
 // ---------- 139(9) and 148A ---------------------------------------------------------
 
 function readDefects(lines: string[]): IntimationLine[] {
-  const start = lines.findIndex((line) => /defect/i.test(line) && /(following|listed|below|noticed|:)/i.test(line));
+  const start = lines.findIndex(
+    (line) => /defect/i.test(line) && /(following|listed|below|noticed|:)/i.test(line),
+  );
   if (start < 0) return [];
   const out: IntimationLine[] = [];
   for (const line of lines.slice(start + 1)) {
@@ -429,10 +474,16 @@ function readDefects(lines: string[]): IntimationLine[] {
 function readEscapedIncome(lines: string[]): IntimationLine[] {
   const rupee = String.raw`(?:Rs\.?|INR|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)`;
   const patterns = [
-    new RegExp(String.raw`(?:escaped|escapement)[^.
-]{0,100}?${rupee}`, 'i'),
-    new RegExp(String.raw`${rupee}[^.
-]{0,80}?(?:has|have|had)?\s*escaped`, 'i'),
+    new RegExp(
+      String.raw`(?:escaped|escapement)[^.
+]{0,100}?${rupee}`,
+      'i',
+    ),
+    new RegExp(
+      String.raw`${rupee}[^.
+]{0,80}?(?:has|have|had)?\s*escaped`,
+      'i',
+    ),
   ];
   for (const line of lines) {
     for (const pattern of patterns) {
@@ -457,7 +508,10 @@ function readEscapedIncome(lines: string[]): IntimationLine[] {
 
 function readResponseDue(lines: string[]): IntimationField<string> {
   for (const line of lines) {
-    const match = /(?:on\s+or\s+before|latest\s+by|not\s+later\s+than|due\s+date)\s*[:\-]?\s*(.{6,40})/i.exec(line);
+    const match =
+      /(?:on\s+or\s+before|latest\s+by|not\s+later\s+than|due\s+date)\s*[:-]?\s*(.{6,40})/i.exec(
+        line,
+      );
     if (!match) continue;
     const iso = parseDateText(match[1] as string);
     if (iso) return field(iso, line, 0.8);
@@ -479,25 +533,45 @@ export function parseIntimationText(text: string, meta: IntimationSourceMeta): P
 
   const kindResult = detectKind(lines, meta.emailSubject ?? null);
   if (kindResult.kind.value === null) {
-    unreadable.push(kindResult.ambiguous ? 'noticeKind (several sections mentioned; not guessed)' : 'noticeKind');
+    unreadable.push(
+      kindResult.ambiguous ? 'noticeKind (several sections mentioned; not guessed)' : 'noticeKind',
+    );
     unreadable.push('section');
   }
   const ay = readAssessmentYear(lines);
-  if (ay.value.value === null) unreadable.push(ay.ambiguous ? 'assessmentYear (several found; not guessed)' : 'assessmentYear');
+  if (ay.value.value === null)
+    unreadable.push(
+      ay.ambiguous ? 'assessmentYear (several found; not guessed)' : 'assessmentYear',
+    );
   const pan = readPan(lines);
-  if (pan.field.value === null) unreadable.push(pan.ambiguous ? 'pan (several found; not guessed)' : 'pan');
+  if (pan.field.value === null)
+    unreadable.push(pan.ambiguous ? 'pan (several found; not guessed)' : 'pan');
 
   const din = readIdentifier(lines, /\bDIN\b/);
   if (din.value === null) unreadable.push('din');
-  const reference = readIdentifier(lines, /(?:communication\s+reference|notice\s+reference|reference|CRN|notice\s+(?:no|number))/);
+  const reference = readIdentifier(
+    lines,
+    /(?:communication\s+reference|notice\s+reference|reference|CRN|notice\s+(?:no|number))/,
+  );
   if (reference.value === null) unreadable.push('referenceNumber');
 
-  let noticeDate = readLabelledDate(lines, /(?:date\s+of\s+(?:issue|intimation|notice)|dated|date)/);
+  let noticeDate = readLabelledDate(
+    lines,
+    /(?:date\s+of\s+(?:issue|intimation|notice)|dated|date)/,
+  );
   if (noticeDate.value === null && meta.emailDate) {
-    const iso = parseDateText(meta.emailDate) ?? (/^\d{4}-\d{2}-\d{2}/.test(meta.emailDate) ? meta.emailDate.slice(0, 10) : null);
+    const iso =
+      parseDateText(meta.emailDate) ??
+      (/^\d{4}-\d{2}-\d{2}/.test(meta.emailDate) ? meta.emailDate.slice(0, 10) : null);
     if (iso) {
-      noticeDate = { value: iso, snippet: 'E-mail Date header (not the notice date)', confidence: 0.5 };
-      warnings.push('Notice date was not found in the text; the e-mail Date header is shown at low confidence.');
+      noticeDate = {
+        value: iso,
+        snippet: 'E-mail Date header (not the notice date)',
+        confidence: 0.5,
+      };
+      warnings.push(
+        'Notice date was not found in the text; the e-mail Date header is shown at low confidence.',
+      );
     }
   }
   if (noticeDate.value === null) unreadable.push('noticeDate');
@@ -520,13 +594,20 @@ export function parseIntimationText(text: string, meta: IntimationSourceMeta): P
 
   const from = meta.emailFrom ?? null;
   if (meta.kind === 'EML') {
-    if (from === null) warnings.push('The e-mail has no From header; its origin cannot be assessed.');
-    else if (!/@([a-z0-9-]+\.)*(incometax\.gov\.in|incometaxindia\.gov\.in|gov\.in)\b/i.test(from)) {
-      warnings.push('The sender is not a gov.in address. Check the notice against the portal before relying on it; sender authenticity (SPF/DKIM) was not verified.');
+    if (from === null)
+      warnings.push('The e-mail has no From header; its origin cannot be assessed.');
+    else if (
+      !/@([a-z0-9-]+\.)*(incometax\.gov\.in|incometaxindia\.gov\.in|gov\.in)\b/i.test(from)
+    ) {
+      warnings.push(
+        'The sender is not a gov.in address. Check the notice against the portal before relying on it; sender authenticity (SPF/DKIM) was not verified.',
+      );
     }
   }
   if (ay.value.value && !isFramework1961Ay(ay.value.value)) {
-    warnings.push(`Assessment year ${ay.value.value} is outside the Income-tax Act, 1961 framework this parser's section references assume.`);
+    warnings.push(
+      `Assessment year ${ay.value.value} is outside the Income-tax Act, 1961 framework this parser's section references assume.`,
+    );
   }
 
   return {

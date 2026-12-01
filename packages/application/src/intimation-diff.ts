@@ -75,7 +75,8 @@ function sum(values: Array<string | undefined>): string | null {
 function componentAmount(output: TaxComputationOutput, needle: string): string | null {
   const component = output.interest.components.find(
     (entry) =>
-      (entry.code.toUpperCase().includes(needle) || (entry.legalProvision ?? '').toUpperCase().includes(needle)) &&
+      (entry.code.toUpperCase().includes(needle) ||
+        (entry.legalProvision ?? '').toUpperCase().includes(needle)) &&
       entry.amount !== undefined,
   );
   return component?.amount ?? null;
@@ -116,7 +117,8 @@ export function diffIntimation(
   if (proposal.noticeKind.value !== 'INTIMATION_143_1') {
     return empty('Only a section 143(1) intimation carries computed figures to compare.');
   }
-  if (output === null) return empty('The case has no frozen return package with a computation to compare with.');
+  if (output === null)
+    return empty('The case has no frozen return package with a computation to compare with.');
 
   const frozen = frozenFiguresOf(output);
   const lines: IntimationDiffLine[] = [];
@@ -140,7 +142,10 @@ export function diffIntimation(
         status: 'NOT_COMPARABLE',
         delta: null,
         returnFigureDiffers: false,
-        note: mine === null ? 'The frozen computation does not publish this figure.' : 'The intimation figure was not read.',
+        note:
+          mine === null
+            ? 'The frozen computation does not publish this figure.'
+            : 'The intimation figure was not read.',
       });
       continue;
     }
@@ -160,7 +165,11 @@ export function diffIntimation(
   if (proposal.outcome) {
     const outcomeValue = toPaise(proposal.outcome.amount);
     const signed =
-      outcomeValue === null ? null : proposal.outcome.kind === 'REFUND' ? -outcomeValue : outcomeValue;
+      outcomeValue === null
+        ? null
+        : proposal.outcome.kind === 'REFUND'
+          ? -outcomeValue
+          : outcomeValue;
     const ours = frozen.NET_PAYABLE_OR_REFUND ?? null;
     const mine = ours === null ? null : toPaise(ours);
     const base = {
@@ -177,7 +186,10 @@ export function diffIntimation(
         ...base,
         status: 'NOT_COMPARABLE',
         delta: null,
-        note: mine === null ? 'The frozen computation does not publish a net payable or refund.' : 'The amount was not read.',
+        note:
+          mine === null
+            ? 'The frozen computation does not publish a net payable or refund.'
+            : 'The amount was not read.',
       });
     } else {
       lines.push({
@@ -228,18 +240,28 @@ export function draftRectificationNote(
 
   const out: string[] = [];
   out.push('DRAFT SECTION 154 RECTIFICATION WORKING NOTE - FOR PREPARER EDITING');
-  out.push('NOT SENT. NOT SUBMITTED. This text is not filed anywhere; any rectification request must be made by an authorised person on the e-filing portal.');
-  out.push('ASSUMPTION_OWNER_UNVERIFIED: section 154 applicability, the time limit and the wording below are engineering drafts; verify before use.');
+  out.push(
+    'NOT SENT. NOT SUBMITTED. This text is not filed anywhere; any rectification request must be made by an authorised person on the e-filing portal.',
+  );
+  out.push(
+    'ASSUMPTION_OWNER_UNVERIFIED: section 154 applicability, the time limit and the wording below are engineering drafts; verify before use.',
+  );
   out.push('');
-  out.push(`Intimation: section ${proposal.section.value ?? '[not read]'}  AY ${proposal.assessmentYear.value ?? '[not read]'}`);
+  out.push(
+    `Intimation: section ${proposal.section.value ?? '[not read]'}  AY ${proposal.assessmentYear.value ?? '[not read]'}`,
+  );
   out.push(`Date of intimation: ${proposal.noticeDate.value ?? '[not read]'}`);
-  out.push(`DIN / reference: ${proposal.din.value ?? '[DIN not read]'} / ${proposal.referenceNumber.value ?? '[reference not read]'}`);
+  out.push(
+    `DIN / reference: ${proposal.din.value ?? '[DIN not read]'} / ${proposal.referenceNumber.value ?? '[reference not read]'}`,
+  );
   out.push(`PAN: ${proposal.panMasked.value ?? '[not read]'} (masked)`);
   if (context.caseReference) out.push(`Case: ${context.caseReference}`);
   if (context.frozenPackageVersion !== null) {
     out.push(
       `Compared with frozen return package version ${context.frozenPackageVersion}` +
-        (context.frozenPayloadSha256 ? ` (payload sha256 ${context.frozenPayloadSha256.slice(0, 16)}...)` : ''),
+        (context.frozenPayloadSha256
+          ? ` (payload sha256 ${context.frozenPayloadSha256.slice(0, 16)}...)`
+          : ''),
     );
   }
   out.push('');
@@ -249,23 +271,41 @@ export function draftRectificationNote(
       `${index + 1}. ${line.label}: intimation ${line.intimationComputed ?? '?'}; return as computed ${line.frozen ?? '?'}; difference ${line.delta ?? '?'}`,
     );
     if (line.returnFigureDiffers) {
-      out.push(`   Note: the intimation's own "as per return" figure (${line.intimationFiled}) differs from the frozen package - confirm which return version was filed.`);
+      out.push(
+        `   Note: the intimation's own "as per return" figure (${line.intimationFiled}) differs from the frozen package - confirm which return version was filed.`,
+      );
     }
     out.push(`   Source: ${line.snippet}`);
   });
-  const returnDiffers = diff.lines.filter((line) => line.returnFigureDiffers && line.status !== 'MISMATCH');
+  const returnDiffers = diff.lines.filter(
+    (line) => line.returnFigureDiffers && line.status !== 'MISMATCH',
+  );
   if (returnDiffers.length > 0) {
     out.push('');
-    out.push('Rows where the "as per return" column differs from the frozen package although the department figure agrees:');
-    returnDiffers.forEach((line) => out.push(`- ${line.label}: intimation shows ${line.intimationFiled}, frozen package ${line.frozen}`));
+    out.push(
+      'Rows where the "as per return" column differs from the frozen package although the department figure agrees:',
+    );
+    returnDiffers.forEach((line) =>
+      out.push(
+        `- ${line.label}: intimation shows ${line.intimationFiled}, frozen package ${line.frozen}`,
+      ),
+    );
   }
   out.push('');
   out.push('For the preparer to decide before any request is made:');
-  out.push('- Whether each difference is a mistake apparent from the record, or needs a revised return or another remedy.');
-  out.push('- Whether the filed return matches the frozen package (check the portal copy of the return).');
-  out.push('- Whether supporting documents (TDS/26AS/AIS, challans, computation) are on file for each item.');
+  out.push(
+    '- Whether each difference is a mistake apparent from the record, or needs a revised return or another remedy.',
+  );
+  out.push(
+    '- Whether the filed return matches the frozen package (check the portal copy of the return).',
+  );
+  out.push(
+    '- Whether supporting documents (TDS/26AS/AIS, challans, computation) are on file for each item.',
+  );
   out.push('');
-  out.push('Proposed grounds (edit): [state the grounds, citing the return, challan or statement relied on]');
+  out.push(
+    'Proposed grounds (edit): [state the grounds, citing the return, challan or statement relied on]',
+  );
   out.push('Relief sought (edit): [state the corrected figures]');
   return out.join('\n');
 }
