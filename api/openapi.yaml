@@ -22,6 +22,8 @@ tags:
     description: Client master data for the authenticated firm. PAN, email and mobile are returned masked.
   - name: Tax Cases
     description: Case registration, assignment and lifecycle within an open tax period.
+  - name: Firm Partners
+    description: Partners of a firm or LLP, the s.40(b) distribution and pending proposals into partner cases.
   - name: Books
     description: Accounting books imported from Tally as a trial balance; proposals until confirmed.
   - name: Notices
@@ -3412,6 +3414,151 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailure' }
         '204':
           description: Notice removed
+  # ---- Firm partners and firm-to-partner proposals (A-120 to A-130; proposals only, R12).
+  /clients/{clientId}/firm-partners:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Firm Partners]
+      operationId: listFirmPartners
+      summary: List the partners of a FIRM or LLP client with their s.64 links
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Partners and links
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPartnerSet' }
+    put:
+      tags: [Firm Partners]
+      operationId: replaceFirmPartners
+      summary: Replace the partner set of a FIRM or LLP client
+      description: >-
+        Keeps rows whose key is an existing partner id, creates the others and removes the rest.
+        A partner with firm proposals cannot be removed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmPartnerReplace' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Partners and links after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPartnerSet' }
+  /tax-cases/{caseId}/firm-distribution:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [Firm Partners]
+      operationId: distributeFirmCase
+      summary: Compute the s.40(b) result of the firm and propose each partner share
+      description: >-
+        Computes book profit, the s.40(b) limits and the s.10(2A) shares for the firm case and
+        stores PENDING proposals for partners that have a client record. A pending proposal of an
+        earlier distribution is superseded; repeating the same figures is idempotent. Nothing is
+        written to a partner case until a preparer accepts a proposal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmFigures' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: The computation and the proposals (none when blocked)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmDistribution' }
+  /tax-cases/{caseId}/firm-proposals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Firm Partners]
+      operationId: listFirmCaseProposals
+      summary: List the proposals a firm case has made
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: Proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FirmProposal' }
+  /tax-cases/{caseId}/partner-proposals:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Firm Partners]
+      operationId: listPartnerCaseProposals
+      summary: List the firm proposals waiting for the partner whose case this is
+      parameters:
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/FirmProposalStatus' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: Proposals, with the partner PAN masked
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FirmProposal' }
+  /firm-proposals/{proposalId}/decision:
+    parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Firm Partners]
+      operationId: decideFirmProposal
+      summary: Accept or reject a proposal (a preparer decision, R12)
+      description: >-
+        Rejecting records the decision only. Accepting creates an income item in the partner case
+        through the ordinary income-item path (an EXEMPT item for the s.10(2A) share, a
+        regular-books business item for remuneration and interest, which needs the five-digit
+        natureOfBusiness code). The source reference of the item names the proposal and the
+        payload hash.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmProposalDecision' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailure' }
+        '200':
+          description: The decided proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmProposal' }
 components:
   securitySchemes:
     bearerAuth:
@@ -6025,3 +6172,200 @@ components:
         companyName: { type: string }
         periodStart: { type: string, format: date }
         periodEnd: { type: string, format: date }
+    FirmProposalStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REJECTED, SUPERSEDED]
+    FirmPartner:
+      type: object
+      required: [id, firmClientId, partnerClientId, partnerName, profitSharePercent, isWorkingPartner, deedAuthorisesRemuneration, deedAuthorisesInterest, remunerationPaid, interestPaid, interestRatePercent, version]
+      properties:
+        id: { type: string, format: uuid }
+        firmClientId: { type: string, format: uuid }
+        partnerClientId: { type: [string, 'null'], format: uuid }
+        partnerName: { type: string }
+        profitSharePercent: { type: string }
+        isWorkingPartner: { type: [boolean, 'null'] }
+        deedAuthorisesRemuneration: { type: [boolean, 'null'] }
+        deedAuthorisesInterest: { type: [boolean, 'null'] }
+        remunerationPaid: { type: string }
+        interestPaid: { type: string }
+        interestRatePercent: { type: string }
+        version: { type: integer }
+    FirmPartnerLink:
+      type: object
+      required: [partnerId, relation, linkedPartnerId, linkedClientId]
+      properties:
+        partnerId: { type: string, format: uuid }
+        relation: { type: string, enum: [SPOUSE, PARENT_OF_MINOR] }
+        linkedPartnerId: { type: [string, 'null'], format: uuid }
+        linkedClientId: { type: [string, 'null'], format: uuid }
+    FirmPartnerSet:
+      type: object
+      required: [partners, links]
+      properties:
+        partners:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPartner' }
+        links:
+          type: array
+          items: { $ref: '#/components/schemas/FirmPartnerLink' }
+    FirmPartnerReplace:
+      type: object
+      required: [partners, links]
+      properties:
+        partners:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [key, partnerName, profitSharePercent, isWorkingPartner, deedAuthorisesRemuneration, deedAuthorisesInterest, remunerationPaid, interestPaid, interestRatePercent]
+            properties:
+              key: { type: string, maxLength: 64, description: "An existing partner id or a new key that the links below refer to." }
+              partnerClientId: { type: [string, 'null'], format: uuid }
+              partnerName: { type: string, maxLength: 125 }
+              profitSharePercent: { type: string }
+              isWorkingPartner: { type: [boolean, 'null'] }
+              deedAuthorisesRemuneration: { type: [boolean, 'null'] }
+              deedAuthorisesInterest: { type: [boolean, 'null'] }
+              remunerationPaid: { type: string }
+              interestPaid: { type: string }
+              interestRatePercent: { type: string }
+        links:
+          type: array
+          maxItems: 400
+          items:
+            type: object
+            required: [partnerKey, relation]
+            properties:
+              partnerKey: { type: string }
+              relation: { type: string, enum: [SPOUSE, PARENT_OF_MINOR] }
+              linkedPartnerKey: { type: [string, 'null'] }
+              linkedClientId: { type: [string, 'null'], format: uuid }
+    FirmFigures:
+      type: object
+      required: [netProfitPerBooks, bookDepreciation, taxDepreciation, otherAdditions, otherDeductions]
+      properties:
+        netProfitPerBooks: { type: string, description: Net profit after partner remuneration and interest; negative for a loss. }
+        bookDepreciation: { type: string }
+        taxDepreciation: { type: string }
+        otherAdditions: { type: string }
+        otherDeductions: { type: string }
+    FirmIssue:
+      type: object
+      required: [severity, code, message]
+      properties:
+        severity: { type: string, enum: [BLOCKER, WARNING] }
+        code: { type: string }
+        message: { type: string }
+        partnerKey: { type: string }
+    ClubbingCandidate:
+      type: object
+      required: [section, incomeOfPartnerKey, clubInWithKey, clubInWithLabel, amountAtStake, note]
+      properties:
+        section: { type: string, enum: ['s.64(1)(ii)', 's.64(1A)'] }
+        incomeOfPartnerKey: { type: string }
+        clubInWithKey: { type: [string, 'null'] }
+        clubInWithLabel: { type: [string, 'null'] }
+        amountAtStake: { type: string }
+        note: { type: string }
+    FirmComputation:
+      type: object
+      required: [bookProfit, remunerationLimit, totalRemunerationAllowed, totalInterestAllowed, s40bDisallowed, businessIncome, totalIncome, tax, partners, issues, trace]
+      properties:
+        bookProfit: { type: string }
+        remunerationLimit: { type: string }
+        totalRemunerationPaid: { type: string }
+        totalRemunerationAllowed: { type: string }
+        totalInterestPaid: { type: string }
+        totalInterestAllowed: { type: string }
+        s40bDisallowed: { type: string }
+        businessIncome: { type: string }
+        totalIncome: { type: string }
+        tax:
+          type: object
+          properties:
+            taxOnTotalIncome: { type: string }
+            surcharge: { type: string }
+            marginalRelief: { type: string }
+            cess: { type: string }
+            totalTax: { type: string }
+        partners:
+          type: array
+          items:
+            type: object
+            properties:
+              partnerKey: { type: string }
+              name: { type: string }
+              profitSharePercent: { type: string }
+              remunerationPaid: { type: string }
+              remunerationAllowed: { type: string }
+              remunerationDisallowed: { type: string }
+              interestPaid: { type: string }
+              interestAllowed: { type: string }
+              interestDisallowed: { type: string }
+              exemptShare: { type: string }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/FirmIssue' }
+        trace:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              label: { type: string }
+              amount: { type: string }
+              provision: { type: string }
+              explanation: { type: string }
+    FirmProposal:
+      type: object
+      required: [id, firmCaseId, firmClientId, partnerId, partnerName, partnerClientId, partnerPanLast4, kind, amount, status, payloadHash, basis, clubbing, acceptedCaseId, acceptedIncomeItemIds, decisionNote, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        firmCaseId: { type: string, format: uuid }
+        firmClientId: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        partnerClientId: { type: [string, 'null'], format: uuid }
+        partnerPanLast4: { type: [string, 'null'], description: Last four characters of the PAN only. }
+        kind: { type: string, enum: [REMUNERATION_AND_INTEREST, EXEMPT_SHARE] }
+        amount: { type: string }
+        status: { $ref: '#/components/schemas/FirmProposalStatus' }
+        payloadHash: { type: string }
+        basis: { type: object, additionalProperties: true }
+        clubbing:
+          type: array
+          items: { $ref: '#/components/schemas/ClubbingCandidate' }
+        acceptedCaseId: { type: [string, 'null'], format: uuid }
+        acceptedIncomeItemIds:
+          type: array
+          items: { type: string, format: uuid }
+        decisionNote: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    FirmDistribution:
+      type: object
+      required: [status, computation, issues, proposals, unlinkedPartners, clubbing]
+      properties:
+        status: { type: string, enum: [PROPOSED, BLOCKED] }
+        computation: { $ref: '#/components/schemas/FirmComputation' }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/FirmIssue' }
+        proposals:
+          type: array
+          items: { $ref: '#/components/schemas/FirmProposal' }
+        unlinkedPartners:
+          type: array
+          items: { type: string }
+        clubbing:
+          type: array
+          items: { $ref: '#/components/schemas/ClubbingCandidate' }
+    FirmProposalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [ACCEPT, REJECT] }
+        partnerCaseId: { type: [string, 'null'], format: uuid, description: The partner case to receive the item; defaults to the partner case for the same period. }
+        natureOfBusiness: { type: [string, 'null'], pattern: '^[0-9]{5}$' }
+        note: { type: [string, 'null'], maxLength: 2000 }

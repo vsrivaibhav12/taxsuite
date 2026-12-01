@@ -2185,6 +2185,111 @@ export interface paths {
         patch: operations["updateCaseNotice"];
         trace?: never;
     };
+    "/clients/{clientId}/firm-partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        /** List the partners of a FIRM or LLP client with their s.64 links */
+        get: operations["listFirmPartners"];
+        /**
+         * Replace the partner set of a FIRM or LLP client
+         * @description Keeps rows whose key is an existing partner id, creates the others and removes the rest. A partner with firm proposals cannot be removed.
+         */
+        put: operations["replaceFirmPartners"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/firm-distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute the s.40(b) result of the firm and propose each partner share
+         * @description Computes book profit, the s.40(b) limits and the s.10(2A) shares for the firm case and stores PENDING proposals for partners that have a client record. A pending proposal of an earlier distribution is superseded; repeating the same figures is idempotent. Nothing is written to a partner case until a preparer accepts a proposal.
+         */
+        post: operations["distributeFirmCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/firm-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List the proposals a firm case has made */
+        get: operations["listFirmCaseProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-cases/{caseId}/partner-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** List the firm proposals waiting for the partner whose case this is */
+        get: operations["listPartnerCaseProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firm-proposals/{proposalId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject a proposal (a preparer decision, R12)
+         * @description Rejecting records the decision only. Accepting creates an income item in the partner case through the ordinary income-item path (an EXEMPT item for the s.10(2A) share, a regular-books business item for remuneration and interest, which needs the five-digit natureOfBusiness code). The source reference of the item names the proposal and the payload hash.
+         */
+        post: operations["decideFirmProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4316,6 +4421,176 @@ export interface components {
             periodStart?: string;
             /** Format: date */
             periodEnd?: string;
+        };
+        /** @enum {string} */
+        FirmProposalStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "SUPERSEDED";
+        FirmPartner: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmClientId: string;
+            /** Format: uuid */
+            partnerClientId: string | null;
+            partnerName: string;
+            profitSharePercent: string;
+            isWorkingPartner: boolean | null;
+            deedAuthorisesRemuneration: boolean | null;
+            deedAuthorisesInterest: boolean | null;
+            remunerationPaid: string;
+            interestPaid: string;
+            interestRatePercent: string;
+            version: number;
+        };
+        FirmPartnerLink: {
+            /** Format: uuid */
+            partnerId: string;
+            /** @enum {string} */
+            relation: "SPOUSE" | "PARENT_OF_MINOR";
+            /** Format: uuid */
+            linkedPartnerId: string | null;
+            /** Format: uuid */
+            linkedClientId: string | null;
+        };
+        FirmPartnerSet: {
+            partners: components["schemas"]["FirmPartner"][];
+            links: components["schemas"]["FirmPartnerLink"][];
+        };
+        FirmPartnerReplace: {
+            partners: {
+                /** @description An existing partner id or a new key that the links below refer to. */
+                key: string;
+                /** Format: uuid */
+                partnerClientId?: string | null;
+                partnerName: string;
+                profitSharePercent: string;
+                isWorkingPartner: boolean | null;
+                deedAuthorisesRemuneration: boolean | null;
+                deedAuthorisesInterest: boolean | null;
+                remunerationPaid: string;
+                interestPaid: string;
+                interestRatePercent: string;
+            }[];
+            links: {
+                partnerKey: string;
+                /** @enum {string} */
+                relation: "SPOUSE" | "PARENT_OF_MINOR";
+                linkedPartnerKey?: string | null;
+                /** Format: uuid */
+                linkedClientId?: string | null;
+            }[];
+        };
+        FirmFigures: {
+            /** @description Net profit after partner remuneration and interest; negative for a loss. */
+            netProfitPerBooks: string;
+            bookDepreciation: string;
+            taxDepreciation: string;
+            otherAdditions: string;
+            otherDeductions: string;
+        };
+        FirmIssue: {
+            /** @enum {string} */
+            severity: "BLOCKER" | "WARNING";
+            code: string;
+            message: string;
+            partnerKey?: string;
+        };
+        ClubbingCandidate: {
+            /** @enum {string} */
+            section: "s.64(1)(ii)" | "s.64(1A)";
+            incomeOfPartnerKey: string;
+            clubInWithKey: string | null;
+            clubInWithLabel: string | null;
+            amountAtStake: string;
+            note: string;
+        };
+        FirmComputation: {
+            bookProfit: string;
+            remunerationLimit: string;
+            totalRemunerationPaid?: string;
+            totalRemunerationAllowed: string;
+            totalInterestPaid?: string;
+            totalInterestAllowed: string;
+            s40bDisallowed: string;
+            businessIncome: string;
+            totalIncome: string;
+            tax: {
+                taxOnTotalIncome?: string;
+                surcharge?: string;
+                marginalRelief?: string;
+                cess?: string;
+                totalTax?: string;
+            };
+            partners: {
+                partnerKey?: string;
+                name?: string;
+                profitSharePercent?: string;
+                remunerationPaid?: string;
+                remunerationAllowed?: string;
+                remunerationDisallowed?: string;
+                interestPaid?: string;
+                interestAllowed?: string;
+                interestDisallowed?: string;
+                exemptShare?: string;
+            }[];
+            issues: components["schemas"]["FirmIssue"][];
+            trace: {
+                code?: string;
+                label?: string;
+                amount?: string;
+                provision?: string;
+                explanation?: string;
+            }[];
+        };
+        FirmProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmCaseId: string;
+            /** Format: uuid */
+            firmClientId: string;
+            /** Format: uuid */
+            partnerId: string;
+            partnerName: string;
+            /** Format: uuid */
+            partnerClientId: string | null;
+            /** @description Last four characters of the PAN only. */
+            partnerPanLast4: string | null;
+            /** @enum {string} */
+            kind: "REMUNERATION_AND_INTEREST" | "EXEMPT_SHARE";
+            amount: string;
+            status: components["schemas"]["FirmProposalStatus"];
+            payloadHash: string;
+            basis: {
+                [key: string]: unknown;
+            };
+            clubbing: components["schemas"]["ClubbingCandidate"][];
+            /** Format: uuid */
+            acceptedCaseId: string | null;
+            acceptedIncomeItemIds: string[];
+            decisionNote: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FirmDistribution: {
+            /** @enum {string} */
+            status: "PROPOSED" | "BLOCKED";
+            computation: components["schemas"]["FirmComputation"];
+            issues: components["schemas"]["FirmIssue"][];
+            proposals: components["schemas"]["FirmProposal"][];
+            unlinkedPartners: string[];
+            clubbing: components["schemas"]["ClubbingCandidate"][];
+        };
+        FirmProposalDecision: {
+            /** @enum {string} */
+            decision: "ACCEPT" | "REJECT";
+            /**
+             * Format: uuid
+             * @description The partner case to receive the item; defaults to the partner case for the same period.
+             */
+            partnerCaseId?: string | null;
+            natureOfBusiness?: string | null;
+            note?: string | null;
         };
     };
     responses: {
@@ -8697,6 +8972,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFirmPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Partners and links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPartnerSet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    replaceFirmPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: components["parameters"]["ClientId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmPartnerReplace"];
+            };
+        };
+        responses: {
+            /** @description Partners and links after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPartnerSet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    distributeFirmCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmFigures"];
+            };
+        };
+        responses: {
+            /** @description The computation and the proposals (none when blocked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmDistribution"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    listFirmCaseProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPartnerCaseProposals: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FirmProposalStatus"];
+            };
+            header?: never;
+            path: {
+                caseId: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals, with the partner PAN masked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailure"];
+        };
+    };
+    decideFirmProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optimistic concurrency token returned as ETag. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description The decided proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmProposal"];
                 };
             };
             401: components["responses"]["Unauthorized"];

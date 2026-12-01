@@ -11,6 +11,8 @@ import {
   InlineJobQueue,
   BooksService,
   NoticeService,
+  FirmPartnerService,
+  type FirmPartnerRepository,
   PortalArtifactIntakeService,
   PortalFetchService,
   tallySourceFromEnv,
@@ -51,6 +53,7 @@ import {
   PgIdentityRepository,
   PgBooksRepository,
   PgNoticeRepository,
+  PgFirmPartnerRepository,
   PgPortalFetchRepository,
   PgAuditLog,
   PgReturnPackageRepository,
@@ -90,6 +93,7 @@ export const TAX_INPUT_REPOSITORY = 'TAX_INPUT_REPOSITORY';
 export const COMPUTATION_REPOSITORY = 'COMPUTATION_REPOSITORY';
 export const CONTROL_PLANE_REPOSITORY = 'CONTROL_PLANE_REPOSITORY';
 export const NOTICE_REPOSITORY = 'NOTICE_REPOSITORY';
+export const FIRM_PARTNER_REPOSITORY = 'FIRM_PARTNER_REPOSITORY';
 export const BOOKS_REPOSITORY = 'BOOKS_REPOSITORY';
 export const PORTAL_FETCH_REPOSITORY = 'PORTAL_FETCH_REPOSITORY';
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
@@ -226,6 +230,11 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       inject: [PG_POOL],
     },
     {
+      provide: FIRM_PARTNER_REPOSITORY,
+      useFactory: (pg: Pool): FirmPartnerRepository => new PgFirmPartnerRepository(pg),
+      inject: [PG_POOL],
+    },
+    {
       provide: BOOKS_REPOSITORY,
       useFactory: (pg: Pool): BooksRepository => new PgBooksRepository(pg),
       inject: [PG_POOL],
@@ -283,6 +292,12 @@ function protectorFromRuntime(): SensitiveFieldProtector {
       provide: NoticeService,
       useFactory: (repository: NoticeRepository) => new NoticeService(repository),
       inject: [NOTICE_REPOSITORY],
+    },
+    {
+      provide: FirmPartnerService,
+      useFactory: (repository: FirmPartnerRepository, inputs: TaxInputService) =>
+        new FirmPartnerService(repository, inputs),
+      inject: [FIRM_PARTNER_REPOSITORY, TaxInputService],
     },
     {
       provide: ControlPlaneService,
@@ -510,6 +525,7 @@ function protectorFromRuntime(): SensitiveFieldProtector {
     CaseReadinessService,
     BooksService,
     NoticeService,
+    FirmPartnerService,
     PortalFetchService,
     PortalArtifactIntakeService,
     PortalFetchCoordinator,

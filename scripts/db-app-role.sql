@@ -77,6 +77,8 @@ BEGIN
           'extracted_facts',
           'case_notices',
           'case_notice_documents',
+          'firm_partners',
+          'firm_partner_links',
           'billing_engagements',
           'udin_entries'
         ]) AS t
