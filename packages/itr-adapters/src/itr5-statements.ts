@@ -1,4 +1,4 @@
-import type { BooksFinancialStatements, Decimal } from '@taxsuite/tax-engine';
+import { parseMoney, type BooksFinancialStatements, type Decimal } from '@taxsuite/tax-engine';
 import type { DraftBuilder } from './itr1-ay2026-27';
 import { ITR5_ZERO_SKELETON } from './itr5-skeleton.generated';
 import { Statement, mapTradingAndManufacturing, round, total } from './itr3-statements';
@@ -88,7 +88,7 @@ export function mapStatementsItr5(
 
   const employee = `${d}/EmployeeComp`;
   // Partner remuneration is carved out of the salaries line (A-127).
-  const salariesBooked = round(line('PL_EXP_SALARY_WAGES') ?? round0());
+  const salariesBooked = round(line('PL_EXP_SALARY_WAGES') ?? parseMoney('0'));
   const carved = Math.min(partnerRemuneration, salariesBooked);
   if (carved < partnerRemuneration) {
     b.gap(
@@ -101,7 +101,9 @@ export function mapStatementsItr5(
   const salaries = p.put(
     `${employee}/SalsWages`,
     salariesBooked - carved,
-    carved > 0 ? 'salaries and wages less the partner remuneration shown on its own line' : undefined,
+    carved > 0
+      ? 'salaries and wages less the partner remuneration shown on its own line'
+      : undefined,
   );
   const bonus = expense(`${employee}/Bonus`, 'PL_EXP_BONUS');
   const providentFund = expense(`${employee}/ContToPF`, 'PL_EXP_PF_CONTRIBUTION');
@@ -181,10 +183,7 @@ export function mapStatementsItr5(
   const tax = 'DebitsToPL/TaxProvAppr';
   const currentTax = p.amount(`${tax}/ProvForCurrTax`, pl.taxCurrent);
   const deferredTax = p.amount(`${tax}/ProvDefTax`, pl.taxDeferred);
-  const profitAfterTax = p.put(
-    `${tax}/ProfitAfterTax`,
-    profitBeforeTax - currentTax - deferredTax,
-  );
+  const profitAfterTax = p.put(`${tax}/ProfitAfterTax`, profitBeforeTax - currentTax - deferredTax);
   const brought = p.put(`${tax}/BalBFPrevYr`, 0);
   const available = p.put(`${tax}/AmtAvlAppr`, profitAfterTax + brought);
   const reserves = p.put(`${tax}/Appropriations/TrfToReserves`, 0);
@@ -206,7 +205,10 @@ export function mapStatementsItr5(
   s.put(`${loans}/SecrLoan/ForeignCurrLoan`, 0);
   const securedBank = s.amount(`${loans}/SecrLoan/RupeeLoan/FrmBank`, bs.loans.securedBank);
   const securedOther = s.amount(`${loans}/SecrLoan/RupeeLoan/FrmOthrs`, bs.loans.securedOther);
-  const securedRupee = s.put(`${loans}/SecrLoan/RupeeLoan/TotRupeeLoan`, securedBank + securedOther);
+  const securedRupee = s.put(
+    `${loans}/SecrLoan/RupeeLoan/TotRupeeLoan`,
+    securedBank + securedOther,
+  );
   const secured = s.put(`${loans}/SecrLoan/TotSecrLoan`, securedRupee);
   s.put(`${loans}/UnsecrLoan/ForeignCurrencyLoans`, 0);
   const unsecuredBank = s.amount(`${loans}/UnsecrLoan/RupeeLoan/FrmBank`, bs.loans.unsecuredBank);
@@ -237,7 +239,10 @@ export function mapStatementsItr5(
   // Investments: the trial balance's quoted and unquoted holdings are read as listed and unlisted
   // equity (long term); trade investments as short term (A-128).
   const inv = `${apply}/Investments`;
-  const listed = s.amount(`${inv}/LongTermInv/EquityInstruments/ListedEquities`, bs.investments.quoted);
+  const listed = s.amount(
+    `${inv}/LongTermInv/EquityInstruments/ListedEquities`,
+    bs.investments.quoted,
+  );
   const unlisted = s.amount(
     `${inv}/LongTermInv/EquityInstruments/UnListedEquities`,
     bs.investments.unquoted,
@@ -249,8 +254,14 @@ export function mapStatementsItr5(
     bs.investments.tradeEquity,
   );
   const shortEquity = s.put(`${inv}/ShortTermInv/EquityInstruments/Total`, tradeEquity);
-  const preference = s.amount(`${inv}/ShortTermInv/PreferenceShares`, bs.investments.tradePreference);
-  const debenture = s.amount(`${inv}/ShortTermInv/DebenturesOrBonds`, bs.investments.tradeDebenture);
+  const preference = s.amount(
+    `${inv}/ShortTermInv/PreferenceShares`,
+    bs.investments.tradePreference,
+  );
+  const debenture = s.amount(
+    `${inv}/ShortTermInv/DebenturesOrBonds`,
+    bs.investments.tradeDebenture,
+  );
   const shortTerm = s.put(
     `${inv}/ShortTermInv/TotShortTermInv`,
     shortEquity + preference + debenture,
@@ -260,7 +271,10 @@ export function mapStatementsItr5(
   const current = `${apply}/CurrAssetLoanAdv/CurrAsset`;
   const stores = s.amount(`${current}/Inventories/StoresConsumables`, bs.inventories.stores);
   const rawMaterial = s.amount(`${current}/Inventories/RawMatl`, bs.inventories.rawMaterial);
-  const inProcess = s.amount(`${current}/Inventories/WorkInProgress`, bs.inventories.workInProgress);
+  const inProcess = s.amount(
+    `${current}/Inventories/WorkInProgress`,
+    bs.inventories.workInProgress,
+  );
   const finished = s.amount(`${current}/Inventories/FinOrTradGood`, bs.inventories.finishedGoods);
   const inventories = s.put(
     `${current}/Inventories/TotInventries`,
@@ -279,7 +293,10 @@ export function mapStatementsItr5(
   const la = `${apply}/CurrAssetLoanAdv/LoanAdv`;
   const recoverable = s.amount(`${la}/AdvRecoverable`, bs.loansAndAdvances.advancesRecoverable);
   const deposits = s.amount(`${la}/Deposits`, bs.loansAndAdvances.deposits);
-  const revenueAuthorities = s.amount(`${la}/BalWithRevAuth`, bs.loansAndAdvances.revenueAuthorities);
+  const revenueAuthorities = s.amount(
+    `${la}/BalWithRevAuth`,
+    bs.loansAndAdvances.revenueAuthorities,
+  );
   const loansAndAdvances = s.put(`${la}/TotLoanAdv`, recoverable + deposits + revenueAuthorities);
   const assetsAndAdvances = s.put(
     `${apply}/CurrAssetLoanAdv/TotCurrAssetLoanAdv`,
@@ -288,9 +305,15 @@ export function mapStatementsItr5(
   const cl = `${apply}/CurrAssetLoanAdv/CurrLiabilitiesProv`;
   const creditorsOnly = round(bs.currentLiabilities.creditors);
   const otherLiabilities = round(bs.currentLiabilities.other);
-  const leased = s.amount(`${cl}/CurrLiabilities/LiabForLeasedAsset`, bs.currentLiabilities.leaseLiability);
+  const leased = s.amount(
+    `${cl}/CurrLiabilities/LiabForLeasedAsset`,
+    bs.currentLiabilities.leaseLiability,
+  );
   const leasedInterest = s.put(`${cl}/CurrLiabilities/AccrIntonLeasedAsset`, 0);
-  const notDue = s.amount(`${cl}/CurrLiabilities/AccrIntNotDue`, bs.currentLiabilities.accruedInterest);
+  const notDue = s.amount(
+    `${cl}/CurrLiabilities/AccrIntNotDue`,
+    bs.currentLiabilities.accruedInterest,
+  );
   // The form has no row for other current liabilities (duties and taxes, customer advances), so
   // they join sundry creditors; the totals still tie to the books (as in ITR-3, A-096).
   const creditors = s.put(
@@ -300,13 +323,19 @@ export function mapStatementsItr5(
       ? 'sundry creditors plus other current liabilities (duties and taxes, customer advances)'
       : undefined,
   );
-  const creditorsTotal = s.put(`${cl}/CurrLiabilities/SundryCreditorDtls/TotalSundryCreditors`, creditors);
+  const creditorsTotal = s.put(
+    `${cl}/CurrLiabilities/SundryCreditorDtls/TotalSundryCreditors`,
+    creditors,
+  );
   const currentLiabilities = s.put(
     `${cl}/CurrLiabilities/TotCurrLiabilities`,
     total(creditorsTotal, leased, leasedInterest, notDue),
   );
   const taxProvision = s.amount(`${cl}/Provisions/ITProvision`, bs.provisions.tax);
-  const employeeProvision = s.amount(`${cl}/Provisions/ELSuperAnnGratProvision`, bs.provisions.employee);
+  const employeeProvision = s.amount(
+    `${cl}/Provisions/ELSuperAnnGratProvision`,
+    bs.provisions.employee,
+  );
   const otherProvision = s.amount(`${cl}/Provisions/OthProvision`, bs.provisions.other);
   const provisions = s.put(
     `${cl}/Provisions/TotProvisions`,
@@ -321,9 +350,18 @@ export function mapStatementsItr5(
     assetsAndAdvances - liabilitiesAndProvisions,
   );
   const miscellaneous = s.amount(`${apply}/MiscAdjust/MiscExpndr`, bs.miscellaneous.expenditure);
-  const deferredAsset = s.amount(`${apply}/MiscAdjust/DefTaxAsset`, bs.miscellaneous.deferredTaxAsset);
-  const losses = s.amount(`${apply}/MiscAdjust/AccumultedLosses`, bs.miscellaneous.accumulatedLosses);
-  const miscTotal = s.put(`${apply}/MiscAdjust/TotMiscAdjust`, miscellaneous + deferredAsset + losses);
+  const deferredAsset = s.amount(
+    `${apply}/MiscAdjust/DefTaxAsset`,
+    bs.miscellaneous.deferredTaxAsset,
+  );
+  const losses = s.amount(
+    `${apply}/MiscAdjust/AccumultedLosses`,
+    bs.miscellaneous.accumulatedLosses,
+  );
+  const miscTotal = s.put(
+    `${apply}/MiscAdjust/TotMiscAdjust`,
+    miscellaneous + deferredAsset + losses,
+  );
   const totalApplication = s.put(
     `${apply}/TotFundApply`,
     fixedAssets + investments + netCurrent + miscTotal,
@@ -350,9 +388,4 @@ export function mapStatementsItr5(
     partnerRemuneration: carved,
     partnerInterest: interestToPartners,
   };
-}
-
-function round0(): Decimal {
-  // A zero Decimal without importing the engine's money module at value level.
-  return { toDecimalPlaces: () => ({ toNumber: () => 0 }) } as unknown as Decimal;
 }
