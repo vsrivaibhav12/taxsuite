@@ -26,6 +26,9 @@ import { CanvasDrawer } from './canvas-drawers';
 import { CanvasRail } from './canvas-rail';
 import { CanvasSession } from './canvas-session';
 import { CanvasSheet } from './canvas-sheet';
+import { CanvasVerifyViewer } from './canvas-verify-viewer';
+import { SourceLookupContext } from './verify-context';
+import { VERIFY_OPEN_EVENT, type SourceLocation } from '../../../../lib/verify-source';
 
 const TOP_DRAWERS: DrawerId[] = ['ais', 'portal', 'review', 'queue', 'notices', 'books', 'ops'];
 const SHORT_DRAWER_LABELS: Readonly<Record<DrawerId, string>> = Object.freeze({
@@ -52,6 +55,12 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   const [stale, setStale] = useState(false);
   const [drawer, setDrawer] = useState<DrawerId | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  // Verify Mode pins a client document beside the live sheet. `nonce` lets the same place be asked twice.
+  const [verify, setVerify] = useState<{
+    on: boolean;
+    location: SourceLocation | null;
+    nonce: number;
+  }>({ on: false, location: null, nonce: 0 });
   const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -125,7 +134,14 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       return;
     }
     setHint(null);
+    // The AIS dock and Verify Mode both take the space beside the sheet; only one at a time.
+    if (DRAWER_MODE[id] === 'split') setVerify((current) => ({ ...current, on: false }));
     setDrawer((current) => (toggle && current === id ? null : id));
+  }, []);
+
+  const toggleVerify = useCallback(() => {
+    setVerify((current) => ({ ...current, on: !current.on, location: null }));
+    setDrawer((current) => (current && DRAWER_MODE[current] === 'split' ? null : current));
   }, []);
 
   const showDrawer = useCallback((id: DrawerId) => openDrawer(id, false), [openDrawer]);
@@ -226,11 +242,26 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
       } else if (event.altKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         openDrawer('explain');
+      } else if (event.altKey && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        toggleVerify();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openDrawer]);
+  }, [openDrawer, toggleVerify]);
+
+  // A source tag asks to open its document at the recorded place.
+  useEffect(() => {
+    function onVerify(event: Event) {
+      const location = (event as CustomEvent<SourceLocation>).detail;
+      if (!location?.documentId) return;
+      setVerify((current) => ({ on: true, location, nonce: current.nonce + 1 }));
+      setDrawer((current) => (current && DRAWER_MODE[current] === 'split' ? null : current));
+    }
+    window.addEventListener(VERIFY_OPEN_EVENT, onVerify);
+    return () => window.removeEventListener(VERIFY_OPEN_EVENT, onVerify);
+  }, []);
 
   // A source tag on a figure can ask for a drawer (for example the documents) to be opened.
   useEffect(() => {
@@ -366,7 +397,11 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
   };
 
   return (
-    <div className="canvas-shell" data-split={split ? 'true' : 'false'}>
+    <div
+      className="canvas-shell"
+      data-split={split ? 'true' : 'false'}
+      data-verify={verify.on ? 'true' : 'false'}
+    >
       <header className="canvas-bar">
         <div className="canvas-logo" aria-label="SVMD TaxSuite">
           ✓
@@ -456,6 +491,15 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
           }}
           onShowBlockers={() => showDrawer('review')}
         />
+        <button
+          type="button"
+          className="canvas-drawer-btn canvas-verify-toggle"
+          aria-pressed={verify.on}
+          title="Pin a client document beside the sheet (Alt+V)"
+          onClick={toggleVerify}
+        >
+          Verify
+        </button>
         <nav className="canvas-drawers" aria-label="Drawers">
           {TOP_DRAWERS.map((id) => {
             const available = DRAWER_AVAILABILITY[id];
@@ -488,122 +532,131 @@ export function CanvasWorkspace({ caseId }: { caseId: string }) {
         <CanvasSession />
       </header>
 
-      <div className="canvas-body">
-        <nav className="canvas-anchor" aria-label="Return sections" data-collapsed={split}>
-          <p className="canvas-eyebrow">Sections</p>
-          <p className="canvas-faint canvas-small">
-            Readiness: {readiness ? readiness.overall.replaceAll('_', ' ').toLowerCase() : '—'}
-          </p>
-          <button
-            type="button"
-            className="canvas-toggle"
-            aria-pressed={exceptionsOnly}
-            title="Show only sections that need attention (Alt+F)"
-            onClick={() => setExceptionsOnly((current) => !current)}
-          >
-            Review only <span>{exceptionsOnly ? 'ON' : 'OFF'}</span>
-          </button>
-          <ul>
-            {sections.map((section) => {
-              const tone = sectionTone(section.id, readiness?.items);
-              return (
-                <li key={section.id}>
-                  <button type="button" onClick={() => scrollToSection(section.id)}>
-                    {section.head ? (
-                      <i className={`canvas-dot canvas-dot-${section.head}`} />
-                    ) : null}
-                    <span>{section.label}</span>
-                    <i className="canvas-status" data-tone={tone ?? 'none'} aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <dl className="canvas-team" aria-label="Case team">
-            <div>
-              <dt>Preparer</dt>
-              <dd>{teamName(taxCase.assignedPreparerId)}</dd>
-            </div>
-            <div>
-              <dt>Reviewer</dt>
-              <dd>{teamName(taxCase.assignedReviewerId)}</dd>
-            </div>
-          </dl>
-          <p className="canvas-faint canvas-small">
-            Heads come from the recorded case setup. Adding a head is a case-setup change.
-          </p>
-          {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).length > 0 ? (
-            <div className="canvas-addheads">
-              {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).map((head) => (
-                <button
-                  key={head}
-                  type="button"
-                  className="canvas-drawer-btn"
-                  disabled={locked || addingHead}
-                  onClick={() => void addHead(head)}
-                >
-                  + {CONDITIONAL_HEAD_LABELS[head]}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </nav>
-
-        <CanvasSheet
-          data={data}
-          stale={stale}
-          altRegime={altRegime}
-          sections={sections}
-          locked={locked}
-          hint={hint}
-          exceptionsOnly={exceptionsOnly}
-          onChanged={onChanged}
-          onProfileSaved={(profile, etag) =>
-            setData((current) => (current ? { ...current, profile, profileEtag: etag } : current))
-          }
-          onOpenDock={() => showDrawer('ais')}
-          onOpenExplain={() => showDrawer('explain')}
-        />
-
-        {split && drawer ? (
-          <aside className="canvas-dock" aria-label={DRAWER_LABELS[drawer]}>
-            <CanvasDrawer
-              id={drawer}
-              data={data}
-              locked={locked}
-              onClose={() => setDrawer(null)}
-              onChanged={onChanged}
-              onCaseAdvanced={() => {
-                setToast(null);
-                setReloadKey((key) => key + 1);
-              }}
-              onOpenDrawer={showDrawer}
-              onJumpToSection={scrollToSection}
-              onFocusField={(key) => {
-                if (!focusField(key)) setHint('No sheet field carries that address.');
-              }}
+      <SourceLookupContext.Provider value={{ taxFacts: data.facts }}>
+        <div className="canvas-body">
+          {verify.on ? (
+            <CanvasVerifyViewer
+              documents={data.documents}
+              target={{ location: verify.location, nonce: verify.nonce }}
+              onClose={toggleVerify}
             />
-          </aside>
-        ) : null}
+          ) : null}
+          <nav className="canvas-anchor" aria-label="Return sections" data-collapsed={split}>
+            <p className="canvas-eyebrow">Sections</p>
+            <p className="canvas-faint canvas-small">
+              Readiness: {readiness ? readiness.overall.replaceAll('_', ' ').toLowerCase() : '—'}
+            </p>
+            <button
+              type="button"
+              className="canvas-toggle"
+              aria-pressed={exceptionsOnly}
+              title="Show only sections that need attention (Alt+F)"
+              onClick={() => setExceptionsOnly((current) => !current)}
+            >
+              Review only <span>{exceptionsOnly ? 'ON' : 'OFF'}</span>
+            </button>
+            <ul>
+              {sections.map((section) => {
+                const tone = sectionTone(section.id, readiness?.items);
+                return (
+                  <li key={section.id}>
+                    <button type="button" onClick={() => scrollToSection(section.id)}>
+                      {section.head ? (
+                        <i className={`canvas-dot canvas-dot-${section.head}`} />
+                      ) : null}
+                      <span>{section.label}</span>
+                      <i className="canvas-status" data-tone={tone ?? 'none'} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <dl className="canvas-team" aria-label="Case team">
+              <div>
+                <dt>Preparer</dt>
+                <dd>{teamName(taxCase.assignedPreparerId)}</dd>
+              </div>
+              <div>
+                <dt>Reviewer</dt>
+                <dd>{teamName(taxCase.assignedReviewerId)}</dd>
+              </div>
+            </dl>
+            <p className="canvas-faint canvas-small">
+              Heads come from the recorded case setup. Adding a head is a case-setup change.
+            </p>
+            {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).length > 0 ? (
+              <div className="canvas-addheads">
+                {addableHeads(data.taxCase.caseSetup?.incomeSourceCategories).map((head) => (
+                  <button
+                    key={head}
+                    type="button"
+                    className="canvas-drawer-btn"
+                    disabled={locked || addingHead}
+                    onClick={() => void addHead(head)}
+                  >
+                    + {CONDITIONAL_HEAD_LABELS[head]}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </nav>
 
-        <CanvasRail
-          taxCase={taxCase}
-          runs={data.runs}
-          readiness={readiness}
-          stale={stale}
-          packages={data.packages}
-          data={data}
-          onExplain={() => showDrawer('explain')}
-          onNavigate={(target) => {
-            if (target.kind === 'drawer') {
-              showDrawer(target.drawer);
-              return;
+          <CanvasSheet
+            data={data}
+            stale={stale}
+            altRegime={altRegime}
+            sections={sections}
+            locked={locked}
+            hint={hint}
+            exceptionsOnly={exceptionsOnly}
+            onChanged={onChanged}
+            onProfileSaved={(profile, etag) =>
+              setData((current) => (current ? { ...current, profile, profileEtag: etag } : current))
             }
-            setDrawer(null);
-            focusField(`section:${target.sectionId}`);
-          }}
-        />
-      </div>
+            onOpenDock={() => showDrawer('ais')}
+            onOpenExplain={() => showDrawer('explain')}
+          />
+
+          {split && drawer ? (
+            <aside className="canvas-dock" aria-label={DRAWER_LABELS[drawer]}>
+              <CanvasDrawer
+                id={drawer}
+                data={data}
+                locked={locked}
+                onClose={() => setDrawer(null)}
+                onChanged={onChanged}
+                onCaseAdvanced={() => {
+                  setToast(null);
+                  setReloadKey((key) => key + 1);
+                }}
+                onOpenDrawer={showDrawer}
+                onJumpToSection={scrollToSection}
+                onFocusField={(key) => {
+                  if (!focusField(key)) setHint('No sheet field carries that address.');
+                }}
+              />
+            </aside>
+          ) : null}
+
+          <CanvasRail
+            taxCase={taxCase}
+            runs={data.runs}
+            readiness={readiness}
+            stale={stale}
+            packages={data.packages}
+            data={data}
+            onExplain={() => showDrawer('explain')}
+            onNavigate={(target) => {
+              if (target.kind === 'drawer') {
+                showDrawer(target.drawer);
+                return;
+              }
+              setDrawer(null);
+              focusField(`section:${target.sectionId}`);
+            }}
+          />
+        </div>
+      </SourceLookupContext.Provider>
 
       {wide && drawer ? (
         <div
